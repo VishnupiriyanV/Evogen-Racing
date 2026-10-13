@@ -1,0 +1,72 @@
+package party.server.net;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import party.common.util.Log;
+
+/** Accepts lobby sockets on the TCP port and gives each one a LobbyHandler thread. */
+public final class TcpLobbyServer implements AutoCloseable {
+    private final ServerSocket serverSocket;
+    private final Queue<LobbyEvent> events;
+    private final Map<Integer, LobbyHandler> handlers = new ConcurrentHashMap<>();
+    private final AtomicInteger nextConnId = new AtomicInteger(1);
+    private final Thread acceptThread;
+
+    public TcpLobbyServer(int port, Queue<LobbyEvent> events) throws IOException {
+        this.events = events;
+        serverSocket = new ServerSocket();
+        serverSocket.setReuseAddress(true);
+        serverSocket.bind(new InetSocketAddress(port));
+        acceptThread = new Thread(this::acceptLoop, "tcp-accept");
+        acceptThread.setDaemon(true);
+    }
+
+    public void start() {
+        acceptThread.start();
+    }
+
+    public int port() {
+        return serverSocket.getLocalPort();
+    }
+
+    private void acceptLoop() {
+        while (!serverSocket.isClosed()) {
+            try {
+                Socket s = serverSocket.accept();
+                int id = nextConnId.getAndIncrement();
+                LobbyHandler h = new LobbyHandler(s, id, events);
+                handlers.put(id, h);
+                Thread t = new Thread(() -> {
+                    h.run();
+                    handlers.remove(id);
+                }, "lobby-" + id);
+                t.setDaemon(true);
+                t.start();
+            } catch (IOException e) {
+                if (!serverSocket.isClosed()) Log.warn("accept failed: %s", e.getMessage());
+            }
+        }
+    }
+
+    public void send(int connId, int type, byte[] body, int len) {
+        LobbyHandler h = handlers.get(connId);
+        if (h != null) h.send(type, body, len);
+    }
+
+    public void close(int connId) {
+        LobbyHandler h = handlers.get(connId);
+        if (h != null) h.close();
+    }
+
+    @Override
+    public void close() throws IOException {
+        serverSocket.close();
+        for (LobbyHandler h : handlers.values()) h.close();
+    }
+}
