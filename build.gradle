@@ -1,0 +1,7 @@
+subprojects {
+  version = projectVersion
+  ext.appName = 'mini-party'
+  repositories {
+    mavenCentral()
+  }
+}

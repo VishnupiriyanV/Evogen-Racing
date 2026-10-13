@@ -1,0 +1,210 @@
+# 03 · Protocol specification
+
+All integers are **big-endian**. Notation: `u8 u16 u32` unsigned, `i16 i32` signed two's complement,
+`str8` = `u8 length` + that many UTF-8 bytes (max 32 bytes; names max 16), `bytes[n]` raw.
+Read unsigned values with masks (`& 0xFF`, `& 0xFFFF`). The reference implementation of everything in
+§1–§3 is `docs/reference/common/net/*` and is tested.
+
+## 1. Packet header (12 bytes)
+
+```
+byte  0       1       2       3       4   5   6   7   8   9   10  11
+     +-------+-------+-------+-------+-------+-------+---------------+
+     | PROTO | FLAGS | TYPE  | CHAN  |  SEQ  |  ACK  |   ACK_BITS    |   payload ≤ 1188 B
+     +-------+-------+-------+-------+-------+-------+---------------+
+PROTO = 0xA7. FLAGS: bit0 RELIABLE, bit1 ORDERED, bit2 FRAG, bit3 FRAG_LAST, bit4 DELTA, bits5-7 0.
+SEQ   = this packet's sequence number (u16, wraps).
+ACK   = newest SEQ received from the peer (0xFFFF before anything was received).
+ACK_BITS bit i = packet (ACK - 1 - i) was also received.  => 33 acks ride on every packet.
+```
+
+Datagram cap: **1200 bytes** total (1500 MTU − 20 IP − 8 UDP, with tunnel headroom).
+One message per packet. If FLAGS.RELIABLE, the payload starts with `msgId u16` (per-channel counter).
+
+## 2. Channels
+
+| Ch | Name | Delivery | Used for |
+|---|---|---|---|
+| 0 | CONTROL | reliable, ordered | JOIN_REQ, JOIN_ACK, DISCONNECT |
+| 1 | SESSION | reliable, ordered | session FSM messages |
+| 2 | TURN | reliable, unordered | turn prompts/actions, commit–reveal, game events |
+| 3 | REALTIME | unreliable | INPUT_CMD, SNAPSHOT, heartbeat PING |
+
+## 3. Reliability layer (what `Connection` does)
+
+1. Every outgoing packet takes the next SEQ. The sender stores the last **256** packets in a ring:
+   seq, send time (`nanoTime`), channel, msgId (or −1), retransmit flag, tag.
+2. Every received SEQ updates `AckTracker`. Every outgoing packet carries `ACK` + `ACK_BITS`.
+3. For each acknowledged SEQ found in the ring (and not yet acked): mark acked; if it was **not** a
+   retransmission, sample `RTT = now − sentAt` (**Karn's rule**); if it carried a reliable message,
+   mark that message delivered; report `(seq, tag)` to the listener (snapshot baseline tracking).
+4. `SRTT/RTTVAR/RTO` per **RFC 6298** (α = 1/8, β = 1/4), `RTO = SRTT + max(1 ms, 4·RTTVAR)`,
+   clamped to [50 ms, 1000 ms]. Initial SRTT 100 ms.
+5. A reliable message not acked after its interval is resent under a **new SEQ** with the **same
+   msgId**. Interval = `RTO · 2^min(n−1, 2)` (n = sends so far), capped at 1 s (Karn backoff).
+6. Flow control per reliable channel: at most **64** un-acked messages in flight, and never more
+   than **256** msgIds ahead of the oldest un-acked one (the receiver's reorder buffer size).
+   Acked messages behind an un-acked head do not block the window.
+7. Receiver, ordered channels: deliver msgId == `nextExpected`, then drain buffered successors;
+   buffer up to 255 ahead; drop older (duplicates).
+   Receiver, unordered channel: deliver once; remember seen msgIds (65536-entry table, clearing the
+   entry half a cycle ahead to survive wraparound).
+8. Unreliable messages are never resent. A newer snapshot supersedes a lost one — that is the whole
+   reason not to use TCP, expressed in code.
+9. **Heartbeat:** if nothing was sent for 100 ms, or 16 packets arrived since the last send, send an
+   empty `PING` (type 0x04, channel 3). Its only job is to carry acks.
+10. **Timeout:** no packet received for 5 s → the peer is disconnected.
+
+> Viva note on Karn: because every copy of a message gets a fresh SEQ, an ack is never ambiguous —
+> the problem Karn solved for TCP cannot arise here. We still skip RTT samples from retransmissions
+> and back off exponentially, exactly as RFC 6298 §5 prescribes, which keeps the estimator
+> conservative during loss bursts.
+
+## 4. Connection lifecycle
+
+```
+Client                                   Server
+  | TCP connect :47001                     |
+  |--- HELLO(name, avatar, prevToken) ---->|  assign seat 0..3, token = SecureRandom u32 (≠0)
+  |<-- WELCOME(id, token, udpPort) --------|  or REJECT(reason) + close
+  |<-- LOBBY_STATE ... (on every change) --|
+  | UDP from an ephemeral port             |
+  |=== JOIN_REQ(token, id)  [ch0] ========>|  unknown address + JOIN_REQ + valid token
+  |<== JOIN_ACK(id, serverTick, 30) =======|  -> create Connection for this address, bind to seat
+  |<== heartbeats / session messages =====>|
+```
+
+- The server **creates a `Connection` for an unknown address only** when the datagram is a
+  JOIN_REQ on channel 0 whose token matches a seat (peek: skip 12-byte header + 2-byte msgId, read
+  `u32 token`). Any other datagram from an unknown address is dropped and counted.
+- If the seat already has a Connection bound to a different address (client restarted, NAT rebind),
+  the old mapping is removed and replaced. Both sides start fresh sequence/msgId counters.
+- **Reconnect:** a client that lost connection reconnects TCP with `HELLO(prevToken)`. If the token
+  belongs to a seat, the server answers WELCOME with the same id and `inSession = 1`, then after
+  JOIN the session sends the catch-up set (see docs/04 §Reconnection).
+- **Leave:** client sends TCP `BYE` and UDP `DISCONNECT(0)` (queue it, pump for up to 200 ms, close).
+  During a session the seat stays (marked disconnected); in the lobby the seat is freed.
+
+## 5. Message catalog
+
+### 5.1 UDP messages
+
+| Code | Name | Ch | Dir | Payload |
+|---|---|---|---|---|
+| 0x01 | JOIN_REQ | 0 | C→S | `token u32, playerId u8` |
+| 0x02 | JOIN_ACK | 0 | S→C | `playerId u8, serverTick u32, tickHz u8` |
+| 0x03 | DISCONNECT | 0 | both | `reason u8` (0 quit, 1 timeout, 2 kicked, 3 shutdown) |
+| 0x04 | PING | 3 | both | empty — heartbeat, consumed inside `Connection` |
+| 0x10 | SESSION_START | 1 | S→C | `rounds u8, n u8, gameIds u8[n], count u8, PlayerInfo[count]` |
+| 0x11 | BOARD_STATE | 1 | S→C | `round u8, rounds u8, nextGameId u8, durationTicks u16, count u8, {id u8, score i16, lastDelta i16}[count]` |
+| 0x12 | MINIGAME_INTRO | 1 | S→C | `gameId u8, durationTicks u16` |
+| 0x13 | MINIGAME_START | 1 | S→C | `gameId u8, countdownTicks u16, seats u8, seatPlayerIds u8[seats]` |
+| 0x14 | MINIGAME_END | 1 | S→C | `gameId u8, durationTicks u16, count u8, {id u8, placement u8, points i16, total i16}[count]` |
+| 0x15 | SESSION_END | 1 | S→C | `durationTicks u16, count u8, {id u8, total i16, finalPlace u8}[count]` |
+| 0x16 | PLAYER_STATUS | 1 | S→C | `id u8, connected u8` |
+| 0x20 | TURN_PROMPT | 2 | S→C | `gameId u8` + game body |
+| 0x21 | TURN_ACTION | 2 | C→S | `gameId u8` + game body |
+| 0x22 | COMMIT | 2 | S→C | `gameId u8, round u8, hash bytes[32]` |
+| 0x23 | NONCE | 2 | C→S | `gameId u8, round u8, nonce bytes[16]` |
+| 0x24 | REVEAL | 2 | S→C | `gameId u8, round u8, seed bytes[32], nonceBySeat bytes[16][4]` |
+| 0x25 | EVENT | 2 | S→C | `gameId u8, eventCode u8` + body — public, broadcast |
+| 0x26 | PRIVATE_EVENT | 2 | S→C | `gameId u8, eventCode u8` + body — sent to exactly one player |
+| 0x30 | INPUT_CMD | 3 | C→S | `gameId u8, count u8 (1..3), {inputSeq u16, buttons u8}[count]` newest first |
+| 0x31 | SNAPSHOT | 3 | S→C | `gameId u8, serverTick u32, baselineTick i32 (−1 = full)` + game body. Header FLAGS.DELTA set when baselineTick ≥ 0 |
+| 0x32 | (reserved) | — | — | SNAPSHOT_ACK is not used: receipt is learned from packet acks (tag = tick) |
+
+`PlayerInfo` = `id u8, name str8, avatarIdx u8, colorIdx u8, flags u8` (bit0 bot, bit1 connected).
+`colorIdx` = seat index (0..3) → player colour and shape badge (docs/05 §2).
+
+**Game bodies** (TURN_PROMPT, TURN_ACTION, EVENT, PRIVATE_EVENT, SNAPSHOT) are defined in each
+game's spec in `docs/games/`. Every one starts after the `gameId` byte. Receivers ignore messages
+whose `gameId` is not the running game.
+
+### 5.2 TCP lobby frames (port 47001)
+
+Frame: `length u16` (= 1 + payload length, max 4096) + `type u8` + payload.
+
+| Code | Name | Dir | Payload |
+|---|---|---|---|
+| 0x50 | HELLO | C→S | `protoVersion u8 (=1), prevToken u32 (0 = new), name str8, avatarIdx u8, isBot u8` |
+| 0x51 | WELCOME | S→C | `playerId u8, token u32, udpPort u16, tickHz u8, inSession u8` |
+| 0x52 | LOBBY_STATE | S→C | `phase u8 (0 lobby, 1 countdown, 2 in session), countdownTicks u16, count u8, {PlayerInfo, ready u8}[count]` |
+| 0x53 | SET_READY | C→S | `ready u8` |
+| 0x54 | SET_AVATAR | C→S | `avatarIdx u8` |
+| 0x55 | REJECT | S→C | `reason str8` — server then closes the socket |
+| 0x56 | BYE | C→S | empty |
+| 0x57 | SET_TRANSPORT | C→S | `mode u8` (0 UDP, 1 TCP) — F6 toggle |
+| 0x58 | TUNNEL | both | a complete UDP packet (header + payload), used only in TCP mode |
+
+Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol version"`, `"Bad name"`.
+
+## 6. Snapshots, deltas and acks (generic rules)
+
+- The server sends one SNAPSHOT per tick per connected viewer while a realtime game runs. It is
+  written **per viewer** (`Minigame.writeSnapshotFor`).
+- The server sends it with `Connection.sendUnreliable(type, body, tag = serverTick, now)`. When the
+  packet is acked, `onPacketAcked(seq, tag)` tells the game "viewer V has tick T" → V's baseline.
+- **Delta rule:** if V's newest acked tick is within the last **32** ticks and still in the server's
+  history ring (64 ticks), encode against it and put that tick in `baselineTick`; otherwise send a
+  full snapshot (`baselineTick = −1`). This also gives the "full snapshot fallback" after a blackout.
+- **Client rule:** decode and store *every* received snapshot (ring of 64 by tick), even ones too old
+  to render, because the server may use any acked tick as a baseline. If a delta's baseline is not in
+  the ring, discard the snapshot and count `undecodable` (should stay 0).
+
+## 7. Network conditioner
+
+Applied inside `UdpServer` and `ClientSession`, on outbound packets before the socket and on
+inbound packets after the socket. Each direction independently: drop with probability `loss`;
+duplicate with probability `dup`; hold for `oneWayDelay ± uniform(jitter)`; if `reorder` is false,
+release time is forced ≥ the previous release time (FIFO).
+
+| Preset | Label shown | oneWayDelay | jitter | loss | dup | reorder |
+|---|---|---|---|---|---|---|
+| PERFECT | perfect | 0 | 0 | 0 | 0 | no |
+| LAN | 50 ms / 1 % | 25 ms | 5 ms | 1 % | 0 | no |
+| WIFI | 150 ms / 5 % | 75 ms | 15 ms | 5 % | 0.5 % | no |
+| BAD | 250 ms / 10 % + reorder | 125 ms | 40 ms | 10 % | 1 % | yes |
+
+The client applies its preset to both directions, so the RTT increase equals the label. Random
+numbers come from a `SplittableRandom` seeded per run (logged) so experiments are reproducible.
+
+## 8. TCP transport mode (F6, head-of-line demo)
+
+When the client sends `SET_TRANSPORT(1)`, both sides stop using UDP for that player and send every
+packet (same bytes, same `Connection`) inside TCP `TUNNEL` frames on the lobby socket. The game,
+messages and reliability layer are unchanged — only the pipe differs.
+
+Loss cannot be injected into a kernel TCP stream from Java, so the conditioner emulates what TCP
+does with a loss: in TCP mode a "dropped" packet is **not** dropped; it and *every later packet in
+that direction* are held until `dropTime + max(200 ms, 2·SRTT)` (kernel retransmission + in-order
+delivery). This is exactly head-of-line blocking. State this emulation in the report and cross-check
+once with `clumsy` on Windows dropping real TCP segments.
+
+## 9. Fragmentation (optional — no shipped message needs it)
+
+For a reliable message larger than 1186 bytes: split into chunks of ≤ 1180 bytes, each sent as a
+reliable message on the same channel with FLAGS.FRAG (and FRAG_LAST on the last), body prefix
+`group u16, index u8, count u8`. The receiver reassembles by group; incomplete groups are discarded
+after 2 s. Ordered channels deliver the whole message when complete. Only implement if time allows
+(T12 stretch) to satisfy the "4 KB message" check.
+
+## 10. Bandwidth expectations (Neon Race, 4 players, 30 Hz)
+
+Fixed part of every race snapshot: UDP-level header 12 + `gameId, serverTick, baselineTick` 9 +
+race header 6 (phase, ticksLeft, lastProcessedInput, format) + own car (full precision) 17 +
+remote count 1 = **45 bytes**.
+
+| Snapshot mode | Bytes per remote car (incl. id) | Snapshot total (3 remotes) | Per viewer at 30 Hz |
+|---|---|---|---|
+| naive (float32 x, y, heading, speed + lap, cp, flags) | 20 | 105 | ≈ 3.2 kB/s |
+| quant (int16 x/y, u8 heading, int16 speed, full every tick) | 11 | 78 | ≈ 2.3 kB/s |
+| delta (changed fields only, vs acked baseline) | ≈ 7–9 while driving | ≈ 69 | ≈ 2.1 kB/s |
+
+Measure your own numbers (netgraph, CSV) for the report; this table only shows the expected shape.
+
+## 11. Wireshark
+
+`docs/reference/tools/miniparty.lua` is a dissector for the header and message names. Copy it to
+Wireshark's personal plugins folder (Help → About → Folders → Personal Lua Plugins), restart, and
+filter with `miniparty` or `miniparty.type == 0x26`. Install Npcap with loopback support to capture
+two clients on one machine.

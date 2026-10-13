@@ -1,0 +1,253 @@
+# Game 3 · Neon Race — prediction, reconciliation, interpolation, delta snapshots
+
+**Networking concept:** the client predicts its own car (zero perceived input lag), reconciles with
+the authoritative server (snap + replay pending inputs), and draws other cars 100 ms in the past by
+interpolating snapshots (dead-reckoning up to 250 ms, then freezing). Snapshots are per-viewer,
+quantised and delta-encoded against the last snapshot the viewer acknowledged.
+
+This is the most valuable piece of the project. Build it in two tasks: T09 (prediction) and T10
+(interpolation + delta).
+
+## 1. Rules
+
+- Up to 4 cars, **3 laps** of the Neon Loop, top-down, whole track visible (no camera movement).
+- 4 checkpoint zones in order 1 → 2 → 3 → 0 (0 is the finish line). A lap counts when you reach
+  zone 0 after zone 3. Missing a checkpoint means you must go back for it.
+- **Ghost cars:** cars pass through each other (no car–car collision).
+- Off track (beyond the neon edges) your top speed drops to 75 px/s.
+- 3-second countdown (inputs ignored), then race. When the first car finishes, the others have
+  **20 s** to finish. Hard cap 150 s.
+- Placement: finished cars by finish tick; unfinished by progress (checkpoints passed, then distance
+  to next checkpoint). Equal → shared placement.
+
+## 2. Shared simulation (`common`, reference code — copy, do not rewrite)
+
+`docs/reference/common/game/race/`: `Buttons`, `Track`, `Tracks`, `CarState`, `CarSim`.
+World: 960 × 540 px, **y-up**, heading 0 = east, counter-clockwise positive (binary angle u16).
+Positions Q16.16 px, speed Q16.16 px/tick. One `CarSim.step` = one tick = one input.
+
+| Constant | Value | Real units at 30 Hz |
+|---|---|---|
+| `MAX_SPEED` | 6 px/tick | 180 px/s |
+| `OFFTRACK_MAX_SPEED` | 2.5 px/tick | 75 px/s |
+| `REVERSE_MAX` | 2 px/tick | 60 px/s |
+| `ACCEL` / `BRAKE` | 0.25 / 0.5 px/tick² | 0–max in 0.8 s |
+| `TURN_RATE` | 728 / 65536 turn per tick | ≈ 120°/s at speed |
+| Track half-width | 34 px | 68 px road |
+| Lap length | ≈ 2090 px | autopilot: 3 laps in 34.5 s |
+
+![track](../reference/track_preview.png) *(preview drawn in screen coordinates; the code uses y-up)*
+
+## 3. Server (`NeonRaceGame`)
+
+Per seat: `CarState car`, `InputBuffer inputs`, `int lastProcessed = 0xFFFF`, `int lastButtons = 0`,
+`int finishTick = -1`, `int baselineTick = -1` (newest acked snapshot tick for this viewer).
+Game: `phase` (COUNTDOWN, RUNNING, FINISHING, DONE), `phaseTick`, `int startTick`,
+`RemoteCar[64][4] history` + `int[64] historyTick` (ring by tick & 63).
+
+**Input acceptance** (`onMessage` INPUT_CMD): for each `(seq, buttons)` in the packet, if
+`Seq.isMoreRecent(seq, lastProcessed)` and not already buffered, store it. Buffer capacity 32;
+when full, drop the oldest. Keep `buttons & 0x1F`.
+
+**Input consumption** (once per seat per tick):
+```
+want = Seq.next(lastProcessed)
+if buffer has want:            b = remove(want); lastProcessed = want
+else if buffer not empty:      s = oldest seq in buffer (wrap-aware); b = remove(s); lastProcessed = s; stats.skipped++
+else:                          b = lastButtons; stats.starved++          // repeat, lastProcessed unchanged
+if !ctx.isConnected(seat):     b = 0
+lastButtons = b
+```
+
+**tick(t):**
+```
+for each seat: b = consume(seat); CarSim.step(car, b, phase == COUNTDOWN, track)
+               if car.finished && finishTick < 0: finishTick = t
+COUNTDOWN: if t - phaseTick >= countdownTicks → RUNNING
+RUNNING:   if any finishTick >= 0 → FINISHING (phaseTick = t)
+FINISHING: if all finished || t - phaseTick >= 600 → DONE (phaseTick = t)
+DONE:      complete after 60 more ticks (celebration)
+store quantised RemoteCar for every seat into history[t & 63]; historyTick[t & 63] = t
+```
+`maxDurationTicks()` = 4500 (150 s). `wantsSnapshots()` = true for the whole game.
+
+## 4. Snapshot body (`RaceCodec`, written after `gameId u8, serverTick u32`)
+
+```
+baselineTick i32        -1 = full snapshot; else the tick the remote deltas are relative to
+phase u8                0 COUNTDOWN, 1 RUNNING, 2 FINISHING, 3 DONE
+ticksLeft u16           countdown or finishing ticks left, else 0
+lastProcessedInput u16  for THIS viewer
+format u8               0 naive (floats), 1 quantised
+-- own car, FULL precision, never delta (prediction needs the exact state):
+x i32, y i32, heading u16, speed i32, lap u8, nextCp u8, flags u8 (bit0 finished)      = 17 bytes
+-- remote cars (every other seat):
+count u8
+repeat count:
+  playerId u8
+  if baselineTick >= 0: mask u8            (bit0 x, bit1 y, bit2 heading, bit3 speed, bit4 lap, bit5 nextCp, bit6 flags)
+  fields present (all of them when full):
+    format 1: qx i16, qy i16, qh u8, qs i16, lap u8, nextCp u8, flags u8
+    format 0: x f32 (px), y f32 (px), heading f32 (radians), speed f32 (px/tick), lap u8, nextCp u8, flags u8
+```
+Quantisation (`RemoteCar.fromState`): `qx = x >> 11` (px × 32, fits i16 for 0..960), `qy = y >> 11`,
+`qh = heading >> 8`, `qs = speed >> 8`. Dequantise for drawing: `px = qx / 32f`,
+`headingRad = qh * (2π / 256)`, `speedPx = qs / 256f`.
+
+Server `writeSnapshotFor(v, tick, out)`:
+```
+mode = config.snapshotMode
+useDelta = mode == DELTA && baselineTick[v] >= 0 && tick - baselineTick[v] <= 32
+           && historyTick[baselineTick[v] & 63] == baselineTick[v]
+out.putInt(useDelta ? baselineTick[v] : -1); phase; ticksLeft; lastProcessed[v]; format = (mode == NAIVE ? 0 : 1)
+own car of v (17 bytes)
+remotes: for each other seat r: cur = history[tick & 63][r]
+    if useDelta: base = history[baselineTick[v] & 63][r]; mask = diff(cur, base); put id, mask, changed fields
+    else:        put id, all fields (naive floats or quantised)
+```
+Set header FLAGS.DELTA when `useDelta` (pass a flag to `sendUnreliable`, or leave it — optional).
+`onSnapshotAcked(v, tick)`: if `tick > baselineTick[v]` then `baselineTick[v] = tick`.
+On reconnect: `baselineTick[v] = -1`.
+
+Client decoding (`RaceCodec.read`) returns a `RaceSnapshot` record:
+`serverTick, baselineTick, phase, ticksLeft, lastProcessed, CarState own, RemoteCar[] remotes`.
+For deltas, start each remote from the stored decoded snapshot at `baselineTick` and overwrite the
+masked fields. **Decode and store every snapshot, even stale ones** (the server may pick any acked
+tick as a baseline). Missing baseline → discard + `undecodable++`.
+
+## 5. Input message (`RaceCodec.writeInput`)
+
+`INPUT_CMD` body after `gameId`: `count u8 (1..3)`, then `{inputSeq u16, buttons u8}` newest
+first — the newest three pending inputs. Redundancy recovers a lost packet with zero added latency
+for 6 extra bytes.
+
+## 6. Client prediction (`RacePredictor`, `netclient`)
+
+```java
+public final class RacePredictor {
+    final Track track; final CarState predicted = new CarState(), previous = new CarState();
+    final int[] pendSeq = new int[256], pendButtons = new int[256]; int pendStart, pendCount;
+    int nextSeq = 0;
+    public float lastCorrectionPx, maxCorrectionPx;
+
+    public RacePredictor(Track t, int seat) { predicted.reset(t, seat); previous.copyFrom(predicted); }
+
+    /** Once per 30 Hz tick. allowed=false during countdown → send zeros. Returns the seq used. */
+    public int predict(int buttons, boolean allowed) {
+        int b = allowed ? buttons : 0;
+        int seq = nextSeq; nextSeq = Seq.next(nextSeq);
+        push(seq, b);                                   // drop oldest if 256 pending
+        previous.copyFrom(predicted);
+        CarSim.step(predicted, b, false, track);
+        return seq;
+    }
+
+    /** On each NEW snapshot (serverTick greater than the last applied). */
+    public void reconcile(CarState authoritative, int lastProcessed) {
+        while (pendCount > 0 && !Seq.isMoreRecent(pendSeq[pendStart], lastProcessed)) popFront();
+        int bx = predicted.x, by = predicted.y;
+        predicted.copyFrom(authoritative);
+        for (int i = 0; i < pendCount; i++) CarSim.step(predicted, pendButtons[(pendStart + i) & 255], false, track);
+        float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;
+        lastCorrectionPx = (float) Math.sqrt(dx * dx + dy * dy);
+        maxCorrectionPx = Math.max(maxCorrectionPx, lastCorrectionPx);
+        // keep the render interpolation smooth: move 'previous' by the same correction
+        previous.x += predicted.x - bx; previous.y += predicted.y - by;
+    }
+
+    /** Newest up to 3 pending (seq, buttons), newest first, for INPUT_CMD. */
+    public int recentInputs(int[] seqOut, int[] buttonsOut) { ... }
+}
+```
+
+Why the client steps with `frozen = false` during the countdown and still agrees with the server:
+it sends zero buttons until it sees `phase == RUNNING`, and a stationary car with zero input does not
+move — so the server's frozen steps and the client's zero-input steps produce identical states.
+
+Own-car render pose = lerp(`previous`, `predicted`, `alpha`) with heading via shortest arc.
+
+## 7. Remote cars: interpolation (`SnapshotBuffer`, `ServerClock`, `netclient`)
+
+`ServerClock` (doubles allowed):
+```
+onSnapshot(serverTick, nowNs): sample = serverTick - nowNs / TICK_NS_D
+    if (!init) { offset = sample; init = true }
+    else if (Math.abs(sample - offset) > 10) offset = sample          // big jump: resync
+    else offset += (sample - offset) * 0.05                            // smooth
+estimateTick(nowNs) = nowNs / TICK_NS_D + offset
+```
+
+`SnapshotBuffer`: ring of 64 `(tick, RemoteCar[4])` (index by player id). Render time:
+`renderTick = clock.estimateTick(now) - interpDelayTicks` (default 3 ticks = 100 ms; keys `[` and `]`
+change it by 1 tick between 0 and 12, shown in netgraph — needed for experiment 2).
+
+`sample(playerId, renderTick)`:
+```
+a = newest stored tick <= renderTick that has this player; b = oldest stored tick > renderTick
+if a and b:  t = (renderTick - a) / (b - a); pos = lerp; heading = a.h + wrap8(b.h - a.h) * t; mode = INTERPOLATING
+elif a:      dt = renderTick - a (ticks); dtc = min(dt, 7.5)       // 7.5 ticks = 250 ms
+             pos = a.pos + dir(a.h) * a.speed * dtc; mode = dt <= 7.5 ? EXTRAPOLATING : FROZEN
+else:        use the oldest stored; mode = INTERPOLATING
+wrap8(d) = ((d + 128) & 255) - 128
+```
+Also expose `bufferDepth(playerId, renderTick)` = number of stored ticks > renderTick (netgraph and
+F4 bars).
+
+## 8. Client view (`NeonRaceView`)
+
+**fixedTick()** (30 Hz): read keys (W/↑ throttle, S/↓ brake, A/← left, D/→ right);
+`allowed = latestPhase == RUNNING || latestPhase == FINISHING`;
+`predictor.predict(buttons, allowed)`; build INPUT_CMD from `recentInputs`; `session.sendInput(...)`;
+if CSV capture is on, write a row (docs/08 §CSV).
+
+**onMessage(SNAPSHOT)**: decode → store in `SnapshotBuffer`; `clock.onSnapshot`; if
+`serverTick > lastAppliedTick`: `predictor.reconcile(snapshot.own, snapshot.lastProcessed)`,
+update phase / ticksLeft / laps.
+
+**Drawing (layers per docs/05 §3):**
+
+| Layer | What |
+|---|---|
+| 0 background | fill `#07060D`; grid lines every 40 px `#1A1530` α 0.6; vignette sprite |
+| 1 track (cache in a `FrameBuffer` at `begin()`) | road drawn as a thick rounded polyline: for each segment `shapes.rectLine(a, b, width)` + `shapes.circle` at every joint. Pass 1 additive cyan `#3CF2FF`: width 68+28 α 0.06, 68+14 α 0.12, 68+5 α 0.9. Pass 2 normal: asphalt `#191628` width 68. Pass 3: centre dashes white α 0.12 (10 px dash, 14 px gap). Finish line: checker strip 8 px squares across the road at x = 320. Checkpoint 1–3: small glowing posts at both road edges. |
+| 2 remote cars | interpolated pose; car body + glow + trail; dashed outline when EXTRAPOLATING/FROZEN (F4 only) |
+| 3 local car | predicted pose (lerp with alpha); slightly larger glow; next checkpoint zone pulses yellow `#FFD34E` (ring r 44, α 0.25–0.5) |
+| 4 effects | trails (last 18 render positions per car, additive line strips in player colour, α and width fade); dust particles when off-track; confetti at finish |
+| 5 HUD | top band y 500–540 dark panel α 0.6: left "LAP 2/3" (`RACE_24`), centre race time `m:ss.cc`, right "POS 1/4". Countdown: centre "3", "2", "1", "GO!" in `RACE_96`, colours coral/amber/green, scale 1.6 → 1.0 (`swingOut`) each second, beep sounds. Finish: banner "FINISHED · 2ND" slides in. Player chips (bottom-left): 4 chips with badge, lap or "FIN". |
+| 7 debug (F4) | own car server ghost: hollow pink rectangle at the last authoritative own pose + pink line to the predicted pose + label "Δ 1.8 px"; per remote car a 4-cell bar above it showing `bufferDepth`; text block: interp delay ms, pending inputs, last/max correction px, starved/skipped counts (server stats are not visible to the client — show only client-side numbers) |
+
+**Car drawing (`CarRenderer`):** body = rotated rounded rectangle 28 × 15 px in player colour (two
+`shapes.rect` with rotation + circles at the four corners is fine), darker windshield rect at the
+front third, two white headlight dots, shape badge (6 px, dark) on the roof. Underneath: glow sprite
+(`TextureFactory.glow(64)`) 70 × 50 px, additive, player colour α 0.55. Brake lights red when the
+car's speed dropped since last frame.
+
+## 9. Bot (`RaceBotBrain`)
+
+Uses its own `RacePredictor` exactly like a human client, and the autopilot from `CarSimTest`:
+target the next centreline point; switch target within 45 px; steer if heading error > 0.06 rad;
+throttle when |error| < 0.9 rad or speed < 3 px/tick, else brake. Add per-bot personality: a random
+target offset of ±10 px and a 0–6 tick reaction delay so bots do not drive in a perfect line.
+
+## 10. Tests
+
+- `CarSimTest` (reference): determinism, fixed hash, exact replay, frozen car, autopilot finishes.
+- `RaceCodecTest`: full and delta round trips; a remote car with only x changed costs id + mask +
+  2 bytes; own car is bit-exact; naive mode decodes to within quantisation error.
+- `RacePredictorTest`: with a simulated server applying the same inputs N ticks later, every
+  `reconcile` yields `lastCorrectionPx == 0`; with a lost input (server repeats previous buttons), the
+  correction is small and the predictor converges.
+- `SnapshotBufferTest`: interpolation midpoint; heading wraps across 255→0 the short way;
+  extrapolation stops at 7.5 ticks (FROZEN).
+- `NeonRaceGameTest`: 4 seats with scripted autopilot inputs finish 3 laps; placements match finish
+  order; `isComplete` after DONE + 60 ticks; time cap ends the race.
+
+## 11. Acceptance (from the milestones)
+
+- [ ] At 150 ms injected latency the local car reacts on the same frame as the key press.
+- [ ] Steady-state correction < 2 px (F4 readout; CSV `max_corr_px`).
+- [ ] A remote car delta costs ≤ 10 bytes per tick.
+- [ ] Four-car race: identical finish order on all four clients.
+- [ ] Remote cars smooth at 5 % loss and 30 ms jitter; a 2 s blackout recovers without a rubber-band
+      (full-snapshot fallback).
+- [ ] Interpolation delay adjustable at runtime (`[` / `]`).

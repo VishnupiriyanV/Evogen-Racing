@@ -1,0 +1,87 @@
+# CLAUDE.md — Mini Party (project instructions for Claude Code)
+
+You are implementing **Mini Party**: a 2–4 player LAN party game in Java whose real deliverable is a
+**hand-written reliable-UDP protocol**. The client is drawn with **libGDX**. The server is headless
+pure Java. Three minigames ship; the framework supports five.
+
+## How you work in this repo
+
+The human starts each task with `/implement-task Txx` (skill in `.claude/skills/`). One task per
+session; the human runs `/clear` between tasks. If asked to work without the skill, follow the same steps:
+
+1. Open `docs/STATUS.md`. Find the first task whose box is not ticked. That is your task.
+2. Open that task card in `docs/07-TASKS.md`. Read every spec section it links to **before** writing code.
+3. Create or edit **only** the files the task card lists. If you think another file must change,
+   stop and say so in your plan instead of doing it.
+4. Run the task's acceptance commands. Fix until they pass. Never skip, delete or `@Disabled` a test
+   to make a build green.
+5. Tick the task in `docs/STATUS.md` and add one dated line under "Log" saying what you did and any
+   numbers you measured. Suggest a git commit message. Do not start the next task in the same run.
+
+If a spec is ambiguous, choose the simplest behaviour that satisfies the acceptance criteria and write
+the decision in `docs/STATUS.md` under "Decisions". Do not invent new features.
+
+## The document map
+
+| File | Use it for |
+|---|---|
+| `docs/01-PRD.md` | What we are building and why. Requirements are numbered FR-x / NFR-x. |
+| `docs/02-ARCHITECTURE.md` | Modules, packages, threads, data flow, class list. |
+| `docs/03-PROTOCOL.md` | Every byte on the wire. Message codes and payload layouts. |
+| `docs/04-MINIGAME-FRAMEWORK.md` | The plug-in pipeline every game follows. |
+| `docs/games/*.md` | One full spec per minigame (rules, messages, server, client, bot, visuals). |
+| `docs/05-CLIENT-UX.md` | Screens, layout coordinates, palette, fonts, animation, overlays, keys. |
+| `docs/06-ASSETS.md` | Asset file names, sources, licences, fallbacks. |
+| `docs/07-TASKS.md` | The ordered task cards with acceptance criteria. |
+| `docs/08-TESTING.md` | Test list, manual test scripts, experiments, demo script. |
+| `docs/reference/` | **Verified, tested source code.** Copy it; do not rewrite it from memory. |
+| `.claude/rules/` | Extra rules that load automatically when you touch `common/`, `server/`, `netclient/`, `core/`. |
+| `.claude/agents/protocol-reviewer.md` | Read-only reviewer subagent: run it on your diff before ticking a task. |
+
+## Hard invariants (never break these)
+
+- **Modules:** `common` (pure Java), `server` (pure Java), `netclient` (pure Java), `core` (libGDX),
+  `lwjgl3` (desktop launcher). `common`, `server` and `netclient` must **never** import
+  `com.badlogic.*`. The server must run headless on a machine with no display.
+- **No networking or serialisation libraries.** No Netty, KryoNet, Kryo, Protobuf, Gson, Jackson,
+  `java.io.Serializable`. Every byte is written by hand with `ByteBuffer` (big-endian).
+- **No `float` or `double` in `common/src/main`.** Simulation is integer / Q16.16 fixed point.
+  Never read a clock inside a simulation step. Floats are fine in `core`, `netclient` and tests.
+- **Sequence numbers are `int` masked with `& 0xFFFF`.** Never `short`. Use `Seq.isMoreRecent`.
+- **Read unsigned bytes as `b.get() & 0xFF`**, unsigned shorts as `b.getShort() & 0xFFFF`.
+- **Authoritative server.** Clients send intents (inputs/actions) and render views. Hidden
+  information is *never sent* to clients that may not know it.
+- **Threads:** never call a libGDX/OpenGL method off the render thread. Never touch a socket on the
+  render thread. Network threads talk to the render thread through `ConcurrentLinkedQueue`.
+- **Time:** `System.nanoTime()` only. Never `System.currentTimeMillis()` for timing.
+- **Ticks:** server simulation and client prediction both run at exactly **30 Hz**
+  (`GameConstants.TICK_HZ`). Rendering runs at the display rate and interpolates.
+- **Ports:** UDP `47000`, TCP `47001` (constants in `party.common.net.Ports`, overridable by CLI).
+- **Diagnostic colour:** pink `#FF6EA8` is reserved for network diagnostics (ghosts, netgraph).
+  Never use it for gameplay.
+- **Assets are optional at runtime.** Every texture/sound/font load goes through the asset services,
+  which return a generated placeholder (or silence) and log once when a file is missing. The game
+  must start and be playable with an empty `assets/` folder.
+
+## Commands
+
+```bash
+./gradlew build                      # compile + all tests (must be green before you finish)
+./gradlew :common:test               # fast unit tests
+./gradlew :server:run --args="--bots=0"
+./gradlew :lwjgl3:run                # the libGDX client
+./gradlew :netclient:runBot --args="127.0.0.1 3"   # three headless bots
+```
+
+On Windows use `gradlew.bat`. If a command in a task card fails for an environment reason
+(firewall, missing JDK), report it; do not work around it by changing architecture.
+Long-running commands (`:server:run`, `:lwjgl3:run`, `runBot`) block the terminal: run them in the
+background or ask the human to run them, and never leave a stray server holding ports 47000/47001.
+Never run `git push`; the human pushes.
+
+## Style
+
+Java 25 language level. Prefer `final` classes, records for immutable messages/events, small methods,
+explicit constants (no magic numbers in logic — put them in a `*Constants` class or at the top of the
+class). One public top-level class per file. Comment the *why*, not the *what*. Log with the tiny
+`party.common.util.Log` class (no logging frameworks).

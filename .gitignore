@@ -1,0 +1,16 @@
+build/
+.gradle/
+logs/
+reports/
+*.iml
+.idea/
+out/
+bin/
+.classpath
+.project
+.settings/
+.DS_Store
+
+# personal Claude Code files
+CLAUDE.local.md
+.claude/settings.local.json
