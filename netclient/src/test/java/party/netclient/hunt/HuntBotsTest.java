@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class HuntBotsTest {
     private static final int COUNTDOWN = 90;
+    /** Packet header + gameId byte in front of what writeSnapshotFor and the serverTick produce. */
+    private static final int WIRE_OVERHEAD = party.common.net.Header.SIZE + 1;
 
     private static final class Ctx implements GameContext {
         int tick;
@@ -56,10 +58,10 @@ class HuntBotsTest {
         @Override public void log(String message) {}
     }
 
-    private record Result(Map<Integer, Integer> placements, int tags, int hunter) {}
+    private record Result(Map<Integer, Integer> placements, int tags, int hunter, long bytes, long snapshots, long hunterBytes, long hunterSnapshots) {}
 
-    private static Result play(final long seed) {
-        Ctx ctx = new Ctx(seed);
+    private static Result play(final long seed, String... args) {
+        Ctx ctx = new Ctx(seed, args);
         HuntGame game = new HuntGame();
         List<PlayerInfo> seats = new ArrayList<>();
         int[] ids = {0, 1, 2, 3};
@@ -85,6 +87,7 @@ class HuntBotsTest {
         }
         game.onStart(ctx, seats, COUNTDOWN);
         int hunter = -1;
+        long bytes = 0, snaps = 0, hBytes = 0, hSnaps = 0;
         ByteBuffer out = ByteBuffer.allocate(256);
         for (int t = 0; t < game.maxDurationTicks() && !game.isComplete(); t++) {
             for (int i : ids) bots[i].onTick(acts[i]);
@@ -94,15 +97,21 @@ class HuntBotsTest {
                 out.putInt(ctx.tick);
                 game.writeSnapshotFor(i, ctx.tick, out);
                 out.flip();
+                bytes += WIRE_OVERHEAD + out.remaining();
+                snaps++;
                 HuntSnapshot s = HuntCodec.read(out.duplicate());
-                if (s.role == HuntCodec.ROLE_HUNTER) hunter = i;
+                if (s.role == HuntCodec.ROLE_HUNTER) {
+                    hunter = i;
+                    hBytes += WIRE_OVERHEAD + out.remaining();
+                    hSnaps++;
+                }
                 out.rewind();
                 bots[i].onMessage(MsgType.SNAPSHOT, out, acts[i]);
-                checkNoLeak(s, i);
+                if (!ctx.config.huntNoFilter()) checkNoLeak(s, i);
             }
         }
         assertTrue(game.isComplete(), "round ends on its own");
-        return new Result(game.placements(), ctx.tags, hunter);
+        return new Result(game.placements(), ctx.tags, hunter, bytes, snaps, hBytes, hSnaps);
     }
 
     /**
@@ -134,6 +143,23 @@ class HuntBotsTest {
         System.out.println("hunt bots: " + totalTags + " tags in 6 rounds, hunter won " + hunterWins);
         assertTrue(totalTags >= 3, "hunters tag someone now and then: " + totalTags);
         assertTrue(hunterWins < 6, "hiders survive sometimes");
+    }
+
+    @Test void filteringSavesBandwidth() {
+        long fb = 0, fn = 0, nb = 0, nn = 0, hb = 0, hn = 0;
+        for (long seed = 1; seed <= 3; seed++) {
+            Result f = play(seed), n = play(seed, "--hunt-no-filter");
+            fb += f.bytes();
+            fn += f.snapshots();
+            hb += f.hunterBytes();
+            hn += f.hunterSnapshots();
+            nb += n.bytes();
+            nn += n.snapshots();
+        }
+        double filtered = (double) fb / fn, all = (double) nb / nn;
+        System.out.printf("hunt snapshot bytes: filtered %.1f B, no-filter %.1f B (%.0f%% less)%n", filtered, all, 100 * (1 - filtered / all));
+        System.out.printf("hunt hunter's snapshots: filtered %.1f B vs %.1f B (%.0f%% less)%n", (double) hb / hn, all, 100 * (1 - (double) hb / hn / all));
+        assertTrue(filtered < all * 0.9, "per-viewer filtering must save bandwidth");
     }
 
     @Test void predictionMatchesTheServerWithoutLatency() {
