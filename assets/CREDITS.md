@@ -24,3 +24,9 @@
 - Music Jingles — finish (jingles_NES03), win_jingle (jingles_SAX00), lose_jingle (jingles_SAX10)
 
 Music (music/lobby.ogg, music/race.ogg) is not included yet.
+
+## Gold Rush 3D models (CC0 1.0, Kenney — kenney.nl)
+- Platformer Kit — models/goldrush/: jewel (Mother Lode gem, recoloured gold in code), coin-gold, coin-bronze,
+  rocks, stones, bomb, barrel, crate, fence-rope, poles (+ Textures/colormap.png)
+- Graveyard Kit 5.0 — models/goldrush/yard/: lantern-candle, shovel, shovel-dirt, rocks, rocks-tall,
+  lightpost-single, debris-wood (+ Textures/colormap.png)
