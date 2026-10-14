@@ -22,7 +22,8 @@ public final class ArenaSim {
     public static final int DASH_SPEED = 10 << 16;
     public static final int DASH_TICKS = 6;
     public static final int DASH_COOLDOWN_TICKS = 60;
-    public static final int SHOVE_SPEED = 6 << 16;
+    // ~13 px/tick carries a victim ~110 px against the friction: enough to knock someone off from the zone rim
+    public static final int SHOVE_SPEED = 13 << 16;
     public static final int ROUND_TICKS = 1800;           // 60 s
     public static final int RESPAWN_TICKS = 30;           // 1 s off the arena
     public static final int FALL_PENALTY = 3;

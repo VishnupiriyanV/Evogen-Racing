@@ -31,7 +31,11 @@ public final class Avatars3D {
     /** The glowing seat-coloured ring a player stands on. */
     public ModelInstance base(int colorIdx) {
         Color c = Palette.player(colorIdx);
-        return new ModelInstance(models.cylinder("pet-base-" + colorIdx, 1.8f, 0.12f, 1.8f, 32, Models.glow(c)));
+        // a softer glow than Models.glow: full emissive on top of the lit diffuse washes out to white
+        com.badlogic.gdx.graphics.g3d.Material m = new com.badlogic.gdx.graphics.g3d.Material(
+                com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createDiffuse(c),
+                com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createEmissive(c.r * 0.45f, c.g * 0.45f, c.b * 0.45f, 1f));
+        return new ModelInstance(models.cylinder("pet-base-" + colorIdx, 1.8f, 0.12f, 1.8f, 32, m));
     }
 
     /** Puts a pet (and optionally its base) at a world position, facing yawDeg (0 = towards +z). */
