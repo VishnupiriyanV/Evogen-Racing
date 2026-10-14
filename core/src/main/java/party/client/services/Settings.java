@@ -23,6 +23,8 @@ public final class Settings {
     }
 
     public void setMasterVolume(float v) { prefs.putFloat(MASTER, v).flush(); }
+    public void setMusicVolume(float v) { prefs.putFloat(MUSIC, v).flush(); }
+    public void setSfxVolume(float v) { prefs.putFloat(SFX, v).flush(); }
 
     /** The seat token for reconnecting after a crash or relaunch. */
     public void saveToken(String host, long token) {

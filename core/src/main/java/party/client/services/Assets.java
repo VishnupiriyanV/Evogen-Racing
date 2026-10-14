@@ -31,9 +31,20 @@ public final class Assets implements Disposable {
         linear.minFilter = Texture.TextureFilter.Linear;
         linear.magFilter = Texture.TextureFilter.Linear;
         for (String path : AssetPaths.allTextures()) {
-            if (exists(path)) manager.load(path, Texture.class, linear);
+            if (exists(path)) manager.load(path, Texture.class, path.startsWith(BRAND) ? mipmapped() : linear);
             else warnMissing(path);
         }
+    }
+
+    // the logo PNGs are 2-4x bigger than they are drawn: without mipmaps their edges shimmer
+    private static final String BRAND = "brand/";
+
+    private static TextureLoader.TextureParameter mipmapped() {
+        TextureLoader.TextureParameter p = new TextureLoader.TextureParameter();
+        p.genMipMaps = true;
+        p.minFilter = Texture.TextureFilter.MipMapLinearLinear;
+        p.magFilter = Texture.TextureFilter.Linear;
+        return p;
     }
 
     /** Returns true when loading is done. Call once per frame from the splash screen. */
@@ -48,10 +59,12 @@ public final class Assets implements Disposable {
     public Texture texture(String path) {
         if (manager.isLoaded(path)) return manager.get(path, Texture.class);
         if (exists(path)) {
-            manager.load(path, Texture.class);
+            boolean brand = path.startsWith(BRAND);
+            if (brand) manager.load(path, Texture.class, mipmapped());
+            else manager.load(path, Texture.class);
             manager.finishLoadingAsset(path);
             Texture t = manager.get(path, Texture.class);
-            t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            if (!brand) t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
             return t;
         }
         warnMissing(path);

@@ -53,7 +53,7 @@ public final class GlobalKeys extends InputAdapter {
         return true;
     }
 
-    private static void toggleFullscreen() {
+    public static void toggleFullscreen() {
         if (Gdx.graphics.isFullscreen()) Gdx.graphics.setWindowedMode(WINDOW_W, WINDOW_H);
         else Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode());
     }

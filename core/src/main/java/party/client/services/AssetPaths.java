@@ -13,6 +13,9 @@ public final class AssetPaths {
     public static final String PARTICLE_SMOKE = "particles/smoke.png";
 
     public static final String CROWN = "icons/crown.png";
+    /** The brand mark and the stacked logo (assets/brand/LOGO.md); drawn much smaller than their size. */
+    public static final String LOGO_SYMBOL = "brand/png/miniparty-symbol-512.png";
+    public static final String LOGO_STACKED = "brand/png/miniparty-stacked-1200.png";
     public static final String MUSIC_LOBBY = "music/lobby.ogg";
     public static final String MUSIC_RACE = "music/race.ogg";
 
@@ -32,6 +35,8 @@ public final class AssetPaths {
         for (int i = 0; i < 8; i++) all.add(avatar(i));
         for (int i = 1; i <= 5; i++) all.add(gameIcon(i));
         all.add(CROWN);
+        all.add(LOGO_SYMBOL);
+        all.add(LOGO_STACKED);
         all.add(PARTICLE_SPARK);
         all.add(PARTICLE_STAR);
         all.add(PARTICLE_CIRCLE);

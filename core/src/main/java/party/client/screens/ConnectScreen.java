@@ -68,6 +68,9 @@ public final class ConnectScreen extends BaseScreen {
         panel.add(buttons).colspan(2).padTop(6).row();
         panel.add(status).colspan(2).width(PANEL_W - 48).height(24);
         stage.addActor(panel);
+        TextButton back = game.ui.button("< MENU", "small", this::backToMenu);
+        back.setPosition(20, 540 - 20 - back.getPrefHeight());
+        stage.addActor(back);
 
         hostField.setMessageText("192.168.1.23 or 7K3MQ-2PAXB");
         if (game.launchOption("autohost") != null) host();
@@ -78,6 +81,16 @@ public final class ConnectScreen extends BaseScreen {
     public void show() {
         super.show();
         stage.setKeyboardFocus(nameField);
+    }
+
+    private void backToMenu() {
+        if (!connecting) game.setScreenWithFade(new MenuScreen(game));
+    }
+
+    @Override
+    protected boolean onBack() {
+        backToMenu();
+        return true;
     }
 
     private boolean validName() {
@@ -144,7 +157,7 @@ public final class ConnectScreen extends BaseScreen {
 
     @Override
     protected void drawContent(Batch b, float delta) {
-        drawLogo(b, FontStyle.TITLE_64, 480, 485);
+        drawBrandLogo(b, 480, 415, 300);
         if (connecting) {
             float a = time * 6;
             for (int i = 0; i < 8; i++) {

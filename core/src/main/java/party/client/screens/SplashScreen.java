@@ -16,6 +16,8 @@ public final class SplashScreen extends BaseScreen {
             "F8 adds a bot to the lobby",
             "Every roulette chamber is provably fair"};
 
+    private static final String[] DIRECT_OPTIONS = {"autohost", "autoconnect", "join", "host"};
+
     private boolean loaded;
     private boolean leaving;
 
@@ -29,13 +31,16 @@ public final class SplashScreen extends BaseScreen {
         if (!loaded) loaded = game.assets.update();
         if (loaded && time >= MIN_SECONDS && !leaving) {
             leaving = true;
-            game.setScreenWithFade(new ConnectScreen(game));
+            // launch options that connect straight away (tests, --join links) skip the title menu
+            boolean direct = false;
+            for (String option : DIRECT_OPTIONS) direct |= game.launchOption(option) != null;
+            game.setScreenWithFade(direct ? new ConnectScreen(game) : new MenuScreen(game));
         }
     }
 
     @Override
     protected void drawContent(Batch b, float delta) {
-        drawLogo(b, FontStyle.TITLE_96, 480, 360);
+        drawBrandLogo(b, 480, 250, 520);
         float progress = Math.min(game.assets.progress(), time / MIN_SECONDS);
         b.setColor(Palette.STROKE);
         game.tex.roundedPatch(5).draw(b, 280, 180, 400, 12);
