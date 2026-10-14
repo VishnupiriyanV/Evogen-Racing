@@ -26,8 +26,8 @@ public final class ClientMinigameRegistry {
                         "Leave the neon and you crawl."},
                 new String[][] {{"W A S D", "drive"}, {"Arrows", "drive"}});
         card(MinigameId.KING_OF_THE_HILL, "Stand your ground.",
-                new String[] {"Hold the shrinking zone alone to score.", "Dash into rivals to shove them out.",
-                        "Most points in 60 s wins."},
+                new String[] {"Alone in the gold zone: +1 point a tick. It shrinks.", "Dash into rivals to shove them off.",
+                        "Fall off: back in 1 s, minus 3. Most points in 60 s wins."},
                 new String[][] {{"W A S D", "move"}, {"SPACE", "dash"}});
         card(MinigameId.SHADOW_HUNT, "Stay out of the light.",
                 new String[] {"One hunter, three hiders.", "The hunter only sees what is in their light.",

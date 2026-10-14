@@ -24,3 +24,6 @@
 - Music Jingles — finish (jingles_NES03), win_jingle (jingles_SAX00), lose_jingle (jingles_SAX10)
 
 Music (music/lobby.ogg, music/race.ogg) is not included yet.
+
+## King of the Hill (CC0 1.0, Kenney — kenney.nl)
+- Mini Arena — models/hill/column, banner, statue, trophy (.obj/.mtl) and Textures/colormap.png (groups split with tools/split_obj_groups.py)
