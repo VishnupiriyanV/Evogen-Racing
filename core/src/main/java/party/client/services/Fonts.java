@@ -26,13 +26,29 @@ public final class Fonts implements Disposable {
     private final Map<FontStyle, BitmapFont> fonts = new EnumMap<>(FontStyle.class);
     private final GlyphLayout layout = new GlyphLayout();
 
+    // When a project font is missing, a system font rendered by FreeType still looks sharp;
+    // the 15 px built-in bitmap font scaled up to 96 px is the last resort.
+    private static final String[] SYSTEM_HEAVY = {
+            "/usr/share/fonts/noto/NotoSans-Black.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+            "/usr/share/fonts/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/ariblk.ttf",
+            "C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial Black.ttf"};
+    private static final String[] SYSTEM_BODY = {
+            "/usr/share/fonts/noto/NotoSans-Bold.ttf", "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"};
+    private static final String[] SYSTEM_MONO = {
+            "/usr/share/fonts/noto/NotoSansMono-Regular.ttf", "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
+            "/usr/share/fonts/TTF/DejaVuSansMono.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            "C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/cour.ttf", "/System/Library/Fonts/Menlo.ttc"};
+
     public void load() {
         Map<String, FreeTypeFontGenerator> generators = new HashMap<>();
         for (FontStyle style : FontStyle.values()) {
-            FileHandle file = Gdx.files.internal(style.file);
+            FileHandle file = fontFile(style);
             BitmapFont font;
-            if (file.exists()) {
-                FreeTypeFontGenerator gen = generators.computeIfAbsent(style.file, f -> new FreeTypeFontGenerator(file));
+            if (file != null) {
+                FreeTypeFontGenerator gen = generators.computeIfAbsent(file.path(), f -> new FreeTypeFontGenerator(file));
                 font = gen.generateFont(parameters(style));
                 font.getData().setScale(0.5f);
             } else {
@@ -48,8 +64,27 @@ public final class Fonts implements Disposable {
         for (FontStyle style : FontStyle.values()) {
             if (!Gdx.files.internal(style.file).exists()) missing.add(style.file);
         }
-        for (String f : missing) Log.info("[Assets] missing: %s (using built-in font)", f);
+        for (String f : missing) {
+            FileHandle sys = systemFont(f);
+            Log.info("[Assets] missing: %s (using %s)", f, sys != null ? sys.path() : "built-in font");
+        }
         generators.values().forEach(FreeTypeFontGenerator::dispose);
+    }
+
+    private static FileHandle fontFile(FontStyle style) {
+        FileHandle own = Gdx.files.internal(style.file);
+        return own.exists() ? own : systemFont(style.file);
+    }
+
+    private static FileHandle systemFont(String projectFile) {
+        String[] candidates = projectFile.equals(AssetPaths.FONT_MONO) ? SYSTEM_MONO
+                : projectFile.equals(AssetPaths.FONT_BODY) ? SYSTEM_BODY : SYSTEM_HEAVY;
+        for (String path : candidates) {
+            if (path.endsWith(".ttc")) continue; // FreeType collections need a face index; skip them
+            FileHandle f = Gdx.files.absolute(path);
+            if (f.exists()) return f;
+        }
+        return null;
     }
 
     /** The built-in font has no typographic punctuation; reuse plain glyphs so nothing shows a box. */

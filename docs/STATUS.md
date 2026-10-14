@@ -12,7 +12,7 @@
 - [x] T08 Gold Rush Lite
 - [x] T09 Neon Race I — MVP + cut-line review (target Sun 18 Oct)
 - [x] T10 Neon Race II — interpolation + delta
-- [ ] T11 Polish and audio pass
+- [x] T11 Polish and audio pass
 - [x] T12 Diagnostics complete (TCP toggle, CSV, plots, Wireshark)
 - [x] T13 Games 4 and 5 skeletons in the pipeline
 - [x] T14 Packaging, scripts, README — CODE FREEZE Wed 28 Oct
@@ -53,6 +53,7 @@
 - 2026-10-14 — --debug launch flag turns on F3+F4 at startup.
 - 2026-10-14 — Fragmentation (docs/03 §9 stretch) not implemented: no shipped message needs it.
 - 2026-10-14 — lwjgl3 run adds --enable-native-access=ALL-UNNAMED and a GC log at logs/gc.log (T11 check).
+- 2026-10-14 — Missing project fonts now fall back to a system TTF before the built-in bitmap font; real fonts from docs/06 still give the intended look.
 
 ## Measurements (for the report)
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
@@ -74,3 +75,4 @@
 2026-10-14 T12 — TCP transport: SET_TRANSPORT + TUNNEL on both sides (client sendRaw/TCP reader, server LobbyEvent.Tunnel -> UdpServer.tunnelIn, per-peer TunnelSink), conditioners switch to TCP head-of-line emulation, F6 toggle + netgraph TCP label; CSV columns complete; tools/plot.py and tools/miniparty.lua copied. ClientServerIT: a full session with one bot tunnelled over TCP passes. plot.py not run here: matplotlib is not installed on this machine (pip install matplotlib).
 2026-10-14 T13 — games 4-5 skeletons: ArenaSim/HillCodec (constants), HuntMap (walls, spawns), HuntCodec, Visibility fully implemented (range, 70 deg cone via dot product, wall LOS with integer orientation tests) + VisibilityTest 5; HillGame/HuntGame (stub behaviour under real ids), Hill/HuntBotBrain (idle), HillView (arena + zone) / HuntView (maze) over the stub art; all registered. --playlist=1,2,3,4,5 with 4 bots: full five-round session to final standings, no errors.
 2026-10-14 T14 — README (build, run, options, keys, ports, firewall, diagnostics, jpackage), scripts/run-server|run-client .sh/.bat, client fat jar (:lwjgl3:jar -> lwjgl3/build/libs/mini-party.jar, 17.5 MB with assets + natives), server-all.jar without version suffix. Both jars start from the command line; the client jar also runs from another directory.
+2026-10-14 T11 — polish/perf: race with 4 cars + particles under -Xlog:gc: 1 GC event, max pause 2.5 ms (limit 20 ms). Fonts fall back to system TTFs through FreeType (Noto/Liberation/DejaVu, Arial/Consolas on Windows) instead of the scaled 15 px built-in font, which was the blurry text. Roulette revolver redrawn as one top-down gun (grip, hammer, guard, frame, barrel) with the firing chamber facing the barrel; odds/pips moved to the bottom-left; SPIN & PULL label scale fixed (Label font scale is absolute). Visual checklists still need the human pass.

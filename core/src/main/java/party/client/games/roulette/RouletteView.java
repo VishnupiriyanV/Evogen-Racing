@@ -43,7 +43,7 @@ import party.netclient.roulette.RouletteVerifier;
  */
 public final class RouletteView implements ClientMinigame {
     private static final float TABLE_X = 480, TABLE_Y = 255, TABLE_RX = 300, TABLE_RY = 170;
-    private static final float CYL_R = 82, HOLE_R = 17, HOLE_DIST = 48, PIN_R = 10;
+    private static final float CYL_R = 52, HOLE_R = 11, HOLE_DIST = 31, PIN_R = 7;
     private static final float AVATAR = 88, TIMER_R = 54;
     private static final float[][] SEAT_POS = {{480, 70}, {130, 255}, {480, 445}, {830, 255}};
     private static final Color FELT = Color.valueOf("123B36"), FELT_EDGE = Color.valueOf("0C2724");
@@ -58,7 +58,8 @@ public final class RouletteView implements ClientMinigame {
     private static final Color STEEL = Color.valueOf("2B2E3A"), STEEL_HI = Color.valueOf("6A7086");
     private static final Color GRIP = Color.valueOf("5A3A2A"), BRASS = Color.valueOf("C8A04A");
     private static final float SUSPENSE = 0.7f, ZOOM_IN = 0.9f;
-    private static final float BARREL_LEN = 70, BARREL_W = 18;
+    private static final float ODDS_X = 130, ODDS_Y = 110;
+    private static final float BARREL_LEN = 78, BARREL_W = 24;
     private static final int MOTES = 46;
     private static final float TYPE_SPEED = 32f;
 
@@ -303,7 +304,8 @@ public final class RouletteView implements ClientMinigame {
         pullButton.setBounds(640, 40, 170, 54);
         spinButton = ui.button("SPIN & PULL", "secondary", () -> act(RouletteCodec.ACTION_SPIN_AND_PULL));
         spinButton.setBounds(820, 40, 130, 54);
-        spinButton.getLabel().setFontScale(0.8f);
+        // Label font scale is absolute, so scale relative to the font's own (0.5 for 2x fonts)
+        spinButton.getLabel().setFontScale(spinButton.getLabel().getStyle().font.getData().scaleX * 0.8f);
         g.addActor(pullButton);
         g.addActor(spinButton);
         return g;
@@ -561,23 +563,37 @@ public final class RouletteView implements ClientMinigame {
         b.draw(ctx.tex.vignette, -20, -20, 1000, 580);
     }
 
+    /**
+     * A revolver seen from above, rotated to aim: grip and hammer behind, a steel frame around the
+     * cylinder, barrel in front. Parts are given in gun space (x along the barrel, origin at the
+     * cylinder axis).
+     */
     private void drawGun(Batch b) {
-        float len = CYL_R + BARREL_LEN;
-        b.setColor(tmp.set(0, 0, 0, 0.4f));
-        b.draw(ctx.tex.white, TABLE_X, TABLE_Y - BARREL_W / 2 - 10, 0, BARREL_W / 2 + 10, len, BARREL_W, 1, 1, aim);
-        // a short wooden grip angled down behind the cylinder, like a revolver seen from above
-        b.setColor(GRIP);
-        b.draw(ctx.tex.white, TABLE_X, TABLE_Y - 13, 0, 13, -CYL_R - 34, 26, 1, 1, aim - 14);
-        b.setColor(tmp.set(GRIP).lerp(Color.BLACK, 0.3f));
-        b.draw(ctx.tex.white, TABLE_X, TABLE_Y - 13, 0, 13, -CYL_R - 34, 5, 1, 1, aim - 14);
+        // drop shadow, then back to front
+        part(b, -CYL_R - 96, -CYL_R * 0.55f - 8, CYL_R + BARREL_LEN + 4, CYL_R * 0.55f - 8, tmp.set(0, 0, 0, 0.35f), 10);
+        partAngled(b, -CYL_R - 92, -18, -CYL_R + 4, 18, -16, GRIP, 9);                           // grip
+        partAngled(b, -CYL_R - 88, -9, -CYL_R - 8, -4, -16, tmp2.set(GRIP).lerp(Color.BLACK, 0.35f), 2); // grip panel line
         b.setColor(STEEL);
-        b.draw(ctx.tex.white, TABLE_X, TABLE_Y - BARREL_W / 2, 0, BARREL_W / 2, len, BARREL_W, 1, 1, aim);
-        b.setColor(STEEL_HI);
-        b.draw(ctx.tex.white, TABLE_X, TABLE_Y + BARREL_W / 2 - 5, 0, -BARREL_W / 2 + 5, len - 6, 3, 1, 1, aim);
-        float[] m = muzzle();
-        b.setColor(STEEL_HI);
-        b.draw(ctx.tex.circle, m[0] + MathUtils.cosDeg(aim) * 18 - 6, m[1] + MathUtils.sinDeg(aim) * 18 - 6, 12, 12);
+        float gx = -CYL_R * 0.55f, gy = -CYL_R * 0.75f;                                          // trigger guard ring
+        float ca = MathUtils.cosDeg(aim), sa = MathUtils.sinDeg(aim);
+        b.draw(ctx.tex.ring, TABLE_X + gx * ca - gy * sa - 18, TABLE_Y + gx * sa + gy * ca - 18, 36, 36);
+        part(b, -CYL_R - 30, -8, -CYL_R + 2, 8, STEEL_HI, 3);                                     // hammer
+        part(b, -CYL_R - 14, -CYL_R * 0.62f, CYL_R + 14, CYL_R * 0.62f, STEEL, 12);               // frame
+        part(b, CYL_R - 4, -BARREL_W / 2, CYL_R + BARREL_LEN, BARREL_W / 2, STEEL, 6);            // barrel
+        part(b, CYL_R - 4, BARREL_W / 2 - 6, CYL_R + BARREL_LEN - 4, BARREL_W / 2 - 3, STEEL_HI, 1); // highlight
+        part(b, CYL_R + BARREL_LEN - 10, -3, CYL_R + BARREL_LEN, 3, Palette.CTA, 1);              // front sight
         b.setColor(Color.WHITE);
+    }
+
+    /** A rounded rectangle in gun space, rotated with the gun around the cylinder axis. */
+    private void part(Batch b, float x0, float y0, float x1, float y1, Color c, int radius) {
+        partAngled(b, x0, y0, x1, y1, 0, c, radius);
+    }
+
+    private void partAngled(Batch b, float x0, float y0, float x1, float y1, float extraDeg, Color c, int radius) {
+        b.setColor(c);
+        ctx.tex.roundedPatch(Math.max(1, Math.min(radius, (int) ((y1 - y0) / 2) - 1)))
+                .draw(b, TABLE_X + x0, TABLE_Y + y0, -x0, -y0, x1 - x0, y1 - y0, 1, 1, aim + extraDeg);
     }
 
     private void drawMotes(Batch b) {
@@ -640,11 +656,11 @@ public final class RouletteView implements ClientMinigame {
             float k = i / 11f;
             b.setColor(tmp.set(CYL_DARK).lerp(CYL_LIGHT, k));
             float r = CYL_R * (1 - k * 0.5f);
-            b.draw(ctx.tex.circle, TABLE_X - r - k * 10, TABLE_Y - r + k * 10, r * 2, r * 2);
+            b.draw(ctx.tex.circle, TABLE_X - r - k * 6, TABLE_Y - r + k * 6, r * 2, r * 2);
         }
         float rot = currentRotation();
         for (int i = 0; i < 6; i++) {
-            float ang = (90 - i * 60 + rot) * MathUtils.degreesToRadians;
+            float ang = (aim - i * 60 + rot) * MathUtils.degreesToRadians;
             float hx = TABLE_X + MathUtils.cos(ang) * HOLE_DIST, hy = TABLE_Y + MathUtils.sin(ang) * HOLE_DIST;
             boolean glow = i == bulletGlow && time >= bulletGlowAt && time < bulletGlowAt + 1f;
             if (glow) {
@@ -656,27 +672,30 @@ public final class RouletteView implements ClientMinigame {
         }
         b.setColor(CYL_LIGHT);
         b.draw(ctx.tex.circle, TABLE_X - PIN_R, TABLE_Y - PIN_R, PIN_R * 2, PIN_R * 2);
+        // a small coral notch marks the chamber lined up with the barrel
         b.setColor(Palette.CTA);
-        b.draw(triangle, TABLE_X - 12, 350 - 12, 12, 12, 24, 24, 1, 1, 180);
+        float na = aim * MathUtils.degreesToRadians;
+        b.draw(triangle, TABLE_X + MathUtils.cos(na) * (CYL_R + 2) - 7, TABLE_Y + MathUtils.sin(na) * (CYL_R + 2) - 7, 7, 7, 14, 14, 1, 1, aim - 90);
         b.setColor(Color.WHITE);
 
         int k = Math.min(5, shotsSinceSpin);
         int odds = 6 - k;
         float shake = myTurn() ? MathUtils.sin(time * 40) * 1.5f * danger() : 0;
-        ctx.fonts.draw(b, FontStyle.TITLE_32, "1 in " + odds, 480 + shake, 162, odds <= 2 ? Palette.DANGER : Palette.TEXT, Align.center);
+        // the odds live in the free bottom-left corner so the gun can point anywhere without covering them
+        ctx.fonts.draw(b, FontStyle.TITLE_32, "1 in " + odds, ODDS_X + shake, ODDS_Y + 42, odds <= 2 ? Palette.DANGER : Palette.TEXT, Align.center);
         b.setColor(Palette.STROKE);
-        ctx.tex.roundedPatch(3).draw(b, 400, 120, 160, 8);
+        ctx.tex.roundedPatch(3).draw(b, ODDS_X - 80, ODDS_Y, 160, 8);
         b.setColor(tmp.set(Palette.DANGER).mul(1, 1, 1, 0.3f + 0.7f / odds));
-        ctx.tex.roundedPatch(3).draw(b, 400, 120, Math.max(8, 160f / odds), 8);
+        ctx.tex.roundedPatch(3).draw(b, ODDS_X - 80, ODDS_Y, Math.max(8, 160f / odds), 8);
         // six brass casings: the ones already clicked through lie spent and dark
         for (int i = 0; i < 6; i++) {
             boolean spent = i < k;
-            float px = 586 + i * 14;
+            float px = ODDS_X - 35 + i * 14;
             b.setColor(spent ? tmp.set(Palette.STROKE) : BRASS);
-            ctx.tex.roundedPatch(3).draw(b, px - 4, 128, 8, spent ? 8 : 18);
+            ctx.tex.roundedPatch(3).draw(b, px - 4, ODDS_Y - 30, 8, spent ? 8 : 18);
             if (!spent) {
                 b.setColor(tmp.set(Palette.DANGER).mul(1, 1, 1, 0.5f + 0.5f * danger()));
-                ctx.tex.roundedPatch(3).draw(b, px - 4, 140, 8, 8);
+                ctx.tex.roundedPatch(3).draw(b, px - 4, ODDS_Y - 18, 8, 8);
             }
         }
         b.setColor(Color.WHITE);
