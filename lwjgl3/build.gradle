@@ -17,3 +17,20 @@ run {
   // macOS requires GLFW on the main thread
   if (System.getProperty('os.name').toLowerCase().contains('mac')) jvmArgs += ['-XstartOnFirstThread']
 }
+
+// one runnable jar with assets and natives: java -jar lwjgl3/build/libs/mini-party.jar
+jar {
+  archiveBaseName = 'mini-party'
+  archiveVersion = ''
+  duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+  dependsOn configurations.runtimeClasspath
+  from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+  exclude('META-INF/INDEX.LIST', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA')
+  manifest { attributes 'Main-Class': application.mainClass }
+}
+
+run {
+  // GC log for the T11 performance check; native access silences the JDK 25 LWJGL warning
+  jvmArgs += ['--enable-native-access=ALL-UNNAMED', "-Xlog:gc:file=${rootProject.file('logs/gc.log')}"]
+  doFirst { rootProject.file('logs').mkdirs() }
+}

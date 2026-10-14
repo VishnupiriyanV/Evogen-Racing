@@ -34,6 +34,8 @@ import party.client.fx.ScreenShake;
 import party.client.fx.TextureFactory;
 import party.client.games.ClientMinigameRegistry;
 import party.client.games.goldrush.GoldRushView;
+import party.client.games.hill.HillView;
+import party.client.games.hunt.HuntView;
 import party.client.games.race.NeonRaceView;
 import party.client.games.roulette.RouletteView;
 import party.client.games.GameRenderContext;
@@ -162,6 +164,8 @@ public final class MiniPartyGame extends Game {
         minigames.register(MinigameId.ROULETTE, c -> new RouletteView(c, ui));
         minigames.register(MinigameId.GOLD_RUSH, GoldRushView::new);
         minigames.register(MinigameId.NEON_RACE, NeonRaceView::new);
+        minigames.register(MinigameId.KING_OF_THE_HILL, c -> new HillView(c, minigames.card(MinigameId.KING_OF_THE_HILL)));
+        minigames.register(MinigameId.SHADOW_HUNT, c -> new HuntView(c, minigames.card(MinigameId.SHADOW_HUNT)));
         background = new PartyBackground(tex);
         particles = new Particles(tex);
         shake = new ScreenShake();

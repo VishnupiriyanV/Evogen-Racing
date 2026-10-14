@@ -14,7 +14,7 @@ import party.common.game.PlayerInfo;
 import party.netclient.ClientModel;
 
 /** For games that aren't built yet: title, "coming soon", a progress ring and bobbing avatars. */
-public final class StubView implements ClientMinigame {
+public class StubView implements ClientMinigame {
     private static final float STUB_SECONDS = 5f;
     private static final int RING_DOTS = 40;
 

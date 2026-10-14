@@ -10,6 +10,8 @@ public final class BotBrains {
         bot.registerBrain(MinigameId.ROULETTE, RouletteBotBrain::new);
         bot.registerBrain(MinigameId.GOLD_RUSH, GoldRushBotBrain::new);
         bot.registerBrain(MinigameId.NEON_RACE, RaceBotBrain::new);
+        bot.registerBrain(MinigameId.KING_OF_THE_HILL, HillBotBrain::new);
+        bot.registerBrain(MinigameId.SHADOW_HUNT, HuntBotBrain::new);
         return bot;
     }
 }

@@ -15,6 +15,8 @@ public final class MinigameRegistry {
         r.register(MinigameId.ROULETTE, RouletteGame::new);
         r.register(MinigameId.GOLD_RUSH, GoldRushGame::new);
         r.register(MinigameId.NEON_RACE, NeonRaceGame::new);
+        r.register(MinigameId.KING_OF_THE_HILL, HillGame::new);
+        r.register(MinigameId.SHADOW_HUNT, HuntGame::new);
         return r;
     }
 

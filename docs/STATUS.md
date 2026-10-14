@@ -14,8 +14,8 @@
 - [x] T10 Neon Race II — interpolation + delta
 - [ ] T11 Polish and audio pass
 - [x] T12 Diagnostics complete (TCP toggle, CSV, plots, Wireshark)
-- [ ] T13 Games 4 and 5 skeletons in the pipeline
-- [ ] T14 Packaging, scripts, README — CODE FREEZE Wed 28 Oct
+- [x] T13 Games 4 and 5 skeletons in the pipeline
+- [x] T14 Packaging, scripts, README — CODE FREEZE Wed 28 Oct
 
 ## Decisions
 <!-- YYYY-MM-DD — decision — reason. Example: 2026-10-07 — use docs/reference transport, no legacy code. -->
@@ -52,6 +52,7 @@
 - 2026-10-14 — Bot brains now start in the same event batch as MINIGAME_START (game messages sent in onStart were being dropped).
 - 2026-10-14 — --debug launch flag turns on F3+F4 at startup.
 - 2026-10-14 — Fragmentation (docs/03 §9 stretch) not implemented: no shipped message needs it.
+- 2026-10-14 — lwjgl3 run adds --enable-native-access=ALL-UNNAMED and a GC log at logs/gc.log (T11 check).
 
 ## Measurements (for the report)
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
@@ -71,3 +72,5 @@
 2026-10-14 T09 — Neon Race I: RemoteCar, RaceSnapshot, RaceCodec (full/delta/naive with integer-only f32 bits, INPUT_CMD x3 newest first), NeonRaceGame (input buffer, skip/starve, history ring 64, per-viewer delta vs acked baseline), RacePredictor, RaceBotBrain, NeonRaceView/TrackRenderer(FBO)/CarRenderer, F4 ghost + Δ. Measured at wifi (150 ms / 5 %): RTT ~164 ms, steady correction 0.0 px, snapshot 51-69 B delta vs 78 B full quant (3 remotes), BW in ~1.6-2.1 kB/s per viewer. Full default playlist 1,2,3 ran end to end with 4 bots -> MVP.
 2026-10-14 T10 — Neon Race II: SnapshotBuffer (interp, dead reckoning to 7.5 ticks then FROZEN, bufferDepth) + test, ServerClock-driven render time, [ ] delay keys, dashed outlines + buffer bars in F4, netgraph pred/buf/delay/extrap/undec, trails, off-track dust, finish confetti; undecodable stayed 0 in all runs.
 2026-10-14 T12 — TCP transport: SET_TRANSPORT + TUNNEL on both sides (client sendRaw/TCP reader, server LobbyEvent.Tunnel -> UdpServer.tunnelIn, per-peer TunnelSink), conditioners switch to TCP head-of-line emulation, F6 toggle + netgraph TCP label; CSV columns complete; tools/plot.py and tools/miniparty.lua copied. ClientServerIT: a full session with one bot tunnelled over TCP passes. plot.py not run here: matplotlib is not installed on this machine (pip install matplotlib).
+2026-10-14 T13 — games 4-5 skeletons: ArenaSim/HillCodec (constants), HuntMap (walls, spawns), HuntCodec, Visibility fully implemented (range, 70 deg cone via dot product, wall LOS with integer orientation tests) + VisibilityTest 5; HillGame/HuntGame (stub behaviour under real ids), Hill/HuntBotBrain (idle), HillView (arena + zone) / HuntView (maze) over the stub art; all registered. --playlist=1,2,3,4,5 with 4 bots: full five-round session to final standings, no errors.
+2026-10-14 T14 — README (build, run, options, keys, ports, firewall, diagnostics, jpackage), scripts/run-server|run-client .sh/.bat, client fat jar (:lwjgl3:jar -> lwjgl3/build/libs/mini-party.jar, 17.5 MB with assets + natives), server-all.jar without version suffix. Both jars start from the command line; the client jar also runs from another directory.

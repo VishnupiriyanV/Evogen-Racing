@@ -15,6 +15,7 @@ test { useJUnitPlatform(); testLogging { events 'failed'; exceptionFormat 'full'
 // fat jar: java -jar server/build/libs/server-all.jar
 tasks.register('serverJar', Jar) {
     archiveBaseName = 'server-all'
+    archiveVersion = ''
     manifest { attributes 'Main-Class': 'party.server.ServerMain' }
     from sourceSets.main.output
     dependsOn configurations.runtimeClasspath
