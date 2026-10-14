@@ -283,7 +283,7 @@ These extend the spec above; everything else is unchanged.
   additive light pools. All textures are generated (`RaceTextures`), so no asset is needed.
 - **Car lights.** Rear brake light + wing strip glow red when braking: my car from the current input,
   other cars when their snapshot speed drops by more than 90/256 px per tick per tick (shown after the
-  interpolation delay). A green bar on the rear wing when DRS is open. SPACE sends `ACTION` (DRS).
+  interpolation delay). A green bar on the rear wing when DRS is open. E or Shift sends `ACTION` (DRS); SPACE, S and Down brake.
 - **Broadcast HUD.** Five start lights replace 3-2-1-GO (one more per countdown step, all lit 0.5 s
   before the start, all out = go); a timing tower (position, team colour, three-letter code, gap to the
   leader = centreline distance / 180 px/s, LEADER / FIN / +n LAP) with an F1 lap counter (leader's

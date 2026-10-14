@@ -83,7 +83,7 @@ Client launcher options: `--host=IP[:port] --join=<invite> --name=N --autoconnec
 |---|---|
 | Buckshot Roulette | 1–4 or click a player to aim, **S** aim at yourself, **SPACE** fire, **Q W E R T** use items |
 | Gold Rush | click a tile or **1–9** (numpad layout) |
-| Neon Race | **W/A/S/D** or arrows (S brakes, you need it in corners), **SPACE** DRS, **C** chase / TV camera |
+| Neon Race | **W/A/D** or arrows, **SPACE** (or S) brakes, you need it in corners, **E** or **Shift** DRS, **C** chase / TV camera |
 | King of the Hill | **W/A/S/D** move, **SPACE** dash |
 | Shadow Hunt | **W/A/S/D** move, **SPACE** scan (hunter) |
 

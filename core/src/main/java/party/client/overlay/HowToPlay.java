@@ -70,8 +70,8 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                     new String[][] {{"Green DRS", "flap available"}, {"Kerbs", "the track edge"},
                             {"Timing tower", "gaps to the leader"}},
                     "ON SCREEN",
-                    new String[][] {{"W / Up", "throttle"}, {"S / Down", "brake"}, {"A D", "steer"},
-                            {"SPACE", "open DRS"}, {"C", "chase / TV camera"}});
+                    new String[][] {{"W / Up", "throttle"}, {"SPACE / S", "brake"}, {"A D", "steer"},
+                            {"E / Shift", "open DRS"}, {"C", "chase / TV camera"}});
             case KING_OF_THE_HILL -> new HowToPlay("KING OF THE HILL", "Stand your ground.",
                     new String[] {
                             "Stand in the gold zone ALONE to score every tick.",
