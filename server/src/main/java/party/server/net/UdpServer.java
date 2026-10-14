@@ -32,6 +32,9 @@ public final class UdpServer implements AutoCloseable {
         void onTimeout(int playerId);
     }
 
+    /** Where packets go in TCP transport mode: a TUNNEL frame on the player's lobby socket. */
+    public interface TunnelSink { void send(int connId, byte[] data, int len); }
+
     private static final int RECEIVE_SIZE = 1500;
     // header + msgId, then token u32 and playerId u8
     private static final int JOIN_TOKEN_OFFSET = Header.SIZE + 2;
@@ -43,6 +46,8 @@ public final class UdpServer implements AutoCloseable {
         final Conditioner in;
         final Conditioner out;
         final Connection connection;
+        boolean tcp;
+        int tunnelConnId = -1;
 
         Peer(InetSocketAddress address, int playerId, long nowNs) {
             this.address = address;
@@ -79,6 +84,7 @@ public final class UdpServer implements AutoCloseable {
     private final Peer[] peerBySeat = new Peer[GameConstants.MAX_PLAYERS];
     private final List<Peer> timedOut = new ArrayList<>();
     private ConditionerProfile profile;
+    private TunnelSink tunnel;
     private long seed;
     private long lastNowNs;
 
@@ -179,7 +185,10 @@ public final class UdpServer implements AutoCloseable {
             if (peer == null) continue;
             peer.connection.pollOutgoing(nowNs);
             peer.out.setRttHintNs(peer.connection.rtt().srttUs() * 1000L);
-            peer.out.pump(nowNs, (data, n) -> sendRaw(peer.address, data, n));
+            peer.out.pump(nowNs, (data, n) -> {
+                if (peer.tcp && tunnel != null) tunnel.send(peer.tunnelConnId, data, n);
+                else sendRaw(peer.address, data, n);
+            });
         }
     }
 
@@ -210,6 +219,29 @@ public final class UdpServer implements AutoCloseable {
         if (old == null) return;
         peers.remove(old.address);
         peerBySeat[playerId] = null;
+    }
+
+    public void setTunnelSink(TunnelSink sink) {
+        tunnel = sink;
+    }
+
+    /**
+     * TCP mode: the same packets, inside TUNNEL frames, and the conditioners emulate what a lost
+     * segment does to a byte stream (everything behind it waits).
+     */
+    public void setTransport(int playerId, int connId, boolean tcp) {
+        Peer p = peerBySeat[playerId];
+        if (p == null) return;
+        p.tcp = tcp;
+        p.tunnelConnId = connId;
+        p.in.setTcpEmulation(tcp);
+        p.out.setTcpEmulation(tcp);
+        Log.info("seat %d transport: %s", playerId, tcp ? "TCP" : "UDP");
+    }
+
+    public void tunnelIn(int playerId, byte[] packet, long nowNs) {
+        Peer p = peerBySeat[playerId];
+        if (p != null) p.in.submit(packet, packet.length, nowNs);
     }
 
     public Connection connection(int playerId) {

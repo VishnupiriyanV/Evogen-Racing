@@ -13,7 +13,7 @@
 - [x] T09 Neon Race I — MVP + cut-line review (target Sun 18 Oct)
 - [x] T10 Neon Race II — interpolation + delta
 - [ ] T11 Polish and audio pass
-- [ ] T12 Diagnostics complete (TCP toggle, CSV, plots, Wireshark)
+- [x] T12 Diagnostics complete (TCP toggle, CSV, plots, Wireshark)
 - [ ] T13 Games 4 and 5 skeletons in the pipeline
 - [ ] T14 Packaging, scripts, README — CODE FREEZE Wed 28 Oct
 
@@ -51,6 +51,7 @@
 - 2026-10-14 — Race additions requested by the user (see docs/games/30 §12): F1-inspired tracks Monza/Monaco/Silverstone in a 1920x1080 world, follow camera + minimap, server-side car collisions (CarCollisions, integer-only), EVENT 1 TRACK; remote positions quantised at 1/8 px (was 1/32) so i16 covers 4095 px; Track/CarSim copied from reference gained worldW/worldH (Neon Loop hash unchanged); Monaco is 2 laps.
 - 2026-10-14 — Bot brains now start in the same event batch as MINIGAME_START (game messages sent in onStart were being dropped).
 - 2026-10-14 — --debug launch flag turns on F3+F4 at startup.
+- 2026-10-14 — Fragmentation (docs/03 §9 stretch) not implemented: no shipped message needs it.
 
 ## Measurements (for the report)
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
@@ -69,3 +70,4 @@
 2026-10-14 T08 — Gold Rush Lite: GoldRushRules/Codec, GoldRushGame (DIG_RESULT only to the digger, PICKED/PHASE_DUG without values, SHOWDOWN, STATE_SYNC), GoldRushBotBrain, GoldRushView (night claim, dirt tiles with fixed speckles, hover/lock, ? + digger avatars, ordered showdown flips with gold/dirt/cave-in effects, totals overlay with shared placements, F4 'what the server told me'). Tests: GoldRushRulesTest 3, GoldRushGameTest 6 incl. the no-value-before-SHOWDOWN broadcast scan. Live: client + 3 bots, game completes, tie shown as equal placement. Wireshark capture still to do (human).
 2026-10-14 T09 — Neon Race I: RemoteCar, RaceSnapshot, RaceCodec (full/delta/naive with integer-only f32 bits, INPUT_CMD x3 newest first), NeonRaceGame (input buffer, skip/starve, history ring 64, per-viewer delta vs acked baseline), RacePredictor, RaceBotBrain, NeonRaceView/TrackRenderer(FBO)/CarRenderer, F4 ghost + Δ. Measured at wifi (150 ms / 5 %): RTT ~164 ms, steady correction 0.0 px, snapshot 51-69 B delta vs 78 B full quant (3 remotes), BW in ~1.6-2.1 kB/s per viewer. Full default playlist 1,2,3 ran end to end with 4 bots -> MVP.
 2026-10-14 T10 — Neon Race II: SnapshotBuffer (interp, dead reckoning to 7.5 ticks then FROZEN, bufferDepth) + test, ServerClock-driven render time, [ ] delay keys, dashed outlines + buffer bars in F4, netgraph pred/buf/delay/extrap/undec, trails, off-track dust, finish confetti; undecodable stayed 0 in all runs.
+2026-10-14 T12 — TCP transport: SET_TRANSPORT + TUNNEL on both sides (client sendRaw/TCP reader, server LobbyEvent.Tunnel -> UdpServer.tunnelIn, per-peer TunnelSink), conditioners switch to TCP head-of-line emulation, F6 toggle + netgraph TCP label; CSV columns complete; tools/plot.py and tools/miniparty.lua copied. ClientServerIT: a full session with one bot tunnelled over TCP passes. plot.py not run here: matplotlib is not installed on this machine (pip install matplotlib).

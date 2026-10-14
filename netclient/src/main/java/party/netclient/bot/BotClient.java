@@ -69,6 +69,8 @@ public final class BotClient {
     }
 
     public int sessionsCompleted() { return sessionsCompleted; }
+    public void setTransportTcp(boolean on) { session.setTransportTcp(on); }
+    public boolean isJoined() { return session.isJoined(); }
     public ClientModel.Phase phase() { return phase; }
     public String name() { return name; }
 

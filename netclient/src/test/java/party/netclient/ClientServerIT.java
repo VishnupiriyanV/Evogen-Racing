@@ -35,6 +35,26 @@ class ClientServerIT {
         }
     }
 
+    @Test void aSessionWorksWithOneBotTunnelledOverTcp() throws Exception {
+        ServerConfig config = ServerConfig.parse(new String[] {
+                "--udp-port=0", "--tcp-port=0", "--playlist=4", "--rounds=1", "--seed=9", "--log-dir=build/test-logs"});
+        ServerMain.ServerHandle server = ServerMain.startInBackground(config);
+        BotClient tcpBot = BotBrains.registerAll(new BotClient("127.0.0.1", server.tcpPort(), "Tcp", 3));
+        BotClient udpBot = BotBrains.registerAll(new BotClient("127.0.0.1", server.tcpPort(), "Udp", 4));
+        try {
+            tcpBot.start();
+            assertTrue(waitFor(10, tcpBot::isJoined));
+            tcpBot.setTransportTcp(true);
+            udpBot.start();
+            assertTrue(waitFor(90, () -> tcpBot.sessionsCompleted() >= 1 && udpBot.sessionsCompleted() >= 1),
+                    "session over a TCP tunnel, phases " + phases(List.of(tcpBot, udpBot)));
+        } finally {
+            tcpBot.stop();
+            udpBot.stop();
+            server.stop();
+        }
+    }
+
     private static boolean waitFor(int seconds, BooleanSupplier condition) {
         long deadline = System.nanoTime() + seconds * 1_000_000_000L;
         while (System.nanoTime() < deadline) {

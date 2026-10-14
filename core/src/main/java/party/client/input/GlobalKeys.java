@@ -23,7 +23,7 @@ public final class GlobalKeys extends InputAdapter {
             case Input.Keys.F3 -> game.debug.netGraph = !game.debug.netGraph;
             case Input.Keys.F4 -> game.debug.debug = !game.debug.debug;
             case Input.Keys.F5 -> game.nextPreset();
-            case Input.Keys.F6 -> game.toasts.show("TCP mode arrives in T12");
+            case Input.Keys.F6 -> game.toggleTransport();
             case Input.Keys.F7 -> game.toggleCsv();
             case Input.Keys.F8 -> game.addBot();
             case Input.Keys.F11 -> toggleFullscreen();

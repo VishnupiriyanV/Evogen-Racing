@@ -125,7 +125,11 @@ public final class Session implements UdpServer.Handler {
             case LobbyEvent.Hello h -> onHello(h.connId(), h.hello());
             case LobbyEvent.SetReady r -> onSetReady(r.connId(), r.ready());
             case LobbyEvent.SetAvatar a -> onSetAvatar(a.connId(), a.avatarIdx());
-            case LobbyEvent.SetTransport t -> { } // TCP tunnelling arrives in T12
+            case LobbyEvent.SetTransport t -> onSetTransport(t.connId(), t.mode());
+            case LobbyEvent.Tunnel t -> {
+                PlayerSlot s = slotByConn.get(t.connId());
+                if (s != null) out.tunnelIn(s.id, t.packet());
+            }
             case LobbyEvent.Closed c -> onClosed(c.connId());
         }
     }
@@ -180,6 +184,12 @@ public final class Session implements UdpServer.Handler {
             Log.info("everyone ready, starting in %d ticks", COUNTDOWN_TICKS);
         }
         broadcastLobbyState();
+    }
+
+    private void onSetTransport(int connId, int mode) {
+        PlayerSlot s = slotByConn.get(connId);
+        if (s == null || (mode != LobbyCodec.TRANSPORT_UDP && mode != LobbyCodec.TRANSPORT_TCP)) return;
+        out.setTransport(s.id, connId, mode == LobbyCodec.TRANSPORT_TCP);
     }
 
     private void onSetAvatar(int connId, int avatarIdx) {

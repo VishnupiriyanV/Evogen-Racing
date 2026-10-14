@@ -36,6 +36,8 @@ final class RecordingOutbox implements ServerOutbox {
 
     @Override public void dropUdp(int playerId) { dropped.add(playerId); }
     @Override public long rttMicros(int playerId) { return 0; }
+    @Override public void setTransport(int playerId, int connId, boolean tcp) { sent.add(new Sent(tcp ? "tcp-mode" : "udp-mode", playerId, connId, -1, new byte[0])); }
+    @Override public void tunnelIn(int playerId, byte[] packet) { sent.add(new Sent("tunnel-in", playerId, -1, -1, packet)); }
 
     List<Sent> ofType(int type) {
         return sent.stream().filter(s -> s.type() == type).toList();

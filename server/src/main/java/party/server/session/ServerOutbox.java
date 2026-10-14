@@ -19,4 +19,10 @@ public interface ServerOutbox {
     void dropUdp(int playerId);
 
     long rttMicros(int playerId);
+
+    /** Switch a player's UDP traffic to TCP TUNNEL frames on lobby socket connId (or back). */
+    void setTransport(int playerId, int connId, boolean tcp);
+
+    /** A packet the player sent through the tunnel. */
+    void tunnelIn(int playerId, byte[] packet);
 }

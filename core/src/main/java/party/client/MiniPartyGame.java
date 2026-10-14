@@ -518,6 +518,17 @@ public final class MiniPartyGame extends Game {
         toasts.show("Network: " + preset.label(), Palette.DIAGNOSTIC);
     }
 
+    /** F6: UDP <-> TCP tunnelling, the head-of-line blocking demo. */
+    public void toggleTransport() {
+        if (session == null || !session.isJoined()) {
+            toasts.show("Connect first");
+            return;
+        }
+        boolean tcp = !session.isTcpMode();
+        session.setTransportTcp(tcp);
+        toasts.show(tcp ? "Transport: TCP (watch the stutter)" : "Transport: UDP", tcp ? Palette.DANGER : Palette.SUCCESS);
+    }
+
     public void toggleCsv() {
         if (csv.isCapturing()) {
             csv.stop();

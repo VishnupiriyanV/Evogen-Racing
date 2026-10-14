@@ -60,6 +60,7 @@ public final class ClientSession {
     private volatile boolean running;
     private volatile boolean joined;
     private volatile boolean closing;
+    private volatile boolean tcpMode;
     private volatile int playerId = -1;
     private volatile long token;
     private volatile String host;
@@ -121,10 +122,22 @@ public final class ClientSession {
 
     public ConditionerProfile preset() { return condOut.profile(); }
 
-    /** UDP vs TCP tunnelling; wired up in T12. */
+    /**
+     * F6: carry every packet inside TCP TUNNEL frames instead of UDP datagrams. Same packets, same
+     * Connection; only the pipe changes, so the difference you see is head-of-line blocking.
+     */
     public void setTransportTcp(boolean on) {
-        Log.info("transport toggle requested (%s); not implemented yet", on ? "TCP" : "UDP");
+        commands.add(() -> {
+            tcpMode = on;
+            condIn.setTcpEmulation(on);
+            condOut.setTcpEmulation(on);
+            metrics.setTcp(on);
+            sendLobby(MsgType.SET_TRANSPORT, b -> LobbyCodec.encodeSetTransport(b, on ? LobbyCodec.TRANSPORT_TCP : LobbyCodec.TRANSPORT_UDP));
+            Log.info("transport: %s", on ? "TCP" : "UDP");
+        });
     }
+
+    public boolean isTcpMode() { return tcpMode; }
 
     public NetSnapshot metrics() { return metrics.snapshot(); }
     public int playerId() { return playerId; }
@@ -218,6 +231,16 @@ public final class ClientSession {
     }
 
     private void sendRaw(byte[] data, int len) {
+        if (tcpMode) {
+            DataOutputStream out = tcpOut;
+            if (out == null) return;
+            try {
+                TcpFrames.write(out, MsgType.TUNNEL, data, len);
+            } catch (IOException e) {
+                Log.warn("tunnel write failed: %s", e.getMessage());
+            }
+            return;
+        }
         if (udp == null) return;
         sendBuf.clear();
         sendBuf.put(data, 0, len).flip();
@@ -331,6 +354,10 @@ public final class ClientSession {
                         commands.add(() -> openUdp(w));
                     }
                     case MsgType.LOBBY_STATE -> inbox.add(new NetEvent.LobbyState(LobbyCodec.decodeLobbyState(b)));
+                    case MsgType.TUNNEL -> {
+                        byte[] packet = f.payload();
+                        commands.add(() -> condIn.submit(packet, packet.length, now));
+                    }
                     case MsgType.REJECT -> {
                         inbox.add(new NetEvent.Rejected(LobbyCodec.decodeReject(b)));
                         running = false;
