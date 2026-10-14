@@ -9,6 +9,7 @@ public final class Lwjgl3Launcher {
     private static final String TITLE = "Mini Party";
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 720;
+    private static final int DEPTH_BITS = 24, MSAA_SAMPLES = 4;
 
     private Lwjgl3Launcher() {}
 
@@ -25,6 +26,8 @@ public final class Lwjgl3Launcher {
         config.setWindowedMode(WINDOW_WIDTH, WINDOW_HEIGHT);
         config.setResizable(true);
         config.useVsync(true);
+        // 24-bit depth: with the default 16 bits the pets' eyes z-fight with their faces (striped eyes)
+        config.setBackBufferConfig(8, 8, 8, 8, DEPTH_BITS, 0, MSAA_SAMPLES);
         // refresh + 1 so vsync does the pacing, not the fps cap
         config.setForegroundFPS(Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1);
         return config;

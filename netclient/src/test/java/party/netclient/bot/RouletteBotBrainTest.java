@@ -39,8 +39,8 @@ class RouletteBotBrainTest {
     }
 
     @Test void healsAndCuffs() {
-        RouletteCodec.TurnPrompt p = prompt(3, 1, false, List.of(RouletteRules.ITEM_CIGARETTES, RouletteRules.ITEM_CUFFS), 3);
-        assertEquals(RouletteRules.ITEM_CIGARETTES, RouletteBotBrain.decide(p, 0, null, rnd).item());
+        RouletteCodec.TurnPrompt p = prompt(3, 1, false, List.of(RouletteRules.ITEM_MEDKIT, RouletteRules.ITEM_CUFFS), 3);
+        assertEquals(RouletteRules.ITEM_MEDKIT, RouletteBotBrain.decide(p, 0, null, rnd).item());
         RouletteCodec.TurnAction cuff = RouletteBotBrain.decide(prompt(3, 1, false, List.of(RouletteRules.ITEM_CUFFS), 3), 0, null, rnd);
         assertEquals(RouletteRules.ITEM_CUFFS, cuff.item());
         assertEquals(1, cuff.targetId());

@@ -297,7 +297,7 @@ public final class RouletteGame implements Minigame {
         if (a.action() != RouletteCodec.ACTION_ITEM) return "unknown action";
         if (!RouletteRules.isItem(a.item()) || !items.get(seat).contains(a.item())) return "item not held";
         return switch (a.item()) {
-            case RouletteRules.ITEM_CIGARETTES -> health[seat] >= RouletteRules.MAX_HEALTH ? "health is full" : null;
+            case RouletteRules.ITEM_MEDKIT -> health[seat] >= RouletteRules.MAX_HEALTH ? "health is full" : null;
             case RouletteRules.ITEM_SAW -> sawActive ? "saw already on" : null;
             case RouletteRules.ITEM_CUFFS -> {
                 int t = seatOf(a.targetId());
@@ -322,11 +322,11 @@ public final class RouletteGame implements Minigame {
                 RouletteCodec.Peek peek = new RouletteCodec.Peek(loadNo, index, shells[index]);
                 sendPrivate(p, b -> RouletteCodec.encodePeek(b, peek));
             }
-            case RouletteRules.ITEM_CIGARETTES -> {
+            case RouletteRules.ITEM_MEDKIT -> {
                 health[seat]++;
                 result = health[seat];
             }
-            case RouletteRules.ITEM_BEER -> {
+            case RouletteRules.ITEM_EJECTOR -> {
                 result = shells[index] ? 1 : 0;
                 revealed.add(new RouletteCodec.Shell(index, shells[index]));
                 shellIndex++;

@@ -46,7 +46,8 @@ public final class Scene3D implements Disposable {
 
     public Scene3D(Viewport viewport) {
         this.viewport = viewport;
-        camera.near = 0.1f;
+        // no closer than the race chase camera needs: a tiny near plane wastes depth precision
+        camera.near = 0.3f;
         camera.far = 400f;
         decals = new DecalBatch(new CameraGroupStrategy(camera));
         sun = new DirectionalLight().set(0.8f, 0.78f, 0.75f, -0.4f, -1f, -0.3f);

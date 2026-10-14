@@ -46,7 +46,7 @@ public final class RouletteView implements ClientMinigame {
     private static final float BTN_Y = 12, BTN_H = 42;
     private static final int[] ITEM_KEYS = {Input.Keys.Q, Input.Keys.W, Input.Keys.E, Input.Keys.R, Input.Keys.T};
     private static final String[] KEY_NAMES = {"Q", "W", "E", "R", "T"};
-    private static final String[] SHORT = {"", "Glass", "Smokes", "Beer", "Saw", "Cuffs"};
+    private static final String[] SHORT = {"", "Glass", "Medkit", "Eject", "Saw", "Cuffs"};
     private static final Color LAMP_TEXT = Color.valueOf("FFE2A8");
     private static final Color KNOWN_BLANK = Color.valueOf("7FA6FF");
 
@@ -360,13 +360,13 @@ public final class RouletteView implements ClientMinigame {
                 if (u.actorId() == myId) say("YOU LOOK INTO THE CHAMBER...");
                 else say(who + " PEEKS INTO THE CHAMBER. ONLY THEY KNOW.");
             }
-            case RouletteRules.ITEM_CIGARETTES -> {
+            case RouletteRules.ITEM_MEDKIT -> {
                 dest = s;
                 health[s] = u.result();
                 floatAt(s, "+1", Palette.SUCCESS);
-                say(who + " SMOKES. ONE CHARGE BACK.");
+                say(who + " PATCHES UP. ONE CHARGE BACK.");
             }
-            case RouletteRules.ITEM_BEER -> {
+            case RouletteRules.ITEM_EJECTOR -> {
                 boolean live = u.result() == 1;
                 scene.eject(s, live);
                 if (live) liveLeft--; else blankLeft--;
@@ -489,7 +489,7 @@ public final class RouletteView implements ClientMinigame {
         if (!canAct() || !items.get(mySeat).contains(kind)) return;
         int tgt = RouletteCodec.NO_PLAYER;
         switch (kind) {
-            case RouletteRules.ITEM_CIGARETTES -> {
+            case RouletteRules.ITEM_MEDKIT -> {
                 if (health[mySeat] >= RouletteRules.MAX_HEALTH) {
                     ctx.toasts.show("Your charges are already full");
                     return;

@@ -59,7 +59,7 @@ class RouletteCodecTest {
     @Test void publicEvents() {
         RouletteCodec.Load load = new RouletteCodec.Load(300, 2, 3, 5, List.of(
                 new RouletteCodec.Dealt(0, List.of(1, 5)), new RouletteCodec.Dealt(3, List.of(2))));
-        RouletteCodec.ItemUsed item = new RouletteCodec.ItemUsed(301, 2, 3, RouletteRules.ITEM_BEER, RouletteCodec.NO_PLAYER, 7, 1);
+        RouletteCodec.ItemUsed item = new RouletteCodec.ItemUsed(301, 2, 3, RouletteRules.ITEM_EJECTOR, RouletteCodec.NO_PLAYER, 7, 1);
         RouletteCodec.Shot shot = new RouletteCodec.Shot(302, 2, 3, 0, 4, true, 2, 0);
         RouletteCodec.Skipped skip = new RouletteCodec.Skipped(303, 200);
         RouletteCodec.GameOver over = new RouletteCodec.GameOver(304, 3);

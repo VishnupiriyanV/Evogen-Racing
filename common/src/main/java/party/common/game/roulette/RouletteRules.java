@@ -18,8 +18,8 @@ public final class RouletteRules {
 
     public static final int ITEM_NONE = 0;
     public static final int ITEM_MAGNIFIER = 1;
-    public static final int ITEM_CIGARETTES = 2;
-    public static final int ITEM_BEER = 3;
+    public static final int ITEM_MEDKIT = 2;
+    public static final int ITEM_EJECTOR = 3;
     public static final int ITEM_SAW = 4;
     public static final int ITEM_CUFFS = 5;
     public static final int ITEM_KINDS = 5;
@@ -31,8 +31,8 @@ public final class RouletteRules {
     public static String itemName(int item) {
         return switch (item) {
             case ITEM_MAGNIFIER -> "Magnifier";
-            case ITEM_CIGARETTES -> "Cigarettes";
-            case ITEM_BEER -> "Beer";
+            case ITEM_MEDKIT -> "Medkit";
+            case ITEM_EJECTOR -> "Ejector";
             case ITEM_SAW -> "Handsaw";
             case ITEM_CUFFS -> "Handcuffs";
             default -> "?";

@@ -20,13 +20,13 @@ knocks a pet back and flashes it red; an eliminated pet tips off its chair.
   - Blank at yourself: you go again. Anything else passes the turn clockwise.
   - 0 charges = out.
 - When the gun is empty: a new load (new commitment) and new items: 1–2 each, max 6 held.
-- Items (each deal draws from the deck glass ×2, beer ×2, saw ×2, cuffs ×1, cigarettes ×1, so heals are rarer and games keep moving):
+- Items (each deal draws from the deck glass ×2, ejector ×2, saw ×2, cuffs ×1, medkit ×1, so heals are rarer and games keep moving):
 
 | Code | Item | Effect | Notes |
 |---|---|---|---|
 | 1 | Magnifying glass | see the current shell | result is a PRIVATE_EVENT to the user only |
-| 2 | Cigarettes | +1 charge | invalid at max health |
-| 3 | Beer | eject the current shell | revealed to everyone as live/blank; can empty the gun |
+| 2 | Medkit | +1 charge | invalid at max health |
+| 3 | Ejector | eject the current shell | revealed to everyone as live/blank; can empty the gun |
 | 4 | Handsaw | next shot does 2 damage | consumed by the next shot (live or blank); invalid if already on |
 | 5 | Handcuffs | a chosen living opponent skips their next turn | one use per turn; not on someone already cuffed |
 
@@ -36,7 +36,7 @@ knocks a pet back and flashes it red; an eliminated pet tips off its chair.
 - Hard cap **4 min**. Placement: last alive 1st, the rest in reverse order of elimination. On
   force-end the living rank by charges (ties share), then the eliminated in reverse order.
 - After a load runs out, the turn continues normally (a blank at yourself that emptied the gun still
-  keeps the turn; a beer that emptied it keeps the same player's turn).
+  keeps the turn; a ejector that emptied it keeps the same player's turn).
 
 ## 2. Constants
 
@@ -105,7 +105,7 @@ seatCount u8, {playerId u8, health u8, cuffed u8, itemCount u8, items u8[itemCou
 | TURN_PROMPT (0x20) | `step u16, actorId u8, timeoutTicks u16, cuffsUsed u8, Table` |
 | TURN_ACTION (0x21) C→S | `promptStep u16, action u8 (1 SHOOT, 2 ITEM), item u8 (0 for SHOOT), targetId u8 (255 none)` |
 | EVENT 1 LOAD | `step u16, loadNo u8, live u8, blank u8, n u8, {playerId u8, count u8, items u8[count]}[n]` (items dealt now) |
-| EVENT 2 ITEM_USED | `step u16, loadNo u8, actorId u8, item u8, targetId u8, shellIndex u8, result u8` — beer: 1 live / 0 blank; cigarettes: health after; others 0 (the magnifier's answer is **not** here) |
+| EVENT 2 ITEM_USED | `step u16, loadNo u8, actorId u8, item u8, targetId u8, shellIndex u8, result u8` — ejector: 1 live / 0 blank; medkit: health after; others 0 (the magnifier's answer is **not** here) |
 | EVENT 3 SHOT | `step u16, loadNo u8, shooterId u8, targetId u8, shellIndex u8, live u8, damage u8, healthAfter u8` |
 | EVENT 4 SKIPPED | `step u16, playerId u8` (handcuffs) |
 | EVENT 5 GAME_OVER | `step u16, winnerId u8` |
@@ -120,7 +120,7 @@ that crossed the next prompt) is rejected as stale.
 ```
 COMMITTING ──(nonces | 3 s)──► arm(): derive, deal, EVENT LOAD ──wait LOAD_SHOW──► beginTurn
 AWAIT_ACTION ──ITEM──► EVENT ITEM_USED ─wait AFTER_ITEM─► prompt again (same actor, deadline += wait)
-             ──beer empties the gun──► REVEAL, wait, startLoad (same actor resumes)
+             ──ejector empties the gun──► REVEAL, wait, startLoad (same actor resumes)
              ──SHOOT──► EVENT SHOT ─┬─ ≤1 alive: REVEAL, GAME_OVER, wait, COMPLETE
                                     ├─ gun empty: REVEAL, wait, startLoad (resume rules §1)
                                     ├─ blank at self: wait, beginTurn(same)
@@ -167,7 +167,7 @@ load is verified when both the reveal has arrived and the client has played the 
   timer, TARGET marker; header with live/blank shells left; typewriter dealer line; fairness badge
   (commit hash → VERIFIED 3 s / TAMPER DETECTED persistent); my charges and buttons at the bottom.
 - Controls: `1-4` target by seat, `S` self, click a pet (camera ray pick), `SPACE`/`ENTER` fire,
-  items `Q` glass, `W` smokes, `E` beer, `R` saw, `T` cuffs (selected target, else the next
+  items `Q` glass, `W` smokes, `E` ejector, `R` saw, `T` cuffs (selected target, else the next
   cuffable opponent). Buttons at the bottom do the same.
 - F4: commit, my nonce, last seed, step / queue, and every check of the last verified load with the order.
 
@@ -176,7 +176,7 @@ load is verified when both the reveal has arrived and the client has played the 
 Sends a nonce on every COMMIT. On a prompt for itself it waits 0.8–1.8 s (0.35–0.7 s for a
 follow-up action in the same turn; both ÷3 when every seat is a bot), then decides from the
 latest prompt (older prompts arriving late are ignored) and its own peeks:
-cigarettes if hurt → magnifier if unsure → beer if it is a coin flip (2/5 ≤ p(live) ≤ 3/5) →
+medkit if hurt → magnifier if unsure → ejector if it is a coin flip (2/5 ≤ p(live) ≤ 3/5) →
 if a blank is likely: shoot itself → else cuffs on the uncuffed leader → saw if the shell is known
 live → shoot the opponent it can finish, else the leader.
 
@@ -186,12 +186,12 @@ live → shoot the opponent it can finish, else the leader.
 - `RouletteGameTest`: full 4-player game completes with valid placements and every reveal opening
   its commitment; steps are 1, 2, 3…; no broadcast leaks the order; magnifier answer only to the
   user; invalid actions (wrong player, stale step, bad target, unknown action, item not held, not an
-  item, cuffing yourself, short body) ignored; cigarettes capped; blank at self keeps the turn;
-  handcuffs skip once and one pair per turn; saw doubles damage; beer reveals the ejected shell;
+  item, cuffing yourself, short body) ignored; medkit capped; blank at self keeps the turn;
+  handcuffs skip once and one pair per turn; saw doubles damage; ejector reveals the ejected shell;
   tamper flag; timeouts (self only on a known blank); disconnected 3 s; reconnect STATE_SYNC holds
   only the player's own peeks; force-end ranking by health.
 - `RouletteVerifierTest`: honest load verifies (also when the reveal comes first); flipped seed,
-  replaced nonce, forged shot, forged peek, forged beer, wrong counts, rigged items each detected;
+  replaced nonce, forged shot, forged peek, forged ejector, wrong counts, rigged items each detected;
   reconnect skips the nonce check.
 - `RouletteBotBrainTest`: decision rules. `ClientServerIT` plays playlist 1 with two bots.
 

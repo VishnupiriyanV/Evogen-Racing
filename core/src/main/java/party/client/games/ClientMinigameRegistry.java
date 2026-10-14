@@ -13,7 +13,7 @@ public final class ClientMinigameRegistry {
     private final Map<MinigameId, IntroCard> cards = new EnumMap<>(MinigameId.class);
 
     public ClientMinigameRegistry() {
-        card(MinigameId.ROULETTE, "Live or blank? Only the shotgun knows.",
+        card(MinigameId.ROULETTE, "Live or blank? Only the gun knows.",
                 new String[] {"Red shells are live, blue are blank. The order is secret.",
                         "Use items, then shoot yourself or a rival. A blank at yourself: go again.",
                         "Last one with charges wins. Every load is provably fair."},

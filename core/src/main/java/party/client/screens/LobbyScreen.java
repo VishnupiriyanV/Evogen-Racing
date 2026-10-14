@@ -25,7 +25,7 @@ public final class LobbyScreen extends BaseScreen {
 
     private final TextButton readyButton;
     private final TextButton[] addBot = new TextButton[GameConstants.MAX_PLAYERS];
-    private static final float INVITE_X = 540, INVITE_Y = 432, INVITE_W = 390, INVITE_H = 92;
+    private static final float INVITE_X = 490, INVITE_Y = 432, INVITE_W = 440, INVITE_H = 92;
     private final JoinLink invite;
     private boolean wasReady;
     private float stampT = 1f;

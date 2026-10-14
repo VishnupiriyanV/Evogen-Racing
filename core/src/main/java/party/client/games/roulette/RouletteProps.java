@@ -142,16 +142,22 @@ final class RouletteProps {
                 r.add(models.cylinder("bs-mag-lens", 0.26f, 0.05f, 0.26f, 20,
                         Models.translucent(Color.valueOf("9FE6FF"), 0.55f)), 0.06f, 0.03f, 0);
             }
-            case RouletteRules.ITEM_CIGARETTES -> {
-                r.add(models.box("bs-cig-pack", 0.2f, 0.07f, 0.28f, plain(Color.valueOf("E8E2D6"))), 0, 0.035f, 0);
-                r.add(models.box("bs-cig-band", 0.205f, 0.074f, 0.09f, plain(Color.valueOf("B3261E"))), 0, 0.036f, -0.09f);
-                r.add(models.cylinder("bs-cig", 0.035f, 0.12f, 0.035f, 8, plain(Color.WHITE)),
-                        new Matrix4().setToTranslation(0.03f, 0.05f, 0.17f).rotate(Vector3.X, 90));
+            case RouletteRules.ITEM_MEDKIT -> {
+                // a little first-aid kit: white case, red cross on the lid, grey handle
+                r.add(models.box("bs-med-case", 0.28f, 0.12f, 0.2f, plain(Color.valueOf("EDEDED"))), 0, 0.06f, 0);
+                r.add(models.box("bs-med-cross-a", 0.16f, 0.005f, 0.05f, plain(Color.valueOf("D62828"))), 0, 0.123f, 0);
+                r.add(models.box("bs-med-cross-b", 0.05f, 0.005f, 0.16f, plain(Color.valueOf("D62828"))), 0, 0.123f, 0);
+                r.add(models.box("bs-med-handle", 0.12f, 0.03f, 0.03f, plain(Color.valueOf("777A80"))), 0, 0.14f, -0.06f);
             }
-            case RouletteRules.ITEM_BEER -> {
-                r.add(models.cylinder("bs-beer", 0.15f, 0.3f, 0.15f, 16, plain(Color.valueOf("2E7D32"))), 0, 0.15f, 0);
-                r.add(models.cylinder("bs-beer-top", 0.13f, 0.02f, 0.13f, 16, plain(SILVER)), 0, 0.305f, 0);
-                r.add(models.cylinder("bs-beer-label", 0.155f, 0.08f, 0.155f, 16, plain(Color.valueOf("E9C46A"))), 0, 0.16f, 0);
+            case RouletteRules.ITEM_EJECTOR -> {
+                // a shell ejector: brass lever on a steel block, with a spent shell beside it
+                r.add(models.box("bs-ej-block", 0.18f, 0.08f, 0.14f, plain(STEEL_HI)), 0, 0.04f, 0);
+                r.add(models.box("bs-ej-lever", 0.04f, 0.2f, 0.04f, plain(BRASS)),
+                        new Matrix4().setToTranslation(0.04f, 0.15f, 0).rotate(Vector3.Z, -25));
+                r.add(models.cylinder("bs-ej-shell", 0.07f, 0.16f, 0.07f, 12, plain(Color.valueOf("B3261E"))),
+                        new Matrix4().setToTranslation(-0.16f, 0.035f, 0.04f).rotate(Vector3.Z, 90));
+                r.add(models.cylinder("bs-ej-cap", 0.072f, 0.04f, 0.072f, 12, plain(BRASS)),
+                        new Matrix4().setToTranslation(-0.23f, 0.035f, 0.04f).rotate(Vector3.Z, 90));
             }
             case RouletteRules.ITEM_SAW -> {
                 r.add(models.box("bs-saw-blade", 0.44f, 0.015f, 0.13f, plain(SILVER)), 0.08f, 0.01f, 0);

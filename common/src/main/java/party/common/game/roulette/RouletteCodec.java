@@ -53,7 +53,7 @@ public final class RouletteCodec {
     public record Dealt(int playerId, List<Integer> items) {}
     public record Load(int step, int loadNo, int live, int blank, List<Dealt> dealt) {}
 
-    /** result: beer -> 1 live / 0 blank (the ejected shell); cigarettes -> health after; others 0. */
+    /** result: ejector -> 1 live / 0 blank (the ejected shell); medkit -> health after; others 0. */
     public record ItemUsed(int step, int loadNo, int actorId, int item, int targetId, int shellIndex, int result) {}
 
     public record Shot(int step, int loadNo, int shooterId, int targetId, int shellIndex, boolean live, int damage,

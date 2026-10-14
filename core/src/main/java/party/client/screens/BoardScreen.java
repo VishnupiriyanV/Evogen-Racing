@@ -66,20 +66,22 @@ public final class BoardScreen extends BaseScreen {
     private void drawRow(Batch b, Row r, float y, float k) {
         PlayerInfo p = r.player;
         game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), 66, y, 52, p.connected() ? 1f : 0.4f);
-        game.fonts.draw(b, FontStyle.BODY_20, p.name(), 104, y + 10, Palette.TEXT, Align.left);
+        // name above the avatar's centre line, bar just below it, so the pair sits level with the circle
+        game.fonts.draw(b, FontStyle.BODY_20, p.name(), 104, y + 24, Palette.TEXT, Align.left);
         float score = r.oldScore + (r.newScore - r.oldScore) * k;
         float w = Math.max(8, BAR_MAX * score / maxScore);
         b.setColor(Palette.player(p.colorIdx()));
-        game.tex.roundedPatch(7).draw(b, 230, y - 26, w, 16);
+        game.tex.roundedPatch(7).draw(b, 104, y - 20, w, 16);
         b.setColor(Color.WHITE);
-        game.fonts.draw(b, FontStyle.TITLE_32, String.valueOf(Math.round(score)), 240 + w, y - 4, Palette.TEXT, Align.left);
+        String total = String.valueOf(Math.round(score));
+        game.fonts.drawCentered(b, FontStyle.TITLE_32, total, 116 + w + game.fonts.width(FontStyle.TITLE_32, total) / 2, y - 12, Palette.TEXT);
         if (r.delta > 0) {
             float a = Math.min(1f, Math.max(0, (time - 0.3f) / 0.4f));
             float chipX = 104 + game.fonts.width(FontStyle.BODY_20, p.name()) + 12;
             b.setColor(tmp().set(Palette.GOLD).mul(1, 1, 1, a));
-            game.tex.roundedPatch(11).draw(b, chipX, y - 8, 44, 24);
+            game.tex.roundedPatch(11).draw(b, chipX, y + 2, 44, 24);
             b.setColor(Color.WHITE);
-            game.fonts.drawCentered(b, FontStyle.BODY_16, "+" + r.delta, chipX + 22, y + 4, tmp().set(Palette.BG_DEEP).mul(1, 1, 1, a));
+            game.fonts.drawCentered(b, FontStyle.BODY_16, "+" + r.delta, chipX + 22, y + 14, tmp().set(Palette.BG_DEEP).mul(1, 1, 1, a));
         }
     }
 

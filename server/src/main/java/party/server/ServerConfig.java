@@ -11,7 +11,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> playlist, int
                            ConditionerProfile conditioner, String snapshotMode, long seed,
                            boolean tamperRoulette, String logDir, String track, boolean huntNoFilter) {
 
-    public static final List<Integer> DEFAULT_PLAYLIST = List.of(1, 2, 3);
+    public static final List<Integer> DEFAULT_PLAYLIST = List.of(1, 2, 3, 4, 5);
     public static final int DEFAULT_LAPS = 3;
 
     public static ServerConfig defaults() {

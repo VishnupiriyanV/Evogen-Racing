@@ -116,14 +116,14 @@ public final class RouletteBotBrain implements BotBrain {
         // a true coin flip (40-60 % live): better to throw the shell away than to guess
         boolean coinFlip = known == null && 5 * t.liveLeft() >= 2 * left && 5 * t.liveLeft() <= 3 * left;
 
-        if (has(mine, RouletteRules.ITEM_CIGARETTES) && mine.health() < RouletteRules.MAX_HEALTH) {
-            return item(p, RouletteRules.ITEM_CIGARETTES, RouletteCodec.NO_PLAYER);
+        if (has(mine, RouletteRules.ITEM_MEDKIT) && mine.health() < RouletteRules.MAX_HEALTH) {
+            return item(p, RouletteRules.ITEM_MEDKIT, RouletteCodec.NO_PLAYER);
         }
         if (known == null && has(mine, RouletteRules.ITEM_MAGNIFIER)) {
             return item(p, RouletteRules.ITEM_MAGNIFIER, RouletteCodec.NO_PLAYER);
         }
-        if (coinFlip && has(mine, RouletteRules.ITEM_BEER)) {
-            return item(p, RouletteRules.ITEM_BEER, RouletteCodec.NO_PLAYER);
+        if (coinFlip && has(mine, RouletteRules.ITEM_EJECTOR)) {
+            return item(p, RouletteRules.ITEM_EJECTOR, RouletteCodec.NO_PLAYER);
         }
         if (!likelyLive) return new RouletteCodec.TurnAction(p.step(), RouletteCodec.ACTION_SHOOT, 0, me);
 

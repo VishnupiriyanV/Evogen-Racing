@@ -16,11 +16,11 @@ public final class ShellRng {
     private static final int BYTE_VALUES = 256;
     /**
      * The item deck each draw picks from. Heals are rarer and the saw commoner than a flat draw, so
-     * games keep moving towards an end (cigarettes undo damage, the saw doubles it).
+     * games keep moving towards an end (medkits undo damage, the saw doubles it).
      */
     private static final int[] ITEM_DECK = {
-            RouletteRules.ITEM_MAGNIFIER, RouletteRules.ITEM_MAGNIFIER, RouletteRules.ITEM_BEER, RouletteRules.ITEM_BEER,
-            RouletteRules.ITEM_SAW, RouletteRules.ITEM_SAW, RouletteRules.ITEM_CUFFS, RouletteRules.ITEM_CIGARETTES};
+            RouletteRules.ITEM_MAGNIFIER, RouletteRules.ITEM_MAGNIFIER, RouletteRules.ITEM_EJECTOR, RouletteRules.ITEM_EJECTOR,
+            RouletteRules.ITEM_SAW, RouletteRules.ITEM_SAW, RouletteRules.ITEM_CUFFS, RouletteRules.ITEM_MEDKIT};
 
     /** Total shells in this load, MIN_SHELLS..MAX_SHELLS. */
     public static int shellCount(byte[] outcome) {

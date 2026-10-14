@@ -146,14 +146,14 @@ class RouletteGameTest {
     @Test void noBroadcastLeaksTheOrderBeforeTheReveal() {
         start(3);
         game.giveItem(0, RouletteRules.ITEM_MAGNIFIER);
-        game.giveItem(1, RouletteRules.ITEM_BEER);
+        game.giveItem(1, RouletteRules.ITEM_EJECTOR);
         game.giveItem(2, RouletteRules.ITEM_MAGNIFIER);
         for (int guard = 0; guard < 500 && !game.isComplete(); guard++) {
             RouletteCodec.TurnPrompt pr = awaitPrompt();
             if (pr == null) break;
             int p = pr.actorId();
             if (game.items(p).contains(RouletteRules.ITEM_MAGNIFIER)) use(pr, RouletteRules.ITEM_MAGNIFIER, 255);
-            else if (game.items(p).contains(RouletteRules.ITEM_BEER)) use(pr, RouletteRules.ITEM_BEER, 255);
+            else if (game.items(p).contains(RouletteRules.ITEM_EJECTOR)) use(pr, RouletteRules.ITEM_EJECTOR, 255);
             else shoot(pr, firstOpponent(p));
         }
         ticks(RouletteGame.AFTER_GAME_OVER_TICKS + 1);
@@ -186,7 +186,7 @@ class RouletteGameTest {
                     RouletteCodec.ItemUsed u = RouletteCodec.decodeItemUsed(b);
                     assertEquals(consumed, u.shellIndex());
                     if (u.item() == RouletteRules.ITEM_MAGNIFIER) assertEquals(0, u.result(), "the peek is not public");
-                    if (u.item() == RouletteRules.ITEM_BEER) {
+                    if (u.item() == RouletteRules.ITEM_EJECTOR) {
                         consumed++;
                         if (u.result() == 1) liveSeen++; else blankSeen++;
                     }
@@ -244,13 +244,13 @@ class RouletteGameTest {
         start(2);
         RouletteCodec.TurnPrompt pr = awaitPrompt();
         int p = pr.actorId();
-        game.giveItem(p, RouletteRules.ITEM_CIGARETTES);
-        game.giveItem(p, RouletteRules.ITEM_CIGARETTES);
-        use(pr, RouletteRules.ITEM_CIGARETTES, 255);
+        game.giveItem(p, RouletteRules.ITEM_MEDKIT);
+        game.giveItem(p, RouletteRules.ITEM_MEDKIT);
+        use(pr, RouletteRules.ITEM_MEDKIT, 255);
         assertEquals(RouletteRules.MAX_HEALTH, game.health(p));
         pr = awaitPrompt();
         int events = ctx.ofType(MsgType.EVENT).size();
-        use(pr, RouletteRules.ITEM_CIGARETTES, 255);
+        use(pr, RouletteRules.ITEM_MEDKIT, 255);
         assertEquals(events, ctx.ofType(MsgType.EVENT).size(), "health is already full");
     }
 
@@ -334,8 +334,8 @@ class RouletteGameTest {
         RouletteCodec.TurnPrompt pr = awaitPrompt();
         boolean live = currentLive();
         int index = game.shellIndex();
-        game.giveItem(pr.actorId(), RouletteRules.ITEM_BEER);
-        use(pr, RouletteRules.ITEM_BEER, 255);
+        game.giveItem(pr.actorId(), RouletteRules.ITEM_EJECTOR);
+        use(pr, RouletteRules.ITEM_EJECTOR, 255);
         List<FakeContext.Sent> ev = ctx.ofType(MsgType.EVENT);
         ByteBuffer b = ev.get(ev.size() - 1).payload();
         assertEquals(RouletteCodec.EV_ITEM_USED, b.get() & 0xFF);
