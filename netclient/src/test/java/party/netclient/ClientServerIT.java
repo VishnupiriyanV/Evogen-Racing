@@ -1,0 +1,49 @@
+package party.netclient;
+
+import java.util.List;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import party.netclient.bot.BotClient;
+import party.server.ServerConfig;
+import party.server.ServerMain;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** A real server on ephemeral ports and two real bots, end to end over localhost. */
+@Tag("slow")
+class ClientServerIT {
+    private static final long POLL_NS = 50_000_000L;
+
+    @Test void twoBotsPlayAFullSessionAndReturnToLobby() throws Exception {
+        ServerConfig config = ServerConfig.parse(new String[] {
+                "--udp-port=0", "--tcp-port=0", "--playlist=1", "--rounds=1", "--seed=7", "--log-dir=build/test-logs"});
+        ServerMain.ServerHandle server = ServerMain.startInBackground(config);
+        List<BotClient> bots = List.of(
+                new BotClient("127.0.0.1", server.tcpPort(), "Bot A", 1),
+                new BotClient("127.0.0.1", server.tcpPort(), "Bot B", 2));
+        try {
+            bots.forEach(BotClient::start);
+            assertTrue(waitFor(10, () -> bots.stream().allMatch(b -> b.phase() == ClientModel.Phase.BOARD)),
+                    "both bots should reach the board within 10 s, phases " + phases(bots));
+            assertTrue(waitFor(60, () -> bots.stream().allMatch(b -> b.sessionsCompleted() >= 1)),
+                    "both bots should finish a session and get back to the lobby, phases " + phases(bots));
+        } finally {
+            bots.forEach(BotClient::stop);
+            server.stop();
+        }
+    }
+
+    private static boolean waitFor(int seconds, BooleanSupplier condition) {
+        long deadline = System.nanoTime() + seconds * 1_000_000_000L;
+        while (System.nanoTime() < deadline) {
+            if (condition.getAsBoolean()) return true;
+            LockSupport.parkNanos(POLL_NS);
+        }
+        return condition.getAsBoolean();
+    }
+
+    private static String phases(List<BotClient> bots) {
+        return bots.stream().map(b -> b.name() + "=" + b.phase()).toList().toString();
+    }
+}

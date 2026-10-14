@@ -1,0 +1,354 @@
+package party.netclient;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.BufferUnderflowException;
+import java.nio.ByteBuffer;
+import java.nio.channels.DatagramChannel;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import party.common.game.LobbyCodec;
+import party.common.game.SessionCodec;
+import party.common.net.Conditioner;
+import party.common.net.ConditionerProfile;
+import party.common.net.Connection;
+import party.common.net.MsgType;
+import party.common.net.TcpFrames;
+import party.common.util.Log;
+import party.netclient.metrics.NetMetrics;
+import party.netclient.metrics.NetSnapshot;
+
+/**
+ * Client side of the network. Two threads: "client-net" owns the UDP socket, the Connection and
+ * the conditioners; "client-tcp" blocks on lobby frames. Every public method is safe to call from
+ * the render thread: it only queues work, and results come back through pollEvent().
+ */
+public final class ClientSession {
+    public static final long CONNECT_TIMEOUT_NS = 5_000_000_000L;
+    private static final int CONNECT_TIMEOUT_MS = 5000;
+    private static final long CLOSE_PUMP_NS = 200_000_000L;
+    private static final int SELECT_MS = 2;
+    private static final int BUFFER_SIZE = 1500;
+    private static final int FRAME_SCRATCH = 64;
+
+    private final ConcurrentLinkedQueue<NetEvent> inbox = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<Runnable> commands = new ConcurrentLinkedQueue<>();
+    private final NetMetrics metrics = new NetMetrics();
+    private final Conditioner condIn;
+    private final Conditioner condOut;
+
+    // net thread only
+    private Selector selector;
+    private DatagramChannel udp;
+    private Connection connection;
+    private final ByteBuffer receiveBuf = ByteBuffer.allocateDirect(BUFFER_SIZE);
+    private final ByteBuffer sendBuf = ByteBuffer.allocateDirect(BUFFER_SIZE);
+    private final byte[] scratch = new byte[BUFFER_SIZE];
+    private final ByteBuffer inputBuf = ByteBuffer.allocate(Connection.MAX_PAYLOAD);
+    private long now;
+    private long connectStartNs;
+    private long closeDeadlineNs;
+
+    private volatile Socket tcp;
+    private volatile DataOutputStream tcpOut;
+    private volatile boolean running;
+    private volatile boolean joined;
+    private volatile boolean closing;
+    private volatile int playerId = -1;
+    private volatile long token;
+    private volatile String host;
+
+    public ClientSession(long seed) {
+        condIn = new Conditioner(seed);
+        condOut = new Conditioner(seed + 1);
+    }
+
+    public ClientSession() {
+        this(System.nanoTime());
+    }
+
+    // =====================================================================================
+    // Public API (any thread)
+    // =====================================================================================
+
+    /** Non-blocking: the result arrives as Welcome/Joined or ConnectFailed/Rejected events. */
+    public void connect(String host, int tcpPort, String name, int avatarIdx, boolean isBot, long prevToken) {
+        if (running) throw new IllegalStateException("already connected");
+        this.host = host;
+        running = true;
+        Thread net = new Thread(() -> netThread(host, tcpPort, name, avatarIdx, isBot, prevToken), "client-net");
+        net.setDaemon(true);
+        net.start();
+    }
+
+    public NetEvent pollEvent() { return inbox.poll(); }
+
+    public void sendReliable(int channel, int type, byte[] body) {
+        byte[] copy = body.clone();
+        commands.add(() -> { if (connection != null) connection.sendReliable(channel, type, copy); });
+    }
+
+    /** INPUT_CMD (or any realtime message) on the unreliable channel. */
+    public void sendInput(byte[] body) {
+        byte[] copy = body.clone();
+        commands.add(() -> {
+            if (connection == null) return;
+            inputBuf.clear();
+            inputBuf.put(copy).flip();
+            connection.sendUnreliable(MsgType.INPUT_CMD, inputBuf, -1, now);
+        });
+    }
+
+    public void setReady(boolean ready) {
+        commands.add(() -> sendLobby(MsgType.SET_READY, b -> LobbyCodec.encodeSetReady(b, ready)));
+    }
+
+    public void setAvatar(int avatarIdx) {
+        commands.add(() -> sendLobby(MsgType.SET_AVATAR, b -> LobbyCodec.encodeSetAvatar(b, avatarIdx)));
+    }
+
+    public void setPreset(ConditionerProfile p) {
+        condIn.setProfile(p);
+        condOut.setProfile(p);
+        metrics.setPresetLabel(p.label());
+    }
+
+    public ConditionerProfile preset() { return condOut.profile(); }
+
+    /** UDP vs TCP tunnelling; wired up in T12. */
+    public void setTransportTcp(boolean on) {
+        Log.info("transport toggle requested (%s); not implemented yet", on ? "TCP" : "UDP");
+    }
+
+    public NetSnapshot metrics() { return metrics.snapshot(); }
+    public int playerId() { return playerId; }
+    public long token() { return token; }
+    public String host() { return host; }
+    public boolean isJoined() { return joined; }
+    public boolean isRunning() { return running; }
+
+    /** Polite goodbye: BYE on TCP, DISCONNECT on UDP, then up to 200 ms to get it out. */
+    public void close() {
+        if (!running) return;
+        commands.add(this::beginClose);
+    }
+
+    /** Drops both sockets immediately without saying goodbye (tests, --reconnect-test). */
+    public void abort() {
+        running = false;
+        if (selector != null) selector.wakeup();
+    }
+
+    // =====================================================================================
+    // Net thread
+    // =====================================================================================
+
+    private void netThread(String host, int tcpPort, String name, int avatarIdx, boolean isBot, long prevToken) {
+        try {
+            selector = Selector.open();
+            connectStartNs = System.nanoTime();
+            openTcp(host, tcpPort);
+            sendLobby(MsgType.HELLO, b -> LobbyCodec.encodeHello(b,
+                    new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, prevToken, name, avatarIdx, isBot)));
+            loop();
+        } catch (IOException e) {
+            inbox.add(new NetEvent.ConnectFailed(describe(e)));
+        } finally {
+            shutdown();
+        }
+    }
+
+    private void openTcp(String host, int port) throws IOException {
+        Socket s = new Socket();
+        s.setTcpNoDelay(true);
+        s.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
+        tcp = s;
+        tcpOut = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
+        DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
+        Thread reader = new Thread(() -> tcpReader(in), "client-tcp");
+        reader.setDaemon(true);
+        reader.start();
+    }
+
+    private void loop() throws IOException {
+        while (running) {
+            selector.select(SELECT_MS);
+            selector.selectedKeys().clear();
+            now = System.nanoTime();
+            receive();
+            for (Runnable r; (r = commands.poll()) != null; ) r.run();
+            if (connection != null) {
+                connection.pollOutgoing(now);
+                condOut.setRttHintNs(connection.rtt().srttUs() * 1000L);
+                metrics.sample(connection, now);
+                if (!closing && connection.isTimedOut(now)) {
+                    inbox.add(new NetEvent.Disconnected("timeout"));
+                    return;
+                }
+            }
+            condOut.pump(now, this::sendRaw);
+            if (!joined && !closing && now - connectStartNs > CONNECT_TIMEOUT_NS) {
+                inbox.add(new NetEvent.ConnectFailed("no answer from the server within 5 s (UDP blocked?)"));
+                return;
+            }
+            if (closing && (now >= closeDeadlineNs || connection == null
+                    || connection.pendingReliable(Connection.CH_CONTROL) == 0)) {
+                return;
+            }
+        }
+    }
+
+    private void receive() throws IOException {
+        if (udp == null) return;
+        while (true) {
+            receiveBuf.clear();
+            if (udp.receive(receiveBuf) == null) break;
+            receiveBuf.flip();
+            int len = receiveBuf.remaining();
+            receiveBuf.get(scratch, 0, len);
+            condIn.submit(scratch, len, now);
+        }
+        condIn.pump(now, (data, n) -> connection.onPacket(ByteBuffer.wrap(data, 0, n), now));
+    }
+
+    private void sendRaw(byte[] data, int len) {
+        if (udp == null) return;
+        sendBuf.clear();
+        sendBuf.put(data, 0, len).flip();
+        try {
+            udp.write(sendBuf);
+        } catch (IOException e) {
+            // ICMP port unreachable shows up here while the server is down; the timeout handles it
+        }
+    }
+
+    /** Runs on the net thread once WELCOME arrived. */
+    private void openUdp(LobbyCodec.Welcome w) {
+        try {
+            udp = DatagramChannel.open();
+            udp.configureBlocking(false);
+            udp.connect(new InetSocketAddress(host, w.udpPort()));
+            udp.register(selector, SelectionKey.OP_READ);
+            connection = new Connection(packet -> {
+                int len = packet.remaining();
+                packet.get(scratch, 0, len);
+                condOut.submit(scratch, len, now);
+            }, new Connection.Listener() {
+                @Override public void onMessage(int channel, int type, ByteBuffer body) { onUdpMessage(channel, type, body); }
+            }, now);
+            ByteBuffer b = ByteBuffer.allocate(8);
+            SessionCodec.encodeJoinReq(b, new SessionCodec.JoinReq(w.token(), w.playerId()));
+            connection.sendReliable(Connection.CH_CONTROL, MsgType.JOIN_REQ, b.array(), 0, b.position());
+        } catch (IOException e) {
+            inbox.add(new NetEvent.ConnectFailed("cannot open UDP: " + e.getMessage()));
+            running = false;
+        }
+    }
+
+    private void onUdpMessage(int channel, int type, ByteBuffer body) {
+        try {
+            if (channel == Connection.CH_CONTROL && type == MsgType.JOIN_ACK) {
+                SessionCodec.JoinAck ack = SessionCodec.decodeJoinAck(body);
+                joined = true;
+                inbox.add(new NetEvent.Joined(ack.playerId(), ack.serverTick(), ack.tickHz()));
+                return;
+            }
+            if (channel == Connection.CH_CONTROL && type == MsgType.DISCONNECT) {
+                inbox.add(new NetEvent.Disconnected("server closed the connection (" + SessionCodec.decodeDisconnect(body) + ")"));
+                running = false;
+                return;
+            }
+            if (type == MsgType.SNAPSHOT && body.remaining() >= 5) {
+                metrics.onSnapshotArrival(body.getInt(body.position() + 1), now);
+            }
+            byte[] copy = new byte[body.remaining()];
+            body.get(copy);
+            inbox.add(new NetEvent.Message(channel, type, copy));
+        } catch (BufferUnderflowException e) {
+            Log.warn("short %s message", MsgType.name(type));
+        }
+    }
+
+    private void beginClose() {
+        if (closing) return;
+        closing = true;
+        closeDeadlineNs = now + CLOSE_PUMP_NS;
+        sendLobby(MsgType.BYE, b -> { });
+        if (connection != null) {
+            ByteBuffer b = ByteBuffer.allocate(1);
+            SessionCodec.encodeDisconnect(b, SessionCodec.REASON_QUIT);
+            connection.sendReliable(Connection.CH_CONTROL, MsgType.DISCONNECT, b.array(), 0, 1);
+        }
+    }
+
+    private void shutdown() {
+        running = false;
+        joined = false;
+        try {
+            if (tcp != null) tcp.close();
+            if (udp != null) udp.close();
+            if (selector != null) selector.close();
+        } catch (IOException ignored) {
+            // closing anyway
+        }
+    }
+
+    // =====================================================================================
+    // TCP
+    // =====================================================================================
+
+    private interface Encoder { void encode(ByteBuffer b); }
+
+    private void sendLobby(int type, Encoder enc) {
+        DataOutputStream out = tcpOut;
+        if (out == null) return;
+        ByteBuffer b = ByteBuffer.allocate(FRAME_SCRATCH);
+        enc.encode(b);
+        try {
+            TcpFrames.write(out, type, b.array(), b.position());
+        } catch (IOException e) {
+            Log.warn("lobby write failed: %s", e.getMessage());
+        }
+    }
+
+    private void tcpReader(DataInputStream in) {
+        try {
+            while (running) {
+                TcpFrames.Frame f = TcpFrames.read(in);
+                ByteBuffer b = ByteBuffer.wrap(f.payload());
+                switch (f.type()) {
+                    case MsgType.WELCOME -> {
+                        LobbyCodec.Welcome w = LobbyCodec.decodeWelcome(b);
+                        playerId = w.playerId();
+                        token = w.token();
+                        inbox.add(new NetEvent.Welcome(w));
+                        commands.add(() -> openUdp(w));
+                    }
+                    case MsgType.LOBBY_STATE -> inbox.add(new NetEvent.LobbyState(LobbyCodec.decodeLobbyState(b)));
+                    case MsgType.REJECT -> {
+                        inbox.add(new NetEvent.Rejected(LobbyCodec.decodeReject(b)));
+                        running = false;
+                    }
+                    default -> Log.warn("ignoring lobby frame %s", MsgType.name(f.type()));
+                }
+            }
+        } catch (IOException | BufferUnderflowException e) {
+            // TCP loss during a session is survivable: UDP carries the game and has its own timeout
+            if (running && !closing && !joined) {
+                inbox.add(new NetEvent.ConnectFailed("lobby connection lost: " + e.getMessage()));
+                running = false;
+            }
+        }
+    }
+
+    private static String describe(IOException e) {
+        String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        return "cannot reach the server: " + msg;
+    }
+}
