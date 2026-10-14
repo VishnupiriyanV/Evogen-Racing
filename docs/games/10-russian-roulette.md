@@ -1,186 +1,204 @@
-# Game 1 · Russian Roulette — turn authority + commit–reveal
+# Game 1 · Buckshot Roulette — turn authority, hidden state, commit–reveal
 
-**Networking concept:** reliable delivery of turn messages, a server-owned turn token, and
-**verifiable randomness** — no player can claim the chamber was rigged, because every client checks
-the server's commitment after the fact.
+(File name kept for history; the game was "Russian Roulette" before it became a Buckshot-style game.)
 
-**Tone:** cartoon party game. The "gun" is a chunky toy revolver that shoots a **BANG! flag** — no
-blood, no realism. Eliminated players get a comic "OUT" stamp.
+**Networking concepts:** a server-owned turn token, **hidden information** that leaves the server
+one fact at a time (publicly when a shell is fired or ejected, privately when one player peeks),
+**verifiable randomness** (every load is committed before players add entropy and revealed after),
+and **ordering on an unordered channel** (a game-wide step counter).
+
+**Tone:** a dark back room, one hanging lamp, a sawn-off party. Cartoon Cube Pets, no gore: a hit
+knocks a pet back and flashes it red; an eliminated pet tips off its chair.
 
 ## 1. Rules
 
-- All seated players (2–4) sit around a table. A 6-chamber cylinder holds one bullet.
-- On your turn you either **PULL** or, once per game, **SPIN & PULL** (re-randomise the cylinder, then pull).
-- Click → the cylinder advances one chamber and the turn passes clockwise to the next alive player.
-- Bang → you are out. The server reveals the cylinder's secret (everyone verifies), loads a new
-  cylinder, and play continues with the next alive player after you.
-- Last player alive wins. Placement: winner 1st; the rest in reverse elimination order.
-- Turn timer 10 s (2 s for a disconnected player); on timeout the server PULLs for you.
-- Danger shown to everyone: after *k* clicks since the last spin, the next pull is "1 in (6 − k)".
+- 2–4 players sit round a table. Everyone starts with **3 charges** (health), max **4**.
+- The shotgun is loaded with **2–8 shells**, some **live** (red), some **blank** (blue). The counts
+  are announced; the order is secret.
+- On your turn you may use any number of items, then you **must shoot**: yourself or any living opponent.
+  - Live: the target loses 1 charge (2 with the handsaw).
+  - Blank at yourself: you go again. Anything else passes the turn clockwise.
+  - 0 charges = out.
+- When the gun is empty: a new load (new commitment) and new items: 1–2 each, max 6 held.
+- Items (each deal draws from the deck glass ×2, beer ×2, saw ×2, cuffs ×1, cigarettes ×1, so heals are rarer and games keep moving):
 
-## 2. Constants (`RouletteGame`)
+| Code | Item | Effect | Notes |
+|---|---|---|---|
+| 1 | Magnifying glass | see the current shell | result is a PRIVATE_EVENT to the user only |
+| 2 | Cigarettes | +1 charge | invalid at max health |
+| 3 | Beer | eject the current shell | revealed to everyone as live/blank; can empty the gun |
+| 4 | Handsaw | next shot does 2 damage | consumed by the next shot (live or blank); invalid if already on |
+| 5 | Handcuffs | a chosen living opponent skips their next turn | one use per turn; not on someone already cuffed |
 
-| Name | Value | Meaning |
+- Turn timer **15 s** (3 s for a disconnected player). Item animations add their duration back.
+  On timeout the server shoots for you: **yourself** if you know the shell is blank (you peeked it,
+  or no live shells remain), otherwise a **random living opponent**.
+- Hard cap **4 min**. Placement: last alive 1st, the rest in reverse order of elimination. On
+  force-end the living rank by charges (ties share), then the eliminated in reverse order.
+- After a load runs out, the turn continues normally (a blank at yourself that emptied the gun still
+  keeps the turn; a beer that emptied it keeps the same player's turn).
+
+## 2. Constants
+
+`RouletteRules` (common): `START_HEALTH 3, MAX_HEALTH 4, MIN_SHELLS 2, MAX_SHELLS 8, MAX_ITEMS 6,
+MIN_DEALT 1, MAX_DEALT 2, SAW_DAMAGE 2`, item codes above.
+
+`RouletteGame` (server):
+
+| Name | Ticks | Meaning |
 |---|---|---|
-| `CHAMBERS` | 6 | |
-| `SPINS_PER_PLAYER` | 1 | per game |
-| `TURN_TIMEOUT_TICKS` | 300 | 10 s |
-| `DISCONNECTED_TURN_TICKS` | 60 | 2 s |
-| `NONCE_TIMEOUT_TICKS` | 90 | wait for nonces, 3 s |
-| `AFTER_CLICK_TICKS` | 45 | animation gap before next prompt |
-| `AFTER_BANG_TICKS` | 105 | flash, stamp, reveal badge |
-| `MAX_DURATION_TICKS` | 5400 | 3 min hard cap |
+| `TURN_TIMEOUT_TICKS` | 450 | 15 s |
+| `DISCONNECTED_TURN_TICKS` | 90 | 3 s |
+| `NONCE_TIMEOUT_TICKS` | 90 | wait for nonces |
+| `LOAD_SHOW_TICKS` | 63 | clients show, hide and shuffle the shells |
+| `AFTER_ITEM_TICKS` | 21 | item animation |
+| `AFTER_SHOT_TICKS` | 45 | aim, suspense, fire, hit |
+| `AFTER_BLANK_TICKS` | 36 | a blank: nothing to show after the click |
+| `AFTER_SKIP_TICKS` | 24 | per handcuffed player skipped |
+| `AFTER_GAME_OVER_TICKS` | 105 | |
+| `MAX_DURATION_TICKS` | 7200 | 4 min |
+| `BOTS_ONLY_SPEEDUP` | ÷2 | when every seat is a bot, all animation waits above are halved (no one watches); the turn timer, nonce timeout and countdown are unchanged |
 
-## 3. Commit–reveal (per cylinder) — uses `RouletteRng` (reference, tested)
+## 3. Commit–reveal per load (`RouletteRng` reference + `ShellRng`)
 
 ```
-server: cylinderNo++ ; seed = 32 bytes SecureRandom ; commit = SHA-256(seed)
-server → all: COMMIT(gameId, cylinderNo, commit)
-client: on COMMIT → remember commit; nonce = 16 bytes SecureRandom; remember it; send NONCE(gameId, cylinderNo, nonce)
-server: store nonce by the sender's SEAT index (ignore if cylinderNo wrong, or already set)
-        when every CONNECTED seated player has sent, or NONCE_TIMEOUT_TICKS passed:
-        outcome = RouletteRng.outcome(seed, cylinderNo, noncesBySeat)   // missing = zeros
-        bullet  = RouletteRng.bulletChamber(outcome)
-        chamber = 0 ; spinIndex = 0 ; shotsSinceSpin = 0
-        actor   = first cylinder: alive[RouletteRng.firstActorIndex(outcome, alive.size())]
-                  later cylinders: next alive seat after the eliminated one
-SPIN:  chamber = RouletteRng.spinChamber(outcome, spinIndex++) ; shotsSinceSpin = 0
-PULL:  bang = (chamber == bullet); if click: chamber = (chamber + 1) % 6 ; shotsSinceSpin++
-BANG:  server → all: REVEAL(gameId, cylinderNo, seed, nonceBySeat[4])
+server: loadNo++ ; seed = 32 bytes SecureRandom ; commit = SHA-256(seed)
+server → all: COMMIT(loadNo, commit)
+client: nonce = 16 bytes SecureRandom ; NONCE(loadNo, nonce)
+server: store by seat; when all connected seats sent (or 3 s): 
+        outcome = RouletteRng.outcome(seed, loadNo, noncesBySeat)          // missing = zeros
+        total   = ShellRng.shellCount(outcome)                            // 2..8
+        live    = ShellRng.liveCount(outcome, total)                      // max(1,total/2-1)..min(total-1,(total+1)/2)
+        order   = ShellRng.order(outcome, live, total)                    // Fisher-Yates
+        dealt[seat] = prefix of ShellRng.dealtItems(outcome, seat) that fits in the hand (alive seats)
+        first load only: first actor = alive[RouletteRng.firstActorIndex(outcome, aliveCount)]
+server → all: EVENT LOAD(live, blank, dealt)
+...play...
+load spent (or game over): server → all: REVEAL(loadNo, seed, nonceBySeat[4])
 ```
 
-`--tamper-roulette`: the server sends `seed` with byte 0 XOR 1 in REVEAL. Every client must detect it.
+`ShellRng` reads independent byte streams `SHA-256(outcome ‖ tag ‖ sub ‖ counter u16)` (tags
+`N` count, `L` live, `O` order, `I` items with `sub` = seat) and draws values in `[0, n)` by
+rejection sampling (`v < 256 − 256 % n`), so the shuffle is unbiased and every arrangement of the
+announced counts is reachable. Integer-only; `ShellRngTest` checks determinism, ranges, counts
+preserved, all `C(5,2)=10` orders reachable and roughly uniform.
+
+`--tamper-roulette`: the server XORs byte 0 of the seed in REVEAL. Every client shows TAMPER DETECTED.
 
 ## 4. Messages (bodies after the `gameId` byte)
 
+The TURN channel (2) is reliable but **unordered**. Every public EVENT and every TURN_PROMPT carries
+`step u16`, one counter for the whole game (+1 per message). Clients replay them strictly in step
+order (buffering early ones); if a gap is still open after 3 s they skip it (a TURN_PROMPT holds the
+full public table, so one prompt resynchronises everything). COMMIT/NONCE/REVEAL/PEEK are keyed by
+`loadNo` and handled on arrival.
+
+`Table` = `loadNo u8, shellIndex u8, shellCount u8, liveLeft u8, blankLeft u8, sawActive u8,
+seatCount u8, {playerId u8, health u8, cuffed u8, itemCount u8, items u8[itemCount]}[seatCount]`
+(only public facts: liveLeft/blankLeft follow from the announced counts and the shells already shown).
+
 | Msg | Body |
 |---|---|
-| COMMIT (0x22) | `cylinderNo u8, commit bytes[32]` |
-| NONCE (0x23) C→S | `cylinderNo u8, nonce bytes[16]` |
-| REVEAL (0x24) | `cylinderNo u8, seed bytes[32], nonceBySeat bytes[16] × 4` |
-| TURN_PROMPT (0x20) | `cylinderNo u8, actorId u8, timeoutTicks u16, actorSpinsLeft u8, chamber u8, shotsSinceSpin u8` |
-| TURN_ACTION (0x21) C→S | `action u8` — 1 = PULL, 2 = SPIN_AND_PULL |
-| EVENT 1 CYLINDER_ARMED | `cylinderNo u8, aliveCount u8, aliveIds u8[aliveCount]` |
-| EVENT 2 PULL_RESULT | `cylinderNo u8, actorId u8, spun u8, chamber u8, result u8` (0 click, 1 bang). `chamber` = the chamber that fired |
-| EVENT 3 GAME_OVER | `winnerId u8` |
-| PRIVATE_EVENT 9 STATE_SYNC | reconnect only — `cylinderNo u8, commit[32], aliveCount u8, aliveIds u8[], spinsLeft u8[4] (by seat), chamber u8, shotsSinceSpin u8, actorId u8 (255 = none), timeoutTicksLeft u16, pulls u8, {actorId, spun, chamber, result}[pulls]` |
+| COMMIT (0x22) | `loadNo u8, commit bytes[32]` |
+| NONCE (0x23) C→S | `loadNo u8, nonce bytes[16]` |
+| REVEAL (0x24) | `loadNo u8, seed bytes[32], nonceBySeat bytes[16] × 4` |
+| TURN_PROMPT (0x20) | `step u16, actorId u8, timeoutTicks u16, cuffsUsed u8, Table` |
+| TURN_ACTION (0x21) C→S | `promptStep u16, action u8 (1 SHOOT, 2 ITEM), item u8 (0 for SHOOT), targetId u8 (255 none)` |
+| EVENT 1 LOAD | `step u16, loadNo u8, live u8, blank u8, n u8, {playerId u8, count u8, items u8[count]}[n]` (items dealt now) |
+| EVENT 2 ITEM_USED | `step u16, loadNo u8, actorId u8, item u8, targetId u8, shellIndex u8, result u8` — beer: 1 live / 0 blank; cigarettes: health after; others 0 (the magnifier's answer is **not** here) |
+| EVENT 3 SHOT | `step u16, loadNo u8, shooterId u8, targetId u8, shellIndex u8, live u8, damage u8, healthAfter u8` |
+| EVENT 4 SKIPPED | `step u16, playerId u8` (handcuffs) |
+| EVENT 5 GAME_OVER | `step u16, winnerId u8` |
+| PRIVATE_EVENT 8 PEEK | `loadNo u8, shellIndex u8, live u8` — only to the magnifier's user |
+| PRIVATE_EVENT 9 STATE_SYNC | reconnect: `step u16, actorId u8 (255 none), timeoutTicksLeft u16, cuffsUsed u8, commit[32], liveTotal u8, blankTotal u8 (0/0 while committing), Table, nRevealed u8, {shellIndex u8, live u8}[], nPeeks u8, {shellIndex u8, live u8}[]` (the reconnecting player's own peeks only) |
 
-## 5. Server state machine (`RouletteGame`)
+`promptStep` is the turn token: an action that answers an older prompt (a double click, a resend
+that crossed the next prompt) is rejected as stale.
 
-```
-COMMITTING ──(all nonces | timeout)──► ARMED ──► AWAIT_ACTION ──(action | timeout)──► RESOLVE
-     ▲                                               ▲                                 │
-     │                                               └──── click: wait AFTER_CLICK ────┤
-     └──────── bang & alive ≥ 2: wait AFTER_BANG ──────────────────────────────────────┤
-                                     bang & alive == 1: wait AFTER_BANG → COMPLETE ◄───┘
-```
-
-Pseudocode for `tick(t)`:
+## 5. Server (`RouletteGame`)
 
 ```
-switch (phase):
-  COMMITTING: if allNoncesIn() || t - phaseStart >= NONCE_TIMEOUT_TICKS: arm(); phase = ARMED
-  ARMED:      broadcast EVENT CYLINDER_ARMED; sendPrompt(); phase = AWAIT_ACTION
-  AWAIT_ACTION:
-      limit = ctx.isConnected(actor) ? TURN_TIMEOUT_TICKS : DISCONNECTED_TURN_TICKS
-      if t - promptTick >= limit: resolve(actor, PULL)
-  WAIT: if t >= waitUntil: nextStep.run()     // either sendPrompt() or startCylinder() or complete
+COMMITTING ──(nonces | 3 s)──► arm(): derive, deal, EVENT LOAD ──wait LOAD_SHOW──► beginTurn
+AWAIT_ACTION ──ITEM──► EVENT ITEM_USED ─wait AFTER_ITEM─► prompt again (same actor, deadline += wait)
+             ──beer empties the gun──► REVEAL, wait, startLoad (same actor resumes)
+             ──SHOOT──► EVENT SHOT ─┬─ ≤1 alive: REVEAL, GAME_OVER, wait, COMPLETE
+                                    ├─ gun empty: REVEAL, wait, startLoad (resume rules §1)
+                                    ├─ blank at self: wait, beginTurn(same)
+                                    └─ else: wait, nextTurnAfter(shooter) (cuffed seats: EVENT SKIPPED, freed)
+             ──timeout──► autoAct (§1)
 ```
 
-`onMessage(p, type, body)`:
-- `NONCE`: phase COMMITTING, `cylinderNo` matches, seat of p has no nonce yet → store.
-- `TURN_ACTION`: phase AWAIT_ACTION, `p == actor`, action 1 or (2 and spinsLeft[p] > 0) → `resolve(p, action)`.
-  Anything else: ignore, `ctx.log("invalid action ...")`.
+Validation (`invalidReason`): phase, actor, `promptStep`, known action, living target, item held,
+per-item rules (§1). Invalid → ignored and logged, nothing is sent. Short bodies are caught.
 
-`resolve(p, action)`:
-```
-spun = 0
-if action == SPIN_AND_PULL: spinsLeft[p]--; chamber = spinChamber(outcome, spinIndex++); shotsSinceSpin = 0; spun = 1
-fired = chamber
-if fired == bullet:
-    broadcast PULL_RESULT(cyl, p, spun, fired, 1)
-    alive.remove(p); eliminated.add(p)
-    broadcast REVEAL(cyl, tamper ? flip(seed) : seed, noncesBySeat)
-    if alive.size() <= 1: broadcast GAME_OVER(alive.get(0)); wait(AFTER_BANG_TICKS, complete)
-    else: nextActorAfter = p; wait(AFTER_BANG_TICKS, startCylinder)
-else:
-    broadcast PULL_RESULT(cyl, p, spun, fired, 0)
-    chamber = (chamber + 1) % 6; shotsSinceSpin++
-    actor = nextAlive(p); wait(AFTER_CLICK_TICKS, sendPrompt)
-```
+Hidden state: the order never leaves the server except one shell at a time — the one being fired or
+ejected (broadcast) or peeked (sendTo the user). `RouletteGameTest.noBroadcastLeaksTheOrderBeforeTheReveal`
+decodes every broadcast of a full game and checks each revealed shell is exactly the next one and
+every prompt's counts equal announced − seen.
 
-`placements()`: winner → 1; then `eliminated` reversed → 2, 3, 4. On force-end (time cap): all alive
-share placement 1, eliminated follow in reverse order.
+## 6. Client verification (`RouletteVerifier`, netclient, pure Java)
 
-`onConnectionChanged(p, true)`: `ctx.sendTo(p, CH_TURN, PRIVATE_EVENT, STATE_SYNC ...)`.
+Per load: commit, my nonce, announced counts, items dealt by seat, and every shell I saw
+(`FIRED`, `EJECTED`, `PEEKED`). The REVEAL can overtake the last SHOT (unordered channel), so a
+load is verified when both the reveal has arrived and the client has played the event that ended it.
 
-## 6. Client verification (`RouletteView` → helper `RouletteVerifier` in `netclient`, pure Java, unit-tested)
+1. `SHA-256(seed) == commit` else TAMPER "seed does not match commitment".
+2. `nonceBySeat[mySeat] == my nonce` (skipped after a reconnect) else "my nonce was replaced".
+3. Derived total/live == announced, else "announced counts do not match".
+4. Items dealt to each seat are a prefix of `dealtItems(outcome, seat)`, else "items dealt to seat N do not match".
+5. Every fired / ejected / peeked shell equals `order[shellIndex]`, else "shot #n / ejected shell / peek does not match".
+6. Pass → VERIFIED. Every step is logged and shown in the F4 panel.
 
-Store per cylinder: commit, my nonce (if I sent one), the list of PULL_RESULT events. On REVEAL:
-1. `RouletteRng.verifyCommit(commit, seed)` else **TAMPER** ("seed does not match commitment").
-2. If I sent a nonce, `nonceBySeat[mySeat]` must equal it, else **TAMPER** ("my nonce was replaced").
-3. `outcome = outcome(seed, cylinderNo, nonceBySeat)`, `bullet = bulletChamber(outcome)`.
-4. Replay: `c = 0; k = 0; for each pull: if spun { c = spinChamber(outcome, k++); } expect pull.chamber == c and pull.result == (c == bullet ? 1 : 0); if click c = (c+1)%6`.
-   Any mismatch → **TAMPER** ("pull #n does not match").
-5. Pass → **VERIFIED**. Log the full check to the console either way.
+## 7. Client view (`RouletteView` + `RouletteScene` + `RouletteProps`, 3D)
 
-Reconnected clients verify with the commit and pulls from STATE_SYNC and skip check 2.
-
-## 7. Client view (`RouletteView`) — layout in 960 × 540 virtual pixels (y-up)
-
-Seats are drawn **rotated so the local player is always at the bottom**: display position
-`(seat − mySeat + 4) % 4` → 0 bottom, 1 left, 2 top, 3 right.
-
-| Element | Position / size | Notes |
-|---|---|---|
-| Table | ellipse centre (480, 255), radii 300 × 170 | felt `#123B36` → edge `#0C2724` radial gradient (draw as 40 concentric ellipses with lerped colour), rim ring 10 px `#3A2A44`, soft drop shadow ellipse offset (0, −12) black α 0.35 |
-| Seat 0 (bottom) | avatar centre (480, 70) | name label below the table edge, to the right of the avatar |
-| Seat 1 (left) | (130, 255) | |
-| Seat 2 (top) | (480, 445) | |
-| Seat 3 (right) | (830, 255) | |
-| Avatar | 88 px circle, 6 px ring in player colour, shape badge 22 px at its lower-right | from `avatars/avatar_N.png`; fallback = coloured circle with initial |
-| Cylinder | centre (480, 255), radius 82 | disc gradient `#9AA0B4` → `#4B4F60`, 6 chamber holes r 17 at distance 48, angles `90° + i·60° + rotation`; centre pin r 10 |
-| Firing pointer | small triangle above the cylinder at (480, 350) pointing down | coral `#FF7A59` |
-| Danger text | (480, 145), font `TITLE_32` | "1 in 4" + 160 × 8 bar underneath, red intensity `1/(6−k)` |
-| Turn timer | arc around the actor's avatar, radius 54, 5 px | white → coral in last 3 s |
-| Buttons (my turn only) | PULL (640, 40, 170 × 54); SPIN & PULL (820, 40, 130 × 54) | keys `SPACE`/`ENTER` = pull, `S` = spin & pull; disabled + greyed when not allowed |
-| Header | top-left (20, 520) | "Cylinder 2 · 3 alive", font `BODY_20` |
-| Fairness badge | top-right (940, 520), right-aligned | "commit 3fa9…c2e1" mono 14; after reveal "VERIFIED" green `#5BC98D` (3 s) or "TAMPER DETECTED" red, persistent |
-
-Animations (use libGDX `Interpolation`):
-
-| Trigger | Animation | Sound |
-|---|---|---|
-| TURN_PROMPT | spotlight: additive glow sprite stretched as a cone from (480, 540) to actor avatar, α pulses 0.25–0.4; actor avatar scale 1.0 → 1.08 → 1.0 (`swingOut`, 0.35 s) | `sfx/turn.ogg` |
-| PULL_RESULT click | cylinder rotates +60° in 0.35 s (`swingOut`); "click" text pops (scale 0 → 1 `swingOut`, rises 20 px, fades over 0.8 s); shake 2 px / 0.15 s | `sfx/click.ogg` |
-| spun = 1 | before the click/bang: cylinder spins 2 full turns + offset to the new chamber in 1.1 s (`pow3Out`) | `sfx/spin.ogg` |
-| PULL_RESULT bang | white flash α 0.9 → 0 in 0.3 s; shake 12 px / 0.5 s; comic burst (16-point star polygon, yellow `#FFD34E`, red "BANG!" text) scales in at cylinder; confetti burst (60 particles) at the actor; actor avatar desaturates and gets an "OUT" stamp (rotated −12°, scale 2 → 1 `bounceOut`) | `sfx/bang.ogg` |
-| REVEAL verified | the bullet's chamber glows gold for 1 s; badge animates in | `sfx/verify.ogg` |
-| GAME_OVER | winner avatar jumps (y +30 `bounceOut`) ×3, crown icon drops in | `sfx/win_jingle.ogg` |
-
-Debug overlay (F4), panel at (20, 120)–(360, 360), mono 14, pink headings: current commit (hex,
-full), my nonce, last revealed seed, recomputed bullet chamber, each verification step with ✓/✗ text
-(use "OK"/"FAIL" words — the fonts have no emoji or check-mark glyphs).
+- Scene3D with a low ambient, dim sun and one warm point light under a hanging lamp; a second point
+  light flashes at the muzzle. No shadows (the lamp shade would shadow the table).
+- Round table, green felt, a glowing strip in each player's colour at their edge. Players are Kenney
+  Cube Pets (`ctx.avatars3d`) round the table, rotated so **I am the camera** (nearest seat).
+- Procedural shotgun (double barrel, receiver, wooden forend and stock). It rests in the middle,
+  stock towards the actor; on my turn it points at my target. The saw shortens the barrels.
+- LOAD: shells pop up in a row, red then blue; they turn dark, shuffle (a cosmetic random order),
+  and fly into the gun.
+- SHOT: the gun lifts beside the shooter and swings to the target (at my own seat: at the camera),
+  shakes, fires: muzzle flash + light, recoil, screen flash + shake, particles at the target, the
+  target pet is knocked back and flashes red; a spent shell (its true colour) lands on the table.
+- Items lie in a row in front of each player; on use the item flies to the gun / the target.
+- HUD (2D via `scene.toScreen`): name with seat number, charge cells, CUFFED, OUT, item names, turn
+  timer, TARGET marker; header with live/blank shells left; typewriter dealer line; fairness badge
+  (commit hash → VERIFIED 3 s / TAMPER DETECTED persistent); my charges and buttons at the bottom.
+- Controls: `1-4` target by seat, `S` self, click a pet (camera ray pick), `SPACE`/`ENTER` fire,
+  items `Q` glass, `W` smokes, `E` beer, `R` saw, `T` cuffs (selected target, else the next
+  cuffable opponent). Buttons at the bottom do the same.
+- F4: commit, my nonce, last seed, step / queue, and every check of the last verified load with the order.
 
 ## 8. Bot (`RouletteBotBrain`)
 
-- On COMMIT: send NONCE with 16 random bytes immediately.
-- On TURN_PROMPT where actor == me: after a random 0.6–1.6 s, if `spinsLeft > 0 && shotsSinceSpin >= 3`
-  choose SPIN_AND_PULL with probability 0.7, else PULL.
+Sends a nonce on every COMMIT. On a prompt for itself it waits 0.8–1.8 s (0.35–0.7 s for a
+follow-up action in the same turn; both ÷3 when every seat is a bot), then decides from the
+latest prompt (older prompts arriving late are ignored) and its own peeks:
+cigarettes if hurt → magnifier if unsure → beer if it is a coin flip (2/5 ≤ p(live) ≤ 3/5) →
+if a blank is likely: shoot itself → else cuffs on the uncuffed leader → saw if the shell is known
+live → shoot the opponent it can finish, else the leader.
 
 ## 9. Tests
 
-- `RouletteRngTest` (reference) — commit/tamper/uniformity.
-- `RouletteGameTest` (server, fake context): 4 seats, scripted nonces and PULL actions → completes;
-  exactly one elimination per cylinder; placements valid; invalid actor's action ignored; timeout
-  auto-pulls; `--tamper` flag changes the revealed seed.
-- `RouletteVerifierTest` (netclient): honest transcript verifies; flipped seed, replaced nonce and a
-  forged PULL_RESULT are each detected.
+- `RouletteRngTest` (reference), `ShellRngTest`, `RouletteCodecTest` (every message round-trips).
+- `RouletteGameTest`: full 4-player game completes with valid placements and every reveal opening
+  its commitment; steps are 1, 2, 3…; no broadcast leaks the order; magnifier answer only to the
+  user; invalid actions (wrong player, stale step, bad target, unknown action, item not held, not an
+  item, cuffing yourself, short body) ignored; cigarettes capped; blank at self keeps the turn;
+  handcuffs skip once and one pair per turn; saw doubles damage; beer reveals the ejected shell;
+  tamper flag; timeouts (self only on a known blank); disconnected 3 s; reconnect STATE_SYNC holds
+  only the player's own peeks; force-end ranking by health.
+- `RouletteVerifierTest`: honest load verifies (also when the reveal comes first); flipped seed,
+  replaced nonce, forged shot, forged peek, forged beer, wrong counts, rigged items each detected;
+  reconnect skips the nonce check.
+- `RouletteBotBrainTest`: decision rules. `ClientServerIT` plays playlist 1 with two bots.
 
 ## 10. Visual checklist
 
-- [ ] Local player always bottom; four seats readable with colour + badge.
-- [ ] Cylinder rotation lines up with the firing pointer after every click and spin.
-- [ ] Danger text correct after clicks and resets after a spin.
-- [ ] BANG feels big (flash + shake + burst + sound) and is still cartoonish.
-- [ ] Fairness badge shows commit, then VERIFIED; tamper run shows TAMPER DETECTED.
+- [x] I am the camera; opponents readable with colour strip, name, seat number, charges.
+- [x] Shells shown red/blue on every load, then hidden and shuffled.
+- [x] Shot reads clearly: gun swings to the target, flash, shake, knock-back.
+- [x] Items visible in front of each player and animated when used.
+- [x] Fairness badge shows the commit, then VERIFIED; a `--tamper-roulette` run shows TAMPER DETECTED.

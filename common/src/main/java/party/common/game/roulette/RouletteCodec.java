@@ -6,36 +6,78 @@ import java.util.List;
 import party.common.net.ByteIO;
 
 /**
- * Russian Roulette payloads (docs/games/10 §4). Everything here comes after the gameId byte,
- * which the caller writes and reads.
+ * Buckshot Roulette payloads (docs/games/10 §4). Everything here comes after the gameId byte,
+ * which the caller writes and reads. Event encoders write their event code; the receiver reads
+ * the code itself to dispatch, then calls the matching decoder.
+ *
+ * The TURN channel is reliable but UNORDERED, so every public EVENT and TURN_PROMPT carries a
+ * game-wide {@code step} counter: receivers replay them in step order. COMMIT / NONCE / REVEAL /
+ * PEEK are keyed by load number instead and can be handled whenever they arrive.
  */
 public final class RouletteCodec {
-    public static final int ACTION_PULL = 1;
-    public static final int ACTION_SPIN_AND_PULL = 2;
+    public static final int ACTION_SHOOT = 1;
+    public static final int ACTION_ITEM = 2;
 
-    public static final int EV_CYLINDER_ARMED = 1;
-    public static final int EV_PULL_RESULT = 2;
-    public static final int EV_GAME_OVER = 3;
+    public static final int EV_LOAD = 1;
+    public static final int EV_ITEM_USED = 2;
+    public static final int EV_SHOT = 3;
+    public static final int EV_SKIPPED = 4;
+    public static final int EV_GAME_OVER = 5;
+    /** Private: the magnifier's answer, sent only to the player who used it. */
+    public static final int EV_PEEK = 8;
+    /** Private: everything a reconnecting player may know. */
     public static final int EV_STATE_SYNC = 9;
 
-    public static final int NO_ACTOR = 255;
+    public static final int NO_PLAYER = 255;
     public static final int COMMIT_BYTES = 32;
+    /** Steps are u16 on the wire. */
+    public static final int STEP_MASK = 0xFFFF;
 
-    public record Commit(int cylinderNo, byte[] commit) {}
-    public record Nonce(int cylinderNo, byte[] nonce) {}
-    public record Reveal(int cylinderNo, byte[] seed, byte[][] nonceBySeat) {}
-    public record TurnPrompt(int cylinderNo, int actorId, int timeoutTicks, int actorSpinsLeft, int chamber, int shotsSinceSpin) {}
-    public record CylinderArmed(int cylinderNo, List<Integer> aliveIds) {}
-    public record PullResult(int cylinderNo, int actorId, boolean spun, int chamber, boolean bang) {}
-    public record Pull(int actorId, boolean spun, int chamber, boolean bang) {}
-    /** Everything a reconnecting player needs; spinsLeft is by seat index. */
-    public record StateSync(int cylinderNo, byte[] commit, List<Integer> aliveIds, int[] spinsLeft, int chamber,
-                            int shotsSinceSpin, int actorId, int timeoutTicksLeft, List<Pull> pulls) {}
+    public record Commit(int loadNo, byte[] commit) {}
+    public record Nonce(int loadNo, byte[] nonce) {}
+    public record Reveal(int loadNo, byte[] seed, byte[][] nonceBySeat) {}
+
+    /** One seat as everyone sees it. health 0 = out. */
+    public record SeatState(int playerId, int health, boolean cuffed, List<Integer> items) {}
+
+    /** The whole public table. liveLeft/blankLeft follow from the announced counts and the shells already seen. */
+    public record Table(int loadNo, int shellIndex, int shellCount, int liveLeft, int blankLeft, boolean sawActive,
+                        List<SeatState> seats) {}
+
+    /** Self-contained: a client that only ever saw the latest prompt still knows the full public state. */
+    public record TurnPrompt(int step, int actorId, int timeoutTicks, boolean cuffsUsed, Table table) {}
+
+    /** C->S. promptStep = the step of the TURN_PROMPT this answers (stale answers are ignored). */
+    public record TurnAction(int promptStep, int action, int item, int targetId) {}
+
+    public record Dealt(int playerId, List<Integer> items) {}
+    public record Load(int step, int loadNo, int live, int blank, List<Dealt> dealt) {}
+
+    /** result: beer -> 1 live / 0 blank (the ejected shell); cigarettes -> health after; others 0. */
+    public record ItemUsed(int step, int loadNo, int actorId, int item, int targetId, int shellIndex, int result) {}
+
+    public record Shot(int step, int loadNo, int shooterId, int targetId, int shellIndex, boolean live, int damage,
+                       int healthAfter) {}
+
+    public record Skipped(int step, int playerId) {}
+    public record GameOver(int step, int winnerId) {}
+    public record Peek(int loadNo, int shellIndex, boolean live) {}
+    public record Shell(int shellIndex, boolean live) {}
+
+    /**
+     * Reconnect: the public table, the current commitment and announced counts, the shells revealed
+     * so far in this load (fired or ejected) and the reconnecting player's own peeks. Nothing else.
+     * liveTotal = blankTotal = 0 while the load is still being committed.
+     */
+    public record StateSync(int step, int actorId, int timeoutTicksLeft, boolean cuffsUsed, byte[] commit,
+                            int liveTotal, int blankTotal, Table table, List<Shell> revealed, List<Shell> peeks) {}
 
     private RouletteCodec() {}
 
+    // ---- commit-reveal (layouts fixed by docs/03 §5.1) ----
+
     public static void encodeCommit(ByteBuffer b, Commit m) {
-        ByteIO.putU8(b, m.cylinderNo());
+        ByteIO.putU8(b, m.loadNo());
         b.put(m.commit(), 0, COMMIT_BYTES);
     }
 
@@ -44,7 +86,7 @@ public final class RouletteCodec {
     }
 
     public static void encodeNonce(ByteBuffer b, Nonce m) {
-        ByteIO.putU8(b, m.cylinderNo());
+        ByteIO.putU8(b, m.loadNo());
         b.put(m.nonce(), 0, RouletteRng.NONCE_BYTES);
     }
 
@@ -53,114 +95,229 @@ public final class RouletteCodec {
     }
 
     public static void encodeReveal(ByteBuffer b, Reveal m) {
-        ByteIO.putU8(b, m.cylinderNo());
+        ByteIO.putU8(b, m.loadNo());
         b.put(m.seed(), 0, RouletteRng.SEED_BYTES);
         for (int s = 0; s < RouletteRng.MAX_SEATS; s++) b.put(m.nonceBySeat()[s], 0, RouletteRng.NONCE_BYTES);
     }
 
     public static Reveal decodeReveal(ByteBuffer b) {
-        int cyl = ByteIO.getU8(b);
+        int load = ByteIO.getU8(b);
         byte[] seed = bytes(b, RouletteRng.SEED_BYTES);
         byte[][] nonces = new byte[RouletteRng.MAX_SEATS][];
         for (int s = 0; s < nonces.length; s++) nonces[s] = bytes(b, RouletteRng.NONCE_BYTES);
-        return new Reveal(cyl, seed, nonces);
+        return new Reveal(load, seed, nonces);
     }
 
+    // ---- turns ----
+
     public static void encodeTurnPrompt(ByteBuffer b, TurnPrompt m) {
-        ByteIO.putU8(b, m.cylinderNo());
+        ByteIO.putU16(b, m.step());
         ByteIO.putU8(b, m.actorId());
         ByteIO.putU16(b, m.timeoutTicks());
-        ByteIO.putU8(b, m.actorSpinsLeft());
-        ByteIO.putU8(b, m.chamber());
-        ByteIO.putU8(b, m.shotsSinceSpin());
+        ByteIO.putU8(b, m.cuffsUsed() ? 1 : 0);
+        putTable(b, m.table());
     }
 
     public static TurnPrompt decodeTurnPrompt(ByteBuffer b) {
-        return new TurnPrompt(ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU16(b), ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b));
+        int step = ByteIO.getU16(b);
+        int actor = ByteIO.getU8(b);
+        int timeout = ByteIO.getU16(b);
+        boolean cuffs = ByteIO.getU8(b) != 0;
+        return new TurnPrompt(step, actor, timeout, cuffs, getTable(b));
     }
 
-    public static void encodeTurnAction(ByteBuffer b, int action) { ByteIO.putU8(b, action); }
-    public static int decodeTurnAction(ByteBuffer b) { return ByteIO.getU8(b); }
-
-    // ---- events: the encoder writes the event code, the caller reads it to dispatch ----
-
-    public static void encodeCylinderArmed(ByteBuffer b, CylinderArmed m) {
-        ByteIO.putU8(b, EV_CYLINDER_ARMED);
-        ByteIO.putU8(b, m.cylinderNo());
-        putIds(b, m.aliveIds());
+    public static void encodeTurnAction(ByteBuffer b, TurnAction m) {
+        ByteIO.putU16(b, m.promptStep());
+        ByteIO.putU8(b, m.action());
+        ByteIO.putU8(b, m.item());
+        ByteIO.putU8(b, m.targetId());
     }
 
-    public static CylinderArmed decodeCylinderArmed(ByteBuffer b) {
-        return new CylinderArmed(ByteIO.getU8(b), getIds(b));
+    public static TurnAction decodeTurnAction(ByteBuffer b) {
+        return new TurnAction(ByteIO.getU16(b), ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b));
     }
 
-    public static void encodePullResult(ByteBuffer b, PullResult m) {
-        ByteIO.putU8(b, EV_PULL_RESULT);
-        ByteIO.putU8(b, m.cylinderNo());
+    // ---- public events ----
+
+    public static void encodeLoad(ByteBuffer b, Load m) {
+        ByteIO.putU8(b, EV_LOAD);
+        ByteIO.putU16(b, m.step());
+        ByteIO.putU8(b, m.loadNo());
+        ByteIO.putU8(b, m.live());
+        ByteIO.putU8(b, m.blank());
+        ByteIO.putU8(b, m.dealt().size());
+        for (Dealt d : m.dealt()) {
+            ByteIO.putU8(b, d.playerId());
+            putList(b, d.items());
+        }
+    }
+
+    public static Load decodeLoad(ByteBuffer b) {
+        int step = ByteIO.getU16(b);
+        int load = ByteIO.getU8(b);
+        int live = ByteIO.getU8(b);
+        int blank = ByteIO.getU8(b);
+        int n = ByteIO.getU8(b);
+        List<Dealt> dealt = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) dealt.add(new Dealt(ByteIO.getU8(b), getList(b)));
+        return new Load(step, load, live, blank, dealt);
+    }
+
+    public static void encodeItemUsed(ByteBuffer b, ItemUsed m) {
+        ByteIO.putU8(b, EV_ITEM_USED);
+        ByteIO.putU16(b, m.step());
+        ByteIO.putU8(b, m.loadNo());
         ByteIO.putU8(b, m.actorId());
-        ByteIO.putU8(b, m.spun() ? 1 : 0);
-        ByteIO.putU8(b, m.chamber());
-        ByteIO.putU8(b, m.bang() ? 1 : 0);
+        ByteIO.putU8(b, m.item());
+        ByteIO.putU8(b, m.targetId());
+        ByteIO.putU8(b, m.shellIndex());
+        ByteIO.putU8(b, m.result());
     }
 
-    public static PullResult decodePullResult(ByteBuffer b) {
-        return new PullResult(ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b) != 0, ByteIO.getU8(b), ByteIO.getU8(b) != 0);
+    public static ItemUsed decodeItemUsed(ByteBuffer b) {
+        return new ItemUsed(ByteIO.getU16(b), ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b),
+                ByteIO.getU8(b), ByteIO.getU8(b));
     }
 
-    public static void encodeGameOver(ByteBuffer b, int winnerId) {
+    public static void encodeShot(ByteBuffer b, Shot m) {
+        ByteIO.putU8(b, EV_SHOT);
+        ByteIO.putU16(b, m.step());
+        ByteIO.putU8(b, m.loadNo());
+        ByteIO.putU8(b, m.shooterId());
+        ByteIO.putU8(b, m.targetId());
+        ByteIO.putU8(b, m.shellIndex());
+        ByteIO.putU8(b, m.live() ? 1 : 0);
+        ByteIO.putU8(b, m.damage());
+        ByteIO.putU8(b, m.healthAfter());
+    }
+
+    public static Shot decodeShot(ByteBuffer b) {
+        return new Shot(ByteIO.getU16(b), ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b),
+                ByteIO.getU8(b) != 0, ByteIO.getU8(b), ByteIO.getU8(b));
+    }
+
+    public static void encodeSkipped(ByteBuffer b, Skipped m) {
+        ByteIO.putU8(b, EV_SKIPPED);
+        ByteIO.putU16(b, m.step());
+        ByteIO.putU8(b, m.playerId());
+    }
+
+    public static Skipped decodeSkipped(ByteBuffer b) {
+        return new Skipped(ByteIO.getU16(b), ByteIO.getU8(b));
+    }
+
+    public static void encodeGameOver(ByteBuffer b, GameOver m) {
         ByteIO.putU8(b, EV_GAME_OVER);
-        ByteIO.putU8(b, winnerId);
+        ByteIO.putU16(b, m.step());
+        ByteIO.putU8(b, m.winnerId());
     }
 
-    public static int decodeGameOver(ByteBuffer b) { return ByteIO.getU8(b); }
+    public static GameOver decodeGameOver(ByteBuffer b) {
+        return new GameOver(ByteIO.getU16(b), ByteIO.getU8(b));
+    }
+
+    // ---- private events ----
+
+    public static void encodePeek(ByteBuffer b, Peek m) {
+        ByteIO.putU8(b, EV_PEEK);
+        ByteIO.putU8(b, m.loadNo());
+        ByteIO.putU8(b, m.shellIndex());
+        ByteIO.putU8(b, m.live() ? 1 : 0);
+    }
+
+    public static Peek decodePeek(ByteBuffer b) {
+        return new Peek(ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b) != 0);
+    }
 
     public static void encodeStateSync(ByteBuffer b, StateSync m) {
         ByteIO.putU8(b, EV_STATE_SYNC);
-        ByteIO.putU8(b, m.cylinderNo());
-        b.put(m.commit(), 0, COMMIT_BYTES);
-        putIds(b, m.aliveIds());
-        for (int s = 0; s < RouletteRng.MAX_SEATS; s++) ByteIO.putU8(b, m.spinsLeft()[s]);
-        ByteIO.putU8(b, m.chamber());
-        ByteIO.putU8(b, m.shotsSinceSpin());
+        ByteIO.putU16(b, m.step());
         ByteIO.putU8(b, m.actorId());
         ByteIO.putU16(b, m.timeoutTicksLeft());
-        ByteIO.putU8(b, m.pulls().size());
-        for (Pull p : m.pulls()) {
-            ByteIO.putU8(b, p.actorId());
-            ByteIO.putU8(b, p.spun() ? 1 : 0);
-            ByteIO.putU8(b, p.chamber());
-            ByteIO.putU8(b, p.bang() ? 1 : 0);
-        }
+        ByteIO.putU8(b, m.cuffsUsed() ? 1 : 0);
+        b.put(m.commit(), 0, COMMIT_BYTES);
+        ByteIO.putU8(b, m.liveTotal());
+        ByteIO.putU8(b, m.blankTotal());
+        putTable(b, m.table());
+        putShells(b, m.revealed());
+        putShells(b, m.peeks());
     }
 
     public static StateSync decodeStateSync(ByteBuffer b) {
-        int cyl = ByteIO.getU8(b);
-        byte[] commit = bytes(b, COMMIT_BYTES);
-        List<Integer> alive = getIds(b);
-        int[] spins = new int[RouletteRng.MAX_SEATS];
-        for (int s = 0; s < spins.length; s++) spins[s] = ByteIO.getU8(b);
-        int chamber = ByteIO.getU8(b);
-        int shots = ByteIO.getU8(b);
+        int step = ByteIO.getU16(b);
         int actor = ByteIO.getU8(b);
         int timeout = ByteIO.getU16(b);
-        int n = ByteIO.getU8(b);
-        List<Pull> pulls = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) {
-            pulls.add(new Pull(ByteIO.getU8(b), ByteIO.getU8(b) != 0, ByteIO.getU8(b), ByteIO.getU8(b) != 0));
+        boolean cuffs = ByteIO.getU8(b) != 0;
+        byte[] commit = bytes(b, COMMIT_BYTES);
+        int live = ByteIO.getU8(b);
+        int blank = ByteIO.getU8(b);
+        Table table = getTable(b);
+        List<Shell> revealed = getShells(b);
+        List<Shell> peeks = getShells(b);
+        return new StateSync(step, actor, timeout, cuffs, commit, live, blank, table, revealed, peeks);
+    }
+
+    // ---- shared pieces ----
+
+    private static void putTable(ByteBuffer b, Table t) {
+        ByteIO.putU8(b, t.loadNo());
+        ByteIO.putU8(b, t.shellIndex());
+        ByteIO.putU8(b, t.shellCount());
+        ByteIO.putU8(b, t.liveLeft());
+        ByteIO.putU8(b, t.blankLeft());
+        ByteIO.putU8(b, t.sawActive() ? 1 : 0);
+        ByteIO.putU8(b, t.seats().size());
+        for (SeatState s : t.seats()) {
+            ByteIO.putU8(b, s.playerId());
+            ByteIO.putU8(b, s.health());
+            ByteIO.putU8(b, s.cuffed() ? 1 : 0);
+            putList(b, s.items());
         }
-        return new StateSync(cyl, commit, alive, spins, chamber, shots, actor, timeout, pulls);
     }
 
-    private static void putIds(ByteBuffer b, List<Integer> ids) {
-        ByteIO.putU8(b, ids.size());
-        for (int id : ids) ByteIO.putU8(b, id);
-    }
-
-    private static List<Integer> getIds(ByteBuffer b) {
+    private static Table getTable(ByteBuffer b) {
+        int load = ByteIO.getU8(b);
+        int index = ByteIO.getU8(b);
+        int count = ByteIO.getU8(b);
+        int live = ByteIO.getU8(b);
+        int blank = ByteIO.getU8(b);
+        boolean saw = ByteIO.getU8(b) != 0;
         int n = ByteIO.getU8(b);
-        List<Integer> ids = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) ids.add(ByteIO.getU8(b));
-        return ids;
+        List<SeatState> seats = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            int id = ByteIO.getU8(b);
+            int health = ByteIO.getU8(b);
+            boolean cuffed = ByteIO.getU8(b) != 0;
+            seats.add(new SeatState(id, health, cuffed, getList(b)));
+        }
+        return new Table(load, index, count, live, blank, saw, seats);
+    }
+
+    private static void putShells(ByteBuffer b, List<Shell> shells) {
+        ByteIO.putU8(b, shells.size());
+        for (Shell s : shells) {
+            ByteIO.putU8(b, s.shellIndex());
+            ByteIO.putU8(b, s.live() ? 1 : 0);
+        }
+    }
+
+    private static List<Shell> getShells(ByteBuffer b) {
+        int n = ByteIO.getU8(b);
+        List<Shell> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) out.add(new Shell(ByteIO.getU8(b), ByteIO.getU8(b) != 0));
+        return out;
+    }
+
+    private static void putList(ByteBuffer b, List<Integer> values) {
+        ByteIO.putU8(b, values.size());
+        for (int v : values) ByteIO.putU8(b, v);
+    }
+
+    private static List<Integer> getList(ByteBuffer b) {
+        int n = ByteIO.getU8(b);
+        List<Integer> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) out.add(ByteIO.getU8(b));
+        return out;
     }
 
     private static byte[] bytes(ByteBuffer b, int n) {

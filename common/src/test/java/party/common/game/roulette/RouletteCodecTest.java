@@ -19,68 +19,90 @@ class RouletteCodecTest {
         return b;
     }
 
-    @Test void commitAndNonce() {
-        RouletteCodec.encodeCommit(b, new RouletteCodec.Commit(255, filled(32, 200)));
-        RouletteCodec.encodeNonce(b, new RouletteCodec.Nonce(7, filled(16, 1)));
-        ByteBuffer r = flipped();
-        RouletteCodec.Commit c = RouletteCodec.decodeCommit(r);
-        assertEquals(255, c.cylinderNo());
-        assertArrayEquals(filled(32, 200), c.commit());
-        RouletteCodec.Nonce n = RouletteCodec.decodeNonce(r);
-        assertEquals(7, n.cylinderNo());
-        assertArrayEquals(filled(16, 1), n.nonce());
-        assertFalse(r.hasRemaining());
+    private static RouletteCodec.Table table() {
+        return new RouletteCodec.Table(200, 3, 8, 2, 3, true, List.of(
+                new RouletteCodec.SeatState(0, 4, false, List.of(1, 2, 3, 4, 5, 5)),
+                new RouletteCodec.SeatState(201, 0, true, List.of()),
+                new RouletteCodec.SeatState(7, 1, false, List.of(3))));
     }
 
-    @Test void revealIsExactly97BytesAfterTheCylinder() {
-        byte[][] nonces = {filled(16, 0), filled(16, 16), filled(16, 32), filled(16, 48)};
-        RouletteCodec.encodeReveal(b, new RouletteCodec.Reveal(3, filled(32, 99), nonces));
-        assertEquals(1 + 32 + 64, b.position());
-        RouletteCodec.Reveal r = RouletteCodec.decodeReveal(flipped());
-        assertEquals(3, r.cylinderNo());
-        assertArrayEquals(filled(32, 99), r.seed());
-        for (int s = 0; s < 4; s++) assertArrayEquals(nonces[s], r.nonceBySeat()[s]);
+    @Test void commitNonceReveal() {
+        RouletteCodec.encodeCommit(b, new RouletteCodec.Commit(255, filled(32, 200)));
+        RouletteCodec.encodeNonce(b, new RouletteCodec.Nonce(7, filled(16, 1)));
+        byte[][] nonces = {filled(16, 0), filled(16, 50), filled(16, 100), filled(16, 150)};
+        RouletteCodec.encodeReveal(b, new RouletteCodec.Reveal(9, filled(32, 128), nonces));
+        ByteBuffer r = flipped();
+        RouletteCodec.Commit c = RouletteCodec.decodeCommit(r);
+        assertEquals(255, c.loadNo());
+        assertArrayEquals(filled(32, 200), c.commit());
+        RouletteCodec.Nonce n = RouletteCodec.decodeNonce(r);
+        assertEquals(7, n.loadNo());
+        assertArrayEquals(filled(16, 1), n.nonce());
+        RouletteCodec.Reveal rv = RouletteCodec.decodeReveal(r);
+        assertEquals(9, rv.loadNo());
+        assertArrayEquals(filled(32, 128), rv.seed());
+        for (int i = 0; i < 4; i++) assertArrayEquals(nonces[i], rv.nonceBySeat()[i]);
+        assertFalse(r.hasRemaining());
     }
 
     @Test void promptAndAction() {
-        var p = new RouletteCodec.TurnPrompt(255, 3, 65535, 1, 5, 4);
+        RouletteCodec.TurnPrompt p = new RouletteCodec.TurnPrompt(65535, 201, 450, true, table());
+        RouletteCodec.TurnAction a = new RouletteCodec.TurnAction(40000, RouletteCodec.ACTION_ITEM, RouletteRules.ITEM_CUFFS, 254);
         RouletteCodec.encodeTurnPrompt(b, p);
-        RouletteCodec.encodeTurnAction(b, RouletteCodec.ACTION_SPIN_AND_PULL);
+        RouletteCodec.encodeTurnAction(b, a);
         ByteBuffer r = flipped();
         assertEquals(p, RouletteCodec.decodeTurnPrompt(r));
-        assertEquals(2, RouletteCodec.decodeTurnAction(r));
-    }
-
-    @Test void eventsCarryTheirCode() {
-        RouletteCodec.encodeCylinderArmed(b, new RouletteCodec.CylinderArmed(2, List.of(0, 1, 3)));
-        RouletteCodec.encodePullResult(b, new RouletteCodec.PullResult(2, 3, true, 5, true));
-        RouletteCodec.encodeGameOver(b, 1);
-        ByteBuffer r = flipped();
-        assertEquals(RouletteCodec.EV_CYLINDER_ARMED, r.get() & 0xFF);
-        assertEquals(new RouletteCodec.CylinderArmed(2, List.of(0, 1, 3)), RouletteCodec.decodeCylinderArmed(r));
-        assertEquals(RouletteCodec.EV_PULL_RESULT, r.get() & 0xFF);
-        assertEquals(new RouletteCodec.PullResult(2, 3, true, 5, true), RouletteCodec.decodePullResult(r));
-        assertEquals(RouletteCodec.EV_GAME_OVER, r.get() & 0xFF);
-        assertEquals(1, RouletteCodec.decodeGameOver(r));
+        assertEquals(a, RouletteCodec.decodeTurnAction(r));
         assertFalse(r.hasRemaining());
     }
 
-    @Test void stateSync() {
-        var pulls = List.of(new RouletteCodec.Pull(0, false, 0, false), new RouletteCodec.Pull(1, true, 4, false));
-        var s = new RouletteCodec.StateSync(9, filled(32, 5), List.of(0, 1, 2), new int[] {1, 0, 1, 0}, 5, 2, 255, 300, pulls);
-        RouletteCodec.encodeStateSync(b, s);
+    @Test void publicEvents() {
+        RouletteCodec.Load load = new RouletteCodec.Load(300, 2, 3, 5, List.of(
+                new RouletteCodec.Dealt(0, List.of(1, 5)), new RouletteCodec.Dealt(3, List.of(2))));
+        RouletteCodec.ItemUsed item = new RouletteCodec.ItemUsed(301, 2, 3, RouletteRules.ITEM_BEER, RouletteCodec.NO_PLAYER, 7, 1);
+        RouletteCodec.Shot shot = new RouletteCodec.Shot(302, 2, 3, 0, 4, true, 2, 0);
+        RouletteCodec.Skipped skip = new RouletteCodec.Skipped(303, 200);
+        RouletteCodec.GameOver over = new RouletteCodec.GameOver(304, 3);
+        RouletteCodec.encodeLoad(b, load);
+        RouletteCodec.encodeItemUsed(b, item);
+        RouletteCodec.encodeShot(b, shot);
+        RouletteCodec.encodeSkipped(b, skip);
+        RouletteCodec.encodeGameOver(b, over);
         ByteBuffer r = flipped();
+        assertEquals(RouletteCodec.EV_LOAD, r.get() & 0xFF);
+        assertEquals(load, RouletteCodec.decodeLoad(r));
+        assertEquals(RouletteCodec.EV_ITEM_USED, r.get() & 0xFF);
+        assertEquals(item, RouletteCodec.decodeItemUsed(r));
+        assertEquals(RouletteCodec.EV_SHOT, r.get() & 0xFF);
+        assertEquals(shot, RouletteCodec.decodeShot(r));
+        assertEquals(RouletteCodec.EV_SKIPPED, r.get() & 0xFF);
+        assertEquals(skip, RouletteCodec.decodeSkipped(r));
+        assertEquals(RouletteCodec.EV_GAME_OVER, r.get() & 0xFF);
+        assertEquals(over, RouletteCodec.decodeGameOver(r));
+        assertFalse(r.hasRemaining());
+    }
+
+    @Test void privateEvents() {
+        RouletteCodec.Peek peek = new RouletteCodec.Peek(250, 6, true);
+        RouletteCodec.StateSync sync = new RouletteCodec.StateSync(1234, 7, 89, false, filled(32, 9), 3, 4, table(),
+                List.of(new RouletteCodec.Shell(0, false), new RouletteCodec.Shell(1, true)),
+                List.of(new RouletteCodec.Shell(2, true)));
+        RouletteCodec.encodePeek(b, peek);
+        RouletteCodec.encodeStateSync(b, sync);
+        ByteBuffer r = flipped();
+        assertEquals(RouletteCodec.EV_PEEK, r.get() & 0xFF);
+        assertEquals(peek, RouletteCodec.decodePeek(r));
         assertEquals(RouletteCodec.EV_STATE_SYNC, r.get() & 0xFF);
-        RouletteCodec.StateSync d = RouletteCodec.decodeStateSync(r);
-        assertEquals(9, d.cylinderNo());
-        assertArrayEquals(s.commit(), d.commit());
-        assertEquals(s.aliveIds(), d.aliveIds());
-        assertArrayEquals(s.spinsLeft(), d.spinsLeft());
-        assertEquals(5, d.chamber());
-        assertEquals(2, d.shotsSinceSpin());
-        assertEquals(255, d.actorId());
-        assertEquals(300, d.timeoutTicksLeft());
-        assertEquals(pulls, d.pulls());
+        RouletteCodec.StateSync s = RouletteCodec.decodeStateSync(r);
+        assertArrayEquals(sync.commit(), s.commit());
+        assertEquals(sync.step(), s.step());
+        assertEquals(sync.actorId(), s.actorId());
+        assertEquals(sync.timeoutTicksLeft(), s.timeoutTicksLeft());
+        assertEquals(sync.liveTotal(), s.liveTotal());
+        assertEquals(sync.blankTotal(), s.blankTotal());
+        assertEquals(sync.table(), s.table());
+        assertEquals(sync.revealed(), s.revealed());
+        assertEquals(sync.peeks(), s.peeks());
         assertFalse(r.hasRemaining());
     }
 }
