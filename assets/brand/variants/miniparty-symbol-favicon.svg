@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>Mini Party</title><g transform="translate(-26.24 -26.24) scale(1.205)">
+  <title id="t">Mini Party symbol (small)</title>
+  <g id="symbol">
+    <path transform="rotate(0 128 128)" d="M98 128 C95 102 97 76 106 48 A22 22 0 0 1 150 48 C159 76 161 102 158 128 C156 141 100 141 98 128 Z" fill="#E5A44A"/>
+    <path transform="rotate(90 128 128)" d="M98 128 C95 102 97 76 106 48 A22 22 0 0 1 150 48 C159 76 161 102 158 128 C156 141 100 141 98 128 Z" fill="#58B4E8"/>
+    <path transform="rotate(180 128 128)" d="M98 128 C95 102 97 76 106 48 A22 22 0 0 1 150 48 C159 76 161 102 158 128 C156 141 100 141 98 128 Z" fill="#5BC98D"/>
+    <path transform="rotate(270 128 128)" d="M98 128 C95 102 97 76 106 48 A22 22 0 0 1 150 48 C159 76 161 102 158 128 C156 141 100 141 98 128 Z" fill="#AE92F5"/>
+  </g>
+</g></svg>
