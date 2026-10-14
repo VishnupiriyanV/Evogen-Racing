@@ -25,5 +25,7 @@ tasks.register('serverJar', Jar) {
 
 // ./gradlew :server:zipApp -> build/dist/MiniPartyServer-<version>-<os>-<arch>.zip (headless, for a cloud VM)
 ext.pkg = [name: 'MiniPartyServer', jarTask: 'serverJar', jarName: 'server-all.jar', mainClass: 'party.server.ServerMain',
-           modules: 'java.base', javaOptions: [], console: true]
+           modules: 'java.base', javaOptions: [], console: true,
+           // Linux: unzip, then sudo ./install-server.sh runs it as an always-on systemd service
+           extraFiles: ['packaging/server/install-server.sh', 'packaging/server/miniparty-server.service']]
 apply from: rootProject.file('packaging/jpackage.gradle')

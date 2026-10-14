@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Installs the Mini Party server as an always-on service on a Linux machine (home PC or cloud VM).
+#
+#   unzip MiniPartyServer-<version>-linux-<arch>.zip && sudo ./install-server.sh
+#   (or, from a checkout: sudo packaging/server/install-server.sh path/to/MiniPartyServer-....zip)
+#
+# Unpacks to /opt/miniparty-server, runs it as the unprivileged user "miniparty", starts it at boot
+# and opens UDP 47000 / TCP 47001 in ufw or firewalld when one of them is active. Run it again with
+# a newer zip to upgrade. To remove: sudo systemctl disable --now miniparty-server
+set -euo pipefail
+
+ZIP="${1:-}"
+APP_DIR=/opt/miniparty-server
+DATA_DIR=/var/lib/miniparty-server
+SERVICE=miniparty-server
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
+if [[ $EUID -ne 0 ]]; then echo "Run with sudo." >&2; exit 1; fi
+command -v systemctl >/dev/null || { echo "This script needs systemd." >&2; exit 1; }
+
+id miniparty >/dev/null 2>&1 || useradd --system --home "$DATA_DIR" --shell /usr/sbin/nologin miniparty
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+if [[ -n "$ZIP" ]]; then
+    [[ -f "$ZIP" ]] || { echo "No such file: $ZIP" >&2; exit 1; }
+    command -v unzip >/dev/null || { echo "Please install unzip first (apt install unzip / dnf install unzip)." >&2; exit 1; }
+    unzip -q "$ZIP" -d "$tmp"
+elif [[ -d "$HERE/MiniPartyServer" ]]; then
+    # run from the unzipped release: the app sits next to this script
+    cp -a "$HERE/MiniPartyServer" "$tmp/"
+else
+    echo "Usage: sudo $0 [MiniPartyServer-<version>-linux-<arch>.zip]" >&2
+    exit 1
+fi
+[[ -x "$tmp/MiniPartyServer/bin/MiniPartyServer" ]] || { echo "That is not a MiniPartyServer package." >&2; exit 1; }
+
+systemctl stop "$SERVICE" 2>/dev/null || true
+rm -rf "$APP_DIR"
+mv "$tmp/MiniPartyServer" "$APP_DIR"
+mkdir -p "$DATA_DIR/logs"
+chown -R miniparty:miniparty "$DATA_DIR"
+
+install -m 644 "$HERE/miniparty-server.service" "/etc/systemd/system/$SERVICE.service"
+systemctl daemon-reload
+systemctl enable --now "$SERVICE"
+
+if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
+    ufw allow 47000/udp && ufw allow 47001/tcp
+elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+    firewall-cmd --permanent --add-port=47000/udp --add-port=47001/tcp && firewall-cmd --reload
+fi
+
+sleep 2
+systemctl --no-pager --lines=5 status "$SERVICE" || true
+echo
+echo "Mini Party server is running. Players join one of these addresses:"
+hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.' | sed 's/^/  /'
+echo "  (on a cloud VM use its public IP, and open UDP 47000 + TCP 47001 in the provider's firewall too)"

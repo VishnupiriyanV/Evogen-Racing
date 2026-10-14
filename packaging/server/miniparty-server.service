@@ -1,0 +1,24 @@
+# Mini Party dedicated server as a systemd service (installed by install-server.sh).
+# Logs: journalctl -u miniparty-server -f   and   /var/lib/miniparty-server/logs/
+[Unit]
+Description=Mini Party game server (UDP 47000, TCP 47001)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=miniparty
+Group=miniparty
+WorkingDirectory=/var/lib/miniparty-server
+ExecStart=/opt/miniparty-server/bin/MiniPartyServer --log-dir=/var/lib/miniparty-server/logs
+Restart=on-failure
+RestartSec=3
+# the server needs nothing beyond its own folders and the network
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/miniparty-server
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

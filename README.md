@@ -75,6 +75,28 @@ Client launcher options: `--host=IP[:port] --join=<invite> --name=N --autoconnec
 --preset=wifi --debug --title=T` (`--debug` opens the netgraph and debug overlays at start). With Gradle:
 `./gradlew :lwjgl3:run --args="--join=0A1A1-VFDWS --name=Ana"`.
 
+## Dedicated server (your PC or a free cloud VM)
+
+Instead of one player clicking HOST GAME, run the server on its own; everyone (you too) clicks JOIN.
+It keeps running when a game window closes, and needs no screen.
+
+**Linux, as an always-on service** (home PC, Raspberry Pi 5, or a cloud VM):
+```bash
+unzip MiniPartyServer-<version>-linux-<arch>.zip      # from Releases, or ./gradlew :server:zipApp
+sudo ./install-server.sh                                # installs, starts at boot, opens ufw/firewalld
+journalctl -u miniparty-server -f                       # live log
+```
+Players join the machine's address (LAN IP, Tailscale IP, or the VM's public IP).
+
+**Just run it** (any OS): `MiniPartyServer/bin/MiniPartyServer` (Windows: `MiniPartyServer.exe`), or
+`./gradlew :server:run` from a checkout. Stop it with Ctrl+C.
+
+**Free cloud VMs** that work (they allow UDP): Oracle Cloud *Always Free* (Arm, best), Google Cloud
+e2-micro (US regions), AWS free tier (12 months). Pick the region nearest your players, open
+**UDP 47000** and **TCP 47001** in the provider's firewall (on Oracle also in the VM:
+`sudo iptables -I INPUT -p udp --dport 47000 -j ACCEPT && sudo iptables -I INPUT -p tcp --dport 47001 -j ACCEPT`),
+use the `linux-arm64` zip on Arm machines, then install as above.
+
 ## Keys
 
 | Key | Action |
