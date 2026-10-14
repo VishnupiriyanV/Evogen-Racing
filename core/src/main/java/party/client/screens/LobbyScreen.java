@@ -1,0 +1,202 @@
+package party.client.screens;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.math.Interpolation;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.utils.Align;
+import java.util.List;
+import party.client.MiniPartyGame;
+import party.client.fx.BadgeRenderer;
+import party.client.services.FontStyle;
+import party.client.services.Palette;
+import party.client.services.Sfx;
+import party.common.game.GameConstants;
+import party.common.game.PlayerInfo;
+import party.netclient.ClientModel;
+import party.netclient.ClientSession;
+import party.netclient.NetEvent;
+
+/** Four seat cards, READY toggle, countdown (docs/05 §8.3). */
+public final class LobbyScreen extends BaseScreen {
+    private static final float CARD_W = 200, CARD_H = 270, CARD_Y = 140;
+    private static final float STAMP_SECONDS = 0.35f;
+
+    private final TextButton readyButton;
+    private final TextButton[] addBot = new TextButton[GameConstants.MAX_PLAYERS];
+    private final String joinHint;
+    private boolean wasReady;
+    private float stampT = 1f;
+    private float countdownStart = -1;
+    private int countdownTicks;
+    private int lastCountdownNumber = -1;
+    private boolean autoReadied;
+
+    public LobbyScreen(MiniPartyGame game) {
+        super(game);
+        readyButton = game.ui.button("I'M READY", "default", this::toggleReady);
+        readyButton.setBounds(330, 40, 300, 64);
+        stage.addActor(readyButton);
+        TextButton leave = game.ui.button("Leave", "small", game::leave);
+        leave.setPosition(40, 448);
+        stage.addActor(leave);
+        for (int i = 0; i < addBot.length; i++) {
+            addBot[i] = game.ui.button("Add bot", "small", game::addBot);
+            addBot[i].setPosition(cardX(i) + CARD_W / 2 - addBot[i].getPrefWidth() / 2, CARD_Y + 24);
+            stage.addActor(addBot[i]);
+        }
+        List<String> ips = MiniPartyGame.lanAddresses();
+        joinHint = game.isHosting() && !ips.isEmpty() ? "Others join: " + String.join(", ", ips) : "";
+        syncCountdown();
+    }
+
+    private static float cardX(int i) {
+        return 35 + i * 230;
+    }
+
+    private void toggleReady() {
+        ClientSession s = game.session();
+        if (s == null) return;
+        s.setReady(!isReady());
+    }
+
+    private boolean isReady() {
+        Boolean r = game.model.ready.get(game.model.myId);
+        return r != null && r;
+    }
+
+    @Override
+    protected boolean onKey(int keycode) {
+        if (keycode == com.badlogic.gdx.Input.Keys.ENTER || keycode == com.badlogic.gdx.Input.Keys.SPACE) {
+            toggleReady();
+            return true;
+        }
+        return super.onKey(keycode);
+    }
+
+    @Override
+    protected boolean onBack() {
+        game.leave();
+        return true;
+    }
+
+    @Override
+    public void onNetEvent(NetEvent e) {
+        if (e instanceof NetEvent.LobbyState) syncCountdown();
+    }
+
+    private void syncCountdown() {
+        if (game.model.phase == ClientModel.Phase.COUNTDOWN) {
+            if (countdownStart < 0) {
+                countdownStart = time;
+                countdownTicks = game.model.lobbyCountdownTicks;
+            }
+        } else {
+            countdownStart = -1;
+            lastCountdownNumber = -1;
+        }
+    }
+
+    @Override
+    protected void update(float delta) {
+        if (!autoReadied && game.launchOption("autoready") != null && game.model.myId >= 0
+                && game.model.phase == ClientModel.Phase.LOBBY && game.model.ready.containsKey(game.model.myId)) {
+            autoReadied = true;
+            if (!isReady()) toggleReady();
+        }
+        boolean ready = isReady();
+        if (ready != wasReady) {
+            wasReady = ready;
+            readyButton.setText(ready ? "READY!" : "I'M READY");
+            readyButton.setStyle(game.ui.skin.get(ready ? "success" : "default", TextButton.TextButtonStyle.class));
+            if (ready) {
+                stampT = 0;
+                game.audio.play(Sfx.READY);
+            }
+        }
+        stampT = Math.min(1f, stampT + delta / STAMP_SECONDS);
+        float scale = 1.3f - 0.3f * Interpolation.bounceOut.apply(stampT);
+        readyButton.setTransform(true);
+        readyButton.setOrigin(Align.center);
+        if (stampT < 1f) readyButton.setScale(scale);
+        readyButton.setVisible(game.model.myId >= 0);
+
+        boolean canAdd = game.model.phase == ClientModel.Phase.LOBBY;
+        for (int i = 0; i < addBot.length; i++) addBot[i].setVisible(canAdd && !game.model.players.containsKey(i));
+    }
+
+    @Override
+    protected void drawContent(Batch b, float delta) {
+        game.fonts.draw(b, FontStyle.TITLE_48, "LOBBY", 40, 520, Palette.TEXT, Align.left);
+        if (!joinHint.isEmpty()) game.fonts.draw(b, FontStyle.BODY_16, joinHint, 920, 512, Palette.TEXT_MUTED, Align.right);
+        for (int i = 0; i < GameConstants.MAX_PLAYERS; i++) {
+            PlayerInfo p = game.model.players.get(i);
+            if (p == null) drawEmptySeat(b, i);
+            else drawSeat(b, i, p);
+        }
+        if (countdownStart >= 0) drawCountdown(b);
+    }
+
+    private void drawSeat(Batch b, int i, PlayerInfo p) {
+        float x = cardX(i), y = CARD_Y;
+        float alpha = p.connected() ? 1f : 0.4f;
+        Color seat = Palette.player(p.colorIdx());
+        b.setColor(tmp().set(Palette.PANEL).mul(1, 1, 1, 0.92f * alpha));
+        game.tex.roundedPatch(18).draw(b, x, y, CARD_W, CARD_H);
+        b.setColor(tmp().set(seat).mul(1, 1, 1, alpha));
+        game.tex.roundedPatch(3).draw(b, x + 14, y + CARD_H - 14, CARD_W - 28, 8);
+        BadgeRenderer.draw(b, game.tex, p.colorIdx(), x + CARD_W - 26, y + CARD_H - 34, 18, tmp().set(seat).mul(1, 1, 1, alpha));
+        float bob = MathUtils.sin(time * 2.4f + i * 1.1f) * 4;
+        game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), x + CARD_W / 2, y + 175 + bob, 112, alpha);
+        game.fonts.draw(b, FontStyle.BODY_20, p.name(), x + CARD_W / 2, y + 100, tmp().set(Palette.TEXT).mul(1, 1, 1, alpha), Align.center);
+        if (p.id() == game.model.myId) game.fonts.draw(b, FontStyle.BODY_16, "you", x + CARD_W / 2, y + 74, Palette.TEXT_MUTED, Align.center);
+
+        Boolean readyFlag = game.model.ready.get(p.id());
+        boolean ready = readyFlag != null && readyFlag;
+        String chip = !p.connected() ? "OFFLINE" : ready ? "READY" : "NOT READY";
+        Color chipColor = !p.connected() ? Palette.DANGER : ready ? Palette.SUCCESS : Palette.STROKE;
+        float chipW = game.fonts.width(FontStyle.BODY_16, chip) + 24;
+        float botW = p.bot() ? game.fonts.width(FontStyle.BODY_16, "BOT") + 20 : 0;
+        float cx = x + CARD_W / 2 - (chipW + (botW > 0 ? botW + 6 : 0)) / 2;
+        drawChip(b, cx, y + 22, chipW, chip, chipColor, ready ? Palette.BG_DEEP : Palette.TEXT);
+        if (p.bot()) drawChip(b, cx + chipW + 6, y + 22, botW, "BOT", Palette.VIOLET, Palette.TEXT);
+    }
+
+    private void drawChip(Batch b, float x, float y, float w, String text, Color bg, Color fg) {
+        b.setColor(bg);
+        game.tex.roundedPatch(12).draw(b, x, y, w, 28);
+        b.setColor(Color.WHITE);
+        game.fonts.drawCentered(b, FontStyle.BODY_16, text, x + w / 2, y + 14, fg);
+    }
+
+    private void drawEmptySeat(Batch b, int i) {
+        float x = cardX(i), y = CARD_Y;
+        b.setColor(Palette.STROKE);
+        game.tex.dashedPatch(18).draw(b, x, y, CARD_W, CARD_H);
+        float pulse = 0.45f + 0.35f * (0.5f + 0.5f * MathUtils.sin(time * 3 + i));
+        b.setColor(Color.WHITE);
+        game.fonts.draw(b, FontStyle.BODY_16, "Waiting for player…", x + CARD_W / 2, y + 150,
+                tmp().set(Palette.TEXT_MUTED).mul(1, 1, 1, pulse), Align.center);
+    }
+
+    private void drawCountdown(Batch b) {
+        float seconds = countdownTicks / (float) GameConstants.TICK_HZ - (time - countdownStart);
+        if (seconds <= 0) return;
+        int number = (int) Math.ceil(seconds);
+        if (number != lastCountdownNumber) {
+            lastCountdownNumber = number;
+            game.audio.play(Sfx.COUNTDOWN);
+        }
+        float frac = number - seconds; // 0 at the start of each second
+        float scale = 1.5f - 0.5f * Interpolation.pow3Out.apply(Math.min(1f, frac * 3));
+        b.setColor(tmp().set(0, 0, 0, 0.45f));
+        b.draw(game.tex.white, 0, 0, 960, 540);
+        b.setColor(Color.WHITE);
+        var font = game.fonts.get(FontStyle.TITLE_96);
+        float old = font.getData().scaleX;
+        font.getData().setScale(old * scale);
+        game.fonts.drawCentered(b, FontStyle.TITLE_96, String.valueOf(number), 480, 290, Palette.GOLD);
+        font.getData().setScale(old);
+    }
+}

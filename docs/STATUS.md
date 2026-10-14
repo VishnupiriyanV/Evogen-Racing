@@ -6,8 +6,8 @@
 - [x] T02 Conditioner, metrics, CSV
 - [x] T03 Server core: UDP, TCP lobby, session FSM, stub game
 - [x] T04 netclient: ClientSession and headless bots
-- [ ] T05 libGDX client shell: services, splash, connect, overlays
-- [ ] T06 Session flow screens
+- [x] T05 libGDX client shell: services, splash, connect, overlays
+- [x] T06 Session flow screens
 - [ ] T07 Russian Roulette  — FIRST PLAYABLE (target Wed 14 Oct)
 - [ ] T08 Gold Rush Lite
 - [ ] T09 Neon Race I — MVP + cut-line review (target Sun 18 Oct)
@@ -36,6 +36,11 @@
 - 2026-10-14 — Session returns to LOBBY when no session player is connected, or when the session started with humans and none is connected — so bot-only sessions keep running.
 - 2026-10-14 — A HELLO during COUNTDOWN takes a seat and cancels the countdown (new player is not ready).
 - 2026-10-14 — added BotBrains.registerAll (one place to register brains as games land) and AVATAR_COUNT=8 in GameConstants; netclient gets testImplementation project(':server') for ClientServerIT (test-only, no cycle).
+- 2026-10-14 — T05 and T06 built and committed together (user asked to go faster; T05's temporary 'Connected as player N' label was skipped since T06 replaces it).
+- 2026-10-14 — Badges drawn with batch textures (TextureFactory.badges) instead of ShapeRenderer, so menu screens never switch renderers.
+- 2026-10-14 — Fallback built-in font borrows '-', '.', 'x', '+' glyphs for em/en dash, middle dot, ellipsis, ×, ± so text never shows boxes.
+- 2026-10-14 — Launcher flags --host --name --autoconnect --preset, plus --autoready for scripted smoke tests; Enter/Space toggle ready in the lobby.
+- 2026-10-14 — Client logs, CSV and screenshots resolve to the project root even though :lwjgl3:run starts in assets/ (MiniPartyGame.outputPath).
 
 ## Measurements (for the report)
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
@@ -47,3 +52,5 @@
 2026-10-14 T02 — Conditioner (pooled buffers, FIFO unless reorder, TCP HOL emulation), ConditionerProfile in permille, NetMetrics (250 ms samples, 8-sample loss window, RFC 3550 jitter, 120-sample history), NetSnapshot, CsvLogger. Measured in tests: LAN loss 1.0 % ±0.2 over 100k, WIFI dup ~0.5 %. common 68 / netclient 7 tests green.
 2026-10-14 T03 — server core: ServerConfig, ServerMain(+startInBackground/ServerHandle), UdpServer (per-peer conditioners, JOIN_REQ admission by peeked token), TcpLobbyServer/LobbyHandler/LobbyEvent, Session FSM with reconnection catch-up and crash-safe minigame calls, ServerLoop, StubGame, registry. SessionTest 15 tests green; :server:run logs 'UDP 47000 / TCP 47001 listening'.
 2026-10-14 T04 — netclient: NetEvent, ClientSession (net thread + TCP reader, conditioners, metrics, JOIN after WELCOME, 5 s connect timeout, polite close/abort), ClientModel, ServerClock, BotClient/BotMain/BotBrain/BotActions/StubBotBrain. ClientServerIT (2 bots, full 1-round session, back to lobby) green in ~34 s. Manual: 4 bots join, play stub rounds; --reconnect-test bot reconnected to seat 0 after 3 s; killing bots gave 4 timeouts ~4.6 s later, then lobby.
+2026-10-14 T05 — client shell: services (Palette, AssetPaths, Assets w/ AssetManager+placeholders, Fonts FreeType 2x w/ built-in fallback, Audio/Sfx, UiSkin in code, Settings), fx (TextureFactory, PartyBackground, Particles, ScreenShake, Flash, BadgeRenderer, AvatarRenderer), overlays (Toast, Help, NetGraph, DebugFlags), GlobalKeys, Splash + Connect screens, MiniPartyGame with fade + routing. Verified with an empty assets/ folder: starts, logs each missing font once, lobby renders with fallbacks.
+2026-10-14 T06 — flow screens Lobby/Board/Intro/Game(accumulator + pause)/Results/Final, ClientMinigame/Registry/GameRenderContext/IntroCard/StubView, routing by message type, PLAYER_STATUS toasts, reconnect loop (HELLO with token every 2 s for 30 s), Add bot/F8 in-JVM BotClients. Smoke: client + 3 bots played full sessions twice (lobby -> board -> intro -> stub -> results -> final -> lobby), screenshots checked.

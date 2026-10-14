@@ -13,7 +13,7 @@ public final class Lwjgl3Launcher {
     private Lwjgl3Launcher() {}
 
     public static void main(String[] args) {
-        new Lwjgl3Application(new MiniPartyGame(), configuration());
+        new Lwjgl3Application(new MiniPartyGame(args), configuration());
     }
 
     private static Lwjgl3ApplicationConfiguration configuration() {
