@@ -33,3 +33,9 @@ Music (music/lobby.ogg, music/race.ogg) is not included yet.
 
 ## King of the Hill (CC0 1.0, Kenney — kenney.nl)
 - Mini Arena — models/hill/column, banner, statue, trophy (.obj/.mtl) and Textures/colormap.png (groups split with tools/split_obj_groups.py)
+
+## Shadow Hunt (CC0 1.0, Kenney — kenney.nl)
+- Graveyard Kit 5.0 — models/hunt/: stone-wall, stone-wall-column, brick-wall, iron-fence, gravestone-cross,
+  gravestone-round, gravestone-bevel, gravestone-broken, pine, pine-crooked, lightpost-single, crypt-small,
+  pumpkin-carved, lantern-candle, rocks, grave-border, cross (+ Textures/colormap.png); OBJ groups split
+  with tools/split_obj_groups.py

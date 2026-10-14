@@ -9,7 +9,7 @@ import party.common.util.Log;
 /** Every server command-line option (docs/02 §6), as --key=value. */
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> playlist, int rounds, int laps, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed,
-                           boolean tamperRoulette, String logDir, String track) {
+                           boolean tamperRoulette, String logDir, String track, boolean huntNoFilter) {
 
     public static final List<Integer> DEFAULT_PLAYLIST = List.of(1, 2, 3);
     public static final int DEFAULT_LAPS = 3;
@@ -24,7 +24,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> playlist, int
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
         String snapshotMode = "delta", logDir = "logs", track = "random";
         long seed = System.nanoTime();
-        boolean tamper = false;
+        boolean tamper = false, huntNoFilter = false;
 
         for (String arg : args) {
             String key = arg, value = "";
@@ -46,12 +46,13 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> playlist, int
                 case "--tamper-roulette" -> tamper = value.isEmpty() || Boolean.parseBoolean(value);
                 case "--log-dir" -> logDir = value;
                 case "--track" -> track = value;
+                case "--hunt-no-filter" -> huntNoFilter = value.isEmpty() || Boolean.parseBoolean(value);
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
         if (rounds <= 0) rounds = playlist.size();
         return new ServerConfig(udpPort, tcpPort, playlist, rounds, laps, bots, conditioner,
-                snapshotMode, seed, tamper, logDir, track);
+                snapshotMode, seed, tamper, logDir, track, huntNoFilter);
     }
 
     private static List<Integer> parseList(String value) {
@@ -65,6 +66,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> playlist, int
 
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, playlist, rounds, laps, bots, conditioner, snapshotMode, seed,
-                tamperRoulette, logDir, track);
+                tamperRoulette, logDir, track, huntNoFilter);
     }
 }
