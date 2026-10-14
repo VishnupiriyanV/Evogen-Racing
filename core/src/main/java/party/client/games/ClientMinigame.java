@@ -27,6 +27,10 @@ public interface ClientMinigame extends Disposable {
     /** Optional Scene2D actors added to the GameScreen stage; may return null. */
     Actor buildUi(Skin skin);
 
+    /** True if the view shows its own start countdown (GameScreen then skips READY?/START!). */
+    default boolean showsOwnCountdown() { return false; }
+    /** Extra netgraph lines (prediction, buffers); false = use the default. Called 4 times a second. */
+    default boolean netGraphLines(StringBuilder line2, StringBuilder line3) { return false; }
     /** True if drawWorld paints the whole background itself (otherwise the party background is drawn). */
     default boolean drawsOwnBackground() { return false; }
     /** Keyboard input while this game runs; return true if used. */

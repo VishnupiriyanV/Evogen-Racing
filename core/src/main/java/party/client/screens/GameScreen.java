@@ -43,7 +43,7 @@ public final class GameScreen extends BaseScreen {
         stage.addActor(pause);
         game.particles.clear();
         countdown = game.model.phaseDurationTicks / (float) GameConstants.TICK_HZ;
-        if (countdown > 0.5f) game.banner.show("READY?", Palette.TEXT, Math.max(0.2f, countdown - 0.75f));
+        if (countdown > 0.5f && !view.showsOwnCountdown()) game.banner.show("READY?", Palette.TEXT, Math.max(0.2f, countdown - 0.75f));
         else started = true;
     }
 
@@ -111,6 +111,8 @@ public final class GameScreen extends BaseScreen {
 
     public Object[] csvExtras() { return view.csvExtras(); }
 
+    public boolean netGraphLines(StringBuilder line2, StringBuilder line3) { return view.netGraphLines(line2, line3); }
+
     @Override
     protected boolean drawsBackground() { return !view.drawsOwnBackground(); }
 
@@ -140,10 +142,12 @@ public final class GameScreen extends BaseScreen {
         b.setProjectionMatrix(cam.combined);
         b.begin();
         if (drawsBackground()) game.background.draw(b);
+        // a view may move the camera (follow cam, zoom); particles live in the same world space
         view.drawWorld(ctx, alpha);
+        b.setProjectionMatrix(cam.combined);
         game.particles.draw(b);
         b.end();
-        game.shake.restore(cam);
+        resetCamera(cam);
 
         b.setProjectionMatrix(cam.combined);
         b.begin();
@@ -157,6 +161,12 @@ public final class GameScreen extends BaseScreen {
             view.drawDebug(ctx);
             b.end();
         }
+    }
+
+    private static void resetCamera(Camera cam) {
+        cam.position.set(MiniPartyGame.W / 2, MiniPartyGame.H / 2, 0);
+        if (cam instanceof com.badlogic.gdx.graphics.OrthographicCamera o) o.zoom = 1f;
+        cam.update();
     }
 
     @Override

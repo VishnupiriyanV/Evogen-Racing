@@ -251,3 +251,26 @@ target offset of ±10 px and a 0–6 tick reaction delay so bots do not drive in
 - [ ] Remote cars smooth at 5 % loss and 30 ms jitter; a 2 s blackout recovers without a rubber-band
       (full-snapshot fallback).
 - [ ] Interpolation delay adjustable at runtime (`[` / `]`).
+
+## 12. Additions (2026-10-14, requested during development)
+
+These extend the spec above; everything else is unchanged.
+
+- **Tracks.** `Tracks.ALL` = Neon Loop (id 0, 960 × 540, the reference track) plus three F1-inspired
+  circuits in a 1920 × 1080 world: Monza (id 1), Monaco (id 2, narrower: half-width 36) and
+  Silverstone (id 3). Server option `--track=random|neon|monza|monaco|silverstone` (default `random`).
+  `TracksTest` checks every layout (no shortcuts between road segments, start slots and checkpoints on
+  the road, autopilot finishes 3 laps under the 150 s cap).
+- **World size.** `Track` carries `worldW/worldH`; `CarSim` clamps to them. For the Neon Loop they are
+  960 × 540, so `CarSimTest.matchesKnownHash` is unchanged.
+- **EVENT 1 TRACK** (CH_TURN, all, and again to a reconnecting player): `trackId u8, laps u8`. Clients
+  and bots start predicting only after it arrives.
+- **Quantisation.** Remote positions are 1/8 px (`qx = x >> 13`) so an i16 covers 4095 px. Sizes on the
+  wire are unchanged.
+- **Collisions.** After all cars step (not during the countdown), `CarCollisions.resolve` treats racing
+  cars as circles of radius 11 px: overlapping pairs are pushed apart equally and both keep 3/4 of
+  their speed. Finished cars are ghosts. Integer-only, fixed pair order, so deterministic. The client
+  does not predict contact with other cars; the next snapshot corrects it (visible as a small
+  `pred` correction in the netgraph), and the view throws sparks when cars touch.
+- **Camera.** On tracks larger than the screen the camera follows the local car with a short
+  look-ahead (clamped to the world) and a minimap shows the whole circuit.

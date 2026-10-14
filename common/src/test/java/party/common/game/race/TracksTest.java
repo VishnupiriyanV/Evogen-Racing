@@ -1,0 +1,86 @@
+package party.common.game.race;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class TracksTest {
+    /** Segments that do not share a point must be at least a road width plus a margin apart. */
+    @Test void noShortcutsBetweenRoadSegments() {
+        for (Track t : Tracks.ALL) {
+            int n = t.xs.length;
+            long minGap = 2L * t.halfWidth + 8;
+            for (int i = 0; i < n; i++) {
+                for (int j = i + 2; j < n; j++) {
+                    if (i == 0 && j == n - 1) continue; // closing segment touches the first one
+                    int i2 = (i + 1) % n, j2 = (j + 1) % n;
+                    long d2 = Math.min(Math.min(
+                            Track.distSqToSegment(t.xs[i], t.ys[i], t.xs[j], t.ys[j], t.xs[j2], t.ys[j2]),
+                            Track.distSqToSegment(t.xs[i2], t.ys[i2], t.xs[j], t.ys[j], t.xs[j2], t.ys[j2])),
+                            Math.min(Track.distSqToSegment(t.xs[j], t.ys[j], t.xs[i], t.ys[i], t.xs[i2], t.ys[i2]),
+                                    Track.distSqToSegment(t.xs[j2], t.ys[j2], t.xs[i], t.ys[i], t.xs[i2], t.ys[i2])));
+                    assertTrue(d2 >= minGap * minGap, t.name + ": segments " + i + " and " + j + " are only "
+                            + Math.sqrt(d2) + " px apart");
+                }
+            }
+        }
+    }
+
+    @Test void startSlotsAndCheckpointsAreOnTheRoad() {
+        for (Track t : Tracks.ALL) {
+            for (int s = 0; s < 4; s++) assertTrue(t.isOnTrack(t.startX[s], t.startY[s]), t.name + " slot " + s);
+            for (int c = 0; c < t.checkpointCount(); c++) assertTrue(t.isOnTrack(t.cpX[c], t.cpY[c]), t.name + " cp " + c);
+            for (int x : t.xs) assertTrue(x > t.halfWidth && x < t.worldW - t.halfWidth, t.name + " fits");
+            for (int y : t.ys) assertTrue(y > t.halfWidth && y < t.worldH - t.halfWidth, t.name + " fits");
+        }
+    }
+
+    /** The CarSimTest autopilot must finish every track within the 150 s race cap. */
+    @Test void autopilotFinishesEveryTrack() {
+        for (Track t : Tracks.ALL) {
+            CarState s = new CarState();
+            s.reset(t, 0);
+            int target = 1, ticks = 0;
+            while (!s.finished && ticks < 30 * 150) {
+                double px = s.x / 65536.0, py = s.y / 65536.0;
+                double tx = t.xs[target], ty = t.ys[target];
+                if (Math.hypot(tx - px, ty - py) < 45) {
+                    target = (target + 1) % t.xs.length;
+                    tx = t.xs[target];
+                    ty = t.ys[target];
+                }
+                double want = Math.atan2(ty - py, tx - px);
+                double have = s.heading / 65536.0 * 2 * Math.PI;
+                double err = Math.atan2(Math.sin(want - have), Math.cos(want - have));
+                int b = 0;
+                if (err > 0.06) b |= Buttons.LEFT; else if (err < -0.06) b |= Buttons.RIGHT;
+                if (Math.abs(err) < 0.9 || s.speed < (3 << 16)) b |= Buttons.THROTTLE; else b |= Buttons.BRAKE;
+                CarSim.step(s, b, false, t);
+                ticks++;
+            }
+            System.out.printf("  %s: finished=%b in %.1f s%n", t.name, s.finished, ticks / 30.0);
+            assertTrue(s.finished, t.name + " should be finishable");
+        }
+    }
+
+    @Test void collisionsPushCarsApartAndSlowThem() {
+        Track t = Tracks.MONZA;
+        CarState a = new CarState(), b = new CarState();
+        a.reset(t, 0);
+        b.reset(t, 0);
+        b.x += 5 << 16;
+        a.speed = b.speed = 4 << 16;
+        int mask = CarCollisions.resolve(new CarState[] {a, b, null, null}, t);
+        assertEquals(0b11, mask);
+        long dx = (long) b.x - a.x, dy = (long) b.y - a.y;
+        assertTrue(Math.sqrt(dx * dx + dy * dy) / 65536.0 >= 2 * CarCollisions.RADIUS - 0.01);
+        assertEquals(3 << 16, a.speed);
+        assertEquals(0, CarCollisions.resolve(new CarState[] {a, b}, t), "already apart");
+    }
+
+    @Test void isqrtIsExact() {
+        for (long v : new long[] {0, 1, 2, 3, 4, 15, 16, 17, 1L << 40, (1L << 40) + 12345, Long.MAX_VALUE / 4}) {
+            long r = CarCollisions.isqrt(v);
+            assertTrue(r * r <= v && (r + 1) * (r + 1) > v, "isqrt(" + v + ")");
+        }
+    }
+}

@@ -14,6 +14,7 @@ public final class MinigameRegistry {
         for (MinigameId id : MinigameId.values()) r.register(id, () -> new StubGame(id));
         r.register(MinigameId.ROULETTE, RouletteGame::new);
         r.register(MinigameId.GOLD_RUSH, GoldRushGame::new);
+        r.register(MinigameId.NEON_RACE, NeonRaceGame::new);
         return r;
     }
 

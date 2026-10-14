@@ -1,0 +1,122 @@
+package party.common.game.race;
+
+import java.nio.ByteBuffer;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class RaceCodecTest {
+    private static CarState car(int slot, int steps, int buttons) {
+        CarState s = new CarState();
+        s.reset(Tracks.NEON_LOOP, slot);
+        for (int i = 0; i < steps; i++) CarSim.step(s, buttons, false, Tracks.NEON_LOOP);
+        return s;
+    }
+
+    private static RemoteCar[] remotes(CarState... cars) {
+        RemoteCar[] r = new RemoteCar[4];
+        for (int i = 0; i < cars.length; i++) if (cars[i] != null) r[i] = new RemoteCar().set(cars[i]);
+        return r;
+    }
+
+    private static ByteBuffer withTick(int tick, ByteBuffer body) {
+        ByteBuffer b = ByteBuffer.allocate(4 + body.remaining());
+        b.putInt(tick).put(body).flip();
+        return b;
+    }
+
+    @Test void fullSnapshotRoundTripsAndOwnCarIsBitExact() {
+        CarState own = car(0, 40, Buttons.THROTTLE | Buttons.LEFT);
+        RemoteCar[] rs = remotes(own, car(1, 30, Buttons.THROTTLE), car(2, 10, Buttons.THROTTLE | Buttons.RIGHT));
+        ByteBuffer b = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(b, -1, RaceSnapshot.PHASE_RUNNING, 0, 65535, RaceCodec.FORMAT_QUANT, own, 0, rs, null);
+        b.flip();
+        RaceSnapshot s = RaceCodec.read(withTick(77, b), t -> null);
+        assertEquals(77, s.serverTick());
+        assertEquals(-1, s.baselineTick());
+        assertEquals(65535, s.lastProcessed());
+        assertTrue(s.own().sameAs(own));
+        assertNull(s.remotes()[0], "own car is not repeated as a remote");
+        assertTrue(s.remotes()[1].sameAs(rs[1]));
+        assertTrue(s.remotes()[2].sameAs(rs[2]));
+        assertNull(s.remotes()[3]);
+    }
+
+    @Test void fullQuantisedSnapshotIs45BytesWithThreeRemotesOnTheWire() {
+        CarState own = car(0, 5, Buttons.THROTTLE);
+        RemoteCar[] rs = remotes(own, car(1, 5, 1), car(2, 5, 1), car(3, 5, 1));
+        ByteBuffer b = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(b, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, rs, null);
+        // header 12 + gameId 1 + serverTick 4 + this body = 45 + 3 remote cars * 11 (docs/03 §10)
+        assertEquals(45 + 3 * 11, 12 + 1 + 4 + b.position());
+    }
+
+    @Test void deltaWithOnlyXChangedCostsIdMaskAndTwoBytes() {
+        CarState own = car(0, 5, 1);
+        CarState other = car(1, 20, Buttons.THROTTLE);
+        RemoteCar[] base = remotes(own, other);
+        RemoteCar[] cur = remotes(own, other);
+        cur[1].qx += 7;
+        ByteBuffer full = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(full, -1, 1, 0, 0, RaceCodec.FORMAT_QUANT, own, 0, cur, null);
+        ByteBuffer delta = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(delta, 10, 1, 0, 0, RaceCodec.FORMAT_QUANT, own, 0, cur, base);
+        int fixed = 4 + 1 + 2 + 2 + 1 + 17 + 1;
+        assertEquals(fixed + 1 + 1 + 2, delta.position(), "id + mask + qx");
+        assertEquals(fixed + 1 + 10, full.position());
+        delta.flip();
+        RaceSnapshot s = RaceCodec.read(withTick(12, delta), t -> t == 10 ? base : null);
+        assertTrue(s.remotes()[1].sameAs(cur[1]));
+        assertEquals(10, s.baselineTick());
+    }
+
+    @Test void deltaWithoutStoredBaselineIsUndecodable() {
+        CarState own = car(0, 5, 1);
+        RemoteCar[] rs = remotes(own, car(1, 5, 1));
+        ByteBuffer b = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(b, 3, 1, 0, 0, RaceCodec.FORMAT_QUANT, own, 0, rs, rs);
+        b.flip();
+        assertNull(RaceCodec.read(withTick(5, b), t -> null));
+    }
+
+    @Test void naiveFormatDecodesWithinQuantisation() {
+        CarState own = car(0, 5, 1);
+        CarState other = car(2, 60, Buttons.THROTTLE | Buttons.LEFT);
+        RemoteCar[] rs = remotes(own, null, other);
+        rs[1] = null;
+        ByteBuffer b = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(b, -1, 1, 0, 0, RaceCodec.FORMAT_NAIVE, own, 0, rs, null);
+        b.flip();
+        RaceSnapshot s = RaceCodec.read(withTick(1, b), t -> null);
+        RemoteCar r = s.remotes()[2];
+        assertEquals(rs[2].qx, r.qx, 1);
+        assertEquals(rs[2].qy, r.qy, 1);
+        assertEquals(rs[2].qs, r.qs, 1);
+        assertTrue(Math.abs(SnapshotHeading.diff(rs[2].qh, r.qh)) <= 1);
+        assertEquals(rs[2].lap, r.lap);
+    }
+
+    @Test void floatBitsMatchTheJvm() {
+        int[] fixed = {1, -1, 32, 30720, -30720, 12345, 65536, 1 << 20};
+        for (int f : fixed) {
+            int bits = RaceCodec.f32FromFixed(f, 5);
+            assertEquals(f / 32f, Float.intBitsToFloat(bits), 1e-4, "value " + f);
+            assertEquals(f, RaceCodec.fixedFromF32(bits, 5));
+        }
+    }
+
+    @Test void inputRoundTripsNewestFirst() {
+        ByteBuffer b = ByteBuffer.allocate(16);
+        RaceCodec.writeInput(b, new int[] {65535, 65534, 65533}, new int[] {1, 5, 31}, 3);
+        b.flip();
+        int[] s = new int[3], bt = new int[3];
+        assertEquals(3, RaceCodec.readInput(b, s, bt));
+        assertArrayEquals(new int[] {65535, 65534, 65533}, s);
+        assertArrayEquals(new int[] {1, 5, 31}, bt);
+        assertEquals(0, RaceCodec.readInput(ByteBuffer.wrap(new byte[] {9}), s, bt));
+    }
+
+    /** Heading difference on the 256-step circle. */
+    private static final class SnapshotHeading {
+        static int diff(int a, int b) { return ((a - b + 128) & 255) - 128; }
+    }
+}

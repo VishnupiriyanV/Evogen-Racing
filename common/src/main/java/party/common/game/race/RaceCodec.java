@@ -1,0 +1,208 @@
+package party.common.game.race;
+
+import java.nio.ByteBuffer;
+
+/**
+ * Neon Race wire formats (docs/games/30 §4-5): snapshots (full or delta, quantised or "naive"
+ * float32) and INPUT_CMD. common must stay float-free, so the naive format's float32 values are
+ * built and read with integer bit arithmetic.
+ */
+public final class RaceCodec {
+    public static final int FORMAT_NAIVE = 0, FORMAT_QUANT = 1;
+    public static final int MAX_PLAYERS = 4;
+    public static final int MAX_INPUTS = 3;
+    /** 2*pi in Q16.16: radians = heading * 2pi / 65536. */
+    private static final long TWO_PI_Q16 = 411775L;
+
+    /** Finds the remote cars of an earlier snapshot, for deltas. null = not stored. */
+    public interface Baselines { RemoteCar[] remotesAt(int tick); }
+
+    private RaceCodec() {}
+
+    // =====================================================================================
+    // Snapshot
+    // =====================================================================================
+
+    /**
+     * Writes everything after serverTick. base == null writes a full snapshot (baselineTick -1).
+     * remotes/base are indexed by player id; ownId is skipped.
+     */
+    public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
+                                     int format, CarState own, int ownId, RemoteCar[] remotes, RemoteCar[] base) {
+        boolean delta = base != null;
+        b.putInt(delta ? baselineTick : -1);
+        b.put((byte) phase);
+        b.putShort((short) ticksLeft);
+        b.putShort((short) lastProcessed);
+        b.put((byte) format);
+        writeOwn(b, own);
+        int count = 0;
+        for (int id = 0; id < remotes.length; id++) if (id != ownId && remotes[id] != null && remotes[id].present) count++;
+        b.put((byte) count);
+        for (int id = 0; id < remotes.length; id++) {
+            RemoteCar r = remotes[id];
+            if (id == ownId || r == null || !r.present) continue;
+            b.put((byte) id);
+            int mask = RemoteCar.ALL;
+            if (delta) {
+                RemoteCar bc = base[id];
+                mask = bc != null && bc.present ? r.diff(bc) : RemoteCar.ALL;
+                b.put((byte) mask);
+            }
+            writeRemote(b, r, mask, format);
+        }
+    }
+
+    private static void writeOwn(ByteBuffer b, CarState s) {
+        b.putInt(s.x);
+        b.putInt(s.y);
+        b.putShort((short) s.heading);
+        b.putInt(s.speed);
+        b.put((byte) s.lap);
+        b.put((byte) s.nextCp);
+        b.put((byte) (s.finished ? 1 : 0));
+    }
+
+    private static void writeRemote(ByteBuffer b, RemoteCar r, int mask, int format) {
+        if (format == FORMAT_NAIVE) {
+            if ((mask & RemoteCar.F_X) != 0) b.putInt(f32FromFixed(r.qx, 3));
+            if ((mask & RemoteCar.F_Y) != 0) b.putInt(f32FromFixed(r.qy, 3));
+            if ((mask & RemoteCar.F_HEADING) != 0) b.putInt(f32FromFixed((int) ((r.qh << 8) * TWO_PI_Q16 >> 16), 16));
+            if ((mask & RemoteCar.F_SPEED) != 0) b.putInt(f32FromFixed(r.qs, 8));
+        } else {
+            if ((mask & RemoteCar.F_X) != 0) b.putShort((short) r.qx);
+            if ((mask & RemoteCar.F_Y) != 0) b.putShort((short) r.qy);
+            if ((mask & RemoteCar.F_HEADING) != 0) b.put((byte) r.qh);
+            if ((mask & RemoteCar.F_SPEED) != 0) b.putShort((short) r.qs);
+        }
+        if ((mask & RemoteCar.F_LAP) != 0) b.put((byte) r.lap);
+        if ((mask & RemoteCar.F_NEXT_CP) != 0) b.put((byte) r.nextCp);
+        if ((mask & RemoteCar.F_FLAGS) != 0) b.put((byte) r.flags);
+    }
+
+    /**
+     * Reads a snapshot body from serverTick on (the gameId byte is already consumed).
+     * Returns null if it is a delta whose baseline is not stored (count it as undecodable).
+     */
+    public static RaceSnapshot read(ByteBuffer b, Baselines baselines) {
+        int serverTick = b.getInt();
+        int baselineTick = b.getInt();
+        int phase = b.get() & 0xFF;
+        int ticksLeft = b.getShort() & 0xFFFF;
+        int lastProcessed = b.getShort() & 0xFFFF;
+        int format = b.get() & 0xFF;
+        CarState own = new CarState();
+        own.x = b.getInt();
+        own.y = b.getInt();
+        own.heading = b.getShort() & 0xFFFF;
+        own.speed = b.getInt();
+        own.lap = b.get() & 0xFF;
+        own.nextCp = b.get() & 0xFF;
+        own.finished = b.get() != 0;
+        RemoteCar[] base = null;
+        if (baselineTick >= 0) {
+            base = baselines.remotesAt(baselineTick);
+            if (base == null) return null;
+        }
+        RemoteCar[] remotes = new RemoteCar[MAX_PLAYERS];
+        int count = b.get() & 0xFF;
+        for (int i = 0; i < count; i++) {
+            int id = b.get() & 0xFF;
+            int mask = RemoteCar.ALL;
+            RemoteCar r = new RemoteCar();
+            if (base != null) {
+                mask = b.get() & 0xFF;
+                if (id < base.length && base[id] != null) r.copyFrom(base[id]);
+            }
+            readRemote(b, r, mask, format);
+            r.present = true;
+            if (id < remotes.length) remotes[id] = r;
+        }
+        return new RaceSnapshot(serverTick, baselineTick, phase, ticksLeft, lastProcessed, own, remotes, format);
+    }
+
+    private static void readRemote(ByteBuffer b, RemoteCar r, int mask, int format) {
+        if (format == FORMAT_NAIVE) {
+            if ((mask & RemoteCar.F_X) != 0) r.qx = fixedFromF32(b.getInt(), 3);
+            if ((mask & RemoteCar.F_Y) != 0) r.qy = fixedFromF32(b.getInt(), 3);
+            if ((mask & RemoteCar.F_HEADING) != 0) {
+                long radQ16 = fixedFromF32(b.getInt(), 16);
+                r.qh = (int) (((radQ16 << 16) + TWO_PI_Q16 / 2) / TWO_PI_Q16 >> 8) & 0xFF;
+            }
+            if ((mask & RemoteCar.F_SPEED) != 0) r.qs = fixedFromF32(b.getInt(), 8);
+        } else {
+            if ((mask & RemoteCar.F_X) != 0) r.qx = b.getShort();
+            if ((mask & RemoteCar.F_Y) != 0) r.qy = b.getShort();
+            if ((mask & RemoteCar.F_HEADING) != 0) r.qh = b.get() & 0xFF;
+            if ((mask & RemoteCar.F_SPEED) != 0) r.qs = b.getShort();
+        }
+        if ((mask & RemoteCar.F_LAP) != 0) r.lap = b.get() & 0xFF;
+        if ((mask & RemoteCar.F_NEXT_CP) != 0) r.nextCp = b.get() & 0xFF;
+        if ((mask & RemoteCar.F_FLAGS) != 0) r.flags = b.get() & 0xFF;
+    }
+
+    // =====================================================================================
+    // Integer-only float32 conversion (value = fixed / 2^fracBits)
+    // =====================================================================================
+
+    /** IEEE-754 single bits of fixed / 2^fracBits, truncating extra mantissa bits. */
+    public static int f32FromFixed(int fixed, int fracBits) {
+        if (fixed == 0) return 0;
+        int sign = fixed < 0 ? 0x80000000 : 0;
+        long mag = Math.abs((long) fixed);
+        int msb = 63 - Long.numberOfLeadingZeros(mag);
+        int exponent = msb - fracBits + 127;
+        long mantissa = msb > 23 ? mag >> (msb - 23) : mag << (23 - msb);
+        return sign | (exponent << 23) | (int) (mantissa & 0x7FFFFF);
+    }
+
+    /** fixed (with fracBits fraction bits) from IEEE-754 single bits, truncating toward zero. */
+    public static int fixedFromF32(int bits, int fracBits) {
+        int exponent = (bits >>> 23) & 0xFF;
+        if (exponent == 0) return 0;
+        long mantissa = (bits & 0x7FFFFF) | 0x800000;
+        int shift = exponent - 127 - 23 + fracBits;
+        long mag = shift >= 0 ? mantissa << Math.min(shift, 40) : mantissa >> Math.min(-shift, 63);
+        return (int) (bits < 0 ? -mag : mag);
+    }
+
+    // =====================================================================================
+    // EVENT 1 TRACK: which circuit this race uses (sent at start and on reconnect)
+    // =====================================================================================
+
+    public static final int EV_TRACK = 1;
+
+    public static void writeTrack(ByteBuffer b, int trackId, int laps) {
+        b.put((byte) EV_TRACK);
+        b.put((byte) trackId);
+        b.put((byte) laps);
+    }
+
+    /** After the event code: returns {trackId, laps}. */
+    public static int[] readTrack(ByteBuffer b) {
+        return new int[] {b.get() & 0xFF, b.get() & 0xFF};
+    }
+
+    // =====================================================================================
+    // INPUT_CMD: count u8, then {seq u16, buttons u8} newest first
+    // =====================================================================================
+
+    public static void writeInput(ByteBuffer b, int[] seqs, int[] buttons, int count) {
+        b.put((byte) count);
+        for (int i = 0; i < count; i++) {
+            b.putShort((short) seqs[i]);
+            b.put((byte) buttons[i]);
+        }
+    }
+
+    /** Fills seqs/buttons (newest first) and returns the count (0 if malformed). */
+    public static int readInput(ByteBuffer b, int[] seqs, int[] buttons) {
+        int count = b.get() & 0xFF;
+        if (count < 1 || count > MAX_INPUTS || b.remaining() < count * 3) return 0;
+        for (int i = 0; i < count; i++) {
+            seqs[i] = b.getShort() & 0xFFFF;
+            buttons[i] = b.get() & 0xFF;
+        }
+        return count;
+    }
+}

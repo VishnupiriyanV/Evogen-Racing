@@ -68,9 +68,11 @@ public final class CarSim {
         s.y += (int) (((long) FixedTrig.sin(s.heading) * s.speed) >> 16);
 
         // ---- world bounds ----
-        if (s.x < MIN_X || s.x > MAX_X || s.y < MIN_Y || s.y > MAX_Y) {
-            s.x = Fixed.clamp(s.x, MIN_X, MAX_X);
-            s.y = Fixed.clamp(s.y, MIN_Y, MAX_Y);
+        // bounds come from the track's world size; for the 960x540 Neon Loop they equal MIN_X..MAX_Y
+        int maxX = (t.worldW - 8) << 16, maxY = (t.worldH - 8) << 16;
+        if (s.x < MIN_X || s.x > maxX || s.y < MIN_Y || s.y > maxY) {
+            s.x = Fixed.clamp(s.x, MIN_X, maxX);
+            s.y = Fixed.clamp(s.y, MIN_Y, maxY);
             s.speed = 0;
         }
 

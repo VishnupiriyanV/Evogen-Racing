@@ -23,7 +23,7 @@ public final class NetGraphOverlay {
     private static final float RTT_MAX = 400f, LOSS_MAX = 30f;
 
     /** Extra lines a game can add (prediction, buffer...). */
-    public interface Extra { void append(StringBuilder line1, StringBuilder line2); }
+    public interface Extra { boolean append(StringBuilder line1, StringBuilder line2); }
 
     private final StringBuilder rtt = new StringBuilder(), loss = new StringBuilder(), bw = new StringBuilder();
     private final StringBuilder c1 = new StringBuilder(), c2 = new StringBuilder(), c3 = new StringBuilder(), c4 = new StringBuilder();
@@ -32,6 +32,10 @@ public final class NetGraphOverlay {
     private Extra extra;
 
     public void setExtra(Extra extra) { this.extra = extra; }
+
+    private String mode = "delta";
+
+    public void setSnapshotMode(String mode) { this.mode = mode; }
 
     public void update(float delta, NetSnapshot s, String snapshotMode) {
         sinceText += delta;
@@ -49,12 +53,13 @@ public final class NetGraphOverlay {
         c1.append("resend ").append(s.resends()).append("  dup ").append(s.dupes()).append("  ooo ").append(s.outOfOrder());
         c2.setLength(0);
         c3.setLength(0);
-        if (extra != null) extra.append(c2, c3);
-        else {
+        if (extra == null || !extra.append(c2, c3)) {
+            c2.setLength(0);
+            c3.setLength(0);
             c2.append("jitter ").append(oneDecimal(s.jitterMs())).append(" ms");
         }
         c4.setLength(0);
-        c4.append("preset ").append(s.presetLabel()).append("  ").append(s.tcp() ? "TCP" : "UDP").append("  ").append(snapshotMode);
+        c4.append("preset ").append(s.presetLabel()).append("  ").append(s.tcp() ? "TCP" : "UDP").append("  ").append(mode);
     }
 
     private static String oneDecimal(float v) {

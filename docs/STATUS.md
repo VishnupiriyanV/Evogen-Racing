@@ -10,8 +10,8 @@
 - [x] T06 Session flow screens
 - [x] T07 Russian Roulette  — FIRST PLAYABLE (target Wed 14 Oct)
 - [x] T08 Gold Rush Lite
-- [ ] T09 Neon Race I — MVP + cut-line review (target Sun 18 Oct)
-- [ ] T10 Neon Race II — interpolation + delta
+- [x] T09 Neon Race I — MVP + cut-line review (target Sun 18 Oct)
+- [x] T10 Neon Race II — interpolation + delta
 - [ ] T11 Polish and audio pass
 - [ ] T12 Diagnostics complete (TCP toggle, CSV, plots, Wireshark)
 - [ ] T13 Games 4 and 5 skeletons in the pipeline
@@ -46,6 +46,11 @@
 - 2026-10-14 — animation pass requested by the user ahead of T11: Mario Party-style iris-wipe transitions, READY?/START!/FINISH! banners (fx/Banner), staggered card/row entrances, ready hops, crown on the board leader, bouncing intro titles; Roulette restyled after Buckshot Roulette (dark room, swinging lamp + dust motes, aiming revolver, 0.7 s suspense push-in before each result, heartbeat vignette on your turn, brass chamber pips, typewriter dealer lines). Rules and wire format unchanged; the verify verdict is shown when the bang animation plays.
 - 2026-10-14 — docs/games/20 §7 says the tile multiset sums to 13; its own value table sums to 12. The table is the rule; the test checks 12.
 - 2026-10-14 — SessionTest now uses an empty MinigameRegistry (every game = stub) since it tests the session flow, not the games.
+- 2026-10-14 — Cut-line review (2026-10-14, ahead of the 18 Oct date): nothing cut; all three games, delta snapshots and interpolation are in.
+- 2026-10-14 — T09 and T10 built together: delta snapshots, SnapshotBuffer, ServerClock interpolation and [ ] delay keys landed with the predictor because they share RaceCodec and the view.
+- 2026-10-14 — Race additions requested by the user (see docs/games/30 §12): F1-inspired tracks Monza/Monaco/Silverstone in a 1920x1080 world, follow camera + minimap, server-side car collisions (CarCollisions, integer-only), EVENT 1 TRACK; remote positions quantised at 1/8 px (was 1/32) so i16 covers 4095 px; Track/CarSim copied from reference gained worldW/worldH (Neon Loop hash unchanged); Monaco is 2 laps.
+- 2026-10-14 — Bot brains now start in the same event batch as MINIGAME_START (game messages sent in onStart were being dropped).
+- 2026-10-14 — --debug launch flag turns on F3+F4 at startup.
 
 ## Measurements (for the report)
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
@@ -62,3 +67,5 @@
 2026-10-14 T07 — Russian Roulette: RouletteCodec, RouletteGame (commit before nonces, seat-indexed nonces, turn token, 10 s / 2 s auto-pull, STATE_SYNC on reconnect, --tamper-roulette), RouletteVerifier, RouletteBotBrain, RouletteView (table, rotated seats, cylinder anim, BANG flash/shake/burst/confetti, OUT stamp, timer ring, fairness badge, F4 panel). Tests: RouletteCodecTest 5, RouletteGameTest 9, RouletteVerifierTest 5. Live: client + 3 bots, every cylinder VERIFIED; tamper run -> TAMPER DETECTED on every reveal; 4-bot soak ran games back to back with no exceptions; bullet chamber distribution over 60k cylinders uniform (~10k each).
 2026-10-14 extra — animation pass (see Decisions); build green; roulette re-run with client + 3 bots: all cylinders VERIFIED.
 2026-10-14 T08 — Gold Rush Lite: GoldRushRules/Codec, GoldRushGame (DIG_RESULT only to the digger, PICKED/PHASE_DUG without values, SHOWDOWN, STATE_SYNC), GoldRushBotBrain, GoldRushView (night claim, dirt tiles with fixed speckles, hover/lock, ? + digger avatars, ordered showdown flips with gold/dirt/cave-in effects, totals overlay with shared placements, F4 'what the server told me'). Tests: GoldRushRulesTest 3, GoldRushGameTest 6 incl. the no-value-before-SHOWDOWN broadcast scan. Live: client + 3 bots, game completes, tie shown as equal placement. Wireshark capture still to do (human).
+2026-10-14 T09 — Neon Race I: RemoteCar, RaceSnapshot, RaceCodec (full/delta/naive with integer-only f32 bits, INPUT_CMD x3 newest first), NeonRaceGame (input buffer, skip/starve, history ring 64, per-viewer delta vs acked baseline), RacePredictor, RaceBotBrain, NeonRaceView/TrackRenderer(FBO)/CarRenderer, F4 ghost + Δ. Measured at wifi (150 ms / 5 %): RTT ~164 ms, steady correction 0.0 px, snapshot 51-69 B delta vs 78 B full quant (3 remotes), BW in ~1.6-2.1 kB/s per viewer. Full default playlist 1,2,3 ran end to end with 4 bots -> MVP.
+2026-10-14 T10 — Neon Race II: SnapshotBuffer (interp, dead reckoning to 7.5 ticks then FROZEN, bufferDepth) + test, ServerClock-driven render time, [ ] delay keys, dashed outlines + buffer bars in F4, netgraph pred/buf/delay/extrap/undec, trails, off-track dust, finish confetti; undecodable stayed 0 in all runs.

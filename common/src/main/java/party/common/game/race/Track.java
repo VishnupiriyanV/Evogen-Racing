@@ -14,6 +14,8 @@ public final class Track {
     public final int[] startX, startY;  // grid slots for players 0..3, px
     public final int startHeading;      // binary angle (0 = east)
     public final int laps;
+    public final String name;
+    public final int worldW, worldH;      // px; cars are kept 8 px inside
 
     public Track(int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY, int cpRadius,
                  int[] startX, int[] startY, int startHeading, int laps) {
@@ -21,6 +23,25 @@ public final class Track {
         this.cpX = cpX; this.cpY = cpY; this.cpRadius = cpRadius;
         this.startX = startX; this.startY = startY; this.startHeading = startHeading;
         this.laps = laps;
+        this.name = "Neon Loop";
+        this.worldW = 960;
+        this.worldH = 540;
+    }
+
+    public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
+                 int cpRadius, int[] startX, int[] startY, int startHeading, int laps) {
+        this.xs = xs; this.ys = ys; this.halfWidth = halfWidth;
+        this.cpX = cpX; this.cpY = cpY; this.cpRadius = cpRadius;
+        this.startX = startX; this.startY = startY; this.startHeading = startHeading;
+        this.laps = laps;
+        this.name = name;
+        this.worldW = worldW;
+        this.worldH = worldH;
+    }
+
+    /** Same track, different number of laps (--laps). */
+    public Track withLaps(int newLaps) {
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps);
     }
 
     public int checkpointCount() { return cpX.length; }

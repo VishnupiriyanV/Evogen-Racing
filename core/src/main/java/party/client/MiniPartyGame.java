@@ -34,6 +34,7 @@ import party.client.fx.ScreenShake;
 import party.client.fx.TextureFactory;
 import party.client.games.ClientMinigameRegistry;
 import party.client.games.goldrush.GoldRushView;
+import party.client.games.race.NeonRaceView;
 import party.client.games.roulette.RouletteView;
 import party.client.games.GameRenderContext;
 import party.client.input.GlobalKeys;
@@ -160,6 +161,7 @@ public final class MiniPartyGame extends Game {
         ui = new UiSkin(fonts, audio, tex);
         minigames.register(MinigameId.ROULETTE, c -> new RouletteView(c, ui));
         minigames.register(MinigameId.GOLD_RUSH, GoldRushView::new);
+        minigames.register(MinigameId.NEON_RACE, NeonRaceView::new);
         background = new PartyBackground(tex);
         particles = new Particles(tex);
         shake = new ScreenShake();
@@ -170,6 +172,7 @@ public final class MiniPartyGame extends Game {
         debug = new DebugFlags();
         help = new HelpOverlay();
         netGraph = new NetGraphOverlay();
+        netGraph.setExtra((l2, l3) -> targetScreen() instanceof GameScreen gs && gs.netGraphLines(l2, l3));
         keys = new GlobalKeys(this);
         renderContext = new GameRenderContext(batch, shapes, (OrthographicCamera) viewport.getCamera(), assets,
                 fonts, audio, particles, shake, flash, tex, avatars, toasts, model, debug, banner, () -> session);
@@ -181,6 +184,10 @@ public final class MiniPartyGame extends Game {
     private void applyLaunchArgs() {
         for (String a : launchArgs) {
             if (a.startsWith("--preset=")) preset = ConditionerProfile.byName(a.substring(9));
+            if (a.equals("--debug")) {
+                debug.netGraph = true;
+                debug.debug = true;
+            }
         }
     }
 

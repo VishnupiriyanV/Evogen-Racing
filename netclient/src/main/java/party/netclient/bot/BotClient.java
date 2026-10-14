@@ -109,6 +109,8 @@ public final class BotClient {
     private void step(long now) {
         for (NetEvent e; (e = session.pollEvent()) != null; ) {
             model.apply(e);
+            // start the brain right away: the game's first messages can arrive in this same batch
+            if (model.phase == ClientModel.Phase.GAME && lastPhase != ClientModel.Phase.GAME) onPhase(now);
             if (e instanceof NetEvent.Message m) routeToBrain(m);
             if (e instanceof NetEvent.Rejected r) Log.warn("%s rejected: %s", name, r.reason());
             if (e instanceof NetEvent.ConnectFailed f) Log.warn("%s: %s", name, f.reason());
