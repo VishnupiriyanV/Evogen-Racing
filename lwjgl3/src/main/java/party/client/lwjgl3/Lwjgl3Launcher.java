@@ -13,12 +13,15 @@ public final class Lwjgl3Launcher {
     private Lwjgl3Launcher() {}
 
     public static void main(String[] args) {
-        new Lwjgl3Application(new MiniPartyGame(args), configuration());
+        new Lwjgl3Application(new MiniPartyGame(args), configuration(args));
     }
 
-    private static Lwjgl3ApplicationConfiguration configuration() {
+    private static Lwjgl3ApplicationConfiguration configuration(String[] args) {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-        config.setTitle(TITLE);
+        String title = TITLE;
+        // --title=... tells several test clients apart (screenshots pick windows by title)
+        for (String a : args) if (a.startsWith("--title=")) title = a.substring(8);
+        config.setTitle(title);
         config.setWindowedMode(WINDOW_WIDTH, WINDOW_HEIGHT);
         config.setResizable(true);
         config.useVsync(true);
