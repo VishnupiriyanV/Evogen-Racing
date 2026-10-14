@@ -24,3 +24,9 @@
 - Music Jingles — finish (jingles_NES03), win_jingle (jingles_SAX00), lose_jingle (jingles_SAX10)
 
 Music (music/lobby.ogg, music/race.ogg) is not included yet.
+
+## Shadow Hunt (CC0 1.0, Kenney — kenney.nl)
+- Graveyard Kit 5.0 — models/hunt/: stone-wall, stone-wall-column, brick-wall, iron-fence, gravestone-cross,
+  gravestone-round, gravestone-bevel, gravestone-broken, pine, pine-crooked, lightpost-single, crypt-small,
+  pumpkin-carved, lantern-candle, rocks, grave-border, cross (+ Textures/colormap.png); OBJ groups split
+  with tools/split_obj_groups.py
