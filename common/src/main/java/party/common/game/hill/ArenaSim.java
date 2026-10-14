@@ -15,11 +15,11 @@ public final class ArenaSim {
     public static final int ARENA_X = 480, ARENA_Y = 260, ARENA_RADIUS = 230;
     public static final int ZONE_START_RADIUS = 120, ZONE_END_RADIUS = 50;
     public static final int DISC_RADIUS = 18;
-    public static final int MAX_SPEED = 4 << 16;          // thrust stops adding speed above this
+    public static final int MAX_SPEED = 6 << 16;          // thrust stops adding speed above this
     public static final int HARD_MAX_SPEED = 16 << 16;    // nothing ever moves faster (shove + dash)
-    public static final int THRUST = 22938;               // 0.35 px/tick^2
+    public static final int THRUST = 36045;               // 0.55 px/tick^2: cruising about 4 px/tick
     public static final int FRICTION = 7864;              // 0.12 of the velocity per tick
-    public static final int DASH_SPEED = 10 << 16;
+    public static final int DASH_SPEED = 12 << 16;
     public static final int DASH_TICKS = 6;
     public static final int DASH_COOLDOWN_TICKS = 60;
     // ~13 px/tick carries a victim ~110 px against the friction: enough to knock someone off from the zone rim

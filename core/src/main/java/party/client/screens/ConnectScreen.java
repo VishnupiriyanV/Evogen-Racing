@@ -154,7 +154,7 @@ public final class ConnectScreen extends BaseScreen {
             }
             b.setColor(Color.WHITE);
         }
-        game.fonts.draw(b, FontStyle.BODY_16, "F1 help · F11 fullscreen", 480, 26, Palette.TEXT_MUTED, Align.center);
+        game.fonts.draw(b, FontStyle.BODY_16, "? or F1: how to play · F11 fullscreen", 480, 26, Palette.TEXT_MUTED, Align.center);
     }
 
     /** One selectable animal. */

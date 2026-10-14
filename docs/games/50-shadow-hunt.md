@@ -10,9 +10,9 @@ data is not there — and bandwidth drops measurably.
 - 1 hunter (seat chosen with `ctx.random()`), up to 3 hiders. Map 960 × 500 with 12 rectangular walls.
 - Movement: W/S/A/D (or arrows) move north/south/west/east, 8 directions; the body turns toward
   the movement direction at most 22.5°/tick (`HuntSim.TURN_RATE`), so the hunter's light sweeps.
-- Hunter: vision cone 70°, range 260 px, speed 3.2 px/tick. **Space = scan**: reveals every hider
+- Hunter: vision cone 70°, range 260 px, speed 4.0 px/tick (same as hiders). **Space = scan**: reveals every hider
   to the hunter for 30 ticks; cooldown 300 ticks (pressing during cooldown does nothing).
-- Hiders: speed 3.0 px/tick; see the hunter only within 200 px with clear line of sight; always see
+- Hiders: speed 4.0 px/tick; see the hunter only within 200 px with clear line of sight; always see
   each other (teammates, including ghosts).
 - Hunter tags a hider by getting within 26 px (centre to centre) → the hider is out and becomes a
   **ghost**: it floats through walls (still clamped to the map), cannot be tagged again, and keeps

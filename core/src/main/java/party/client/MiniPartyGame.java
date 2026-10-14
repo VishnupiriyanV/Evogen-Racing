@@ -12,6 +12,7 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import java.io.File;
 import java.io.IOException;
@@ -44,6 +45,7 @@ import party.client.three.Models;
 import party.client.three.Scene3D;
 import party.client.overlay.DebugFlags;
 import party.client.overlay.HelpOverlay;
+import party.client.overlay.HowToPlay;
 import party.client.overlay.NetGraphOverlay;
 import party.client.overlay.Toast;
 import party.client.screens.BaseScreen;
@@ -242,9 +244,30 @@ public final class MiniPartyGame extends Game {
         }
         banner.draw(batch, W / 2, H / 2);
         toasts.draw(batch);
-        if (debug.help) help.draw(batch, fonts, tex);
+        drawHelp();
         drawFade(delta);
         batch.end();
+    }
+
+    private final Vector2 mouse = new Vector2();
+
+    private void drawHelp() {
+        mouse.set(Gdx.input.getX(), Gdx.input.getY());
+        viewport.unproject(mouse);
+        help.drawButton(batch, fonts, tex, HelpOverlay.hitsButton(mouse.x, mouse.y), debug.help);
+        if (!debug.help) return;
+        MinigameId id = helpGame();
+        help.draw(batch, fonts, tex, id != null ? HowToPlay.of(id) : HowToPlay.PARTY,
+                id != null ? Palette.accent(id) : Palette.CTA);
+    }
+
+    /** The game the help page is about: the one being played, or the one coming up next. */
+    private MinigameId helpGame() {
+        return switch (model.phase) {
+            case INTRO, GAME, RESULTS -> model.currentGame;
+            case BOARD -> model.nextGame;
+            default -> null;
+        };
     }
 
     private void toastBanner(String text) {

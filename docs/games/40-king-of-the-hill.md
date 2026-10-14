@@ -12,15 +12,15 @@ the server rewinds world history to adjudicate a dash shove against what the sho
 - A glowing hill zone at the centre; its radius shrinks linearly from 120 px to 50 px over the 60 s round.
 - Each tick, a player alone inside the zone (centre within the radius) scores 1 point; contested = nobody scores.
 - Movement: W/A/S/D thrust (8 directions, diagonals normalised). **Space = dash**: velocity set to
-  10 px/tick along the held direction for 6 ticks (no friction meanwhile); cooldown 60 ticks.
+  12 px/tick along the held direction for 6 ticks (no friction meanwhile); cooldown 60 ticks.
   No direction held = no dash. A dashing player who touches another shoves them (+6 px/tick).
 - 3 s countdown (discs frozen), 60 s round, 2 s "TIME!" (frozen). Placement by points; ties share.
   `maxDurationTicks = countdown + 1800 + 60 + 30`.
 
 ## 2. Shared sim (`common/game/hill/ArenaSim`, `DiscState`)
 Integer / Q16.16. Per disc: `x, y, vx, vy, dashCooldown, dashTicksLeft, respawnTicks, spawnAngle, score`.
-Constants: radius 18 px, thrust 0.35 px/tick² (only added while speed < 4 px/tick), friction 0.12
-(terminal ≈ 2.6 px/tick), hard speed cap 16 px/tick, dash 10 px/tick × 6 ticks.
+Constants: radius 18 px, thrust 0.55 px/tick² (only added while speed < 6 px/tick), friction 0.12
+(terminal ≈ 4.0 px/tick), hard speed cap 16 px/tick, dash 12 px/tick × 6 ticks.
 - `stepPlayer(disc, buttons, frozen)` → STEP_DASHED / STEP_FELL / STEP_RESPAWNED bits. Thrust,
   friction, dash, integrate, fall check, respawn countdown. **Prediction uses only this.**
 - `resolveCollisions(discs[])` (server only, never predicted): pairs i<j in seat order; overlapping

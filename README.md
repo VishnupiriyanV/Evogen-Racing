@@ -65,7 +65,7 @@ Client launcher options: `--host=IP[:port] --join=<invite> --name=N --autoconnec
 
 | Key | Action |
 |---|---|
-| F1 | help |
+| F1 or the **?** button (bottom-left) | how to play: rules, items and controls for the current game |
 | F2 | screenshot → `reports/shots/` |
 | F3 | netgraph (RTT, loss, bandwidth, prediction, buffers) |
 | F4 | per-game debug view (server ghost, "what the server told me", fairness checks) |

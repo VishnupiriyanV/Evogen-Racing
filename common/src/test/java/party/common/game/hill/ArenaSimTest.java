@@ -47,10 +47,11 @@ class ArenaSimTest {
     }
 
     @Test void thrustIsCappedByFriction() {
-        DiscState d = at(480, 260);
-        for (int i = 0; i < 200; i++) ArenaSim.stepPlayer(d, Buttons.RIGHT, false);
-        // terminal speed of thrust 0.35 with friction 0.12 is about 2.6 px/tick (2.9 before friction)
-        assertTrue(d.vx > (2 << 16) && d.vx < ArenaSim.MAX_SPEED, "vx " + d.vx / 65536.0);
+        // start at the left edge so 40 ticks (long enough to reach terminal speed) stay on the arena
+        DiscState d = at(ArenaSim.ARENA_X - 200, 260);
+        for (int i = 0; i < 40; i++) ArenaSim.stepPlayer(d, Buttons.RIGHT, false);
+        // terminal speed of thrust 0.55 with friction 0.12 is about 4.0 px/tick (4.6 before friction)
+        assertTrue(d.vx > (3 << 16) && d.vx < ArenaSim.MAX_SPEED, "vx " + d.vx / 65536.0);
         assertEquals(0, d.vy);
     }
 
@@ -73,8 +74,8 @@ class ArenaSimTest {
             assertTrue(d.dashing());
             assertEquals(0, ArenaSim.stepPlayer(d, Buttons.RIGHT | Buttons.ACTION, false), "no second dash during cooldown");
         }
-        // six ticks at 10 px/tick, no friction while dashing
-        assertEquals(400 + 60, d.x >> 16);
+        // DASH_TICKS at DASH_SPEED, no friction while dashing
+        assertEquals(400 + ArenaSim.DASH_TICKS * (ArenaSim.DASH_SPEED >> 16), d.x >> 16);
         ArenaSim.stepPlayer(d, 0, false);
         assertFalse(d.dashing());
         for (int i = 0; i < ArenaSim.DASH_COOLDOWN_TICKS; i++) ArenaSim.stepPlayer(d, 0, false);

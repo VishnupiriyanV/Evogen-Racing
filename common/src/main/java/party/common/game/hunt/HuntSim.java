@@ -11,9 +11,9 @@ import party.common.math.FixedTrig;
  * 20 px squares resolved one axis at a time. Integer only.
  */
 public final class HuntSim {
-    /** 3.2 px/tick and 3.0 px/tick in Q16.16. */
-    public static final int HUNTER_SPEED = 209_715;
-    public static final int HIDER_SPEED = 3 << 16;
+    /** 4 px/tick for both: any hunter edge at this speed won every bot round; the scan is its edge. */
+    public static final int HUNTER_SPEED = 4 << 16;
+    public static final int HIDER_SPEED = 4 << 16;
     /** Half the player's square, px. */
     public static final int RADIUS = 10;
     /** Max turn per tick, binary angle (22.5 deg): a half turn takes 8 ticks. */
