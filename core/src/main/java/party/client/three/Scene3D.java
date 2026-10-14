@@ -77,6 +77,21 @@ public final class Scene3D implements Disposable {
         environment.shadowMap = shadow;
     }
 
+    public void disableShadows() {
+        if (shadow != null) shadow.dispose();
+        shadow = null;
+        environment.shadowMap = null;
+    }
+
+    /** The point on the floor (y = 0) under a 960x540 virtual screen position, or false if none. */
+    public boolean floorAt(float vx, float vy, Vector3 out) {
+        camera.update();
+        com.badlogic.gdx.math.collision.Ray ray = camera.getPickRay(vx, 540 - vy, 0, 0, 960, 540);
+        return com.badlogic.gdx.math.Intersector.intersectRayPlane(ray, FLOOR, out);
+    }
+
+    private static final com.badlogic.gdx.math.Plane FLOOR = new com.badlogic.gdx.math.Plane(Vector3.Y, 0);
+
     public PointLight addPointLight(Color c, float x, float y, float z, float intensity) {
         PointLight p = new PointLight().set(c, x, y, z, intensity);
         pointLights.add(p);

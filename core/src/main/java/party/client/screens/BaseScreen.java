@@ -48,6 +48,12 @@ public abstract class BaseScreen extends ScreenAdapter {
         if (drawsBackground()) game.background.draw(b);
         drawContent(b, delta);
         b.end();
+        // 3D layer (players as Cube Pets) between the 2D content and the overlays
+        render3D(delta);
+        b.setProjectionMatrix(game.viewport.getCamera().combined);
+        b.begin();
+        drawOverlay(b, delta);
+        b.end();
         stage.act(delta);
         stage.draw();
         drawAfterStage(delta);
@@ -57,6 +63,10 @@ public abstract class BaseScreen extends ScreenAdapter {
     protected void update(float delta) {}
     /** Inside batch.begin/end, before the stage. */
     protected void drawContent(Batch b, float delta) {}
+    /** 3D pass; batch not begun. */
+    protected void render3D(float delta) {}
+    /** On top of the 3D pass, inside batch.begin/end. */
+    protected void drawOverlay(Batch b, float delta) {}
     /** After the stage, batch not begun. */
     protected void drawAfterStage(float delta) {}
     protected boolean onKey(int keycode) { return keycode == Input.Keys.ESCAPE && onBack(); }
