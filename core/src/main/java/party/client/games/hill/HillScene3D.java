@@ -33,11 +33,11 @@ final class HillScene3D {
     private static final float PET_SCALE = 0.72f;
     /** Avatars3D.base is 1.8 units across at scale 1. */
     private static final float BASE_DIAMETER = 1.8f;
-    private static final float CAM_UP = 16.5f, CAM_BACK = 12.5f, CAM_FOLLOW = 0.18f, CAM_RATE = 3f;
+    private static final float CAM_UP = 18.5f, CAM_BACK = 12f, CAM_FOLLOW = 0.18f, CAM_RATE = 3f;
     private static final int COLUMNS = 12, RING_SEGMENTS = 96;
     private static final float FLASH_SECONDS = 0.45f;
     private static final Color PIT = Color.valueOf("05040A"), PLATFORM = Color.valueOf("0B0916"), GAP = Color.valueOf("07060E");
-    private static final Color[] HEX_TONES = {Color.valueOf("161229"), Color.valueOf("1C1735"), Color.valueOf("120F22")};
+    private static final Color[] HEX_TONES = {Color.valueOf("221C3D"), Color.valueOf("2A2349"), Color.valueOf("1B1631")};
 
     private final Scene3D scene;
     private final Models models;
@@ -309,7 +309,7 @@ final class HillScene3D {
         }
         float zoom = 1f + MathUtils.clamp((spreadPx - 200f) / 900f, 0f, 0.12f);
         tmp.set(fx, CAM_UP * zoom, fz + CAM_BACK * zoom);
-        tmp2.set(fx, 0, fz - 0.6f);
+        tmp2.set(fx, 0, fz + 1.4f);
         if (!camPlaced) {
             camPos.set(tmp);
             camLook.set(tmp2);

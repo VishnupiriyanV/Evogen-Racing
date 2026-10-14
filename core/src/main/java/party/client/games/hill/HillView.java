@@ -127,7 +127,7 @@ public final class HillView implements ClientMinigame {
             known[id] = true;
         }
         scene3d = new HillScene3D(ctx.scene, ctx.models, ctx.avatars3d);
-        ctx.scene.setMood(new Color(0.38f, 0.35f, 0.5f, 1f), new Color(0.85f, 0.8f, 0.95f, 1f));
+        ctx.scene.setMood(new Color(0.5f, 0.47f, 0.6f, 1f), new Color(0.95f, 0.9f, 1f, 1f));
         ctx.scene.setSunDirection(-0.35f, -1f, -0.45f);
         ctx.scene.enableShadows(44);
         ctx.scene.clearPointLights();
