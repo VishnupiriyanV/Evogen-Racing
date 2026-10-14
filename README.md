@@ -1,12 +1,17 @@
 # Mini Party
 
-A 2–4 player LAN party game whose real subject is a hand-written reliable-UDP protocol. Java 25,
-libGDX client, headless pure-Java server, no networking or serialisation libraries.
+A 2–4 player LAN party game in 3D whose real subject is a hand-written reliable-UDP protocol.
+Java 25, libGDX client, headless pure-Java server, no networking or serialisation libraries.
 
-Five minigames are in the playlist pipeline: **Russian Roulette** (commit–reveal fairness),
-**Gold Rush** (per-viewer hidden information), **Neon Race** (client prediction, reconciliation,
-interpolation, delta snapshots, F1-inspired tracks), and **King of the Hill** / **Shadow Hunt**
-(skeletons that play as stubs).
+Five minigames, each showing off one networking idea:
+
+| Game | Networking idea |
+|---|---|
+| **Buckshot Roulette** | commit–reveal: shell order and item deals are provably fair; the magnifier peek is sent only to you |
+| **Gold Rush** | per-viewer hidden information: you only receive the values you dug |
+| **Neon Race** | client prediction, reconciliation, interpolation, delta snapshots; F1 tracks, DRS, broadcast HUD |
+| **King of the Hill** | server-side physics with lag compensation (shoves judged against what the shover saw) |
+| **Shadow Hunt** | interest management: the server never sends what a player cannot see |
 
 ## Build
 
@@ -19,7 +24,24 @@ Requires **JDK 25** (the repo pins Temurin 25 in `mise.toml`; any JDK 25 works).
 ```
 On Windows use `gradlew.bat`.
 
-## Run
+## Quick start: play with bots
+
+```bash
+./gradlew :lwjgl3:run
+```
+1. Type a name, pick an animal, click **HOST GAME**.
+2. In the lobby, click **Add bot** (or press **F8**) up to three times.
+3. Click **I'M READY**. The five games play in order, then the podium.
+
+## Play with friends (same Wi-Fi or switch)
+
+- **Host:** run the client, click **HOST GAME**, then **COPY INVITE** and send the link or the code
+  (for example `0A1A1-VFDWS` or `miniparty://192.168.1.23:47001`).
+- **Friends:** run the client, paste the code, link or IP into **Address or invite**, click **JOIN**.
+- Open the ports first on Windows (see *Network setup* below). The invite contains a LAN address, so it
+  works on the same network, not over the internet (use a VPN such as Tailscale for that).
+
+## Run (all commands)
 
 ```bash
 ./gradlew :server:run                              # server on UDP 47000 / TCP 47001
@@ -33,8 +55,11 @@ Useful server options (`--key=value`): `--playlist=1,2,3,4,5`, `--rounds=N`, `--
 `--snapshot-mode=naive|quant|delta`, `--seed=N`, `--tamper-roulette`, `--log-dir=logs`,
 `--udp-port`, `--tcp-port`.
 
-Client launcher options: `--host=IP --name=N --autoconnect --autoready --preset=wifi --debug`
-(`--debug` opens the netgraph and debug overlays at start).
+Example: `./gradlew :server:run --args="--playlist=1,2,3,4,5 --track=monaco"`.
+
+Client launcher options: `--host=IP[:port] --join=<invite> --name=N --autoconnect --autohost --autoready
+--preset=wifi --debug --title=T` (`--debug` opens the netgraph and debug overlays at start). With Gradle:
+`./gradlew :lwjgl3:run --args="--join=0A1A1-VFDWS --name=Ana"`.
 
 ## Keys
 
@@ -52,7 +77,15 @@ Client launcher options: `--host=IP --name=N --autoconnect --autoready --preset=
 | `[` `]` | interpolation delay (Neon Race) |
 | Esc | pause / back |
 
-In games: Roulette SPACE pull, S spin & pull · Gold Rush click or 1–9 · Neon Race W/A/S/D or arrows.
+### In the games
+
+| Game | Controls |
+|---|---|
+| Buckshot Roulette | 1–4 or click a player to aim, **S** aim at yourself, **SPACE** fire, **Q W E R T** use items |
+| Gold Rush | click a tile or **1–9** (numpad layout) |
+| Neon Race | **W/A/S/D** or arrows (S brakes, you need it in corners), **SPACE** DRS, **C** chase / TV camera |
+| King of the Hill | **W/A/S/D** move, **SPACE** dash |
+| Shadow Hunt | **W/A/S/D** move, **SPACE** scan (hunter) |
 
 ## Network setup (two machines)
 
@@ -81,8 +114,9 @@ jpackage --name MiniParty --input lwjgl3/build/libs --main-jar mini-party.jar \
 
 ## Assets
 
-Every asset is optional; missing files get generated placeholders. What to download and the licences
-are in `docs/06-ASSETS.md`; credits go in `assets/CREDITS.md`.
+Fonts (Google Fonts, OFL) and Kenney 3D/2D art and sounds (CC0) are included under `assets/`; see
+`assets/CREDITS.md`. Every asset is still optional: missing files get generated placeholders. Kenney OBJ
+models need `python3 tools/split_obj_groups.py <files>` once (libGDX loads one material per group).
 
 ## Documents
 
