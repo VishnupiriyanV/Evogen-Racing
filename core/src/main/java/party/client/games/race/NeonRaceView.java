@@ -47,7 +47,7 @@ public final class NeonRaceView implements ClientMinigame {
     private static final int DEFAULT_DELAY_TICKS = 3, MAX_DELAY_TICKS = 12;
     private static final float TICK_SECONDS = 1f / GameConstants.TICK_HZ;
     private static final float MS_PER_TICK = 1000f / GameConstants.TICK_HZ;
-    private static final String[] PLACES = {"1ST", "2ND", "3RD", "4TH"};
+    private static final String[] PLACES = {"P1", "P2", "P3", "P4"};
     private static final int MAX = GameConstants.MAX_PLAYERS;
 
     private static final float VIEW_W = 960, VIEW_H = 540;
@@ -630,7 +630,7 @@ public final class NeonRaceView implements ClientMinigame {
         if (finishedAt < 0) return;
         float t = Math.min(1f, (time - finishedAt) / 0.5f);
         float x = MathUtils.lerp(-500, 480, Interpolation.swingOut.apply(t));
-        String text = "FINISHED · " + PLACES[Math.max(0, Math.min(3, myPlace - 1))];
+        String text = "FINISHED  " + PLACES[Math.max(0, Math.min(3, myPlace - 1))];
         b.setColor(tmp.set(0, 0, 0, 0.6f));
         b.draw(ctx.tex.white, x - 260, 250, 520, 64);
         b.setColor(Color.WHITE);

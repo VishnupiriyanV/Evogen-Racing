@@ -38,6 +38,7 @@ final class TrackDressing {
     private static final Color CONCRETE = Color.valueOf("5D6070");
     private static final Color KERB_RED = Color.valueOf("C8202A"), KERB_WHITE = Color.valueOf("E8E8EC");
     private static final Color LINE = Color.valueOf("E6E6EA");
+    private static final float PAINT_GLOW = 0.3f;
     private static final float LED_GLOW_ALPHA = 0.16f, POOL_OPACITY = 0.28f;
 
     private final CircuitGeometry g;
@@ -159,6 +160,13 @@ final class TrackDressing {
         emitted++;
     }
 
+    /** Track paint catches the floodlights: a little self-lit so it still reads at night. */
+    private static Material painted(Color c) {
+        Material m = Models.plain(c);
+        m.set(ColorAttribute.createEmissive(c.r * PAINT_GLOW, c.g * PAINT_GLOW, c.b * PAINT_GLOW, 1f));
+        return m;
+    }
+
     private static Material textured(com.badlogic.gdx.graphics.Texture t) {
         return new Material(TextureAttribute.createDiffuse(t), ColorAttribute.createSpecular(0.05f, 0.05f, 0.06f, 1f),
                 IntAttribute.createCullFace(GL20.GL_NONE));
@@ -180,7 +188,7 @@ final class TrackDressing {
     }
 
     private void buildLines(ModelBuilder mb) {
-        MeshPartBuilder p = part(mb, "lines", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(Models.plain(LINE)));
+        MeshPartBuilder p = part(mb, "lines", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(painted(LINE)));
         for (int i = 0; i < g.n; i++) {
             strip(p, i, 0, 1, g.hw - LINE_IN, g.hw - LINE_OUT, Y_LINE, Y_LINE, 1);
             strip(p, i, 0, 1, -g.hw + LINE_OUT, -g.hw + LINE_IN, Y_LINE, Y_LINE, 1);
@@ -189,7 +197,7 @@ final class TrackDressing {
 
     /** Alternating blocks by distance along the lap: parity 0 draws the red ones, 1 the white. */
     private void buildKerbs(ModelBuilder mb, Color c, int parity) {
-        MeshPartBuilder p = part(mb, "kerb" + parity, GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(Models.plain(c)));
+        MeshPartBuilder p = part(mb, "kerb" + parity, GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(painted(c)));
         for (int i = 0; i < g.n; i++) {
             if (!kerb[i] || !kerb[wrap(i + 1)]) continue;
             float d0 = g.dist[i], d1 = i + 1 < g.n ? g.dist[i + 1] : g.length;

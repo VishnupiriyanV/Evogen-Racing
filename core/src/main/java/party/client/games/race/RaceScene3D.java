@@ -31,12 +31,13 @@ public final class RaceScene3D implements Disposable {
     private static final float CHASE_BACK = 6.5f, CHASE_UP = 3.2f, LOOK_AHEAD = 4f, CAM_RATE = 6f;
     private static final float CHASE_FOV = 50f;
     private static final int TREES = 60;
+    private static final float LAMP_OFF = 2.4f;
     // floodlight towers and TV cameras along the lap
     private static final int TOWERS = 9;
     private static final float TOWER_H = 8f, TOWER_PAST_WALL = 2.6f, POOL_R = 7f;
-    private static final float TV_SPACING = 14f, TV_PAST_WALL = 3.2f, TV_H = 2.6f, TV_SWITCH = 1.3f;
+    private static final float TV_SPACING = 14f, TV_PAST_WALL = 3.2f, TV_H = 4f, TV_SWITCH = 1.3f;
     private static final float TV_LOOK_RATE = 9f, TV_FOV_MIN = 9f, TV_FOV_MAX = 36f, TV_FRAME = 4.2f;
-    private static final float GRID_UP = 15f, GRID_DROP = 4f, GRID_BACK = 4f, GRID_FOV = 42f;
+    private static final float GRID_UP = 14f, GRID_DROP = 4f, GRID_BACK = 7f, GRID_FOV = 42f, GRID_LOOK = 0.5f;
     // car lights, in the car model's own coordinates (it faces -z, rear at +z)
     private static final float BRAKE_Y = 0.16f, BRAKE_Z = 0.67f, WING_LIGHT_Y = 0.32f, WING_Z = 0.69f;
     private static final float DRS_Y = 0.405f, DRS_Z = 0.66f;
@@ -267,8 +268,9 @@ public final class RaceScene3D implements Disposable {
                 float ax = track.xs[i] * U, az = -track.ys[i] * U, bx = track.xs[j] * U, bz = -track.ys[j] * U;
                 float len = (float) Math.hypot(bx - ax, bz - az);
                 float nx = -(bz - az) / len, nz = (bx - ax) / len;
-                float lx = (ax + bx) / 2 + nx * (hw + 1.2f), lz = (az + bz) / 2 + nz * (hw + 1.2f);
-                if (!geo.clearOfRoad(lx, lz, hw + 0.6f) || nearCamera(lx, lz, 1.5f)) continue;
+                // just outside the barrier, and never between a TV camera and the road
+                float lx = (ax + bx) / 2 + nx * (hw + LAMP_OFF), lz = (az + bz) / 2 + nz * (hw + LAMP_OFF);
+                if (!geo.clearOfRoad(lx, lz, hw + LAMP_OFF - 0.3f) || nearCamera(lx, lz, 5f) || nearAny(towers, lx, lz, 2f)) continue;
                 ModelInstance l = new ModelInstance(lamp);
                 l.transform.setToTranslation(lx, 0, lz).scale(3.5f, 3.5f, 3.5f);
                 world.add(l);
@@ -461,7 +463,7 @@ public final class RaceScene3D implements Disposable {
         float fx = MathUtils.cos(h), fz = -MathUtils.sin(h);
         float up = GRID_UP - GRID_DROP * MathUtils.clamp(t, 0, 1);
         camPos.set(gx - fx * GRID_BACK, up, gz - fz * GRID_BACK);
-        camLook.set(gx + fx * 2.5f, 0, gz + fz * 2.5f);
+        camLook.set(gx + fx * GRID_LOOK, 0, gz + fz * GRID_LOOK);
         camPlaced = true;
     }
 
