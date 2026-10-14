@@ -39,8 +39,8 @@ import party.netclient.roulette.RouletteVerifier;
  * {@link RouletteScene}, sends my intents, and verifies every load with {@link RouletteVerifier}.
  */
 public final class RouletteView implements ClientMinigame {
-    private static final float LOAD_BUSY = RouletteScene.LOAD_END - 0.1f, ITEM_BUSY = 0.8f, SKIP_BUSY = 0.7f;
-    private static final float SHOT_BUSY = RouletteScene.SHOT_END;
+    private static final float LOAD_BUSY = RouletteScene.LOAD_END - 0.1f, ITEM_BUSY = 0.65f, SKIP_BUSY = 0.7f;
+    private static final float SHOT_BUSY = RouletteScene.SHOT_END, BLANK_BUSY = 1.15f;
     private static final float GAP_SKIP_SECONDS = 3f;
     private static final float VERIFIED_SHOW = 3f, TYPE_SPEED = 34f, FLOAT_LIFE = 1.1f;
     private static final float BTN_Y = 12, BTN_H = 42;
@@ -407,7 +407,7 @@ public final class RouletteView implements ClientMinigame {
         if (shellIndex >= shellCount) endLoad();
         ctx.audio.play(Sfx.TICK, 0.5f, 0.7f);
         scene.shoot(from, to, s.live(), () -> fire(s, from, to));
-        busyUntil = time + SHOT_BUSY;
+        busyUntil = time + (s.live() ? SHOT_BUSY : BLANK_BUSY);
     }
 
     /** The trigger moment of a shot, called by the scene. */

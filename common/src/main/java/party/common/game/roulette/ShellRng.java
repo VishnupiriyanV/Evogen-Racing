@@ -14,6 +14,13 @@ public final class ShellRng {
 
     private static final byte TAG_COUNT = 'N', TAG_LIVE = 'L', TAG_ORDER = 'O', TAG_ITEMS = 'I';
     private static final int BYTE_VALUES = 256;
+    /**
+     * The item deck each draw picks from. Heals are rarer and the saw commoner than a flat draw, so
+     * games keep moving towards an end (cigarettes undo damage, the saw doubles it).
+     */
+    private static final int[] ITEM_DECK = {
+            RouletteRules.ITEM_MAGNIFIER, RouletteRules.ITEM_MAGNIFIER, RouletteRules.ITEM_BEER, RouletteRules.ITEM_BEER,
+            RouletteRules.ITEM_SAW, RouletteRules.ITEM_SAW, RouletteRules.ITEM_CUFFS, RouletteRules.ITEM_CIGARETTES};
 
     /** Total shells in this load, MIN_SHELLS..MAX_SHELLS. */
     public static int shellCount(byte[] outcome) {
@@ -53,7 +60,7 @@ public final class ShellRng {
         Stream s = new Stream(outcome, TAG_ITEMS, seat);
         int n = RouletteRules.MIN_DEALT + s.uniform(RouletteRules.MAX_DEALT - RouletteRules.MIN_DEALT + 1);
         int[] items = new int[n];
-        for (int i = 0; i < n; i++) items[i] = 1 + s.uniform(RouletteRules.ITEM_KINDS);
+        for (int i = 0; i < n; i++) items[i] = ITEM_DECK[s.uniform(ITEM_DECK.length)];
         return items;
     }
 

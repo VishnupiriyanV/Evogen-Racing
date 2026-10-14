@@ -21,6 +21,10 @@ import party.netclient.ClientModel;
  */
 public final class RouletteBotBrain implements BotBrain {
     private static final long THINK_MIN_NS = 800_000_000L, THINK_MAX_NS = 1_800_000_000L;
+    /** Follow-up actions in the same turn (after an item, or after a blank at itself) are quicker. */
+    private static final long QUICK_MIN_NS = 350_000_000L, QUICK_MAX_NS = 700_000_000L;
+    /** Nobody to entertain when every seat is a bot (headless runs, tests): think faster. */
+    private static final int BOTS_ONLY_SPEEDUP = 3;
     private static final int STEP_HALF = 0x8000;
 
     private final ByteBuffer out = ByteBuffer.allocate(64);
@@ -29,10 +33,17 @@ public final class RouletteBotBrain implements BotBrain {
     private RouletteCodec.TurnPrompt latest;
     private int latestStep = -1;
     private long actAtNs = -1;
+    private boolean actedThisTurn;
+    private boolean botsOnly;
 
     @Override
     public void begin(ClientModel model, int myPlayerId, int[] seatPlayerIds, int countdownTicks) {
         myId = myPlayerId;
+        botsOnly = true;
+        for (int id : seatPlayerIds) {
+            party.common.game.PlayerInfo p = model.players.get(id);
+            botsOnly &= p != null && p.bot();
+        }
     }
 
     @Override
@@ -62,7 +73,15 @@ public final class RouletteBotBrain implements BotBrain {
         if (latestStep >= 0 && ((p.step() - latestStep) & RouletteCodec.STEP_MASK) >= STEP_HALF) return;
         latest = p;
         latestStep = p.step();
-        actAtNs = p.actorId() == myId ? act.nowNanos() + act.random().nextLong(THINK_MIN_NS, THINK_MAX_NS) : -1;
+        if (p.actorId() != myId) {
+            actedThisTurn = false;
+            actAtNs = -1;
+            return;
+        }
+        long think = actedThisTurn
+                ? act.random().nextLong(QUICK_MIN_NS, QUICK_MAX_NS)
+                : act.random().nextLong(THINK_MIN_NS, THINK_MAX_NS);
+        actAtNs = act.nowNanos() + (botsOnly ? think / BOTS_ONLY_SPEEDUP : think);
     }
 
     @Override
@@ -71,7 +90,9 @@ public final class RouletteBotBrain implements BotBrain {
         actAtNs = -1;
         Boolean known = peeks.get(key(latest.table().loadNo(), latest.table().shellIndex()));
         RouletteCodec.TurnAction a = decide(latest, myId, known, act.random());
-        if (a != null) send(act, MsgType.TURN_ACTION, b -> RouletteCodec.encodeTurnAction(b, a));
+        if (a == null) return;
+        actedThisTurn = true;
+        send(act, MsgType.TURN_ACTION, b -> RouletteCodec.encodeTurnAction(b, a));
     }
 
     /**
@@ -92,7 +113,8 @@ public final class RouletteBotBrain implements BotBrain {
         int left = t.liveLeft() + t.blankLeft();
         // pLive as a fraction liveLeft / left, compared without floats
         boolean likelyLive = known != null ? known : 2 * t.liveLeft() >= left;
-        boolean coinFlip = known == null && 3 * t.liveLeft() >= left && 3 * t.liveLeft() <= 2 * left;
+        // a true coin flip (40-60 % live): better to throw the shell away than to guess
+        boolean coinFlip = known == null && 5 * t.liveLeft() >= 2 * left && 5 * t.liveLeft() <= 3 * left;
 
         if (has(mine, RouletteRules.ITEM_CIGARETTES) && mine.health() < RouletteRules.MAX_HEALTH) {
             return item(p, RouletteRules.ITEM_CIGARETTES, RouletteCodec.NO_PLAYER);

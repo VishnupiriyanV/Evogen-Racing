@@ -93,12 +93,12 @@ class RouletteVerifierTest {
     }
 
     @Test void forgedShotIsDetected() {
-        boolean[] forged = order.clone();
-        forged[total - 1] = !forged[total - 1];
-        play(forged);
+        // every shell fired (no peek or beer), the last one reported with the wrong colour
+        v.onLoad(LOAD, live, total - live, dealt);
+        for (int i = 0; i < total; i++) v.onShell(LOAD, i, i == total - 1 ? !order[i] : order[i], RouletteVerifier.FIRED);
         RouletteVerifier.Result r = reveal(seed, nonces);
         assertFalse(r.verified());
-        assertTrue(r.failure().startsWith("shot #"), r.failure());
+        assertEquals("shot #" + total + " does not match", r.failure());
     }
 
     @Test void forgedPeekIsDetected() {

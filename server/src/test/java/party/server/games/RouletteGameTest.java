@@ -199,6 +199,7 @@ class RouletteGameTest {
         start(3);
         RouletteCodec.TurnPrompt pr = awaitPrompt();
         int p = pr.actorId();
+        game.items(p).clear(); // the deal may have given one already
         game.giveItem(p, RouletteRules.ITEM_MAGNIFIER);
         int privates = ctx.ofType(MsgType.PRIVATE_EVENT).size();
         use(pr, RouletteRules.ITEM_MAGNIFIER, 255);

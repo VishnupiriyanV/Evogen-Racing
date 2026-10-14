@@ -20,7 +20,7 @@ knocks a pet back and flashes it red; an eliminated pet tips off its chair.
   - Blank at yourself: you go again. Anything else passes the turn clockwise.
   - 0 charges = out.
 - When the gun is empty: a new load (new commitment) and new items: 1–2 each, max 6 held.
-- Items:
+- Items (each deal draws from the deck glass ×2, beer ×2, saw ×2, cuffs ×1, cigarettes ×1, so heals are rarer and games keep moving):
 
 | Code | Item | Effect | Notes |
 |---|---|---|---|
@@ -50,12 +50,14 @@ MIN_DEALT 1, MAX_DEALT 2, SAW_DAMAGE 2`, item codes above.
 | `TURN_TIMEOUT_TICKS` | 450 | 15 s |
 | `DISCONNECTED_TURN_TICKS` | 90 | 3 s |
 | `NONCE_TIMEOUT_TICKS` | 90 | wait for nonces |
-| `LOAD_SHOW_TICKS` | 75 | clients show, hide and shuffle the shells |
-| `AFTER_ITEM_TICKS` | 27 | item animation |
-| `AFTER_SHOT_TICKS` | 50 | aim, suspense, fire |
+| `LOAD_SHOW_TICKS` | 63 | clients show, hide and shuffle the shells |
+| `AFTER_ITEM_TICKS` | 21 | item animation |
+| `AFTER_SHOT_TICKS` | 45 | aim, suspense, fire, hit |
+| `AFTER_BLANK_TICKS` | 36 | a blank: nothing to show after the click |
 | `AFTER_SKIP_TICKS` | 24 | per handcuffed player skipped |
 | `AFTER_GAME_OVER_TICKS` | 105 | |
 | `MAX_DURATION_TICKS` | 7200 | 4 min |
+| `BOTS_ONLY_SPEEDUP` | ÷2 | when every seat is a bot, all animation waits above are halved (no one watches); the turn timer, nonce timeout and countdown are unchanged |
 
 ## 3. Commit–reveal per load (`RouletteRng` reference + `ShellRng`)
 
@@ -171,9 +173,10 @@ load is verified when both the reveal has arrived and the client has played the 
 
 ## 8. Bot (`RouletteBotBrain`)
 
-Sends a nonce on every COMMIT. On a prompt for itself it waits 0.8–1.8 s, then decides from the
+Sends a nonce on every COMMIT. On a prompt for itself it waits 0.8–1.8 s (0.35–0.7 s for a
+follow-up action in the same turn; both ÷3 when every seat is a bot), then decides from the
 latest prompt (older prompts arriving late are ignored) and its own peeks:
-cigarettes if hurt → magnifier if unsure → beer if it is a coin flip (1/3 ≤ p(live) ≤ 2/3) →
+cigarettes if hurt → magnifier if unsure → beer if it is a coin flip (2/5 ≤ p(live) ≤ 3/5) →
 if a blank is likely: shoot itself → else cuffs on the uncuffed leader → saw if the shell is known
 live → shoot the opponent it can finish, else the leader.
 

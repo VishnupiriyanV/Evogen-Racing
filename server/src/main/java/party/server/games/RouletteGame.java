@@ -30,12 +30,17 @@ public final class RouletteGame implements Minigame {
     public static final int DISCONNECTED_TURN_TICKS = 90;
     public static final int NONCE_TIMEOUT_TICKS = 90;
     /** After LOAD: clients show the shells, shuffle them and load the gun. */
-    public static final int LOAD_SHOW_TICKS = 75;
-    public static final int AFTER_ITEM_TICKS = 27;
-    public static final int AFTER_SHOT_TICKS = 50;
+    public static final int LOAD_SHOW_TICKS = 63;
+    public static final int AFTER_ITEM_TICKS = 21;
+    public static final int AFTER_SHOT_TICKS = 45;
+    /** A blank has no hit to show: the next turn comes sooner. */
+    public static final int AFTER_BLANK_TICKS = 36;
     public static final int AFTER_SKIP_TICKS = 24;
     public static final int AFTER_GAME_OVER_TICKS = 105;
     public static final int MAX_DURATION_TICKS = 7200;
+
+    /** With only bots at the table nobody watches the animations: every wait is divided by this. */
+    public static final int BOTS_ONLY_SPEEDUP = 2;
 
     private enum Phase { COMMITTING, AWAIT_ACTION, WAIT, COMPLETE }
 
@@ -78,6 +83,7 @@ public final class RouletteGame implements Minigame {
 
     private int waitUntil;
     private Runnable afterWait;
+    private boolean botsOnly;
 
     @Override public MinigameId id() { return MinigameId.ROULETTE; }
 
@@ -94,6 +100,8 @@ public final class RouletteGame implements Minigame {
             items.add(new ArrayList<>());
         }
         firstPromptTick = tick + countdownTicks;
+        botsOnly = true;
+        for (PlayerInfo p : seats) botsOnly &= ctx.isBot(p.id());
         startLoad();
     }
 
@@ -153,8 +161,8 @@ public final class RouletteGame implements Minigame {
         ctx.log("load " + loadNo + ": " + liveTotal + " live, " + blankTotal + " blank");
         RouletteCodec.Load load = new RouletteCodec.Load(nextStep(), loadNo, liveTotal, blankTotal, dealt);
         broadcast(MsgType.EVENT, b -> RouletteCodec.encodeLoad(b, load));
-        int wait = Math.max(LOAD_SHOW_TICKS, firstPromptTick - tick);
-        waitThen(wait, () -> {
+        // the start countdown is never shortened, only the animation
+        waitRaw(Math.max(paced(LOAD_SHOW_TICKS), firstPromptTick - tick), () -> {
             if (resumeSame) beginTurn(resumeActor);
             else nextTurnAfter(resumeActor);
         });
@@ -335,7 +343,7 @@ public final class RouletteGame implements Minigame {
         RouletteCodec.ItemUsed ev = new RouletteCodec.ItemUsed(nextStep(), loadNo, p, item, shownTarget, index, result);
         broadcast(MsgType.EVENT, b -> RouletteCodec.encodeItemUsed(b, ev));
         // the item animation does not eat into the player's thinking time
-        deadline += AFTER_ITEM_TICKS;
+        deadline += paced(AFTER_ITEM_TICKS);
         if (emptied) {
             reveal();
             resumeActor = p;
@@ -366,6 +374,7 @@ public final class RouletteGame implements Minigame {
         actor = RouletteCodec.NO_PLAYER;
         // a blank at yourself keeps the turn; anything else passes it
         boolean keep = !live && shooter == target;
+        int after = live ? AFTER_SHOT_TICKS : AFTER_BLANK_TICKS;
         List<Integer> alive = aliveIds();
         if (alive.size() <= 1) {
             reveal();
@@ -377,15 +386,24 @@ public final class RouletteGame implements Minigame {
             reveal();
             resumeActor = shooter;
             resumeSame = keep;
-            waitThen(AFTER_SHOT_TICKS, this::startLoad);
+            waitThen(after, this::startLoad);
         } else if (keep) {
-            waitThen(AFTER_SHOT_TICKS, () -> beginTurn(shooter));
+            waitThen(after, () -> beginTurn(shooter));
         } else {
-            waitThen(AFTER_SHOT_TICKS, () -> nextTurnAfter(shooter));
+            waitThen(after, () -> nextTurnAfter(shooter));
         }
     }
 
+    /** Animation gaps; the rules (turn timer, nonce timeout) never change. */
     private void waitThen(int ticks, Runnable next) {
+        waitRaw(paced(ticks), next);
+    }
+
+    private int paced(int ticks) {
+        return botsOnly ? ticks / BOTS_ONLY_SPEEDUP : ticks;
+    }
+
+    private void waitRaw(int ticks, Runnable next) {
         waitUntil = tick + ticks;
         afterWait = next;
         setPhase(Phase.WAIT);

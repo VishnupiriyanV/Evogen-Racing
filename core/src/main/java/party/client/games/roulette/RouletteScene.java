@@ -33,9 +33,9 @@ final class RouletteScene {
     private static final float PET_Y = -0.75f, PET_SCALE = 1.2f, CHEST_Y = 0.5f, HEAD_Y = 1.25f, PICK_R = 1.05f;
     private static final float GUN_REST_Y = 0.14f, GUN_AIM_Y = 0.95f, GUN_RATE = 7f;
     /** Shot timeline (seconds from the start of the shot animation). */
-    static final float SHOT_AIM = 0.5f, SHOT_FIRE = 0.95f, SHOT_END = 1.5f;
+    static final float SHOT_AIM = 0.45f, SHOT_FIRE = 0.85f, SHOT_END = 1.4f;
     /** Load show timeline. */
-    static final float LOAD_SHOW = 1.1f, LOAD_HIDE = 1.5f, LOAD_SHUFFLE = 1.9f, LOAD_END = 2.4f;
+    static final float LOAD_SHOW = 0.9f, LOAD_HIDE = 1.2f, LOAD_SHUFFLE = 1.55f, LOAD_END = 2.0f;
     private static final float FLY_TIME = 0.7f, EJECT_TIME = 0.6f;
     private static final float CAM_X = 0, CAM_Y = 3.4f, CAM_Z = 6.7f, LOOK_Y = 0.2f, LOOK_Z = -0.9f;
     private static final float LAMP_INTENSITY = 16f, FLASH_INTENSITY = 40f;
