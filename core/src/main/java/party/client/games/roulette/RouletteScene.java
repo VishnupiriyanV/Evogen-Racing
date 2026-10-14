@@ -30,7 +30,7 @@ import party.client.three.Scene3D;
 final class RouletteScene {
     private static final float SEAT_R = 3.75f, ITEM_R = 2.3f, STRIP_R = 2.98f, RETICLE_R = 2.55f;
     private static final float ITEM_GAP = 0.42f;
-    private static final float PET_Y = -1.0f, PET_SCALE = 1.45f, CHEST_Y = 0.55f, HEAD_Y = 1.45f, PICK_R = 1.05f;
+    private static final float PET_Y = -0.75f, PET_SCALE = 1.2f, CHEST_Y = 0.5f, HEAD_Y = 1.25f, PICK_R = 1.05f;
     private static final float GUN_REST_Y = 0.14f, GUN_AIM_Y = 0.95f, GUN_RATE = 7f;
     /** Shot timeline (seconds from the start of the shot animation). */
     static final float SHOT_AIM = 0.5f, SHOT_FIRE = 0.95f, SHOT_END = 1.5f;
@@ -113,7 +113,7 @@ final class RouletteScene {
         scene.setSunDirection(0.15f, -1f, 0.25f);
         lamp = scene.addPointLight(RouletteProps.LAMP, 0, 2.8f, 0, LAMP_INTENSITY);
         flashLight = scene.addPointLight(Color.valueOf("FFB060"), 0, 1, 0, 0);
-        scene.enableShadows(14);
+        // no sun shadows: the only "sun" is straight above the lamp shade, which would black out the table
     }
 
     void releaseLights() {

@@ -48,6 +48,7 @@ public final class RouletteView implements ClientMinigame {
     private static final String[] KEY_NAMES = {"Q", "W", "E", "R", "T"};
     private static final String[] SHORT = {"", "Glass", "Smokes", "Beer", "Saw", "Cuffs"};
     private static final Color LAMP_TEXT = Color.valueOf("FFE2A8");
+    private static final Color KNOWN_BLANK = Color.valueOf("7FA6FF");
 
     private final GameRenderContext ctx;
     private final RouletteVerifier verifier = new RouletteVerifier();
@@ -698,9 +699,11 @@ public final class RouletteView implements ClientMinigame {
         }
         b.setColor(Color.WHITE);
         if (liveLeft + blankLeft > 0) {
-            r.fonts.draw(b, FontStyle.BODY_16, liveLeft + " live · " + blankLeft + " blank", x + (liveLeft + blankLeft) * 14 + 8, 526, Palette.TEXT_MUTED, Align.left);
+            String counts = liveLeft + " live · " + blankLeft + " blank";
+            float cx = x + (liveLeft + blankLeft) * 14 + 8;
+            r.fonts.draw(b, FontStyle.BODY_16, counts, cx, 526, Palette.TEXT_MUTED, Align.left);
+            if (sawActive) r.fonts.draw(b, FontStyle.BODY_16, "SAWED-OFF x2", cx + r.fonts.width(FontStyle.BODY_16, counts) + 14, 526, Palette.DANGER, Align.left);
         }
-        if (sawActive) r.fonts.draw(b, FontStyle.BODY_16, "SAWED-OFF: next shot x2", 20, 500, Palette.DANGER, Align.left);
         // fairness badge
         boolean verifiedFresh = "VERIFIED".equals(badge) && time - verifiedAt < VERIFIED_SHOW;
         if (tampered || !"VERIFIED".equals(badge) || verifiedFresh) {
@@ -782,13 +785,13 @@ public final class RouletteView implements ClientMinigame {
         }
         if (actor == myId) {
             String t = target < 0 ? "pick a target (1-4, S, click)" : target == mySeat ? "TARGET: YOURSELF" : "TARGET: " + name(seats[target]).toUpperCase();
-            r.fonts.draw(b, FontStyle.BODY_20, "YOUR TURN · " + t, 480, y + 44, Palette.GOLD, Align.center);
-            drawTimer(r, b, 380, y + 18, 200);
+            r.fonts.draw(b, FontStyle.BODY_20, "YOUR TURN · " + t, 480, BTN_Y + BTN_H + 30, Palette.GOLD, Align.center);
+            drawTimer(r, b, 20, y - 6, 150);
         }
         Boolean known = knownNow();
         if (known != null && actor == myId) {
-            r.fonts.draw(b, FontStyle.BODY_20, "THE CHAMBER HOLDS A " + (known ? "LIVE ROUND" : "BLANK"), 480, y + 70,
-                    known ? RouletteProps.LIVE : RouletteProps.BLANK.cpy().lerp(Color.WHITE, 0.4f), Align.center);
+            r.fonts.draw(b, FontStyle.BODY_20, known ? "CHAMBER: LIVE" : "CHAMBER: BLANK", 940, y + 16,
+                    known ? RouletteProps.LIVE : KNOWN_BLANK, Align.right);
         }
         if (winner >= 0) {
             r.fonts.draw(b, FontStyle.TITLE_32, (winner == myId ? "YOU" : name(winner).toUpperCase()) + " SURVIVED", 480, 300, Palette.GOLD, Align.center);

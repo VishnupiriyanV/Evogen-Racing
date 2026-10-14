@@ -23,7 +23,7 @@ final class RouletteProps {
     static final Color HIDDEN = Color.valueOf("2A2A30");
     static final Color BRASS = Color.valueOf("C9A043"), SILVER = Color.valueOf("B8BEC8");
     static final Color FELT = Color.valueOf("1C3A2C"), TABLE_WOOD = Color.valueOf("2E1D14");
-    static final Color FLOOR = Color.valueOf("141010");
+    static final Color FLOOR = Color.valueOf("141010"), WALL = Color.valueOf("1C1512");
     static final Color LAMP = Color.valueOf("FFD9A0");
 
     /** Muzzle position in gun space for the full and the sawed-off barrel. */
@@ -176,6 +176,8 @@ final class RouletteProps {
 
     void room(Array<ModelInstance> out) {
         add(out, models.box("bs-floor", 40, 0.2f, 40, plain(FLOOR)), 0, -2.3f, 0);
+        // the room's walls: nothing of the party background may show behind the table
+        add(out, models.cylinder("bs-wall", 26, 16, 26, 32, Models.doubleSided(plain(WALL))), 0, 5.5f, 0);
         add(out, models.cylinder("bs-table", 6.3f, 0.26f, 6.3f, 48, plain(TABLE_WOOD)), 0, -0.13f, 0);
         add(out, models.cylinder("bs-felt", 5.8f, 0.02f, 5.8f, 48, plain(FELT)), 0, 0.0f, 0);
         add(out, models.cylinder("bs-pedestal", 0.9f, 2.1f, 0.9f, 16, plain(TABLE_WOOD)), 0, -1.25f, 0);
