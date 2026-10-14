@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import java.util.function.Supplier;
 import party.client.fx.AvatarRenderer;
 import party.client.fx.Banner;
+import party.client.three.Avatars3D;
 import party.client.three.Models;
 import party.client.three.Scene3D;
 import party.client.fx.Flash;
@@ -41,6 +42,7 @@ public final class GameRenderContext {
     /** 3D layer and model factory, for games drawn in 3D. */
     public final Scene3D scene;
     public final Models models;
+    public final Avatars3D avatars3d;
     private final Supplier<ClientSession> session;
 
     public GameRenderContext(SpriteBatch batch, ShapeRenderer shapes, OrthographicCamera camera, Assets assets,
@@ -64,6 +66,7 @@ public final class GameRenderContext {
         this.banner = banner;
         this.scene = scene;
         this.models = models;
+        this.avatars3d = new Avatars3D(models);
         this.session = session;
     }
 
