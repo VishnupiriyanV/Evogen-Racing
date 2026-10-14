@@ -34,3 +34,11 @@ run {
   jvmArgs += ['--enable-native-access=ALL-UNNAMED', "-Xlog:gc:file=${rootProject.file('logs/gc.log')}"]
   doFirst { rootProject.file('logs').mkdirs() }
 }
+
+// ./gradlew :lwjgl3:zipApp -> build/dist/MiniParty-<version>-<os>-<arch>.zip (no Java needed to play)
+ext.pkg = [name: 'MiniParty', jarTask: 'jar', jarName: 'mini-party.jar', mainClass: application.mainClass.get(),
+           modules: 'java.base,java.desktop,jdk.unsupported',
+           javaOptions: ['--enable-native-access=ALL-UNNAMED'] +
+                   (System.getProperty('os.name').toLowerCase().contains('mac') ? ['-XstartOnFirstThread'] : []),
+           console: false]
+apply from: rootProject.file('packaging/jpackage.gradle')

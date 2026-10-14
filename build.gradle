@@ -5,3 +5,10 @@ subprojects {
     mavenCentral()
   }
 }
+
+// ./gradlew packageAll -> the client and server zips for this OS in build/dist
+tasks.register('packageAll') {
+  group = 'distribution'
+  description = 'Builds the shareable client and server zips for this OS'
+  dependsOn ':lwjgl3:zipApp', ':server:zipApp'
+}

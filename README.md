@@ -24,6 +24,17 @@ Requires **JDK 25** (the repo pins Temurin 25 in `mise.toml`; any JDK 25 works).
 ```
 On Windows use `gradlew.bat`.
 
+## Download and play
+
+From the repo's **Releases** page, download the zip for your system and unzip it. No Java needed.
+
+- **Windows:** run `MiniParty\MiniParty.exe`. If SmartScreen warns, click *More info* -> *Run anyway*
+  (the app is not code-signed).
+- **macOS (Apple silicon):** move `MiniParty.app` to Applications, then once in Terminal run
+  `xattr -dr com.apple.quarantine /Applications/MiniParty.app` (unsigned apps from the internet are
+  blocked otherwise).
+- **Linux:** run `MiniParty/bin/MiniParty`.
+
 ## Quick start: play with bots
 
 ```bash
@@ -107,13 +118,21 @@ The lobby shows the host's LAN address. If joining fails, follow the diagnosis o
 - `tools/miniparty.lua` is a Wireshark dissector: copy it to Wireshark's personal plugins folder and
   filter with `miniparty`.
 
-## Without a JDK on the target machine
+## Packaging (share it without Java)
 
-`jpackage` (part of JDK 25) bundles a runtime with the client jar:
 ```bash
-jpackage --name MiniParty --input lwjgl3/build/libs --main-jar mini-party.jar \
-         --java-options --enable-native-access=ALL-UNNAMED --type app-image
+./gradlew packageAll        # build/dist/MiniParty-<ver>-<os>-<arch>.zip and MiniPartyServer-....zip
+./gradlew :lwjgl3:zipApp    # only the game
+./gradlew :server:zipApp    # only the headless server (for a cloud VM)
 ```
+Each zip carries its own trimmed Java runtime (jpackage + jlink), so players need nothing installed.
+`jpackage` builds for the OS it runs on only; the GitHub workflow (`.github/workflows/release.yml`)
+builds Windows, macOS and Linux:
+
+- **Release:** `git tag v0.2.0 && git push origin v0.2.0`. The zips appear on the repo's Releases page.
+- **Test build:** Actions -> Package -> *Run workflow*. The zips are attached to the run as artifacts.
+
+Icons come from `packaging/miniparty.{ico,icns,png}` (made from `assets/brand`).
 
 ## Assets
 

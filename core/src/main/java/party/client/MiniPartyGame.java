@@ -714,11 +714,14 @@ public final class MiniPartyGame extends Game {
     }
 
     /**
-     * Logs and reports go to the project root even though the desktop run task starts in assets/.
+     * Logs and reports go to the project root even though the desktop run task starts in assets/,
+     * or to ~/MiniParty when the working folder is read-only.
      */
     public static Path outputPath(String relative) {
         File cwd = new File("").getAbsoluteFile();
         File root = cwd.getName().equals("assets") && cwd.getParentFile() != null ? cwd.getParentFile() : cwd;
+        // a packaged app can start in a folder it may not write to (macOS starts apps in "/")
+        if (!root.canWrite()) root = new File(System.getProperty("user.home"), "MiniParty");
         return root.toPath().resolve(relative);
     }
 

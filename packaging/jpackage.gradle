@@ -1,0 +1,56 @@
+// Turns a module's fat jar into a folder that runs without Java installed, and zips it for sharing.
+// jpackage (part of JDK 25) bundles a runtime trimmed to the modules the jar needs (found with jdeps).
+// jpackage cannot cross-build: run this on each OS (the GitHub workflow does all three).
+//
+// A module sets, before applying this file:
+//   ext.pkg = [name: 'MiniParty', jarTask: 'jar', jarName: 'mini-party.jar', mainClass: '...',
+//              modules: 'java.base,...', javaOptions: [...], console: false]
+
+def osName = System.getProperty('os.name').toLowerCase()
+def osTag = osName.contains('win') ? 'windows' : osName.contains('mac') ? 'macos' : 'linux'
+def arch = System.getProperty('os.arch') in ['aarch64', 'arm64'] ? 'arm64' : 'x64'
+def jpackage = new File(System.getProperty('java.home'), "bin/jpackage${osTag == 'windows' ? '.exe' : ''}")
+def iconFile = rootProject.file("packaging/miniparty.${[windows: 'ico', macos: 'icns', linux: 'png'][osTag]}")
+
+def stageDir = layout.buildDirectory.dir('jpackage/input')
+def imageDir = layout.buildDirectory.dir('jpackage/image')
+
+// jpackage copies everything in --input into the app: give it the one jar and nothing else
+tasks.register('stageJar', Sync) {
+    from tasks.named(pkg.jarTask)
+    into stageDir
+}
+
+tasks.register('packageApp', Exec) {
+    group = 'distribution'
+    description = "Builds ${pkg.name} with its own Java runtime in build/jpackage/image"
+    dependsOn 'stageJar'
+    inputs.dir stageDir
+    inputs.file iconFile
+    outputs.dir imageDir
+    doFirst {
+        // jpackage refuses to overwrite an existing image
+        delete imageDir
+        if (!jpackage.exists()) throw new GradleException("jpackage not found at $jpackage: run Gradle on a full JDK 25")
+    }
+    def cmd = [jpackage.path, '--type', 'app-image', '--name', pkg.name,
+               '--input', stageDir.get().asFile.path, '--main-jar', pkg.jarName, '--main-class', pkg.mainClass,
+               '--dest', imageDir.get().asFile.path, '--add-modules', pkg.modules,
+               '--icon', iconFile.path, '--vendor', 'Mini Party']
+    // macOS wants the first version number above zero; it keeps its default 1.0 there
+    if (osTag != 'macos') cmd += ['--app-version', project.version.toString()]
+    pkg.javaOptions.each { cmd += ['--java-options', it] }
+    if (osTag == 'windows' && pkg.console) cmd += ['--win-console']
+    commandLine cmd
+}
+
+tasks.register('zipApp', Zip) {
+    group = 'distribution'
+    description = "Zips the ${pkg.name} app into build/dist for sharing"
+    dependsOn 'packageApp'
+    from imageDir
+    // keep the launchers runnable after unzipping (Gradle writes plain 644 entries otherwise)
+    eachFile { details -> if (details.file.canExecute()) details.permissions { unix(0755) } }
+    archiveFileName = "${pkg.name}-${project.version}-${osTag}-${arch}.zip"
+    destinationDirectory = rootProject.layout.buildDirectory.dir('dist')
+}

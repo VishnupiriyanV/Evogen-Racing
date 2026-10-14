@@ -22,3 +22,8 @@ tasks.register('serverJar', Jar) {
     from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
+
+// ./gradlew :server:zipApp -> build/dist/MiniPartyServer-<version>-<os>-<arch>.zip (headless, for a cloud VM)
+ext.pkg = [name: 'MiniPartyServer', jarTask: 'serverJar', jarName: 'server-all.jar', mainClass: 'party.server.ServerMain',
+           modules: 'java.base', javaOptions: [], console: true]
+apply from: rootProject.file('packaging/jpackage.gradle')
