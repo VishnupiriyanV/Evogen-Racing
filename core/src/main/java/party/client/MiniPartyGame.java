@@ -33,6 +33,7 @@ import party.client.fx.PartyBackground;
 import party.client.fx.ScreenShake;
 import party.client.fx.TextureFactory;
 import party.client.games.ClientMinigameRegistry;
+import party.client.games.goldrush.GoldRushView;
 import party.client.games.roulette.RouletteView;
 import party.client.games.GameRenderContext;
 import party.client.input.GlobalKeys;
@@ -158,6 +159,7 @@ public final class MiniPartyGame extends Game {
         audio = new Audio(settings);
         ui = new UiSkin(fonts, audio, tex);
         minigames.register(MinigameId.ROULETTE, c -> new RouletteView(c, ui));
+        minigames.register(MinigameId.GOLD_RUSH, GoldRushView::new);
         background = new PartyBackground(tex);
         particles = new Particles(tex);
         shake = new ScreenShake();

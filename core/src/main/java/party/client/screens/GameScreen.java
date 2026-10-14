@@ -89,6 +89,12 @@ public final class GameScreen extends BaseScreen {
                 return view.keyUp(keycode);
             }
 
+            @Override public boolean mouseMoved(int screenX, int screenY) {
+                game.viewport.unproject(touch.set(screenX, screenY));
+                view.mouseMoved(touch.x, touch.y);
+                return false;
+            }
+
             @Override public boolean touchDown(int screenX, int screenY, int pointer, int button) {
                 if (pause.isVisible()) return false;
                 game.viewport.unproject(touch.set(screenX, screenY));

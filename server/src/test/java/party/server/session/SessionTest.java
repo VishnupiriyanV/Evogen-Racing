@@ -27,7 +27,8 @@ class SessionTest {
 
     private Session newSession(String... args) {
         tick = 0;
-        return new Session(ServerConfig.parse(args), out, MinigameRegistry.standard(), 47000,
+        // an empty registry plays every game as the 5-second stub: this test is about the flow
+        return new Session(ServerConfig.parse(args), out, new MinigameRegistry(), 47000,
                 new SecureRandom(), new SplittableRandom(1));
     }
 

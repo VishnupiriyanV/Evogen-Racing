@@ -9,7 +9,7 @@
 - [x] T05 libGDX client shell: services, splash, connect, overlays
 - [x] T06 Session flow screens
 - [x] T07 Russian Roulette  — FIRST PLAYABLE (target Wed 14 Oct)
-- [ ] T08 Gold Rush Lite
+- [x] T08 Gold Rush Lite
 - [ ] T09 Neon Race I — MVP + cut-line review (target Sun 18 Oct)
 - [ ] T10 Neon Race II — interpolation + delta
 - [ ] T11 Polish and audio pass
@@ -44,6 +44,8 @@
 - 2026-10-14 — Roulette seats are indexed by position in the session's seat list (not player id) for nonces and spinsLeft, matching docs/games/10 (nonceBySeat).
 - 2026-10-14 — The first cylinder is committed at onStart; the first TURN_PROMPT waits until the 3 s start countdown is over.
 - 2026-10-14 — animation pass requested by the user ahead of T11: Mario Party-style iris-wipe transitions, READY?/START!/FINISH! banners (fx/Banner), staggered card/row entrances, ready hops, crown on the board leader, bouncing intro titles; Roulette restyled after Buckshot Roulette (dark room, swinging lamp + dust motes, aiming revolver, 0.7 s suspense push-in before each result, heartbeat vignette on your turn, brass chamber pips, typewriter dealer lines). Rules and wire format unchanged; the verify verdict is shown when the bang animation plays.
+- 2026-10-14 — docs/games/20 §7 says the tile multiset sums to 13; its own value table sums to 12. The table is the rule; the test checks 12.
+- 2026-10-14 — SessionTest now uses an empty MinigameRegistry (every game = stub) since it tests the session flow, not the games.
 
 ## Measurements (for the report)
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
@@ -59,3 +61,4 @@
 2026-10-14 T06 — flow screens Lobby/Board/Intro/Game(accumulator + pause)/Results/Final, ClientMinigame/Registry/GameRenderContext/IntroCard/StubView, routing by message type, PLAYER_STATUS toasts, reconnect loop (HELLO with token every 2 s for 30 s), Add bot/F8 in-JVM BotClients. Smoke: client + 3 bots played full sessions twice (lobby -> board -> intro -> stub -> results -> final -> lobby), screenshots checked.
 2026-10-14 T07 — Russian Roulette: RouletteCodec, RouletteGame (commit before nonces, seat-indexed nonces, turn token, 10 s / 2 s auto-pull, STATE_SYNC on reconnect, --tamper-roulette), RouletteVerifier, RouletteBotBrain, RouletteView (table, rotated seats, cylinder anim, BANG flash/shake/burst/confetti, OUT stamp, timer ring, fairness badge, F4 panel). Tests: RouletteCodecTest 5, RouletteGameTest 9, RouletteVerifierTest 5. Live: client + 3 bots, every cylinder VERIFIED; tamper run -> TAMPER DETECTED on every reveal; 4-bot soak ran games back to back with no exceptions; bullet chamber distribution over 60k cylinders uniform (~10k each).
 2026-10-14 extra — animation pass (see Decisions); build green; roulette re-run with client + 3 bots: all cylinders VERIFIED.
+2026-10-14 T08 — Gold Rush Lite: GoldRushRules/Codec, GoldRushGame (DIG_RESULT only to the digger, PICKED/PHASE_DUG without values, SHOWDOWN, STATE_SYNC), GoldRushBotBrain, GoldRushView (night claim, dirt tiles with fixed speckles, hover/lock, ? + digger avatars, ordered showdown flips with gold/dirt/cave-in effects, totals overlay with shared placements, F4 'what the server told me'). Tests: GoldRushRulesTest 3, GoldRushGameTest 6 incl. the no-value-before-SHOWDOWN broadcast scan. Live: client + 3 bots, game completes, tie shown as equal placement. Wireshark capture still to do (human).

@@ -32,6 +32,8 @@ public interface ClientMinigame extends Disposable {
     /** Keyboard input while this game runs; return true if used. */
     default boolean keyDown(int keycode) { return false; }
     default boolean keyUp(int keycode) { return false; }
+    /** Mouse position in world coordinates, for hover effects. */
+    default void mouseMoved(float x, float y) {}
     /** Mouse click in world coordinates; return true if used. */
     default boolean click(float x, float y) { return false; }
     /** Extra CSV columns: predErrPx, maxCorrPx, pendingInputs, snapBuffer, extrapolating, snapshotBytes, undecodable, interpDelayMs. */

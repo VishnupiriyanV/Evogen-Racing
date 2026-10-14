@@ -8,6 +8,7 @@ public final class BotBrains {
 
     public static BotClient registerAll(BotClient bot) {
         bot.registerBrain(MinigameId.ROULETTE, RouletteBotBrain::new);
+        bot.registerBrain(MinigameId.GOLD_RUSH, GoldRushBotBrain::new);
         return bot;
     }
 }
