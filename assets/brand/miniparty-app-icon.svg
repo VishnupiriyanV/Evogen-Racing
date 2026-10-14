@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t">
+  <title id="t">Mini Party app icon</title>
+  <rect width="512" height="512" rx="113" fill="#151023"/>
+  <g transform="translate(102 102) scale(1.20000)">  <g id="symbol">
+    <path transform="rotate(0 128 128)" d="M98 128 C95 102 97 76 106 48 A22 22 0 0 1 150 48 C159 76 161 102 158 128 C156 141 100 141 98 128 Z" fill="#E5A44A"/>
+    <path transform="rotate(90 128 128)" d="M98 128 C95 102 97 76 106 48 A22 22 0 0 1 150 48 C159 76 161 102 158 128 C156 141 100 141 98 128 Z" fill="#58B4E8"/>
+    <path transform="rotate(180 128 128)" d="M98 128 C95 102 97 76 106 48 A22 22 0 0 1 150 48 C159 76 161 102 158 128 C156 141 100 141 98 128 Z" fill="#5BC98D"/>
+    <path transform="rotate(270 128 128)" d="M98 128 C95 102 97 76 106 48 A22 22 0 0 1 150 48 C159 76 161 102 158 128 C156 141 100 141 98 128 Z" fill="#AE92F5"/>
+    <circle cx="128" cy="128" r="15" fill="#FF7A59"/>
+  </g>
+</g>
+</svg>

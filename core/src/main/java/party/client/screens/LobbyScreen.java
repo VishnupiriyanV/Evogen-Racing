@@ -33,6 +33,7 @@ public final class LobbyScreen extends BaseScreen {
     private int countdownTicks;
     private int lastCountdownNumber = -1;
     private boolean autoReadied;
+    private final PetStage pets;
     private static final float ENTER = 0.5f, ENTER_STAGGER = 0.08f, HOP = 0.45f;
     private final boolean[] seatReady = new boolean[GameConstants.MAX_PLAYERS];
     private final boolean[] seatTaken = new boolean[GameConstants.MAX_PLAYERS];
@@ -41,6 +42,7 @@ public final class LobbyScreen extends BaseScreen {
 
     public LobbyScreen(MiniPartyGame game) {
         super(game);
+        pets = new PetStage(game);
         readyButton = game.ui.button("I'M READY", "default", this::toggleReady);
         readyButton.setBounds(330, 40, 300, 64);
         stage.addActor(readyButton);
@@ -178,7 +180,30 @@ public final class LobbyScreen extends BaseScreen {
             b.setTransformMatrix(b.getTransformMatrix());
         }
         game.particles.draw(b);
+    }
+
+    @Override
+    protected void drawOverlay(Batch b, float delta) {
         if (countdownStart >= 0) drawCountdown(b);
+    }
+
+    @Override
+    protected void render3D(float delta) {
+        pets.begin();
+        for (int i = 0; i < GameConstants.MAX_PLAYERS; i++) {
+            PlayerInfo p = game.model.players.get(i);
+            if (p == null) continue;
+            float t = MathUtils.clamp((time - i * ENTER_STAGGER) / ENTER, 0, 1);
+            float hop = 0;
+            float hopT = (time - hopAt[i]) / HOP;
+            if (hopT >= 0 && hopT < 1) hop = MathUtils.sin(hopT * MathUtils.PI) * 0.9f;
+            Boolean rf = game.model.ready.get(p.id());
+            if (rf != null && rf && (hopT < 0 || hopT >= 1)) hop += Math.abs(MathUtils.sin(time * 5f + i)) * 0.15f;
+            float pop = joinAt[i] < 0 ? 1f : Interpolation.swingOut.apply(MathUtils.clamp((time - joinAt[i]) / 0.4f, 0, 1));
+            float slide = -(1 - Interpolation.swingOut.apply(t)) * 420; // same entrance as the cards
+            pets.pet(i, p.avatarIdx(), p.colorIdx(), cardX(i) + CARD_W / 2, CARD_Y + 122 + slide, 0.78f * pop, hop, PetStage.sway(time, i));
+        }
+        pets.render();
     }
 
     private void copyInvite() {
@@ -209,15 +234,7 @@ public final class LobbyScreen extends BaseScreen {
         b.setColor(tmp().set(seat).mul(1, 1, 1, alpha));
         game.tex.roundedPatch(3).draw(b, x + 14, y + CARD_H - 14, CARD_W - 28, 8);
         BadgeRenderer.draw(b, game.tex, p.colorIdx(), x + CARD_W - 26, y + CARD_H - 34, 18, tmp().set(seat).mul(1, 1, 1, alpha));
-        float bob = MathUtils.sin(time * 2.4f + i * 1.1f) * 4;
-        float hopT = (time - hopAt[i]) / HOP;
-        if (hopT >= 0 && hopT < 1) bob += MathUtils.sin(hopT * MathUtils.PI) * 34;
-        float pop = MathUtils.clamp((time - joinAt[i]) / 0.4f, 0, 1);
-        float size = 112 * (joinAt[i] < 0 ? 1f : Interpolation.swingOut.apply(pop));
-        // happy wiggle while ready, like a party-game character waiting for the others
-        Boolean rf = game.model.ready.get(p.id());
-        if (rf != null && rf && (hopT < 0 || hopT >= 1)) bob += Math.abs(MathUtils.sin(time * 5f + i)) * 5;
-        game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), x + CARD_W / 2, y + 175 + bob, size, alpha);
+        // the player itself is a 3D pet standing in the card, drawn in render3D
         game.fonts.draw(b, FontStyle.BODY_20, p.name(), x + CARD_W / 2, y + 100, tmp().set(Palette.TEXT).mul(1, 1, 1, alpha), Align.center);
         if (p.id() == game.model.myId) game.fonts.draw(b, FontStyle.BODY_16, "you", x + CARD_W / 2, y + 74, Palette.TEXT_MUTED, Align.center);
 

@@ -71,7 +71,9 @@ public final class Assets implements Disposable {
         }
         try {
             if (!manager.isLoaded(path)) {
-                manager.load(path, com.badlogic.gdx.graphics.g3d.Model.class);
+                // Kenney OBJ texture coordinates start at the bottom: flip V for libGDX
+                manager.load(path, com.badlogic.gdx.graphics.g3d.Model.class,
+                        new com.badlogic.gdx.graphics.g3d.loader.ObjLoader.ObjLoaderParameters(true));
                 manager.finishLoadingAsset(path);
             }
             return manager.get(path, com.badlogic.gdx.graphics.g3d.Model.class);

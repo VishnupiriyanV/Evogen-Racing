@@ -27,6 +27,10 @@ public final class FinalScreen extends BaseScreen {
     private final float seconds;
     private float confettiTimer;
     private String title = "";
+    private final PetStage pets;
+    private final float[] standX = new float[4], standY = new float[4], standHop = new float[4];
+    private final int[] standSeat = {-1, -1, -1, -1};
+    private float crownAt = -1;
 
     public FinalScreen(MiniPartyGame game) {
         super(game);
@@ -40,6 +44,7 @@ public final class FinalScreen extends BaseScreen {
         }
         title = winners.size() == 1 ? winners.get(0).toUpperCase() + " WINS!" : "IT'S A TIE!";
         game.particles.clear();
+        pets = new PetStage(game);
     }
 
     private String name(int id) {
@@ -85,13 +90,39 @@ public final class FinalScreen extends BaseScreen {
             float t = MathUtils.clamp((time - 0.3f - (3 - place) * STAGGER) / DROP, 0, 1);
             float y = MathUtils.lerp(600, top, Interpolation.bounceOut.apply(t));
             if (t >= 1) y += Math.abs(MathUtils.sin(time * 4 + i)) * 10;
-            game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), cx, y, 96, 1f);
+            // the pet itself stands on the block in 3D (render3D); remember where for that pass
+            standX[i] = cx;
+            standY[i] = BASE_Y + BLOCK_H[place - 1];
+            standHop[i] = (y - top) / 70f;
+            standSeat[i] = p.id();
             game.fonts.draw(b, FontStyle.BODY_16, p.name() + " · " + e.total(), cx, BASE_Y - 12, Palette.TEXT, Align.center);
-            if (place == 1 && t >= 1) drawCrown(b, cx, y + 56);
+            if (place == 1 && t >= 1) crownAt = cx;
         }
-        game.particles.draw(b);
         int left = (int) Math.ceil(Math.max(0, seconds - time));
         game.fonts.draw(b, FontStyle.BODY_16, "Back to the lobby in " + left, 480, 30, Palette.TEXT_MUTED, Align.center);
+    }
+
+    @Override
+    protected void render3D(float delta) {
+        pets.begin();
+        for (int i = 0; i < entries.size(); i++) {
+            if (standSeat[i] < 0) continue;
+            PlayerInfo p = game.model.players.get(standSeat[i]);
+            if (p == null) continue;
+            pets.pet(p.id(), p.avatarIdx(), p.colorIdx(), standX[i], standY[i] - 6, 1.05f, standHop[i], PetStage.sway(time, i) * 0.5f);
+        }
+        pets.render();
+    }
+
+    @Override
+    protected void drawOverlay(Batch b, float delta) {
+        if (crownAt >= 0) {
+            // above the winner's pet: its head is about 120 px above the block top
+            int winner = -1;
+            for (int i = 0; i < entries.size(); i++) if (entries.get(i).finalPlace() == 1 && standSeat[i] >= 0) winner = i;
+            if (winner >= 0) drawCrown(b, crownAt, standY[winner] + 120 + Math.max(0, standHop[winner]) * 70);
+        }
+        game.particles.draw(b);
     }
 
     private void drawCrown(Batch b, float cx, float y) {
