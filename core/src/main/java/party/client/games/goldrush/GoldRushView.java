@@ -38,6 +38,7 @@ public final class GoldRushView implements ClientMinigame {
     private static final Color DIRT = Color.valueOf("7A5230"), HOLE = Color.valueOf("24170D");
     private static final Color UNKNOWN = Color.valueOf("C9B48A"), MESA = Color.valueOf("120D1E");
     private static final float FLIP = 0.4f;
+    private static final String DIRT_IMAGE = "goldrush/dirt.png";
     private static final int STARS = 40, SPECKLES = 12;
     private static final int[] LEGEND_VALUES = {5, 3, 1, 0, -2};
     private static final int[] LEGEND_COUNTS = {1, 2, 3, 2, 1};
@@ -331,7 +332,11 @@ public final class GoldRushView implements ClientMinigame {
         float dx = x + (TILE - w) / 2, dy = y + (TILE - h) / 2;
         float cx = x + TILE / 2, cy = y + TILE / 2;
 
-        if (!dug && !revealed) {
+        if (!dug && !revealed && ctx.assets.has(DIRT_IMAGE)) {
+            b.setColor(t == hover && canPick ? tmp.set(1.15f, 1.15f, 1.15f, 1f) : tmp.set(Color.WHITE));
+            b.draw(ctx.assets.texture(DIRT_IMAGE), dx, dy, w, h);
+            ctx.fonts.draw(b, FontStyle.BODY_16, String.valueOf(tileKey(t)), dx + 10, dy + h - 8, tmp2.set(1, 1, 1, 0.5f), Align.left);
+        } else if (!dug && !revealed) {
             Color c = t == hover && canPick ? tmp.set(DIRT).lerp(Color.WHITE, 0.15f) : tmp.set(DIRT);
             b.setColor(c);
             ctx.tex.roundedPatch(14).draw(b, dx, dy, w, h);
@@ -393,6 +398,10 @@ public final class GoldRushView implements ClientMinigame {
 
     /** Gold pile / bar / nugget / pebbles / TNT, from files if present, else simple shapes. */
     private void drawValue(Batch b, int value, float cx, float cy, boolean withText) {
+        drawValue(b, value, cx, cy, withText, 64);
+    }
+
+    private void drawValue(Batch b, int value, float cx, float cy, boolean withText, float imageSize) {
         String path = switch (value) {
             case 5 -> "goldrush/gold_big.png";
             case 3 -> "goldrush/gold_bar.png";
@@ -403,7 +412,7 @@ public final class GoldRushView implements ClientMinigame {
         float bob = MathUtils.sin(time * 3 + cx) * 2;
         if (ctx.assets.has(path)) {
             b.setColor(Color.WHITE);
-            b.draw(ctx.assets.texture(path), cx - 32, cy - 26 + bob, 64, 64);
+            b.draw(ctx.assets.texture(path), cx - imageSize / 2, cy - imageSize * 0.4f + bob, imageSize, imageSize);
         } else {
             switch (value) {
                 case 5 -> {
@@ -497,7 +506,7 @@ public final class GoldRushView implements ClientMinigame {
         }
         float y = 270;
         for (int i = 0; i < LEGEND_VALUES.length; i++) {
-            drawValue(b, LEGEND_VALUES[i], 748, y - 4, false);
+            drawValue(b, LEGEND_VALUES[i], 748, y - 4, false, 28);
             ctx.fonts.draw(b, FontStyle.BODY_16, GoldRushRules.tileName(LEGEND_VALUES[i]), 784, y + 10, Palette.TEXT, Align.left);
             ctx.fonts.draw(b, FontStyle.BODY_16, LEGEND_VALUES[i] + "  ×" + LEGEND_COUNTS[i], 784, y - 8, Palette.TEXT_MUTED, Align.left);
             y -= 40;

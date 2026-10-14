@@ -72,6 +72,7 @@ import party.common.net.Ports;
 import party.common.util.Log;
 import party.netclient.ClientModel;
 import party.netclient.ClientSession;
+import party.netclient.JoinLink;
 import party.netclient.NetEvent;
 import party.netclient.bot.BotBrains;
 import party.netclient.bot.BotClient;
@@ -167,7 +168,7 @@ public final class MiniPartyGame extends Game {
         minigames.register(MinigameId.KING_OF_THE_HILL, c -> new HillView(c, minigames.card(MinigameId.KING_OF_THE_HILL)));
         minigames.register(MinigameId.SHADOW_HUNT, c -> new HuntView(c, minigames.card(MinigameId.SHADOW_HUNT)));
         background = new PartyBackground(tex);
-        particles = new Particles(tex);
+        particles = new Particles(tex, assets);
         shake = new ScreenShake();
         flash = new Flash();
         avatars = new AvatarRenderer(tex, assets, fonts);
@@ -378,6 +379,28 @@ public final class MiniPartyGame extends Game {
     }
 
     public boolean isHosting() { return hosted != null; }
+
+    /**
+     * What to share so others can join: the host's LAN address and lobby port. A player who joined
+     * by address can pass the same invite on. null when there is nothing useful to share.
+     */
+    public JoinLink invite() {
+        if (hosted != null) {
+            String ip = bestLanAddress();
+            return ip == null ? null : new JoinLink(ip, hosted.tcpPort());
+        }
+        if (host != null && !isLocal(host)) return new JoinLink(host, tcpPort);
+        return null;
+    }
+
+    /** Home networks first (192.168.x), then 10.x, then 172.16-31.x. */
+    private static String bestLanAddress() {
+        List<String> ips = lanAddresses();
+        for (String prefix : new String[] {"192.168.", "10.", "172."}) {
+            for (String ip : ips) if (ip.startsWith(prefix)) return ip;
+        }
+        return ips.isEmpty() ? null : ips.get(0);
+    }
     public ClientSession session() { return session; }
 
     public void addBot() {

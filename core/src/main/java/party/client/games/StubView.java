@@ -58,7 +58,9 @@ public class StubView implements ClientMinigame {
         b.draw(r.tex.glow, 480 - 300, 300 - 300, 600, 600);
         b.setColor(Color.WHITE);
         if (r.assets.has(card.iconPath())) {
+            b.setColor(accent);
             b.draw(r.assets.texture(card.iconPath()), 480 - 48, 330, 96, 96);
+            b.setColor(Color.WHITE);
         } else {
             r.fonts.drawCentered(b, FontStyle.TITLE_96, id.displayName.substring(0, 1), 480, 380, accent);
         }

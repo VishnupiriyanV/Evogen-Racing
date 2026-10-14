@@ -6,7 +6,6 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.utils.Align;
-import java.util.List;
 import party.client.MiniPartyGame;
 import party.client.fx.BadgeRenderer;
 import party.client.services.FontStyle;
@@ -16,6 +15,7 @@ import party.common.game.GameConstants;
 import party.common.game.PlayerInfo;
 import party.netclient.ClientModel;
 import party.netclient.ClientSession;
+import party.netclient.JoinLink;
 import party.netclient.NetEvent;
 
 /** Four seat cards, READY toggle, countdown (docs/05 §8.3). */
@@ -25,7 +25,8 @@ public final class LobbyScreen extends BaseScreen {
 
     private final TextButton readyButton;
     private final TextButton[] addBot = new TextButton[GameConstants.MAX_PLAYERS];
-    private final String joinHint;
+    private static final float INVITE_X = 540, INVITE_Y = 432, INVITE_W = 390, INVITE_H = 92;
+    private final JoinLink invite;
     private boolean wasReady;
     private float stampT = 1f;
     private float countdownStart = -1;
@@ -51,8 +52,12 @@ public final class LobbyScreen extends BaseScreen {
             addBot[i].setPosition(cardX(i) + CARD_W / 2 - addBot[i].getPrefWidth() / 2, CARD_Y + 24);
             stage.addActor(addBot[i]);
         }
-        List<String> ips = MiniPartyGame.lanAddresses();
-        joinHint = game.isHosting() && !ips.isEmpty() ? "Others join: " + String.join(", ", ips) : "";
+        invite = game.invite();
+        if (invite != null) {
+            TextButton copy = game.ui.button("COPY INVITE", "small", this::copyInvite);
+            copy.setPosition(INVITE_X + INVITE_W - copy.getPrefWidth() - 12, INVITE_Y + 36);
+            stage.addActor(copy);
+        }
         syncCountdown();
         java.util.Arrays.fill(hopAt, -100);
         java.util.Arrays.fill(joinAt, -100);
@@ -160,7 +165,7 @@ public final class LobbyScreen extends BaseScreen {
     @Override
     protected void drawContent(Batch b, float delta) {
         game.fonts.draw(b, FontStyle.TITLE_48, "LOBBY", 40, 520, Palette.TEXT, Align.left);
-        if (!joinHint.isEmpty()) game.fonts.draw(b, FontStyle.BODY_16, joinHint, 920, 512, Palette.TEXT_MUTED, Align.right);
+        if (invite != null) drawInvite(b);
         for (int i = 0; i < GameConstants.MAX_PLAYERS; i++) {
             float t = MathUtils.clamp((time - i * ENTER_STAGGER) / ENTER, 0, 1);
             float dy = -(1 - Interpolation.swingOut.apply(t)) * 420;
@@ -174,6 +179,25 @@ public final class LobbyScreen extends BaseScreen {
         }
         game.particles.draw(b);
         if (countdownStart >= 0) drawCountdown(b);
+    }
+
+    private void copyInvite() {
+        String text = invite.link();
+        com.badlogic.gdx.Gdx.app.getClipboard().setContents(text);
+        game.toasts.show("Invite copied: " + text, Palette.SUCCESS);
+    }
+
+    /** The invite card: a short code to read out, and the link to paste (same network). */
+    private void drawInvite(Batch b) {
+        b.setColor(tmp().set(Palette.PANEL).mul(1, 1, 1, 0.92f));
+        game.tex.roundedPatch(14).draw(b, INVITE_X, INVITE_Y, INVITE_W, INVITE_H);
+        b.setColor(Palette.GOLD);
+        game.tex.roundedPatch(3).draw(b, INVITE_X + 10, INVITE_Y + 10, 6, INVITE_H - 20);
+        b.setColor(Color.WHITE);
+        game.fonts.draw(b, FontStyle.BODY_16, game.isHosting() ? "INVITE FRIENDS" : "INVITE MORE", INVITE_X + 28, INVITE_Y + INVITE_H - 12, Palette.TEXT_MUTED, Align.left);
+        String code = invite.code();
+        game.fonts.draw(b, FontStyle.TITLE_32, code != null ? code : invite.host(), INVITE_X + 28, INVITE_Y + 58, Palette.GOLD, Align.left);
+        game.fonts.draw(b, FontStyle.MONO_14, invite.link(), INVITE_X + 28, INVITE_Y + 22, Palette.TEXT_MUTED, Align.left);
     }
 
     private void drawSeat(Batch b, int i, PlayerInfo p) {

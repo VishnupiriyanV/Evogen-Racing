@@ -6,6 +6,8 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
+import party.client.services.AssetPaths;
+import party.client.services.Assets;
 import party.client.services.Palette;
 
 /** A fixed pool of simple particles (docs/05 §9). No allocation after construction. */
@@ -22,10 +24,12 @@ public final class Particles {
     private final P[] pool = new P[MAX];
     private int count;
     private final TextureFactory tex;
+    private final Assets assets;
     private final Color tmp = new Color();
 
-    public Particles(TextureFactory tex) {
+    public Particles(TextureFactory tex, Assets assets) {
         this.tex = tex;
+        this.assets = assets;
         for (int i = 0; i < MAX; i++) pool[i] = new P();
     }
 
@@ -40,14 +44,24 @@ public final class Particles {
         return p;
     }
 
+    /** The particle image if it was downloaded, else the generated shape. */
+    private Texture image(String path, Texture fallback) {
+        return assets.has(path) ? assets.texture(path) : fallback;
+    }
+
     public void burst(float x, float y, int n, float speedMin, float speedMax, float gravity, float life, Color... colors) {
+        Texture spark = image(AssetPaths.PARTICLE_SPARK, tex.circle);
         for (int i = 0; i < n; i++) {
             P p = spawn();
             if (p == null) return;
+            if (spark != tex.circle) {
+                p.texture = spark;
+                p.additive = true;
+            }
             float a = MathUtils.random(MathUtils.PI2), s = MathUtils.random(speedMin, speedMax);
             p.x = x; p.y = y; p.vx = MathUtils.cos(a) * s; p.vy = MathUtils.sin(a) * s;
             p.life = p.maxLife = life * MathUtils.random(0.7f, 1.2f);
-            p.size = MathUtils.random(4f, 9f);
+            p.size = spark != tex.circle ? MathUtils.random(10f, 20f) : MathUtils.random(4f, 9f);
             p.gravity = gravity;
             p.color.set(colors[i % colors.length]);
         }
@@ -71,6 +85,7 @@ public final class Particles {
     }
 
     public void sparkle(float x, float y, int n) {
+        Texture star = image(AssetPaths.PARTICLE_STAR, tex.glow);
         for (int i = 0; i < n; i++) {
             P p = spawn();
             if (p == null) return;
@@ -79,14 +94,29 @@ public final class Particles {
             p.life = p.maxLife = MathUtils.random(0.4f, 0.9f);
             p.size = MathUtils.random(10f, 22f);
             p.gravity = 0;
-            p.texture = tex.glow;
+            p.texture = star;
             p.additive = true;
+            p.rotation = MathUtils.random(360f);
+            p.spin = MathUtils.random(-180f, 180f);
             p.color.set(Palette.GOLD);
         }
     }
 
     public void dust(float x, float y) {
-        burst(x, y, 10, 20f, 80f, -60f, 0.6f, Palette.TEXT_MUTED, Palette.STROKE);
+        Texture smoke = image(AssetPaths.PARTICLE_SMOKE, tex.circle);
+        for (int i = 0; i < 6; i++) {
+            P p = spawn();
+            if (p == null) return;
+            float a = MathUtils.random(MathUtils.PI2), sp = MathUtils.random(15f, 50f);
+            p.x = x; p.y = y; p.vx = MathUtils.cos(a) * sp; p.vy = MathUtils.sin(a) * sp + 20;
+            p.life = p.maxLife = MathUtils.random(0.5f, 0.9f);
+            p.size = MathUtils.random(18f, 32f);
+            p.gravity = 0;
+            p.texture = smoke;
+            p.rotation = MathUtils.random(360f);
+            p.spin = MathUtils.random(-90f, 90f);
+            p.color.set(Palette.TEXT_MUTED).a = 0.6f;
+        }
     }
 
     public void update(float delta) {
@@ -126,7 +156,8 @@ public final class Particles {
                 TextureRegion w = tex.white;
                 batch.draw(w, p.x - s / 2, p.y - s / 4, s / 2, s / 4, s, s / 2, 1, 1, p.rotation);
             } else {
-                batch.draw(p.texture, p.x - s / 2, p.y - s / 2, s, s);
+                batch.draw(p.texture, p.x - s / 2, p.y - s / 2, s / 2, s / 2, s, s, 1, 1, p.rotation,
+                        0, 0, p.texture.getWidth(), p.texture.getHeight(), false, false);
             }
         }
     }

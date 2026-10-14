@@ -36,8 +36,13 @@ public final class AvatarRenderer {
         if (assets.has(path)) {
             batch.setColor(tmp.set(Palette.PANEL).mul(1, 1, 1, alpha));
             batch.draw(tex.circle, cx - inner / 2, cy - inner / 2, inner, inner);
+            // keep the animal's own proportions (ears stick out of the circle a little, on purpose)
+            com.badlogic.gdx.graphics.Texture t = assets.texture(path);
+            // the face is the short side; wide animals spread sideways, tall ones (rabbit) upwards
+            float scale = inner * 0.95f / Math.min(t.getWidth(), t.getHeight());
+            float w = t.getWidth() * scale, h = t.getHeight() * scale;
             batch.setColor(tmp.set(1, 1, 1, alpha));
-            batch.draw(assets.texture(path), cx - inner / 2, cy - inner / 2, inner, inner);
+            batch.draw(t, cx - w / 2, cy - inner * 0.95f / 2, w, h);
         } else {
             batch.setColor(tmp.set(seat).lerp(Palette.BG_DEEP, 0.25f).mul(1, 1, 1, alpha));
             batch.draw(tex.circle, cx - inner / 2, cy - inner / 2, inner, inner);

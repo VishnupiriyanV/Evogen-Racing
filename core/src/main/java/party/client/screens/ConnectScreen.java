@@ -17,6 +17,7 @@ import party.client.services.Palette;
 import party.client.services.Sfx;
 import party.common.game.GameConstants;
 import party.common.net.Ports;
+import party.netclient.JoinLink;
 import party.netclient.NetEvent;
 
 /** Name, avatar, server address, HOST or JOIN (docs/05 §8.2). */
@@ -38,7 +39,8 @@ public final class ConnectScreen extends BaseScreen {
         avatar = game.settings.avatar();
 
         String launchName = game.launchOption("name");
-        String launchHost = game.launchOption("host");
+        String launchJoin = game.launchOption("join");
+        String launchHost = launchJoin != null ? launchJoin : game.launchOption("host");
         nameField = new TextField(launchName != null ? launchName : game.settings.name(), skin);
         nameField.setMaxLength(16);
         hostField = new TextField(launchHost != null ? launchHost : game.settings.host(), skin);
@@ -58,7 +60,7 @@ public final class ConnectScreen extends BaseScreen {
         Table avatars = new Table();
         for (int i = 0; i < GameConstants.AVATAR_COUNT; i++) avatars.add(new AvatarButton(i)).size(AVATAR_SIZE).space(AVATAR_GAP / 2f);
         panel.add(avatars).colspan(2).height(AVATAR_SIZE + 12).row();
-        panel.add(new Label("Server address", skin, "muted")).left();
+        panel.add(new Label("Address or invite", skin, "muted")).left();
         panel.add(hostField).width(330).height(40).left().row();
         Table buttons = new Table();
         buttons.add(hostButton).size(220, 56).padRight(16);
@@ -67,7 +69,9 @@ public final class ConnectScreen extends BaseScreen {
         panel.add(status).colspan(2).width(PANEL_W - 48).height(24);
         stage.addActor(panel);
 
-        if (game.launchOption("autoconnect") != null) join();
+        hostField.setMessageText("192.168.1.23 or 7K3MQ-2PAXB");
+        if (game.launchOption("autohost") != null) host();
+        else if (game.launchOption("autoconnect") != null || launchJoin != null) join();
     }
 
     @Override
@@ -94,13 +98,16 @@ public final class ConnectScreen extends BaseScreen {
 
     private void join() {
         if (connecting || !validName()) return;
-        String host = hostField.getText().trim();
-        if (host.isEmpty()) {
-            showError("Type the host's IP address");
+        String text = hostField.getText().trim();
+        JoinLink target;
+        try {
+            target = JoinLink.parse(text, Ports.TCP);
+        } catch (IllegalArgumentException e) {
+            showError(e.getMessage(), false);
             return;
         }
-        save(host);
-        game.join(host, Ports.TCP, nameField.getText().trim(), avatar);
+        save(text);
+        game.join(target.host(), target.port(), nameField.getText().trim(), avatar);
         setConnecting();
     }
 

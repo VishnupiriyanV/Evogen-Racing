@@ -123,7 +123,11 @@ public final class BoardScreen extends BaseScreen {
         b.setColor(Color.WHITE);
         if (sx < 0.6f) return;
         float cx = CARD_X + CARD_SIZE / 2;
-        if (game.assets.has(card.iconPath())) b.draw(game.assets.texture(card.iconPath()), cx - 56, CARD_Y + 150, 112, 112);
+        if (game.assets.has(card.iconPath())) {
+            b.setColor(card.accent());
+            b.draw(game.assets.texture(card.iconPath()), cx - 56, CARD_Y + 150, 112, 112);
+            b.setColor(Color.WHITE);
+        }
         else game.fonts.drawCentered(b, FontStyle.TITLE_96, card.title().substring(0, 1), cx, CARD_Y + 205, card.accent());
         game.fonts.draw(b, FontStyle.TITLE_32, card.title(), cx, CARD_Y + 120, Palette.TEXT, Align.center);
         game.fonts.draw(b, FontStyle.BODY_16, card.teaser(), cx, CARD_Y + 66, Palette.TEXT_MUTED, Align.center);
