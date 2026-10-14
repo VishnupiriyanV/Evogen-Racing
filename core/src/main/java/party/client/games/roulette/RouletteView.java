@@ -400,7 +400,11 @@ public final class RouletteView implements ClientMinigame {
         if (from < 0 || to < 0) return;
         actor = RouletteCodec.NO_PLAYER;
         boolean self = from == to;
-        say(name(s.shooterId()).toUpperCase() + (self ? " POINTS IT AT THEMSELF..." : " AIMS AT " + name(s.targetId()).toUpperCase() + "..."));
+        boolean mine = s.shooterId() == myId;
+        String who = mine ? "YOU" : name(s.shooterId()).toUpperCase();
+        String line = self ? (mine ? " POINT IT AT YOURSELF..." : " POINTS IT AT THEMSELVES...")
+                : (mine ? " AIM AT " : " AIMS AT ") + name(s.targetId()).toUpperCase() + "...";
+        say(who + line);
         if (s.live()) liveLeft--; else blankLeft--;
         shellIndex = s.shellIndex() + 1;
         verifier.onShell(s.loadNo(), s.shellIndex(), s.live(), RouletteVerifier.FIRED);
