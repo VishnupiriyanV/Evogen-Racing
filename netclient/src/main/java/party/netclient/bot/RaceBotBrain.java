@@ -33,6 +33,7 @@ public final class RaceBotBrain implements BotBrain {
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
     private int lastTick = Integer.MIN_VALUE;
     private double offsetX, offsetY;
+    private double cornerNerve = 1.0; // how late this bot brakes: 0.9 careful .. 1.1 brave
     private int[] delayLine;
     private int delayPos;
 
@@ -54,6 +55,7 @@ public final class RaceBotBrain implements BotBrain {
         if (delayLine == null) {
             offsetX = act.random().nextDouble(-10, 10);
             offsetY = act.random().nextDouble(-10, 10);
+            cornerNerve = act.random().nextDouble(0.9, 1.1);
             delayLine = new int[1 + act.random().nextInt(MAX_DELAY)];
         }
         RaceSnapshot s = RaceCodec.read(body, snapshots);
@@ -98,7 +100,14 @@ public final class RaceBotBrain implements BotBrain {
         int b = 0;
         if (err > STEER_DEADZONE) b |= Buttons.LEFT;
         else if (err < -STEER_DEADZONE) b |= Buttons.RIGHT;
-        if (Math.abs(err) < BRAKE_ERROR || s.speed < SLOW_SPEED) b |= Buttons.THROTTLE | Buttons.ACTION;
+        // look ahead: the sharper the coming bend, the lower the speed to brake down to (grip limit)
+        int far = (target + Math.max(3, 120 * track.xs.length / 2400)) % track.xs.length;
+        double bendWant = Math.atan2(track.ys[far] - py, track.xs[far] - px);
+        double bend = Math.abs(Math.atan2(Math.sin(bendWant - have), Math.cos(bendWant - have)));
+        double speed = s.speed / 65536.0;
+        double limit = (bend > 0.8 ? 2.6 : bend > 0.5 ? 3.4 : bend > 0.3 ? 4.6 : 9) * cornerNerve;
+        if (speed > limit + 0.2) b |= Buttons.BRAKE;
+        else if (Math.abs(err) < BRAKE_ERROR || s.speed < SLOW_SPEED) b |= Buttons.THROTTLE | Buttons.ACTION;
         else b |= Buttons.BRAKE;
         return b;
     }

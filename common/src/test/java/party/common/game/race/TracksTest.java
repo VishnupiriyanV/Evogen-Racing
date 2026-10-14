@@ -58,13 +58,45 @@ class TracksTest {
                 double err = Math.atan2(Math.sin(want - have), Math.cos(want - have));
                 int b = 0;
                 if (err > 0.06) b |= Buttons.LEFT; else if (err < -0.06) b |= Buttons.RIGHT;
-                if (Math.abs(err) < 0.9 || s.speed < (3 << 16)) b |= Buttons.THROTTLE; else b |= Buttons.BRAKE;
+                b |= pedals(t, s, target, have);
                 CarSim.step(s, b, false, t);
                 ticks++;
             }
             System.out.printf("  %s: finished=%b in %.1f s%n", t.name, s.finished, ticks / 30.0);
             assertTrue(s.finished, t.name + " should be finishable");
         }
+    }
+
+    /** Look ~120 px ahead: the sharper the coming bend, the lower the speed to brake down to. */
+    static int pedals(Track t, CarState s, int target, double heading) {
+        int far = (target + Math.max(3, 120 * t.xs.length / 2400)) % t.xs.length;
+        double fx = t.xs[far] - s.x / 65536.0, fy = t.ys[far] - s.y / 65536.0;
+        double want = Math.atan2(fy, fx);
+        double bend = Math.abs(Math.atan2(Math.sin(want - heading), Math.cos(want - heading)));
+        double speed = s.speed / 65536.0;
+        double limit = bend > 0.8 ? 2.6 : bend > 0.5 ? 3.4 : bend > 0.3 ? 4.6 : 9;
+        if (speed > limit + 0.2) return Buttons.BRAKE;
+        return Buttons.THROTTLE;
+    }
+
+    @Test void gripLimitMakesBrakingNecessary() {
+        Track t = Tracks.MONACO;
+        // flat out, never braking: the car runs wide in the corners and is much slower or never finishes
+        CarState s = new CarState();
+        s.reset(t, 0);
+        int target = 1, ticks = 0, offTrack = 0;
+        while (!s.finished && ticks < 30 * 150) {
+            double px = s.x / 65536.0, py = s.y / 65536.0;
+            if (Math.hypot(t.xs[target] - px, t.ys[target] - py) < 45) target = (target + 1) % t.xs.length;
+            double want = Math.atan2(t.ys[target] - py, t.xs[target] - px);
+            double have = s.heading / 65536.0 * 2 * Math.PI;
+            double err = Math.atan2(Math.sin(want - have), Math.cos(want - have));
+            int b = Buttons.THROTTLE | (err > 0.06 ? Buttons.LEFT : err < -0.06 ? Buttons.RIGHT : 0);
+            CarSim.step(s, b, false, t);
+            if (!t.isOnTrack(s.x >> 16, s.y >> 16)) offTrack++;
+            ticks++;
+        }
+        assertTrue(offTrack > 30 * 5, "without braking you spend seconds on the grass: " + offTrack + " ticks");
     }
 
     @Test void collisionsPushCarsApartAndSlowThem() {

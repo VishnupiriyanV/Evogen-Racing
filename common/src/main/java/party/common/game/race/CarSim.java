@@ -33,6 +33,13 @@ public final class CarSim {
      * Advance one car by one tick.
      * @param frozen true during the countdown (inputs ignored, car does not move)
      */
+    /**
+     * Grip limit (gripLimited tracks): lateral acceleration v * omega may not exceed 0.2 px/tick^2.
+     * In binary-angle units per tick: maxTurn = K / speed with K = 0.2 * (65536 / 2pi) * 65536.
+     * At full speed that is 347 units (a 180 px radius); the full 728 is only reachable below ~3 px/tick.
+     */
+    public static final long GRIP_TURN_K = 136_713_000L;
+
     /** DRS: 20 % more top speed with the flap open (7.2 px/tick = 216 px/s). */
     public static final int DRS_MAX_SPEED = 471859;
 
@@ -74,6 +81,7 @@ public final class CarSim {
         if (steer != 0 && s.speed != 0) {
             int abs = Math.abs(s.speed);
             int turn = (int) ((long) TURN_RATE * Math.min(abs, TURN_FULL_SPEED) / TURN_FULL_SPEED);
+            if (t.gripLimited) turn = (int) Math.min(turn, GRIP_TURN_K / abs);
             if (s.speed < 0) steer = -steer;
             s.heading = (s.heading + steer * turn) & 0xFFFF;
         }

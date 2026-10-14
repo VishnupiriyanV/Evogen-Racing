@@ -18,6 +18,8 @@ public final class Track {
     public final int worldW, worldH;      // px; cars are kept 8 px inside
     /** DRS zones as centreline segment ranges [from, to); empty when the track has none. */
     public final int[] drsFrom, drsTo;
+    /** Tyre grip limits how hard a fast car can turn, so corners need braking (the F1 tracks). */
+    public final boolean gripLimited;
 
     public Track(int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY, int cpRadius,
                  int[] startX, int[] startY, int startHeading, int laps) {
@@ -30,6 +32,7 @@ public final class Track {
         this.worldH = 540;
         this.drsFrom = new int[0];
         this.drsTo = new int[0];
+        this.gripLimited = false;
     }
 
     public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
@@ -39,6 +42,12 @@ public final class Track {
 
     public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
                  int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo) {
+        this(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, drsFrom, drsTo, false);
+    }
+
+    public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
+                 int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
+                 boolean gripLimited) {
         this.xs = xs; this.ys = ys; this.halfWidth = halfWidth;
         this.cpX = cpX; this.cpY = cpY; this.cpRadius = cpRadius;
         this.startX = startX; this.startY = startY; this.startHeading = startHeading;
@@ -48,10 +57,11 @@ public final class Track {
         this.worldH = worldH;
         this.drsFrom = drsFrom;
         this.drsTo = drsTo;
+        this.gripLimited = gripLimited;
     }
 
     public Track withDrsZones(int[] from, int[] to) {
-        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from, to);
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from, to, gripLimited);
     }
 
     /** Index of the centreline segment nearest to a point. */
@@ -76,7 +86,7 @@ public final class Track {
 
     /** Same track, different number of laps (--laps). */
     public Track withLaps(int newLaps) {
-        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps, drsFrom, drsTo);
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps, drsFrom, drsTo, gripLimited);
     }
 
     public int checkpointCount() { return cpX.length; }

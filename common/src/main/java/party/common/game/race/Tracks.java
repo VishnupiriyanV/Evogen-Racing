@@ -101,7 +101,7 @@ public final class Tracks {
             ys[i] = pts.get(i)[1];
         }
         return new Track(raw.name, raw.worldW, raw.worldH, xs, ys, raw.halfWidth, raw.cpX, raw.cpY, raw.cpRadius,
-                raw.startX, raw.startY, raw.startHeading, raw.laps, from, to);
+                raw.startX, raw.startY, raw.startHeading, raw.laps, from, to, true);
     }
 
     /** One coordinate of the Catmull-Rom point at t = k / n between p1 and p2, rounded. */
