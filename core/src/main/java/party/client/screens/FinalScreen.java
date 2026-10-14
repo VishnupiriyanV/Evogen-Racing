@@ -90,9 +90,13 @@ public final class FinalScreen extends BaseScreen {
             float t = MathUtils.clamp((time - 0.3f - (3 - place) * STAGGER) / DROP, 0, 1);
             float y = MathUtils.lerp(600, top, Interpolation.bounceOut.apply(t));
             if (t >= 1) y += Math.abs(MathUtils.sin(time * 4 + i)) * 10;
-            game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), cx, y, 96, 1f);
+            // the pet itself stands on the block in 3D (render3D); remember where for that pass
+            standX[i] = cx;
+            standY[i] = BASE_Y + BLOCK_H[place - 1];
+            standHop[i] = (y - top) / 70f;
+            standSeat[i] = p.id();
             game.fonts.draw(b, FontStyle.BODY_16, p.name() + " · " + e.total(), cx, BASE_Y - 12, Palette.TEXT, Align.center);
-            if (place == 1 && t >= 1) drawCrown(b, cx, y + 56);
+            if (place == 1 && t >= 1) crownAt = cx;
         }
         int left = (int) Math.ceil(Math.max(0, seconds - time));
         game.fonts.draw(b, FontStyle.BODY_16, "Back to the lobby in " + left, 480, 30, Palette.TEXT_MUTED, Align.center);

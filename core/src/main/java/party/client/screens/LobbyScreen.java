@@ -201,7 +201,7 @@ public final class LobbyScreen extends BaseScreen {
             if (rf != null && rf && (hopT < 0 || hopT >= 1)) hop += Math.abs(MathUtils.sin(time * 5f + i)) * 0.15f;
             float pop = joinAt[i] < 0 ? 1f : Interpolation.swingOut.apply(MathUtils.clamp((time - joinAt[i]) / 0.4f, 0, 1));
             float slide = -(1 - Interpolation.swingOut.apply(t)) * 420; // same entrance as the cards
-            pets.pet(i, p.avatarIdx(), p.colorIdx(), cardX(i) + CARD_W / 2, CARD_Y + 118 + slide, 0.95f * pop, hop, PetStage.sway(time, i));
+            pets.pet(i, p.avatarIdx(), p.colorIdx(), cardX(i) + CARD_W / 2, CARD_Y + 122 + slide, 0.78f * pop, hop, PetStage.sway(time, i));
         }
         pets.render();
     }

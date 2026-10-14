@@ -15,6 +15,7 @@ import party.client.three.Scene3D;
  */
 final class PetStage {
     private static final int MAX = 4;
+    private static final float REFERENCE_DISTANCE = 11f;
 
     private final MiniPartyGame game;
     private final Scene3D scene;
@@ -53,7 +54,9 @@ final class PetStage {
             petAvatar[seat] = avatarIdx;
         }
         if (!scene.floorAt(vx, vy, at)) return;
-        at.y += hop;
+        // same size on screen wherever the anchor is: scale with the distance from the camera
+        scale *= at.dst(scene.camera.position) / REFERENCE_DISTANCE;
+        at.y += hop * scale;
         Avatars3D.place(pets[seat], bases[seat], at, spin, scale);
         bases[seat].transform.setTranslation(at.x, 0.06f * scale, at.z);
         frame.add(pets[seat]);
