@@ -25,7 +25,7 @@ public final class LobbyScreen extends BaseScreen {
 
     private final TextButton readyButton;
     private final TextButton[] addBot = new TextButton[GameConstants.MAX_PLAYERS];
-    private static final float INVITE_X = 490, INVITE_Y = 432, INVITE_W = 440, INVITE_H = 92;
+    private static final float INVITE_X = 450, INVITE_Y = 432, INVITE_W = 480, INVITE_H = 92;
     private final JoinLink invite;
     private boolean wasReady;
     private float stampT = 1f;
@@ -219,9 +219,13 @@ public final class LobbyScreen extends BaseScreen {
         b.setColor(Palette.GOLD);
         game.tex.roundedPatch(3).draw(b, INVITE_X + 10, INVITE_Y + 10, 6, INVITE_H - 20);
         b.setColor(Color.WHITE);
-        game.fonts.draw(b, FontStyle.BODY_16, game.isHosting() ? "INVITE FRIENDS" : "INVITE MORE", INVITE_X + 28, INVITE_Y + INVITE_H - 12, Palette.TEXT_MUTED, Align.left);
+        String label = game.isHosting() ? "INVITE FRIENDS" : "INVITE MORE";
+        if (invite.alt() != null) label += "  ·  WI-FI + TAILSCALE";
+        game.fonts.draw(b, FontStyle.BODY_16, label, INVITE_X + 28, INVITE_Y + INVITE_H - 12, Palette.TEXT_MUTED, Align.left);
         String code = invite.code();
-        game.fonts.draw(b, FontStyle.TITLE_32, code != null ? code : invite.host(), INVITE_X + 28, INVITE_Y + 58, Palette.GOLD, Align.left);
+        // the two-address code is 19 characters: one size down so it clears the copy button
+        FontStyle style = code != null && code.length() > 11 ? FontStyle.BUTTON_24 : FontStyle.TITLE_32;
+        game.fonts.draw(b, style, code != null ? code : invite.host(), INVITE_X + 28, INVITE_Y + 58, Palette.GOLD, Align.left);
         game.fonts.draw(b, FontStyle.MONO_14, invite.link(), INVITE_X + 28, INVITE_Y + 22, Palette.TEXT_MUTED, Align.left);
     }
 

@@ -23,6 +23,7 @@ import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -250,6 +251,8 @@ public final class MiniPartyGame extends Game {
     }
 
     private final Vector2 mouse = new Vector2();
+    /** Addresses still to try for the join in progress (see joinAny). */
+    private final ArrayDeque<String> fallbackHosts = new ArrayDeque<>();
 
     private void drawHelp() {
         mouse.set(Gdx.input.getX(), Gdx.input.getY());
@@ -375,8 +378,19 @@ public final class MiniPartyGame extends Game {
                 return "Cannot host: " + e.getMessage() + " (is another server running?)";
             }
         }
+        fallbackHosts.clear();
         join("127.0.0.1", hosted.tcpPort(), name, avatarIdx);
         return null;
+    }
+
+    /**
+     * Joins the first address that answers: an invite can hold the LAN address and the Tailscale one,
+     * and only one of them is reachable from where this player is.
+     */
+    public void joinAny(List<String> hosts, int tcpPort, String name, int avatarIdx) {
+        fallbackHosts.clear();
+        fallbackHosts.addAll(hosts.subList(1, hosts.size()));
+        join(hosts.get(0), tcpPort, name, avatarIdx);
     }
 
     public void join(String host, int tcpPort, String name, int avatarIdx) {
@@ -412,13 +426,15 @@ public final class MiniPartyGame extends Game {
     public boolean isHosting() { return hosted != null; }
 
     /**
-     * What to share so others can join: the host's LAN address and lobby port. A player who joined
-     * by address can pass the same invite on. null when there is nothing useful to share.
+     * What to share so others can join: the host's LAN address and lobby port, plus its Tailscale
+     * address when it has one (friends elsewhere). A player who joined by address can pass the same
+     * invite on. null when there is nothing useful to share.
      */
     public JoinLink invite() {
         if (hosted != null) {
-            String ip = bestLanAddress();
-            return ip == null ? null : new JoinLink(ip, hosted.tcpPort());
+            String lan = bestLanAddress(), vpn = tailscaleAddress();
+            if (lan == null) return vpn == null ? null : new JoinLink(vpn, hosted.tcpPort());
+            return new JoinLink(lan, hosted.tcpPort(), vpn);
         }
         if (host != null && !isLocal(host)) return new JoinLink(host, tcpPort);
         return null;
@@ -469,6 +485,15 @@ public final class MiniPartyGame extends Game {
             startReconnect(d.reason());
             return;
         }
+        if ((e instanceof NetEvent.ConnectFailed || e instanceof NetEvent.Disconnected)
+                && !fallbackHosts.isEmpty()) {
+            String next = fallbackHosts.poll();
+            Log.info("%s did not answer (%s), trying %s", host, e, next);
+            toasts.show("Trying " + next + (JoinLink.isTailscale(next) ? " (Tailscale)" : "") + "…");
+            join(next, tcpPort, playerName, avatar);
+            return;
+        }
+        if (e instanceof NetEvent.Welcome) fallbackHosts.clear();
         model.apply(e);
         switch (e) {
             case NetEvent.Welcome w -> {
@@ -636,6 +661,21 @@ public final class MiniPartyGame extends Game {
     // =====================================================================================
     // Helpers
     // =====================================================================================
+
+    /** This machine's Tailscale address (100.64.0.0/10), or null without Tailscale. */
+    public static String tailscaleAddress() {
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                    if (a instanceof Inet4Address && JoinLink.isTailscale(a.getHostAddress())) return a.getHostAddress();
+                }
+            }
+        } catch (IOException e) {
+            Log.warn("cannot list network interfaces: %s", e.getMessage());
+        }
+        return null;
+    }
 
     /** Site-local IPv4 addresses, for "Others join: ..." in the lobby. */
     public static List<String> lanAddresses() {

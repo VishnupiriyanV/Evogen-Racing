@@ -38,8 +38,11 @@ On Windows use `gradlew.bat`.
 - **Host:** run the client, click **HOST GAME**, then **COPY INVITE** and send the link or the code
   (for example `0A1A1-VFDWS` or `miniparty://192.168.1.23:47001`).
 - **Friends:** run the client, paste the code, link or IP into **Address or invite**, click **JOIN**.
-- Open the ports first on Windows (see *Network setup* below). The invite contains a LAN address, so it
-  works on the same network, not over the internet (use a VPN such as Tailscale for that).
+- Open the ports first on Windows (see *Network setup* below).
+- **Friends elsewhere:** everyone installs [Tailscale](https://tailscale.com) and joins the host's tailnet.
+  When the host runs Tailscale, the invite carries both addresses (a longer code such as
+  `0A18X-WHE8B-1J4ZMG5`, lobby label "WI-FI + TAILSCALE"); joiners try the Wi-Fi address first, then
+  the Tailscale one, so the same code works for everybody.
 
 ## Run (all commands)
 

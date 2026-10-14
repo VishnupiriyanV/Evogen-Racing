@@ -107,7 +107,7 @@ public final class ConnectScreen extends BaseScreen {
             return;
         }
         save(text);
-        game.join(target.host(), target.port(), nameField.getText().trim(), avatar);
+        game.joinAny(target.hosts(), target.port(), nameField.getText().trim(), avatar);
         setConnecting();
     }
 
