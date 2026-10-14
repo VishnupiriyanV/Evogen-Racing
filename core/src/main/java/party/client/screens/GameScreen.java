@@ -15,6 +15,7 @@ import java.nio.ByteBuffer;
 import party.client.MiniPartyGame;
 import party.client.games.ClientMinigame;
 import party.client.games.GameRenderContext;
+import party.client.services.Palette;
 import party.common.game.GameConstants;
 import party.common.game.MinigameId;
 
@@ -27,6 +28,8 @@ public final class GameScreen extends BaseScreen {
     private final Table pause;
     private final Vector2 touch = new Vector2();
     private float acc;
+    private final float countdown;
+    private boolean started;
 
     public GameScreen(MiniPartyGame game) {
         super(game);
@@ -39,6 +42,9 @@ public final class GameScreen extends BaseScreen {
         pause = buildPause();
         stage.addActor(pause);
         game.particles.clear();
+        countdown = game.model.phaseDurationTicks / (float) GameConstants.TICK_HZ;
+        if (countdown > 0.5f) game.banner.show("READY?", Palette.TEXT, Math.max(0.2f, countdown - 0.75f));
+        else started = true;
     }
 
     private Table buildPause() {
@@ -105,6 +111,11 @@ public final class GameScreen extends BaseScreen {
     @Override
     public void render(float delta) {
         time += delta;
+        if (!started && time >= countdown) {
+            started = true;
+            game.banner.show("START!", Palette.GOLD, 0.5f);
+            game.audio.play(party.client.services.Sfx.GO);
+        }
         acc += delta;
         while (acc >= TICK) {
             view.fixedTick();

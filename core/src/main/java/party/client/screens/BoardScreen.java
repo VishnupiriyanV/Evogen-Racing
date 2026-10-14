@@ -3,6 +3,7 @@ package party.client.screens;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.Interpolation;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Align;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,8 +49,17 @@ public final class BoardScreen extends BaseScreen {
         }
         b.setColor(Color.WHITE);
 
-        float k = Interpolation.pow3Out.apply(Math.min(1f, time / BAR_SECONDS));
-        for (int i = 0; i < rows.size(); i++) drawRow(b, rows.get(i), FIRST_ROW_Y - i * ROW_H, k);
+        float k = Interpolation.pow3Out.apply(MathUtils.clamp((time - 0.5f) / BAR_SECONDS, 0, 1));
+        for (int i = 0; i < rows.size(); i++) {
+            float t = MathUtils.clamp((time - i * 0.1f) / 0.45f, 0, 1);
+            float dx = -(1 - Interpolation.swingOut.apply(t)) * 640;
+            b.getTransformMatrix().translate(dx, 0, 0);
+            b.setTransformMatrix(b.getTransformMatrix());
+            drawRow(b, rows.get(i), FIRST_ROW_Y - i * ROW_H, k);
+            if (i == 0 && rows.get(0).newScore > 0) drawCrown(b, 66, FIRST_ROW_Y + 26);
+            b.getTransformMatrix().translate(-dx, 0, 0);
+            b.setTransformMatrix(b.getTransformMatrix());
+        }
         drawNextUp(b);
     }
 
@@ -73,12 +83,36 @@ public final class BoardScreen extends BaseScreen {
         }
     }
 
+    private void drawCrown(Batch b, float x, float y) {
+        float drop = Interpolation.bounceOut.apply(MathUtils.clamp((time - 1.3f) / 0.5f, 0, 1));
+        if (drop <= 0) return;
+        float cy = MathUtils.lerp(y + 80, y, drop) + MathUtils.sin(time * 3) * 2;
+        b.setColor(Palette.GOLD);
+        b.draw(game.tex.white, x - 14, cy, 28, 8);
+        for (int i = -1; i <= 1; i++) b.draw(game.tex.badges[0], x + i * 10 - 6, cy + 4, 12, 13);
+        b.setColor(Color.WHITE);
+    }
+
     private void drawNextUp(Batch b) {
         if (game.model.nextGame == null) return;
         IntroCard card = game.minigames.card(game.model.nextGame);
         float t = (time - CARD_DELAY) / CARD_FLIP;
         if (t <= 0) return;
         float sx = Interpolation.swingOut.apply(Math.min(1f, t));
+        // once flipped in, the card idles with a gentle sway
+        if (t > 1) {
+            float sway = MathUtils.sin(time * 2f) * 4;
+            b.getTransformMatrix().translate(0, sway, 0);
+            b.setTransformMatrix(b.getTransformMatrix());
+            drawCard(b, card, sx);
+            b.getTransformMatrix().translate(0, -sway, 0);
+            b.setTransformMatrix(b.getTransformMatrix());
+            return;
+        }
+        drawCard(b, card, sx);
+    }
+
+    private void drawCard(Batch b, IntroCard card, float sx) {
         float w = CARD_SIZE * Math.max(0.01f, sx);
         float x = CARD_X + (CARD_SIZE - w) / 2;
         game.fonts.draw(b, FontStyle.BODY_16, "NEXT UP", CARD_X + CARD_SIZE / 2, CARD_Y + CARD_SIZE + 26, Palette.TEXT_MUTED, Align.center);

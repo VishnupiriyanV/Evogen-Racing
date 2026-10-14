@@ -32,6 +32,11 @@ public final class LobbyScreen extends BaseScreen {
     private int countdownTicks;
     private int lastCountdownNumber = -1;
     private boolean autoReadied;
+    private static final float ENTER = 0.5f, ENTER_STAGGER = 0.08f, HOP = 0.45f;
+    private final boolean[] seatReady = new boolean[GameConstants.MAX_PLAYERS];
+    private final boolean[] seatTaken = new boolean[GameConstants.MAX_PLAYERS];
+    private final float[] hopAt = new float[GameConstants.MAX_PLAYERS];
+    private final float[] joinAt = new float[GameConstants.MAX_PLAYERS];
 
     public LobbyScreen(MiniPartyGame game) {
         super(game);
@@ -49,6 +54,14 @@ public final class LobbyScreen extends BaseScreen {
         List<String> ips = MiniPartyGame.lanAddresses();
         joinHint = game.isHosting() && !ips.isEmpty() ? "Others join: " + String.join(", ", ips) : "";
         syncCountdown();
+        java.util.Arrays.fill(hopAt, -100);
+        java.util.Arrays.fill(joinAt, -100);
+        for (int i = 0; i < seatTaken.length; i++) {
+            seatTaken[i] = game.model.players.containsKey(i);
+            Boolean r = game.model.ready.get(i);
+            seatReady[i] = r != null && r;
+        }
+        game.particles.clear();
     }
 
     private static float cardX(int i) {
@@ -122,6 +135,24 @@ public final class LobbyScreen extends BaseScreen {
         if (stampT < 1f) readyButton.setScale(scale);
         readyButton.setVisible(game.model.myId >= 0);
 
+        game.particles.update(delta);
+        for (int i = 0; i < seatTaken.length; i++) {
+            boolean taken = game.model.players.containsKey(i);
+            if (taken && !seatTaken[i]) {
+                joinAt[i] = time;
+                game.particles.burst(cardX(i) + CARD_W / 2, CARD_Y + 175, 18, 60, 180, -200, 0.7f, Palette.player(i), Palette.GOLD);
+                game.audio.play(Sfx.SELECT);
+            }
+            seatTaken[i] = taken;
+            Boolean r = game.model.ready.get(i);
+            boolean seatIsReady = taken && r != null && r;
+            if (seatIsReady && !seatReady[i]) {
+                hopAt[i] = time;
+                game.particles.dust(cardX(i) + CARD_W / 2, CARD_Y + 120);
+            }
+            seatReady[i] = seatIsReady;
+        }
+
         boolean canAdd = game.model.phase == ClientModel.Phase.LOBBY;
         for (int i = 0; i < addBot.length; i++) addBot[i].setVisible(canAdd && !game.model.players.containsKey(i));
     }
@@ -131,10 +162,17 @@ public final class LobbyScreen extends BaseScreen {
         game.fonts.draw(b, FontStyle.TITLE_48, "LOBBY", 40, 520, Palette.TEXT, Align.left);
         if (!joinHint.isEmpty()) game.fonts.draw(b, FontStyle.BODY_16, joinHint, 920, 512, Palette.TEXT_MUTED, Align.right);
         for (int i = 0; i < GameConstants.MAX_PLAYERS; i++) {
+            float t = MathUtils.clamp((time - i * ENTER_STAGGER) / ENTER, 0, 1);
+            float dy = -(1 - Interpolation.swingOut.apply(t)) * 420;
+            b.getTransformMatrix().translate(0, dy, 0);
+            b.setTransformMatrix(b.getTransformMatrix());
             PlayerInfo p = game.model.players.get(i);
             if (p == null) drawEmptySeat(b, i);
             else drawSeat(b, i, p);
+            b.getTransformMatrix().translate(0, -dy, 0);
+            b.setTransformMatrix(b.getTransformMatrix());
         }
+        game.particles.draw(b);
         if (countdownStart >= 0) drawCountdown(b);
     }
 
@@ -148,7 +186,14 @@ public final class LobbyScreen extends BaseScreen {
         game.tex.roundedPatch(3).draw(b, x + 14, y + CARD_H - 14, CARD_W - 28, 8);
         BadgeRenderer.draw(b, game.tex, p.colorIdx(), x + CARD_W - 26, y + CARD_H - 34, 18, tmp().set(seat).mul(1, 1, 1, alpha));
         float bob = MathUtils.sin(time * 2.4f + i * 1.1f) * 4;
-        game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), x + CARD_W / 2, y + 175 + bob, 112, alpha);
+        float hopT = (time - hopAt[i]) / HOP;
+        if (hopT >= 0 && hopT < 1) bob += MathUtils.sin(hopT * MathUtils.PI) * 34;
+        float pop = MathUtils.clamp((time - joinAt[i]) / 0.4f, 0, 1);
+        float size = 112 * (joinAt[i] < 0 ? 1f : Interpolation.swingOut.apply(pop));
+        // happy wiggle while ready, like a party-game character waiting for the others
+        Boolean rf = game.model.ready.get(p.id());
+        if (rf != null && rf && (hopT < 0 || hopT >= 1)) bob += Math.abs(MathUtils.sin(time * 5f + i)) * 5;
+        game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), x + CARD_W / 2, y + 175 + bob, size, alpha);
         game.fonts.draw(b, FontStyle.BODY_20, p.name(), x + CARD_W / 2, y + 100, tmp().set(Palette.TEXT).mul(1, 1, 1, alpha), Align.center);
         if (p.id() == game.model.myId) game.fonts.draw(b, FontStyle.BODY_16, "you", x + CARD_W / 2, y + 74, Palette.TEXT_MUTED, Align.center);
 

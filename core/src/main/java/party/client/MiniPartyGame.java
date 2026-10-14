@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import party.client.fx.AvatarRenderer;
+import party.client.fx.Banner;
 import party.client.fx.Flash;
 import party.client.fx.Particles;
 import party.client.fx.PartyBackground;
@@ -81,7 +83,7 @@ import party.server.ServerMain;
  */
 public final class MiniPartyGame extends Game {
     public static final float W = 960, H = 540;
-    private static final float FADE_OUT = 0.2f, FADE_IN = 0.25f;
+    private static final float FADE_OUT = 0.3f, FADE_IN = 0.35f;
     private static final float MAX_DELTA = 0.25f;
     private static final float RECONNECT_EVERY = 2f, RECONNECT_FOR = 30f;
     private static final float TICK = 1f / GameConstants.TICK_HZ;
@@ -101,6 +103,7 @@ public final class MiniPartyGame extends Game {
     public Flash flash;
     public AvatarRenderer avatars;
     public Toast toasts;
+    public Banner banner;
     public DebugFlags debug;
     public GlobalKeys keys;
     public GameRenderContext renderContext;
@@ -161,12 +164,13 @@ public final class MiniPartyGame extends Game {
         flash = new Flash();
         avatars = new AvatarRenderer(tex, assets, fonts);
         toasts = new Toast(fonts, tex);
+        banner = new Banner(fonts, tex);
         debug = new DebugFlags();
         help = new HelpOverlay();
         netGraph = new NetGraphOverlay();
         keys = new GlobalKeys(this);
         renderContext = new GameRenderContext(batch, shapes, (OrthographicCamera) viewport.getCamera(), assets,
-                fonts, audio, particles, shake, flash, tex, avatars, toasts, model, debug, () -> session);
+                fonts, audio, particles, shake, flash, tex, avatars, toasts, model, debug, banner, () -> session);
         applyLaunchArgs();
         audio.music(AssetPaths.MUSIC_LOBBY);
         setScreen(new SplashScreen(this));
@@ -195,6 +199,7 @@ public final class MiniPartyGame extends Game {
         updateCsv(delta);
         audio.update(delta);
         toasts.update(delta);
+        banner.update(delta);
         if (session != null) netGraph.update(delta, session.metrics(), "delta");
 
         ScreenUtils.clear(Palette.BG_DEEP);
@@ -215,6 +220,7 @@ public final class MiniPartyGame extends Game {
         if (reconnecting) {
             toastBanner("Reconnecting… " + (int) (RECONNECT_FOR - reconnectElapsed) + " s");
         }
+        banner.draw(batch, W / 2, H / 2);
         toasts.draw(batch);
         if (debug.help) help.draw(batch, fonts, tex);
         drawFade(delta);
@@ -247,11 +253,28 @@ public final class MiniPartyGame extends Game {
                 fadingIn = false;
             }
         }
-        if (fade > 0) {
-            batch.setColor(fadeColor.set(Palette.BG_DEEP).mul(1, 1, 1, fade));
+        if (fade > 0) drawIris(fade);
+    }
+
+    /**
+     * Party-show iris wipe: a circle closes on the centre of the screen, the screen changes while
+     * it is shut, and it opens again. closed = 0 fully open, 1 fully shut.
+     */
+    private void drawIris(float closed) {
+        float maxR = (float) Math.hypot(W / 2, H / 2) + 4;
+        float r = maxR * (1 - Interpolation.pow2In.apply(closed));
+        batch.setColor(Palette.BG_DEEP);
+        if (r < 1) {
             batch.draw(tex.white, 0, 0, W, H);
-            batch.setColor(Color.WHITE);
+        } else {
+            float cx = W / 2, cy = H / 2;
+            batch.draw(tex.iris, cx - r, cy - r, 2 * r, 2 * r);
+            batch.draw(tex.white, 0, 0, W, Math.max(0, cy - r));
+            batch.draw(tex.white, 0, cy + r, W, Math.max(0, H - cy - r));
+            batch.draw(tex.white, 0, cy - r, Math.max(0, cx - r), 2 * r);
+            batch.draw(tex.white, cx + r, cy - r, Math.max(0, W - cx - r), 2 * r);
         }
+        batch.setColor(Color.WHITE);
     }
 
     /** Switches screens with a 0.2 s fade out and 0.25 s fade in. The old screen is disposed. */

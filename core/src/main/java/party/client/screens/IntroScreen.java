@@ -27,11 +27,34 @@ public final class IntroScreen extends BaseScreen {
         seconds = game.model.phaseDurationTicks / (float) GameConstants.TICK_HZ;
     }
 
+    /** Title letters drop in one by one with a bounce, then keep a little wave going. */
+    private void drawTitle(Batch b) {
+        String title = card.title();
+        float x = 60;
+        for (int i = 0; i < title.length(); i++) {
+            String ch = title.substring(i, i + 1);
+            float t = MathUtils.clamp((time - i * 0.04f) / 0.5f, 0, 1);
+            float y = MathUtils.lerp(640, 460, Interpolation.bounceOut.apply(t)) + MathUtils.sin(time * 3 + i * 0.4f) * 3;
+            if (t > 0) game.fonts.draw(b, FontStyle.TITLE_64, ch, x, y, card.accent(), Align.left);
+            x += game.fonts.width(FontStyle.TITLE_64, title.substring(0, i + 1)) - game.fonts.width(FontStyle.TITLE_64, title.substring(0, i));
+        }
+    }
+
+    /** Everyone's avatar hops along the bottom, impatient to start. */
+    private void drawPlayers(Batch b) {
+        int i = 0;
+        for (var p : game.model.players.values()) {
+            float hop = Math.abs(MathUtils.sin(time * 4f + i * 0.9f)) * 14;
+            float x = 520 + i * 70;
+            game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), x, 70 + hop, 52, p.connected() ? 1f : 0.4f);
+            i++;
+        }
+    }
+
     @Override
     protected void drawContent(Batch b, float delta) {
         if (card == null) return;
-        float tx = MathUtils.lerp(-400, 60, Interpolation.swingOut.apply(Math.min(1f, time / SLIDE)));
-        game.fonts.draw(b, FontStyle.TITLE_64, card.title(), tx, 460, card.accent(), Align.left);
+        drawTitle(b);
 
         for (int i = 0; i < card.lines().length; i++) {
             float a = MathUtils.clamp((time - 0.5f - i * 0.25f) / 0.3f, 0, 1);
@@ -43,17 +66,25 @@ public final class IntroScreen extends BaseScreen {
         }
 
         float x = 70;
+        int n = 0;
         for (String[] control : card.controls()) {
             float keyW = Math.max(44, game.fonts.width(FontStyle.BODY_16, control[0]) + 24);
+            float pop = Interpolation.swingOut.apply(MathUtils.clamp((time - 1.4f - n++ * 0.2f) / 0.35f, 0, 1));
+            // keycaps get "pressed" now and then, like an attract-mode demo
+            float press = MathUtils.sin(time * 3f + n * 1.7f) > 0.92f ? 4 : 0;
+            float w = keyW * pop, h = 44 * pop;
+            b.setColor(Palette.STROKE);
+            if (pop > 0.05f) game.tex.roundedPatch(10).draw(b, x + (keyW - w) / 2, 140 + (44 - h) / 2 - 4, w, h);
             b.setColor(Palette.PANEL_LIGHT);
-            game.tex.roundedPatch(10).draw(b, x, 140, keyW, 44);
+            if (pop > 0.05f) game.tex.roundedPatch(10).draw(b, x + (keyW - w) / 2, 140 + (44 - h) / 2 - press, w, h);
             b.setColor(Color.WHITE);
-            game.fonts.drawCentered(b, FontStyle.BODY_16, control[0], x + keyW / 2, 162, Palette.TEXT);
+            if (pop > 0.9f) game.fonts.drawCentered(b, FontStyle.BODY_16, control[0], x + keyW / 2, 162 - press, Palette.TEXT);
             x += keyW + 10;
             game.fonts.draw(b, FontStyle.BODY_16, control[1], x, 170, Palette.TEXT_MUTED, Align.left);
             x += game.fonts.width(FontStyle.BODY_16, control[1]) + 30;
         }
 
+        drawPlayers(b);
         float left = Math.max(0, seconds - time);
         float k = seconds > 0 ? left / seconds : 0;
         for (int i = 0; i < RING_DOTS; i++) {

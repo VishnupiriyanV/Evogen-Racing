@@ -31,6 +31,8 @@ public final class TextureFactory implements Disposable {
     public final Texture ring;
     public final Texture vignette;
     public final Texture burst;
+    /** Opaque outside a centred circle, clear inside: the iris-wipe transition. */
+    public final Texture iris;
     public final Texture[] badges = new Texture[4];
 
     public TextureFactory() {
@@ -46,6 +48,7 @@ public final class TextureFactory implements Disposable {
         }));
         vignette = own(vignettePixmap());
         burst = own(burstPixmap(128, 10));
+        iris = own(shapePixmap(256, (x, y) -> x * x + y * y > 0.98f));
         // seat badges: triangle, square, circle, diamond (docs/05 §2)
         badges[0] = own(shapePixmap(BADGE_SIZE, (x, y) -> y >= -0.8f && y <= 0.9f - 0 && Math.abs(x) <= (0.9f - y) * 0.58f));
         badges[1] = own(shapePixmap(BADGE_SIZE, (x, y) -> Math.abs(x) <= 0.8f && Math.abs(y) <= 0.8f));

@@ -52,6 +52,15 @@ public final class RouletteView implements ClientMinigame {
     private static final int GRADIENT_STEPS = 40;
     private static final float CLICK_ROT = 0.35f, SPIN_ROT = 1.1f, BANG_FLASH = 0.3f;
     private static final float VERIFIED_SHOW = 3f;
+    // Buckshot-style atmosphere: one lamp over the table in a dark room
+    private static final Color ROOM = Color.valueOf("07060B");
+    private static final Color LAMP = Color.valueOf("FFE2A8");
+    private static final Color STEEL = Color.valueOf("2B2E3A"), STEEL_HI = Color.valueOf("6A7086");
+    private static final Color GRIP = Color.valueOf("5A3A2A"), BRASS = Color.valueOf("C8A04A");
+    private static final float SUSPENSE = 0.7f, ZOOM_IN = 0.9f;
+    private static final float BARREL_LEN = 70, BARREL_W = 18;
+    private static final int MOTES = 46;
+    private static final float TYPE_SPEED = 32f;
 
     private final GameRenderContext ctx;
     private final UiSkin ui;
@@ -98,16 +107,32 @@ public final class RouletteView implements ClientMinigame {
 
     private TextButton pullButton, spinButton;
 
+    // atmosphere and suspense
+    private final float[] moteX = new float[MOTES], moteY = new float[MOTES], moteV = new float[MOTES], moteP = new float[MOTES];
+    private float lamp = 1f, flickerUntil, blackoutUntil = -1;
+    private float aim = -90, aimTarget = -90;
+    private float suspenseFrom = -100, suspenseTo = -100;
+    private float nextBeat;
+    private String dealer = "";
+    private float dealerAt;
+    private int dealerTyped;
+
     public RouletteView(GameRenderContext ctx, UiSkin ui) {
         this.ctx = ctx;
         this.ui = ui;
         glowRegion = new TextureRegion(ctx.tex.glow);
         triangle = new TextureRegion(ctx.tex.badges[0]);
         java.util.Arrays.fill(outAt, -100);
+        for (int i = 0; i < MOTES; i++) {
+            moteX[i] = MathUtils.random(260f, 700f);
+            moteY[i] = MathUtils.random(60f, 520f);
+            moteV[i] = MathUtils.random(4f, 14f);
+            moteP[i] = MathUtils.random(MathUtils.PI2);
+        }
     }
 
     @Override public MinigameId id() { return MinigameId.ROULETTE; }
-    @Override public boolean drawsOwnBackground() { return false; }
+    @Override public boolean drawsOwnBackground() { return true; }
 
     @Override
     public void begin(ClientModel model, int myPlayerId, int[] seatPlayerIds, int countdownTicks) {
@@ -158,11 +183,13 @@ public final class RouletteView implements ClientMinigame {
 
     private void onPrompt(RouletteCodec.TurnPrompt p) {
         actor = p.actorId();
+        lastActor = actor;
         actorSpinsLeft = p.actorSpinsLeft();
         shotsSinceSpin = p.shotsSinceSpin();
         turnSeconds = p.timeoutTicks() / (float) GameConstants.TICK_HZ;
         promptAt = time;
         ctx.audio.play(Sfx.TURN);
+        say(actor == myId ? "YOUR TURN. PULL... OR SPIN." : name(actor).toUpperCase() + ". YOUR MOVE.");
     }
 
     private void onEvent(int code, ByteBuffer body) {
@@ -172,6 +199,7 @@ public final class RouletteView implements ClientMinigame {
                 alive.clear();
                 alive.addAll(a.aliveIds());
                 shotsSinceSpin = 0;
+                say(a.cylinderNo() == 1 ? "ONE ROUND. SIX CHAMBERS. LET'S BEGIN." : "A FRESH CYLINDER. " + a.aliveIds().size() + " REMAIN.");
             }
             case RouletteCodec.EV_PULL_RESULT -> {
                 RouletteCodec.PullResult r = RouletteCodec.decodePullResult(body);
@@ -181,7 +209,7 @@ public final class RouletteView implements ClientMinigame {
             }
             case RouletteCodec.EV_GAME_OVER -> {
                 winner = RouletteCodec.decodeGameOver(body);
-                winnerAt = time + 1.2f;
+                winnerAt = time + 1.2f + SUSPENSE;
             }
             case RouletteCodec.EV_STATE_SYNC -> onSync(RouletteCodec.decodeStateSync(body));
             default -> { }
@@ -211,26 +239,33 @@ public final class RouletteView implements ClientMinigame {
         lastResult = res;
         Log.info("[roulette] cylinder %d check: %s", r.cylinderNo(), res.verified() ? "VERIFIED" : "TAMPER (" + res.failure() + ")");
         for (String step : res.steps()) Log.info("[roulette]   %s", step);
+        // show the verdict when the bang plays, not when the bytes arrive (the turn channel is unordered)
+        deferredVerdict = res;
+        deferredSince = time;
+    }
+
+    private RouletteVerifier.Result deferredVerdict;
+    private float deferredSince;
+
+    private void showVerdict(float at) {
+        RouletteVerifier.Result res = deferredVerdict;
+        deferredVerdict = null;
         if (res.verified()) {
             if (!tampered) {
                 badge = "VERIFIED";
                 badgeColor = Palette.SUCCESS;
             }
-            verifiedAt = time + resultDelay();
+            verifiedAt = at;
             bulletGlow = res.bullet();
-            bulletGlowAt = time + resultDelay();
+            bulletGlowAt = at;
             ctx.audio.play(Sfx.VERIFY);
         } else {
             tampered = true;
             badge = "TAMPER DETECTED";
             badgeColor = Palette.DANGER;
             Log.warn("[roulette] TAMPER DETECTED: %s", res.failure());
+            say("THE HOUSE CHEATED. TAMPER DETECTED.");
         }
-    }
-
-    /** How long until queued pull animations are done, so the reveal glow comes after the bang. */
-    private float resultDelay() {
-        return Math.max(0, resultsBlockedUntil - time) + 0.3f;
     }
 
     // =====================================================================================
@@ -296,6 +331,8 @@ public final class RouletteView implements ClientMinigame {
     public void update(float delta) {
         time += delta;
         while (!pendingResults.isEmpty() && time >= resultsBlockedUntil) playResult(pendingResults.remove(0));
+        updateAtmosphere(delta);
+        if (deferredVerdict != null && pendingResults.isEmpty() && pendingFx == null && time - deferredSince > 6f) showVerdict(time);
         boolean mine = myTurn();
         if (pullButton != null) {
             pullButton.setVisible(mine);
@@ -305,14 +342,20 @@ public final class RouletteView implements ClientMinigame {
     }
 
     private void playResult(RouletteCodec.PullResult r) {
-        float start = time;
+        // the trigger is squeezed: a beat of silence and a slow push-in before anything happens
+        suspenseFrom = time;
+        float start = time + SUSPENSE;
+        suspenseTo = start;
+        ctx.audio.play(Sfx.TICK, 0.5f, 0.7f);
+        say(r.spun() ? name(r.actorId()).toUpperCase() + " SPINS THE CYLINDER..." : name(r.actorId()).toUpperCase() + " SQUEEZES THE TRIGGER...");
         if (r.spun()) {
             // two full turns plus whatever it takes to land on the new chamber
             int target = chamberCount - Math.floorMod(chamberCount, 6) + 12 + r.chamber();
-            rotate(target, SPIN_ROT, Interpolation.pow3Out);
+            rotateAt(target, SPIN_ROT, Interpolation.pow3Out, time);
             ctx.audio.play(Sfx.SPIN);
             shotsSinceSpin = 0;
-            start = time + SPIN_ROT;
+            start += SPIN_ROT;
+            suspenseTo = start;
         }
         if (r.bang()) {
             bangAt = start;
@@ -320,13 +363,73 @@ public final class RouletteView implements ClientMinigame {
             alive.remove(Integer.valueOf(r.actorId()));
             int seat = seatIndex(r.actorId());
             if (seat >= 0) outAt[seat] = start + 0.15f;
-            resultsBlockedUntil = start + 1.2f;
+            resultsBlockedUntil = start + 1.4f;
         } else {
             clickTextAt = start;
             resultsBlockedUntil = start + CLICK_ROT;
         }
         pendingFx = r;
         pendingFxAt = start;
+    }
+
+    private void updateAtmosphere(float delta) {
+        for (int i = 0; i < MOTES; i++) {
+            moteY[i] += moteV[i] * delta * 0.4f;
+            moteX[i] += MathUtils.sin(time * 0.6f + moteP[i]) * 6 * delta;
+            if (moteY[i] > 540) {
+                moteY[i] = 40;
+                moteX[i] = MathUtils.random(260f, 700f);
+            }
+        }
+        // the revolver swings round to face whoever holds the turn
+        int target = actor != RouletteCodec.NO_ACTOR ? actor : lastActor;
+        if (target >= 0 && seatIndex(target) >= 0) {
+            float[] p = seatPos(seatIndex(target));
+            aimTarget = MathUtils.atan2(p[1] - TABLE_Y, p[0] - TABLE_X) * MathUtils.radiansToDegrees;
+        }
+        float diff = ((aimTarget - aim) % 360 + 540) % 360 - 180;
+        aim += diff * Math.min(1f, delta * 6f);
+
+        lamp = time < blackoutUntil ? 0.05f
+                : time < flickerUntil ? (MathUtils.randomBoolean(0.25f) ? 0.35f : 1f)
+                : MathUtils.randomBoolean(0.004f) ? 0.6f : 1f;
+
+        if (myTurn() && time >= nextBeat) {
+            ctx.audio.play(Sfx.THUD, 0.25f + 0.1f * danger(), 0.8f);
+            nextBeat = time + 60f / bpm();
+        }
+        if (dealerTyped < dealer.length()) {
+            int target2 = Math.min(dealer.length(), (int) ((time - dealerAt) * TYPE_SPEED));
+            if (target2 > dealerTyped && target2 % 3 == 0) ctx.audio.play(Sfx.TICK, 0.15f, 1.4f);
+            dealerTyped = target2;
+        }
+    }
+
+    private int lastActor = -1;
+
+    /** 0 calm .. 1 next pull is certain death. */
+    private float danger() {
+        return 1f / Math.max(1, 6 - Math.min(5, shotsSinceSpin));
+    }
+
+    private float bpm() {
+        return 70 + 110 * danger();
+    }
+
+    private void say(String line) {
+        dealer = line;
+        dealerAt = time;
+        dealerTyped = 0;
+    }
+
+    private String name(int id) {
+        PlayerInfo p = model == null ? null : model.players.get(id);
+        return p == null ? "player " + (id + 1) : id == myId ? "you" : p.name();
+    }
+
+    private float[] muzzle() {
+        float a = aim * MathUtils.degreesToRadians;
+        return new float[] {TABLE_X + MathUtils.cos(a) * (CYL_R + BARREL_LEN - 20), TABLE_Y + MathUtils.sin(a) * (CYL_R + BARREL_LEN - 20)};
     }
 
     private RouletteCodec.PullResult pendingFx;
@@ -340,30 +443,41 @@ public final class RouletteView implements ClientMinigame {
             ctx.audio.play(Sfx.BANG);
             ctx.flash.trigger(0.9f, BANG_FLASH);
             ctx.shake.shake(12, 0.5f);
+            blackoutUntil = time + 0.12f;
+            flickerUntil = time + 1.2f;
             float[] pos = seatPos(seatIndex(r.actorId()));
             ctx.particles.confetti(pos[0], pos[1], 60);
+            float[] m = muzzle();
+            ctx.particles.burst(m[0], m[1], 26, 40, 160, 30, 1.4f, Palette.TEXT_MUTED, Palette.STROKE, Palette.GOLD);
+            say("BANG. " + name(r.actorId()).toUpperCase() + " IS OUT.");
+            if (deferredVerdict != null) showVerdict(time + 0.6f);
         } else {
             ctx.audio.play(Sfx.CLICK);
             ctx.shake.shake(2, 0.15f);
             rotate(chamberCount + 1, CLICK_ROT, Interpolation.swingOut);
             shotsSinceSpin++;
+            say("*click*  " + name(r.actorId()).toUpperCase() + " LIVES. FOR NOW.");
         }
     }
 
     private Interpolation rotInterp = Interpolation.linear;
 
     private void rotate(int toCount, float duration, Interpolation interp) {
+        rotateAt(toCount, duration, interp, time);
+    }
+
+    private void rotateAt(int toCount, float duration, Interpolation interp, float at) {
         rotFrom = currentRotation();
         chamberCount = toCount;
         rotTo = toCount * 60f;
-        rotStart = time;
+        rotStart = at;
         rotDuration = duration;
         rotInterp = interp;
     }
 
     private float currentRotation() {
         if (rotDuration <= 0) return rotTo;
-        float t = Math.min(1f, (time - rotStart) / rotDuration);
+        float t = MathUtils.clamp((time - rotStart) / rotDuration, 0, 1);
         return MathUtils.lerp(rotFrom, rotTo, rotInterp.apply(t));
     }
 
@@ -380,11 +494,113 @@ public final class RouletteView implements ClientMinigame {
     public void drawWorld(GameRenderContext r, float alpha) {
         triggerFx();
         Batch b = r.batch;
+        var cam = r.camera;
+        float camX = cam.position.x, camY = cam.position.y, camZoom = cam.zoom;
+        float z = suspenseZoom();
+        if (z < 1f) {
+            // push in on the gun while the trigger is squeezed
+            cam.zoom = z;
+            cam.position.x = MathUtils.lerp(camX, TABLE_X, (1 - z) * 4);
+            cam.position.y = MathUtils.lerp(camY, TABLE_Y, (1 - z) * 4);
+            cam.update();
+            b.setProjectionMatrix(cam.combined);
+        }
+        drawRoom(b);
         drawTable(b);
+        drawLampPool(b);
         drawSpotlight(b);
+        drawGun(b);
         drawCylinder(b);
         for (int s = 0; s < seats.length; s++) drawSeat(b, s);
         drawBang(b);
+        drawMotes(b);
+        if (z < 1f) {
+            cam.zoom = camZoom;
+            cam.position.x = camX;
+            cam.position.y = camY;
+            cam.update();
+            b.setProjectionMatrix(cam.combined);
+        }
+        drawHeartbeat(b);
+        b.setColor(Color.WHITE);
+    }
+
+    private float suspenseZoom() {
+        if (time < suspenseFrom) return 1f;
+        if (time < suspenseTo) return MathUtils.lerp(1f, ZOOM_IN, Interpolation.pow2Out.apply((time - suspenseFrom) / (suspenseTo - suspenseFrom)));
+        float back = (time - suspenseTo) / 0.6f;
+        return back >= 1 ? 1f : MathUtils.lerp(ZOOM_IN, 1f, Interpolation.pow2.apply(back));
+    }
+
+    private float lampX() {
+        return TABLE_X + MathUtils.sin(time * 0.7f) * 18;
+    }
+
+    private void drawRoom(Batch b) {
+        b.setColor(ROOM);
+        b.draw(ctx.tex.white, -200, -200, 1360, 940);
+        // cord and shade of the hanging lamp
+        float lx = lampX();
+        b.setColor(STEEL);
+        b.draw(ctx.tex.white, TABLE_X - 1, 520, 1, 0, 2, 40, 1, 1, (lx - TABLE_X) * -0.6f);
+        b.draw(ctx.tex.circle, lx - 40, 500, 80, 30);
+        b.setColor(tmp.set(LAMP).mul(1, 1, 1, lamp));
+        b.draw(ctx.tex.circle, lx - 12, 500, 24, 10);
+    }
+
+    private void drawLampPool(Batch b) {
+        float lx = lampX();
+        b.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+        b.setColor(tmp.set(LAMP).mul(1, 1, 1, 0.10f * lamp));
+        b.draw(glowRegion, lx, 505, 0, 230, TABLE_Y - 505 + 40, 460, 1, 1, -90);
+        b.setColor(tmp.set(LAMP).mul(1, 1, 1, 0.22f * lamp));
+        b.draw(ctx.tex.glow, lx - 380, TABLE_Y - 230, 760, 460);
+        b.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        // everything outside the pool of light falls into shadow
+        b.setColor(tmp.set(0, 0, 0, 0.35f + 0.6f * (1 - lamp)));
+        b.draw(ctx.tex.vignette, -20, -20, 1000, 580);
+    }
+
+    private void drawGun(Batch b) {
+        float len = CYL_R + BARREL_LEN;
+        b.setColor(tmp.set(0, 0, 0, 0.4f));
+        b.draw(ctx.tex.white, TABLE_X, TABLE_Y - BARREL_W / 2 - 10, 0, BARREL_W / 2 + 10, len, BARREL_W, 1, 1, aim);
+        // a short wooden grip angled down behind the cylinder, like a revolver seen from above
+        b.setColor(GRIP);
+        b.draw(ctx.tex.white, TABLE_X, TABLE_Y - 13, 0, 13, -CYL_R - 34, 26, 1, 1, aim - 14);
+        b.setColor(tmp.set(GRIP).lerp(Color.BLACK, 0.3f));
+        b.draw(ctx.tex.white, TABLE_X, TABLE_Y - 13, 0, 13, -CYL_R - 34, 5, 1, 1, aim - 14);
+        b.setColor(STEEL);
+        b.draw(ctx.tex.white, TABLE_X, TABLE_Y - BARREL_W / 2, 0, BARREL_W / 2, len, BARREL_W, 1, 1, aim);
+        b.setColor(STEEL_HI);
+        b.draw(ctx.tex.white, TABLE_X, TABLE_Y + BARREL_W / 2 - 5, 0, -BARREL_W / 2 + 5, len - 6, 3, 1, 1, aim);
+        float[] m = muzzle();
+        b.setColor(STEEL_HI);
+        b.draw(ctx.tex.circle, m[0] + MathUtils.cosDeg(aim) * 18 - 6, m[1] + MathUtils.sinDeg(aim) * 18 - 6, 12, 12);
+        b.setColor(Color.WHITE);
+    }
+
+    private void drawMotes(Batch b) {
+        b.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+        float lx = lampX();
+        for (int i = 0; i < MOTES; i++) {
+            float inLight = 1f - Math.min(1f, Math.abs(moteX[i] - lx) / 260f);
+            float a = inLight * 0.35f * lamp * (0.6f + 0.4f * MathUtils.sin(time * 2 + moteP[i]));
+            if (a <= 0.01f) continue;
+            b.setColor(tmp.set(LAMP).mul(1, 1, 1, a));
+            b.draw(ctx.tex.circle, moteX[i], moteY[i], 3, 3);
+        }
+        b.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+    }
+
+    /** A red pulse at the screen edge on my turn, beating faster as the odds get worse. */
+    private void drawHeartbeat(Batch b) {
+        if (!myTurn()) return;
+        float phase = ((time - nextBeat) * bpm() / 60f) % 1f;
+        if (phase < 0) phase += 1;
+        float pulse = Math.max(0, 1 - phase * 5) + 0.6f * Math.max(0, 1 - Math.abs(phase - 0.25f) * 6);
+        b.setColor(tmp.set(Palette.DANGER).mul(1, 1, 1, (0.25f + 0.55f * danger()) * pulse));
+        b.draw(ctx.tex.vignette, 0, 0, 960, 540);
         b.setColor(Color.WHITE);
     }
 
@@ -446,11 +662,23 @@ public final class RouletteView implements ClientMinigame {
 
         int k = Math.min(5, shotsSinceSpin);
         int odds = 6 - k;
-        ctx.fonts.draw(b, FontStyle.TITLE_32, "1 in " + odds, 480, 162, Palette.TEXT, Align.center);
+        float shake = myTurn() ? MathUtils.sin(time * 40) * 1.5f * danger() : 0;
+        ctx.fonts.draw(b, FontStyle.TITLE_32, "1 in " + odds, 480 + shake, 162, odds <= 2 ? Palette.DANGER : Palette.TEXT, Align.center);
         b.setColor(Palette.STROKE);
         ctx.tex.roundedPatch(3).draw(b, 400, 120, 160, 8);
         b.setColor(tmp.set(Palette.DANGER).mul(1, 1, 1, 0.3f + 0.7f / odds));
         ctx.tex.roundedPatch(3).draw(b, 400, 120, Math.max(8, 160f / odds), 8);
+        // six brass casings: the ones already clicked through lie spent and dark
+        for (int i = 0; i < 6; i++) {
+            boolean spent = i < k;
+            float px = 586 + i * 14;
+            b.setColor(spent ? tmp.set(Palette.STROKE) : BRASS);
+            ctx.tex.roundedPatch(3).draw(b, px - 4, 128, 8, spent ? 8 : 18);
+            if (!spent) {
+                b.setColor(tmp.set(Palette.DANGER).mul(1, 1, 1, 0.5f + 0.5f * danger()));
+                ctx.tex.roundedPatch(3).draw(b, px - 4, 140, 8, 8);
+            }
+        }
         b.setColor(Color.WHITE);
     }
 
@@ -529,10 +757,11 @@ public final class RouletteView implements ClientMinigame {
         float s = Interpolation.swingOut.apply(Math.min(1f, age / 0.25f));
         float fade = age > 0.8f ? 1 - (age - 0.8f) / 0.3f : 1;
         float size = 260 * s;
+        float[] m = muzzle();
         b.setColor(tmp.set(Palette.GOLD).mul(1, 1, 1, fade));
-        b.draw(ctx.tex.burst, TABLE_X - size / 2, TABLE_Y - size / 2, size, size);
+        b.draw(ctx.tex.burst, m[0] - size / 2, m[1] - size / 2, size, size);
         b.setColor(Color.WHITE);
-        ctx.fonts.drawCentered(b, FontStyle.TITLE_48, "BANG!", TABLE_X, TABLE_Y, tmp2.set(Palette.DANGER).mul(1, 1, 1, fade));
+        ctx.fonts.drawCentered(b, FontStyle.TITLE_48, "BANG!", m[0], m[1], tmp2.set(Palette.DANGER).mul(1, 1, 1, fade));
     }
 
     @Override
