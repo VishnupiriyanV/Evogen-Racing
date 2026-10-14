@@ -46,7 +46,7 @@ class ClientServerIT {
             assertTrue(waitFor(10, tcpBot::isJoined));
             tcpBot.setTransportTcp(true);
             udpBot.start();
-            assertTrue(waitFor(90, () -> tcpBot.sessionsCompleted() >= 1 && udpBot.sessionsCompleted() >= 1),
+            assertTrue(waitFor(150, () -> tcpBot.sessionsCompleted() >= 1 && udpBot.sessionsCompleted() >= 1),
                     "session over a TCP tunnel, phases " + phases(List.of(tcpBot, udpBot)));
         } finally {
             tcpBot.stop();

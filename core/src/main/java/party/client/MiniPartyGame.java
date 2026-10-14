@@ -169,7 +169,7 @@ public final class MiniPartyGame extends Game {
         minigames.register(MinigameId.ROULETTE, c -> new RouletteView(c, ui));
         minigames.register(MinigameId.GOLD_RUSH, GoldRushView::new);
         minigames.register(MinigameId.NEON_RACE, NeonRaceView::new);
-        minigames.register(MinigameId.KING_OF_THE_HILL, c -> new HillView(c, minigames.card(MinigameId.KING_OF_THE_HILL)));
+        minigames.register(MinigameId.KING_OF_THE_HILL, HillView::new);
         minigames.register(MinigameId.SHADOW_HUNT, c -> new HuntView(c, minigames.card(MinigameId.SHADOW_HUNT)));
         background = new PartyBackground(tex);
         particles = new Particles(tex, assets);

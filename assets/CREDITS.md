@@ -30,3 +30,6 @@ Music (music/lobby.ogg, music/race.ogg) is not included yet.
   rocks, stones, bomb, barrel, crate, fence-rope, poles (+ Textures/colormap.png)
 - Graveyard Kit 5.0 — models/goldrush/yard/: lantern-candle, shovel, shovel-dirt, rocks, rocks-tall,
   lightpost-single, debris-wood (+ Textures/colormap.png)
+
+## King of the Hill (CC0 1.0, Kenney — kenney.nl)
+- Mini Arena — models/hill/column, banner, statue, trophy (.obj/.mtl) and Textures/colormap.png (groups split with tools/split_obj_groups.py)
