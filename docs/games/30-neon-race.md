@@ -274,3 +274,23 @@ These extend the spec above; everything else is unchanged.
   `pred` correction in the netgraph), and the view throws sparks when cars touch.
 - **Camera.** On tracks larger than the screen the camera follows the local car with a short
   look-ahead (clamped to the world) and a minimap shows the whole circuit.
+- **Night-race presentation (client only, 2026-10-14).** `RaceScene3D` builds the circuit from
+  `CircuitGeometry` (Catmull-Rom render path, normals, lap distance, signed corner radius) and
+  `TrackDressing`: procedural tiled grass, textured asphalt (UVs along the lap), white edge lines,
+  red/white kerbs where the radius is under 14 world units (both sides), gravel traps outside corners
+  under 9 units, and a low concrete barrier with a cyan LED strip (the neon identity) that is
+  dropped wherever it would cross other road or fold inside a tight bend. Nine floodlight towers cast
+  additive light pools. All textures are generated (`RaceTextures`), so no asset is needed.
+- **Car lights.** Rear brake light + wing strip glow red when braking: my car from the current input,
+  other cars when their snapshot speed drops by more than 90/256 px per tick per tick (shown after the
+  interpolation delay). A green bar on the rear wing when DRS is open. SPACE sends `ACTION` (DRS).
+- **Broadcast HUD.** Five start lights replace 3-2-1-GO (one more per countdown step, all lit 0.5 s
+  before the start, all out = go); a timing tower (position, team colour, three-letter code, gap to the
+  leader = centreline distance / 180 px/s, LEADER / FIN / +n LAP) with an F1 lap counter (leader's
+  lap); lower thirds (LAP n, FINAL LAP, FASTEST LAP name time, NAME FINISHES Pn); DRS indicator
+  (grey / green outline AVAILABLE / filled green OPEN); telemetry (km/h = px/s x 1.75, throttle and
+  brake bars); LIVE bug. Text refreshes 4 times a second (`RaceTiming`, `BroadcastHud`).
+- **Cameras.** C toggles chase cam / TV cameras (fixed trackside positions every 14 units of lap,
+  nearest to the followed car with 30 % hysteresis, FOV narrowed by distance, hard cuts). Spectators and
+  drivers who have finished get TV cameras and follow the leading car still racing. During the
+  countdown an overhead start-grid shot runs until 1 s before the start.

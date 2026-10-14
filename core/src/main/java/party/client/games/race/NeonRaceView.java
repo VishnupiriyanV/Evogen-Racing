@@ -3,22 +3,22 @@ package party.client.games.race;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.utils.Align;
 import java.nio.ByteBuffer;
-import party.client.fx.BadgeRenderer;
 import party.client.games.ClientMinigame;
 import party.client.games.GameRenderContext;
 import party.client.services.AssetPaths;
-import party.client.three.Scene3D;
 import party.client.services.FontStyle;
 import party.client.services.Palette;
 import party.client.services.Sfx;
+import party.client.three.Scene3D;
 import party.common.game.GameConstants;
 import party.common.game.MinigameId;
 import party.common.game.PlayerInfo;
@@ -39,40 +39,53 @@ import party.netclient.race.SnapshotBuffer;
 /**
  * Neon Race on the client (docs/games/30 §8). My car is predicted and drawn "now"; everyone else
  * is drawn from snapshots about 100 ms in the past. The split between the two clocks is the whole
- * transport design made visible.
+ * transport design made visible. Presented as an F1 night-race broadcast: start lights, timing
+ * tower, lower thirds, telemetry, and chase or trackside TV cameras (C).
  */
 public final class NeonRaceView implements ClientMinigame {
-    private static final Color BG = Color.valueOf("07060D"), GRID = Color.valueOf("1A1530");
     private static final int TRAIL = 18;
     private static final int DEFAULT_DELAY_TICKS = 3, MAX_DELAY_TICKS = 12;
     private static final float TICK_SECONDS = 1f / GameConstants.TICK_HZ;
     private static final float MS_PER_TICK = 1000f / GameConstants.TICK_HZ;
-    private static final String[] PLACES = {"1ST", "2ND", "3RD", "4TH"};
+    private static final String[] PLACES = {"P1", "P2", "P3", "P4"};
+    private static final int MAX = GameConstants.MAX_PLAYERS;
 
-    private final GameRenderContext ctx;
     private static final float VIEW_W = 960, VIEW_H = 540;
-    private static final float LOOK_AHEAD = 14f, CAMERA_RATE = 5f;
     private static final float MAP_W = 200, MAP_X = 748, MAP_TOP = 490;
     private static final float CONTACT_PX = 24f, SPARK_COOLDOWN = 0.25f;
+    /** Five start lights; the last one is lit this long before the scheduled start. */
+    private static final int LIGHTS = 5;
+    private static final float LIGHTS_HOLD = 0.5f;
+    /** The overhead grid shot runs until this long before the start, then the race cameras take over. */
+    private static final float GRID_SHOT_END = 1.0f;
+    /** Speed readout: sim px/s to km/h, so the 180 px/s top speed reads like an F1 car (315). */
+    private static final float KMH_PER_PX_S = 1.75f;
+    /** Remote brake lights: a snapshot-to-snapshot speed drop (1/256 px per tick, per tick) above this. */
+    private static final int BRAKE_DECEL_QS = 90;
+    private static final float BRAKE_LIGHT_HOLD = 0.3f;
+
+    private final GameRenderContext ctx;
     private Track track;
     private TrackRenderer trackRenderer;
     private RaceScene3D scene3d;
-    private final com.badlogic.gdx.math.Vector3 w3 = new com.badlogic.gdx.math.Vector3();
-    private final com.badlogic.gdx.math.Vector2 s2 = new com.badlogic.gdx.math.Vector2();
-    private final CarRenderer cars;
+    private RaceTiming timing;
+    private final BroadcastHud hud;
+    private final Vector3 w3 = new Vector3();
+    private final Vector2 s2 = new Vector2();
     private final SnapshotBuffer snapshots = new SnapshotBuffer();
     private final ServerClock clock = new ServerClock();
     private final SnapshotBuffer.Pose pose = new SnapshotBuffer.Pose();
     private final ByteBuffer out = ByteBuffer.allocate(16);
     private final int[] seqs = new int[3], buttons = new int[3];
     private final Color tmp = new Color();
-    private final float[][] trailX = new float[GameConstants.MAX_PLAYERS][TRAIL], trailY = new float[GameConstants.MAX_PLAYERS][TRAIL];
-    private final int[] trailHead = new int[GameConstants.MAX_PLAYERS], trailCount = new int[GameConstants.MAX_PLAYERS];
-    private final float[] lastSpeed = new float[GameConstants.MAX_PLAYERS];
-    private final boolean[] braking = new boolean[GameConstants.MAX_PLAYERS];
-    private final SnapshotBuffer.Mode[] modes = new SnapshotBuffer.Mode[GameConstants.MAX_PLAYERS];
-    private final float[] remoteX = new float[GameConstants.MAX_PLAYERS], remoteY = new float[GameConstants.MAX_PLAYERS];
-    private final float[] remoteH = new float[GameConstants.MAX_PLAYERS];
+    private final float[][] trailX = new float[MAX][TRAIL], trailY = new float[MAX][TRAIL];
+    private final int[] trailHead = new int[MAX], trailCount = new int[MAX];
+    private final SnapshotBuffer.Mode[] modes = new SnapshotBuffer.Mode[MAX];
+    private final float[] remoteX = new float[MAX], remoteY = new float[MAX], remoteH = new float[MAX];
+    private final int[] lastQs = new int[MAX], lastQsTick = new int[MAX];
+    private final float[] brakeFrom = new float[MAX], brakeUntil = new float[MAX];
+    private final String[] codes = new String[MAX], codeOf = new String[MAX];
+    private final StringBuilder cameraHint = new StringBuilder();
 
     private ClientModel model;
     private int myId;
@@ -86,19 +99,37 @@ public final class NeonRaceView implements ClientMinigame {
     private int interpDelay = DEFAULT_DELAY_TICKS;
     private int undecodable;
     private int lastSnapshotBytes;
-    private float countdownEnd = -1, raceStart = -1, raceEnd = -1;
-    private int lastBeep = -1;
+    private float countdownTotal = 3f, countdownEnd = -1, raceStart = -1, raceEnd = -1;
+    private int lastLit;
     private int lastNextCp = 1;
     private float finishedAt = -1;
     private int myPlace;
     private float dustTimer;
-    private float renderAlpha;
-    private float camX = VIEW_W / 2, camY = VIEW_H / 2;
-    private boolean camPlaced;
     private float sparkCooldown;
+    private int lastButtons;
+    /** C toggles between the chase cam and the TV cameras; spectators and finishers start on TV. */
+    private boolean tvCameras;
+    private int followed = -1;
+    private float hudDelta;
+
+    private final RaceTiming.Listener announcer = new RaceTiming.Listener() {
+        @Override public void leaderLap(int lap, boolean finalLap) {
+            if (finalLap) hud.lowerThird("FINAL LAP", null, BroadcastHud.liveRed());
+            else hud.lowerThird("LAP " + lap, "OF " + track.laps, Palette.NEON_CYAN);
+        }
+
+        @Override public void fastestLap(int id, float seconds) {
+            hud.lowerThird("FASTEST LAP", nameOf(id).toUpperCase() + "  " + BroadcastHud.lapTime(seconds), BroadcastHud.fastestLapColor());
+        }
+
+        @Override public void finished(int id, int position) {
+            hud.lowerThird(nameOf(id).toUpperCase() + " FINISHES P" + position, null, Palette.GOLD);
+        }
+    };
+
     public NeonRaceView(GameRenderContext ctx) {
         this.ctx = ctx;
-        this.cars = new CarRenderer(ctx.tex);
+        this.hud = new BroadcastHud(ctx.fonts, ctx.tex);
     }
 
     @Override public MinigameId id() { return MinigameId.NEON_RACE; }
@@ -110,13 +141,24 @@ public final class NeonRaceView implements ClientMinigame {
         this.model = model;
         myId = myPlayerId;
         seats = seatPlayerIds;
-        countdownEnd = countdownTicks * TICK_SECONDS;
+        countdownTotal = countdownTicks * TICK_SECONDS;
+        countdownEnd = countdownTotal;
         ctx.audio.music(AssetPaths.MUSIC_RACE);
     }
 
     private int seatOf(int id) {
         for (int i = 0; i < seats.length; i++) if (seats[i] == id) return i;
         return -1;
+    }
+
+    private String nameOf(int id) {
+        PlayerInfo p = model.players.get(id);
+        return p != null ? p.name() : "P" + (id + 1);
+    }
+
+    private int colorOf(int id) {
+        PlayerInfo p = model.players.get(id);
+        return p != null ? p.colorIdx() : id;
     }
 
     // =====================================================================================
@@ -142,6 +184,7 @@ public final class NeonRaceView implements ClientMinigame {
         clock.onSnapshot(s.serverTick(), now);
         if (s.serverTick() <= lastAppliedTick) return;
         lastAppliedTick = s.serverTick();
+        remoteBrakes(s);
         if (s.phase() == RaceSnapshot.PHASE_COUNTDOWN) countdownEnd = time + s.ticksLeft() * TICK_SECONDS;
         if (phase == RaceSnapshot.PHASE_COUNTDOWN && s.phase() != RaceSnapshot.PHASE_COUNTDOWN && raceStart < 0) raceStart = time;
         phase = s.phase();
@@ -152,6 +195,25 @@ public final class NeonRaceView implements ClientMinigame {
         }
     }
 
+    /**
+     * Brake lights for the other cars: we never see their inputs, only their speed, so a sharp drop
+     * between snapshots lights them, shown when the interpolated car reaches that moment.
+     */
+    private void remoteBrakes(RaceSnapshot s) {
+        RemoteCar[] rs = s.remotes();
+        for (int id : seats) {
+            if (id == myId || id >= rs.length || rs[id] == null || !rs[id].present) continue;
+            int ticks = s.serverTick() - lastQsTick[id];
+            if (lastQsTick[id] != 0 && ticks > 0 && ticks < GameConstants.TICK_HZ
+                    && (lastQs[id] - rs[id].qs) / ticks > BRAKE_DECEL_QS && rs[id].qs > 0) {
+                brakeFrom[id] = time + interpDelay * TICK_SECONDS;
+                brakeUntil[id] = brakeFrom[id] + BRAKE_LIGHT_HOLD;
+            }
+            lastQs[id] = rs[id].qs;
+            lastQsTick[id] = s.serverTick();
+        }
+    }
+
     /** The server picked the circuit; prediction can only start once we know it. */
     private void onTrack(int[] info) {
         if (track != null) return; // also re-sent after a reconnect
@@ -159,11 +221,14 @@ public final class NeonRaceView implements ClientMinigame {
         track = t.laps == info[1] ? t : t.withLaps(info[1]);
         trackRenderer = new TrackRenderer(track);
         scene3d = new RaceScene3D(track, ctx.scene, ctx.models);
-        ctx.scene.setMood(new Color(0.42f, 0.4f, 0.55f, 1f), new Color(0.8f, 0.78f, 0.9f, 1f));
-        ctx.scene.setSunDirection(-0.3f, -1f, -0.5f);
+        timing = new RaceTiming(track, seats);
+        // night race: dim blue ambient, the "sun" is the cool white of the floodlights overhead
+        ctx.scene.setMood(new Color(0.30f, 0.30f, 0.42f, 1f), new Color(0.78f, 0.78f, 0.86f, 1f));
+        ctx.scene.setSunDirection(-0.25f, -1f, -0.4f);
         ctx.scene.enableShadows(50);
         int seat = seatOf(myId);
         if (seat >= 0) predictor = new RacePredictor(track, seat);
+        tvCameras = predictor == null;
         ctx.banner.show(track.name.toUpperCase(), Palette.NEON_CYAN, 1.0f);
     }
 
@@ -179,7 +244,9 @@ public final class NeonRaceView implements ClientMinigame {
         if (Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN)) b |= Buttons.BRAKE;
         if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) b |= Buttons.LEFT;
         if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) b |= Buttons.RIGHT;
+        if (Gdx.input.isKeyPressed(Input.Keys.SPACE)) b |= Buttons.ACTION; // DRS (the server decides if allowed)
         boolean allowed = phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING;
+        lastButtons = allowed && !predictor.predicted.finished ? b : 0;
         predictor.predict(b, allowed);
         int n = predictor.recentInputs(seqs, buttons);
         out.clear();
@@ -192,6 +259,10 @@ public final class NeonRaceView implements ClientMinigame {
 
     @Override
     public boolean keyDown(int keycode) {
+        if (keycode == Input.Keys.C) {
+            tvCameras = !tvCameras;
+            return true;
+        }
         if (keycode == Input.Keys.LEFT_BRACKET) interpDelay = Math.max(0, interpDelay - 1);
         else if (keycode == Input.Keys.RIGHT_BRACKET) interpDelay = Math.min(MAX_DELAY_TICKS, interpDelay + 1);
         else return false;
@@ -206,33 +277,41 @@ public final class NeonRaceView implements ClientMinigame {
     @Override
     public void update(float delta) {
         time += delta;
+        hudDelta = delta;
         if (track == null) return;
         if (!built) {
             trackRenderer.build(ctx.shapes);
             built = true;
         }
-        countdownSounds();
+        startLightSounds();
         sampleRemotes();
         if (predictor != null) {
             updateOwn(delta);
             contactSparks(delta);
         }
-        followCamera(delta);
+        updateTiming();
+        if (hud.tick(delta)) refreshHudText();
     }
 
-    private void countdownSounds() {
-        if (phase != RaceSnapshot.PHASE_COUNTDOWN || countdownEnd < 0) {
-            if (lastBeep > 0) {
-                lastBeep = 0;
+    /** How many start lights are on: one more every step of the countdown, all out at the start. */
+    private int litLights() {
+        if (phase != RaceSnapshot.PHASE_COUNTDOWN || countdownEnd < 0) return 0;
+        float step = Math.max(0.1f, (countdownTotal - LIGHTS_HOLD) / LIGHTS);
+        float elapsed = countdownTotal - (countdownEnd - time);
+        return MathUtils.clamp((int) (elapsed / step) + 1, 1, LIGHTS);
+    }
+
+    private void startLightSounds() {
+        if (phase != RaceSnapshot.PHASE_COUNTDOWN) {
+            if (lastLit > 0) {
+                lastLit = 0;
                 ctx.audio.play(Sfx.GO);
             }
             return;
         }
-        int n = (int) Math.ceil(countdownEnd - time);
-        if (n != lastBeep && n >= 1 && n <= 3) {
-            lastBeep = n;
-            ctx.audio.play(Sfx.COUNTDOWN);
-        }
+        int lit = litLights();
+        if (lit > lastLit) ctx.audio.play(Sfx.COUNTDOWN);
+        lastLit = lit;
     }
 
     private void sampleRemotes() {
@@ -243,15 +322,16 @@ public final class NeonRaceView implements ClientMinigame {
                 modes[id] = SnapshotBuffer.Mode.NONE;
                 continue;
             }
-            float speed = (float) Math.hypot(pose.x - remoteX[id], pose.y - remoteY[id]);
-            braking[id] = speed < lastSpeed[id] - 0.05f;
-            lastSpeed[id] = speed;
             remoteX[id] = pose.x;
             remoteY[id] = pose.y;
             remoteH[id] = pose.heading;
             modes[id] = pose.mode;
             pushTrail(id, pose.x, pose.y);
         }
+    }
+
+    private boolean visible(int id) {
+        return modes[id] != null && modes[id] != SnapshotBuffer.Mode.NONE;
     }
 
     private void updateOwn(float delta) {
@@ -271,54 +351,28 @@ public final class NeonRaceView implements ClientMinigame {
         if (p.finished && finishedAt < 0 && track != null) {
             finishedAt = time;
             raceEnd = time;
-            myPlace = currentPlace();
+            myPlace = Math.max(1, currentPlace());
+            tvCameras = true; // the broadcast takes over once my race is done
             ctx.audio.play(Sfx.FINISH);
             { float[] q = fx(x, y); ctx.particles.confetti(q[0], q[1], 80); }
             ctx.shake.shake(4, 0.3f);
         }
     }
 
-    /** The camera glides after my car, looking a little ahead, and never shows outside the world. */
-    private void followCamera(float delta) {
-        float tx, ty;
-        if (predictor != null) {
-            CarState p = predictor.predicted;
-            float h = p.heading / 65536f * MathUtils.PI2, v = p.speed / 65536f;
-            tx = p.x / 65536f + MathUtils.cos(h) * v * LOOK_AHEAD;
-            ty = p.y / 65536f + MathUtils.sin(h) * v * LOOK_AHEAD;
-        } else {
-            int lead = seats.length > 0 ? seats[0] : -1;
-            tx = lead >= 0 ? remoteX[lead] : track.worldW / 2f;
-            ty = lead >= 0 ? remoteY[lead] : track.worldH / 2f;
+    /** Feeds every car's latest state to the timing: my predicted car, the others as drawn. */
+    private void updateTiming() {
+        if (raceStart >= 0) timing.start(raceStart);
+        for (int id : seats) {
+            if (id == myId && predictor != null) {
+                CarState c = predictor.predicted;
+                timing.update(id, c.x / 65536f, c.y / 65536f, c.lap, c.nextCp, c.finished, time, announcer);
+                continue;
+            }
+            RemoteCar r = snapshots.latest(id);
+            if (r == null || !visible(id)) continue;
+            timing.update(id, remoteX[id], remoteY[id], r.lap, r.nextCp, r.finished(), time, announcer);
         }
-        tx = clampAxis(tx, track.worldW, VIEW_W);
-        ty = clampAxis(ty, track.worldH, VIEW_H);
-        if (!camPlaced) {
-            camX = tx;
-            camY = ty;
-            camPlaced = true;
-        } else {
-            float k = 1f - (float) Math.exp(-CAMERA_RATE * delta);
-            camX += (tx - camX) * k;
-            camY += (ty - camY) * k;
-        }
-    }
-
-    private static float clampAxis(float v, float world, float view) {
-        return world <= view ? world / 2 : MathUtils.clamp(v, view / 2, world - view / 2);
-    }
-
-    private void worldCamera(GameRenderContext r) {
-        r.camera.position.set(camX, camY, 0);
-        r.camera.update();
-        r.shake.apply(r.camera);
-        r.batch.setProjectionMatrix(r.camera.combined);
-    }
-
-    private void screenCamera(GameRenderContext r) {
-        r.camera.position.set(VIEW_W / 2, VIEW_H / 2, 0);
-        r.camera.update();
-        r.batch.setProjectionMatrix(r.camera.combined);
+        timing.sort(announcer);
     }
 
     /** Sparks when my car rubs against another: the server will push us apart a moment later. */
@@ -327,7 +381,7 @@ public final class NeonRaceView implements ClientMinigame {
         if (sparkCooldown > 0) return;
         float x = predictor.predicted.x / 65536f, y = predictor.predicted.y / 65536f;
         for (int id : seats) {
-            if (id == myId || modes[id] == null || modes[id] == SnapshotBuffer.Mode.NONE) continue;
+            if (id == myId || !visible(id)) continue;
             if (Math.hypot(remoteX[id] - x, remoteY[id] - y) < CONTACT_PX) {
                 sparkCooldown = SPARK_COOLDOWN;
                 float mx = (remoteX[id] + x) / 2, my = (remoteY[id] + y) / 2;
@@ -357,65 +411,84 @@ public final class NeonRaceView implements ClientMinigame {
         if (trailCount[id] < TRAIL) trailCount[id]++;
     }
 
-    /** 1-based position among all cars, by laps, checkpoints, then distance to the next checkpoint. */
+    /** 1-based position of my car in the running order. */
     private int currentPlace() {
-        if (predictor == null || track == null) return 0;
-        long mine = progress(predictor.predicted.lap, predictor.predicted.nextCp, predictor.predicted.x >> 16, predictor.predicted.y >> 16, predictor.predicted.finished);
-        int place = 1;
-        for (int id : seats) {
-            if (id == myId) continue;
-            RemoteCar r = snapshots.latest(id);
-            if (r == null) continue;
-            long theirs = progress(r.lap, r.nextCp, r.qx >> 5, r.qy >> 5, r.finished());
-            if (theirs > mine) place++;
+        return timing == null ? 0 : timing.place(myId);
+    }
+
+    // =====================================================================================
+    // Cameras and the 3D world
+    // =====================================================================================
+
+    /**
+     * The car the cameras show: mine while I race; otherwise the leading car still racing (the
+     * action), or the leader once everyone is home.
+     */
+    private int followedCar() {
+        if (predictor != null && !predictor.predicted.finished) return myId;
+        int fallback = predictor != null ? myId : -1;
+        for (int id : timing.order) {
+            boolean shown = id == myId ? predictor != null : visible(id);
+            if (!shown) continue;
+            if (fallback < 0) fallback = id;
+            if (!timing.finished(id)) return id;
         }
-        return place;
+        return fallback;
     }
-
-    private long progress(int lap, int nextCp, int x, int y, boolean finished) {
-        if (finished) return Long.MAX_VALUE - lap;
-        int n = track.checkpointCount();
-        int passed = lap * n + Math.floorMod(nextCp - 1, n);
-        long dx = x - track.cpX[nextCp], dy = y - track.cpY[nextCp];
-        return passed * 100_000L - (long) Math.sqrt(dx * dx + dy * dy);
-    }
-
-    // =====================================================================================
-    // Drawing
-    // =====================================================================================
 
     @Override
     public void render3D(GameRenderContext r, float alpha) {
-        renderAlpha = alpha;
         if (scene3d == null) return;
         for (int id : seats) {
-            if (id == myId || modes[id] == null || modes[id] == SnapshotBuffer.Mode.NONE) continue;
-            PlayerInfo p = model.players.get(id);
-            scene3d.placeCar(id, p != null ? p.colorIdx() : id, remoteX[id], remoteY[id], remoteH[id]);
+            if (id == myId || !visible(id)) continue;
+            RemoteCar rc = snapshots.latest(id);
+            boolean braking = time >= brakeFrom[id] && time < brakeUntil[id];
+            scene3d.placeCar(id, colorOf(id), remoteX[id], remoteY[id], remoteH[id], braking, rc != null && rc.drsOpen());
         }
         if (predictor != null) {
             float[] own = ownPose(alpha);
-            PlayerInfo me = model.players.get(myId);
-            scene3d.placeCar(myId, me != null ? me.colorIdx() : 0, own[0], own[1], own[2]);
+            boolean braking = (lastButtons & Buttons.BRAKE) != 0;
+            scene3d.placeCar(myId, colorOf(myId), own[0], own[1], own[2], braking, predictor.predicted.drsOpen);
             if (!predictor.predicted.finished) scene3d.showCheckpoint(predictor.predicted.nextCp, 0.5f + 0.5f * MathUtils.sin(time * 5));
             if (ctx.debug.debug && predictor.hasAuthoritative) {
                 CarState g = predictor.lastAuthoritative;
                 scene3d.placeGhost(g.x / 65536f, g.y / 65536f, g.heading / 65536f * MathUtils.PI2);
             }
-            scene3d.follow(own[0], own[1], own[2], Gdx.graphics.getDeltaTime());
-        } else {
-            scene3d.overview();
         }
+        aimCamera(alpha);
         scene3d.render(0, 0);
+    }
+
+    private void aimCamera(float alpha) {
+        float delta = Gdx.graphics.getDeltaTime();
+        float left = countdownEnd - time;
+        if (phase == RaceSnapshot.PHASE_COUNTDOWN && left > GRID_SHOT_END) {
+            float len = Math.max(0.1f, countdownTotal - GRID_SHOT_END);
+            scene3d.gridShot(1f - (left - GRID_SHOT_END) / len);
+            return;
+        }
+        followed = followedCar();
+        float x, y, h;
+        if (followed < 0) {
+            scene3d.overview();
+            return;
+        } else if (followed == myId && predictor != null) {
+            float[] own = ownPose(alpha);
+            x = own[0];
+            y = own[1];
+            h = own[2];
+        } else {
+            x = remoteX[followed];
+            y = remoteY[followed];
+            h = remoteH[followed];
+        }
+        if (tvCameras) scene3d.tv(x, y, h, delta);
+        else scene3d.follow(x, y, h, delta);
     }
 
     @Override
     public void drawWorld(GameRenderContext r, float alpha) {
-        renderAlpha = alpha; // the world is 3D now (render3D); nothing 2D under the HUD
-    }
-
-    private int buttonsNow() {
-        return Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN) ? Buttons.BRAKE : 0;
+        // the world is 3D (render3D); nothing 2D under the HUD
     }
 
     private final float[] ownPoseOut = new float[3];
@@ -430,66 +503,101 @@ public final class NeonRaceView implements ClientMinigame {
         return ownPoseOut;
     }
 
-    private void drawNextCheckpoint(Batch b) {
-        if (predictor == null || predictor.predicted.finished) return;
-        int cp = predictor.predicted.nextCp;
-        float a = 0.25f + 0.25f * (0.5f + 0.5f * MathUtils.sin(time * 5));
-        b.setColor(tmp.set(Palette.GOLD).mul(1, 1, 1, a));
-        b.draw(ctx.tex.ring, track.cpX[cp] - 44, track.cpY[cp] - 44, 88, 88);
-        b.setColor(Color.WHITE);
+    // =====================================================================================
+    // Broadcast HUD
+    // =====================================================================================
+
+    /** Three-letter driver code: "Tester" -> TES, "Bot 2" -> BO2 (a trailing digit tells bots apart). */
+    static String driverCode(String name) {
+        StringBuilder letters = new StringBuilder();
+        char digit = 0;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (Character.isLetter(c)) letters.append(Character.toUpperCase(c));
+            else if (Character.isDigit(c)) digit = c;
+        }
+        while (letters.length() < 3) letters.append('X');
+        return digit != 0 ? letters.substring(0, 2) + digit : letters.substring(0, 3);
     }
 
-    private void drawTrails(Batch b) {
-        b.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
-        for (int id : seats) {
-            int n = trailCount[id];
-            if (n < 2) continue;
-            PlayerInfo p = model.players.get(id);
-            Color c = Palette.player(p != null ? p.colorIdx() : id);
-            for (int i = 1; i < n; i++) {
-                int i0 = Math.floorMod(trailHead[id] - n + i - 1, TRAIL), i1 = Math.floorMod(trailHead[id] - n + i, TRAIL);
-                float k = i / (float) n;
-                float x0 = trailX[id][i0], y0 = trailY[id][i0], x1 = trailX[id][i1], y1 = trailY[id][i1];
-                float len = (float) Math.hypot(x1 - x0, y1 - y0);
-                if (len < 0.01f || len > 40) continue;
-                b.setColor(tmp.set(c).mul(1, 1, 1, 0.5f * k));
-                float w = 2 + 5 * k;
-                b.draw(ctx.tex.white, x0, y0 - w / 2, 0, w / 2, len, w, 1, 1, MathUtils.atan2(y1 - y0, x1 - x0) * MathUtils.radiansToDegrees);
-            }
+    private String codeFor(int id) {
+        String name = nameOf(id);
+        if (!name.equals(codeOf[id])) {
+            codeOf[id] = name;
+            codes[id] = driverCode(name);
         }
-        b.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-        b.setColor(Color.WHITE);
+        return codes[id];
+    }
+
+    /** Four times a second: gaps, lap counter, speed, camera label. */
+    private void refreshHudText() {
+        hud.setLap(timing.leaderLap(), track.laps);
+        float lapPx = timing.lapLength();
+        for (int row = 0; row < timing.order.length && row < MAX; row++) {
+            int id = timing.order[row];
+            float gapPx = timing.gapPx(id);
+            hud.setGap(row, row == 0, timing.finished(id), gapPx / RaceTiming.GAP_SPEED_PX_S, (int) (gapPx / lapPx));
+            codeFor(id);
+        }
+        if (predictor != null) {
+            float pxPerS = Math.abs(predictor.predicted.speed) / 65536f * GameConstants.TICK_HZ;
+            hud.setSpeed(Math.round(pxPerS * KMH_PER_PX_S));
+        }
+        cameraHint.setLength(0);
+        cameraHint.append(tvCameras ? "CAM  TV" : "CAM  ONBOARD").append("   [C] switch");
     }
 
     @Override
     public void drawHud(GameRenderContext r) {
         Batch b = r.batch;
         if (track == null) {
-            r.fonts.draw(b, FontStyle.RACE_24, "LOADING TRACK\u2026", VIEW_W / 2, VIEW_H / 2, Palette.NEON_CYAN, Align.center);
+            r.fonts.draw(b, FontStyle.RACE_24, "LOADING TRACK…", VIEW_W / 2, VIEW_H / 2, Palette.NEON_CYAN, Align.center);
             return;
         }
         b.setColor(Color.WHITE);
         b.draw(r.tex.vignette, 0, 0, VIEW_W, VIEW_H);
         if (track.worldW > VIEW_W || track.worldH > VIEW_H) drawMinimap(b);
-        b.setColor(tmp.set(0, 0, 0, 0.6f));
-        b.draw(r.tex.white, 0, 500, 960, 40);
-        b.setColor(Color.WHITE);
+        drawTower(b);
+        hud.drawLive(b, time);
+        drawStartLights(b);
+        hud.drawLowerThird(b);
         if (predictor != null) {
-            CarState c = predictor.predicted;
-            int lap = Math.min(track.laps, c.lap + 1);
-            r.fonts.draw(b, FontStyle.RACE_24, c.finished ? "FINISHED" : "LAP " + lap + "/" + track.laps, 20, 530, Palette.NEON_CYAN, Align.left);
-            r.fonts.draw(b, FontStyle.RACE_24, "POS " + currentPlace() + "/" + seats.length, 940, 530, Palette.NEON_CYAN, Align.right);
+            hud.drawTelemetry(b, hudDelta, (lastButtons & Buttons.THROTTLE) != 0, (lastButtons & Buttons.BRAKE) != 0);
+            hud.drawDrs(b, drsState());
         }
-        r.fonts.draw(b, FontStyle.RACE_24, raceTime(), 480, 530, Palette.TEXT, Align.center);
         if (phase == RaceSnapshot.PHASE_FINISHING && ticksLeft > 0 && (predictor == null || !predictor.predicted.finished)) {
-            r.fonts.draw(b, FontStyle.BODY_16, "Finish within " + (ticksLeft / GameConstants.TICK_HZ + 1) + " s!", 480, 490, Palette.GOLD, Align.center);
+            r.fonts.draw(b, FontStyle.BODY_16, "Finish within " + (ticksLeft / GameConstants.TICK_HZ + 1) + " s!", 480, 500, Palette.GOLD, Align.center);
         }
-        drawCountdown(b);
         drawFinishBanner(b);
-        drawChips(b);
     }
 
-    /** The whole circuit in the corner with a dot per car (only needed when the map scrolls). */
+    private void drawTower(Batch b) {
+        hud.drawTowerHeader(b);
+        int rows = 0;
+        for (int row = 0; row < timing.order.length && row < MAX; row++) {
+            int id = timing.order[row];
+            if (codes[id] == null) continue;
+            hud.drawTowerRow(b, row, codes[id], Palette.player(colorOf(id)), id == myId, timing.finished(id));
+            rows = row + 1;
+        }
+        hud.drawCameraHint(b, cameraHint, rows);
+        b.setColor(Color.WHITE);
+    }
+
+    private void drawStartLights(Batch b) {
+        if (phase == RaceSnapshot.PHASE_COUNTDOWN) hud.drawStartLights(b, litLights(), 1f);
+        else if (raceStart >= 0) hud.drawStartLights(b, 0, BroadcastHud.lightsFade(time - raceStart));
+    }
+
+    private int drsState() {
+        if (track.drsFrom.length == 0) return BroadcastHud.DRS_HIDDEN;
+        CarState c = predictor.predicted;
+        if (c.drsOpen) return BroadcastHud.DRS_OPEN;
+        if (predictor.drsEligible && !c.finished && track.drsZoneAt(c.x >> 16, c.y >> 16) >= 0) return BroadcastHud.DRS_AVAILABLE;
+        return BroadcastHud.DRS_OFF;
+    }
+
+    /** The whole circuit in the corner with a dot per car; the car on camera gets a ring. */
     private void drawMinimap(Batch b) {
         float mh = MAP_W * track.worldH / track.worldW;
         float x0 = MAP_X, y0 = MAP_TOP - mh;
@@ -498,96 +606,40 @@ public final class NeonRaceView implements ClientMinigame {
         ctx.tex.roundedPatch(8).draw(b, x0 - 6, y0 - 6, MAP_W + 12, mh + 12);
         b.setColor(tmp.set(1, 1, 1, 0.8f));
         if (trackRenderer.region() != null) b.draw(trackRenderer.region(), x0, y0, MAP_W, mh);
-        // the part of the world the camera shows
-        b.setColor(tmp.set(1, 1, 1, 0.12f));
-        b.draw(ctx.tex.white, x0 + (camX - VIEW_W / 2) * sx, y0 + (camY - VIEW_H / 2) * sy, VIEW_W * sx, VIEW_H * sy);
         for (int id : seats) {
             float cx, cy;
             if (id == myId && predictor != null) {
                 cx = predictor.predicted.x / 65536f;
                 cy = predictor.predicted.y / 65536f;
-            } else if (modes[id] != null && modes[id] != SnapshotBuffer.Mode.NONE) {
+            } else if (visible(id)) {
                 cx = remoteX[id];
                 cy = remoteY[id];
             } else continue;
-            PlayerInfo p = model.players.get(id);
             float size = id == myId ? 9 : 7;
-            b.setColor(Palette.player(p != null ? p.colorIdx() : id));
+            if (id == followed) {
+                b.setColor(Color.WHITE);
+                b.draw(ctx.tex.ring, x0 + cx * sx - 8, y0 + cy * sy - 8, 16, 16);
+            }
+            b.setColor(Palette.player(colorOf(id)));
             b.draw(ctx.tex.circle, x0 + cx * sx - size / 2, y0 + cy * sy - size / 2, size, size);
         }
         b.setColor(Color.WHITE);
-    }
-
-    private String raceTime() {
-        if (raceStart < 0) return "0:00.00";
-        float t = (raceEnd >= 0 ? raceEnd : time) - raceStart;
-        int m = (int) (t / 60), s = (int) (t % 60), cs = (int) ((t * 100) % 100);
-        return m + ":" + (s < 10 ? "0" : "") + s + "." + (cs < 10 ? "0" : "") + cs;
-    }
-
-    private void drawCountdown(Batch b) {
-        if (countdownEnd < 0) return;
-        float left = countdownEnd - time;
-        String text;
-        Color c;
-        float frac;
-        if (phase == RaceSnapshot.PHASE_COUNTDOWN && left > 0) {
-            int n = (int) Math.ceil(left);
-            if (n > 3) return;
-            text = String.valueOf(n);
-            c = n == 3 ? Palette.CTA : n == 2 ? Palette.GOLD : Palette.SUCCESS;
-            frac = n - left;
-        } else if (raceStart >= 0 && time - raceStart < 0.8f) {
-            text = "GO!";
-            c = Palette.SUCCESS;
-            frac = (time - raceStart) / 0.8f;
-        } else {
-            return;
-        }
-        float scale = 1.6f - 0.6f * Interpolation.swingOut.apply(Math.min(1f, frac * 2));
-        var font = ctx.fonts.get(FontStyle.RACE_96);
-        float old = font.getData().scaleX;
-        font.getData().setScale(old * scale);
-        ctx.fonts.drawCentered(b, FontStyle.RACE_96, text, 480, 280, c);
-        font.getData().setScale(old);
     }
 
     private void drawFinishBanner(Batch b) {
         if (finishedAt < 0) return;
         float t = Math.min(1f, (time - finishedAt) / 0.5f);
         float x = MathUtils.lerp(-500, 480, Interpolation.swingOut.apply(t));
-        String text = "FINISHED · " + PLACES[Math.max(0, Math.min(3, myPlace - 1))];
+        String text = "FINISHED  " + PLACES[Math.max(0, Math.min(3, myPlace - 1))];
         b.setColor(tmp.set(0, 0, 0, 0.6f));
         b.draw(ctx.tex.white, x - 260, 250, 520, 64);
         b.setColor(Color.WHITE);
         ctx.fonts.drawCentered(b, FontStyle.RACE_24, text, x, 282, Palette.GOLD);
     }
 
-    private void drawChips(Batch b) {
-        float x = 12;
-        for (int id : seats) {
-            PlayerInfo p = model.players.get(id);
-            if (p == null) continue;
-            boolean fin;
-            int lap;
-            if (id == myId && predictor != null) {
-                fin = predictor.predicted.finished;
-                lap = predictor.predicted.lap + 1;
-            } else {
-                RemoteCar rc = snapshots.latest(id);
-                fin = rc != null && rc.finished();
-                lap = rc != null ? rc.lap + 1 : 1;
-            }
-            b.setColor(tmp.set(Palette.PANEL).mul(1, 1, 1, 0.8f));
-            ctx.tex.roundedPatch(10).draw(b, x, 10, 110, 30);
-            BadgeRenderer.draw(b, ctx.tex, p.colorIdx(), x + 16, 25, 14, Palette.player(p.colorIdx()));
-            String label = fin ? "FIN" : "L" + Math.min(track.laps, lap);
-            ctx.fonts.draw(b, FontStyle.BODY_16, label, x + 30, 32, fin ? Palette.GOLD : Palette.TEXT, Align.left);
-            ctx.fonts.draw(b, FontStyle.BODY_16, p.name().length() > 5 ? p.name().substring(0, 5) : p.name(), x + 104, 32, Palette.TEXT_MUTED, Align.right);
-            x += 118;
-        }
-        b.setColor(Color.WHITE);
-    }
+    // =====================================================================================
+    // Diagnostics
+    // =====================================================================================
 
     @Override
     public void drawDebug(GameRenderContext r) {
@@ -597,10 +649,10 @@ public final class NeonRaceView implements ClientMinigame {
         if (predictor != null && predictor.hasAuthoritative) {
             CarState g = predictor.lastAuthoritative;
             float[] q = fx(g.x / 65536f, g.y / 65536f);
-            r.fonts.draw(b, FontStyle.MONO_14, "\u0394 " + oneDecimal(predictor.lastCorrectionPx) + " px", q[0] + 20, q[1] + 30, Palette.DIAGNOSTIC, Align.left);
+            r.fonts.draw(b, FontStyle.MONO_14, "Δ " + oneDecimal(predictor.lastCorrectionPx) + " px", q[0] + 20, q[1] + 30, Palette.DIAGNOSTIC, Align.left);
         }
         for (int id : seats) {
-            if (id == myId || modes[id] == null || modes[id] == SnapshotBuffer.Mode.NONE) continue;
+            if (id == myId || !visible(id)) continue;
             float[] q = fx(remoteX[id], remoteY[id]);
             int depth = snapshots.bufferDepth(id, renderTick);
             for (int i = 0; i < 4; i++) {
@@ -611,12 +663,10 @@ public final class NeonRaceView implements ClientMinigame {
                 r.fonts.draw(b, FontStyle.MONO_14, modes[id].name().toLowerCase(), q[0], q[1] + 44, Palette.DIAGNOSTIC, Align.center);
             }
         }
-        b.setColor(Color.WHITE);
-        screenCamera(r);
         b.setColor(tmp.set(Palette.PANEL).mul(1, 1, 1, 0.85f));
-        b.draw(r.tex.white, 690, 60, 260, 110);
+        b.draw(r.tex.white, 690, 150, 260, 110);
         b.setColor(Color.WHITE);
-        float y = 160;
+        float y = 250;
         r.fonts.draw(b, FontStyle.MONO_14, "interp delay " + Math.round(interpDelay * MS_PER_TICK) + " ms", 700, y, Palette.DIAGNOSTIC, Align.left);
         if (predictor != null) {
             r.fonts.draw(b, FontStyle.MONO_14, "pending inputs " + predictor.pendingCount(), 700, y - 18, Palette.TEXT, Align.left);
@@ -630,13 +680,9 @@ public final class NeonRaceView implements ClientMinigame {
         return String.valueOf(Math.round(v * 10) / 10f);
     }
 
-    // =====================================================================================
-    // Diagnostics hooks
-    // =====================================================================================
-
     private int extrapolatingCount() {
         int n = 0;
-        for (int id : seats) if (id != myId && modes[id] != null && modes[id] != SnapshotBuffer.Mode.INTERPOLATING && modes[id] != SnapshotBuffer.Mode.NONE) n++;
+        for (int id : seats) if (id != myId && visible(id) && modes[id] != SnapshotBuffer.Mode.INTERPOLATING) n++;
         return n;
     }
 
@@ -672,6 +718,7 @@ public final class NeonRaceView implements ClientMinigame {
     @Override
     public void dispose() {
         if (trackRenderer != null) trackRenderer.dispose();
+        if (scene3d != null) scene3d.dispose();
         ctx.audio.music(AssetPaths.MUSIC_LOBBY);
     }
 }

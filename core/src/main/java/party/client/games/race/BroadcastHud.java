@@ -1,0 +1,276 @@
+package party.client.games.race;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.math.Interpolation;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.utils.Align;
+import party.client.fx.TextureFactory;
+import party.client.services.FontStyle;
+import party.client.services.Fonts;
+import party.client.services.Palette;
+import party.common.game.GameConstants;
+
+/**
+ * The F1-style TV graphics, in the 960 x 540 virtual screen: start lights, timing tower with lap
+ * counter, lower-third banners, DRS indicator, telemetry box and the LIVE bug. Text that changes
+ * (gaps, speed) is rebuilt at most four times a second into reused builders.
+ */
+final class BroadcastHud {
+    private static final float REFRESH = 0.25f;
+    // timing tower
+    private static final float TOWER_X = 12, TOWER_TOP = 528, TOWER_W = 196, HEADER_H = 30, ROW_H = 24;
+    // start lights
+    private static final int LIGHTS = 5;
+    private static final float LIGHT_PITCH = 46, LIGHT_W = 38, LIGHT_H = 84, LIGHT_Y = 404, LIGHT_D = 28;
+    private static final float LIGHTS_FADE = 0.8f;
+    // lower third
+    private static final float L3_X = 40, L3_Y = 64, L3_H = 44, L3_HOLD = 3.2f, L3_SLIDE = 0.35f;
+    private static final int L3_QUEUE = 6;
+    // telemetry and DRS
+    private static final float TEL_X = 794, TEL_Y = 14, TEL_W = 154, TEL_H = 74;
+    private static final float DRS_Y = TEL_Y + TEL_H + 6, DRS_H = 24;
+    static final int DRS_HIDDEN = 0, DRS_OFF = 1, DRS_AVAILABLE = 2, DRS_OPEN = 3;
+
+    private static final Color PANEL = Color.valueOf("0B0B12"), ROW = Color.valueOf("15141F"), ROW_ME = Color.valueOf("2C2944");
+    private static final Color POS_BG = Color.valueOf("F2F2F5"), POS_TEXT = Color.valueOf("0B0B12");
+    private static final Color LIGHT_RED = Color.valueOf("FF1E1E"), LIGHT_DARK = Color.valueOf("2A1012");
+    private static final Color LIVE_RED = Color.valueOf("E10600"), DRS_GREEN = Color.valueOf("2BD46A");
+    private static final Color GREY = Color.valueOf("8A8796"), PURPLE = Color.valueOf("A24BFF");
+    private static final Color THROTTLE = Color.valueOf("2BD46A"), BRAKE = Color.valueOf("FF2D2D");
+    private static final String[] POS = {"1", "2", "3", "4"};
+
+    private final Fonts fonts;
+    private final TextureFactory tex;
+    private final Color tmp = new Color();
+    private final StringBuilder[] gap = new StringBuilder[GameConstants.MAX_PLAYERS];
+    private final StringBuilder lapText = new StringBuilder(), speedText = new StringBuilder();
+    private float refresh;
+    private boolean dirty = true;
+    // lower thirds: a small ring buffer, one shown at a time
+    private final String[] l3Title = new String[L3_QUEUE], l3Detail = new String[L3_QUEUE];
+    private final Color[] l3Accent = new Color[L3_QUEUE];
+    private int l3Head, l3Count;
+    private float l3Time;
+    // smoothed pedal bars
+    private float throttle, brake;
+
+    BroadcastHud(Fonts fonts, TextureFactory tex) {
+        this.fonts = fonts;
+        this.tex = tex;
+        for (int i = 0; i < gap.length; i++) gap[i] = new StringBuilder(12);
+    }
+
+    /** True when the changing text should be rebuilt (four times a second). */
+    boolean tick(float delta) {
+        refresh -= delta;
+        if (l3Count > 0) {
+            l3Time += delta;
+            if (l3Time > L3_HOLD + 2 * L3_SLIDE) {
+                l3Head = (l3Head + 1) % L3_QUEUE;
+                l3Count--;
+                l3Time = 0;
+            }
+        }
+        if (refresh > 0 && !dirty) return false;
+        refresh = REFRESH;
+        dirty = false;
+        return true;
+    }
+
+    void lowerThird(String title, String detail, Color accent) {
+        if (l3Count == L3_QUEUE) return;
+        int slot = (l3Head + l3Count) % L3_QUEUE;
+        l3Title[slot] = title;
+        l3Detail[slot] = detail;
+        l3Accent[slot] = accent;
+        if (l3Count == 0) l3Time = 0;
+        l3Count++;
+    }
+
+    // =====================================================================================
+    // Text builders (called on refresh only)
+    // =====================================================================================
+
+    void setLap(int lap, int laps) {
+        lapText.setLength(0);
+        lapText.append(lap).append(" / ").append(laps);
+    }
+
+    void setSpeed(int kmh) {
+        speedText.setLength(0);
+        speedText.append(kmh);
+    }
+
+    /** row: "LEADER", "FIN", "+1.234" or "+1 LAP". */
+    void setGap(int row, boolean leader, boolean finished, float seconds, int lapsDown) {
+        StringBuilder s = gap[row];
+        s.setLength(0);
+        if (finished) s.append("FIN");
+        else if (leader) s.append("LEADER");
+        else if (lapsDown > 0) s.append('+').append(lapsDown).append(lapsDown == 1 ? " LAP" : " LAPS");
+        else appendSeconds(s.append('+'), seconds);
+    }
+
+    /** s.mmm with three decimals, no allocation. */
+    static StringBuilder appendSeconds(StringBuilder s, float seconds) {
+        int ms = Math.max(0, Math.round(seconds * 1000));
+        s.append(ms / 1000).append('.');
+        int frac = ms % 1000;
+        if (frac < 100) s.append('0');
+        if (frac < 10) s.append('0');
+        return s.append(frac);
+    }
+
+    /** m:ss.mmm for lap times (allocates; only used when a banner is made). */
+    static String lapTime(float seconds) {
+        int m = (int) (seconds / 60);
+        StringBuilder s = new StringBuilder().append(m).append(':');
+        float rest = seconds - m * 60;
+        if (rest < 10) s.append('0');
+        return appendSeconds(s, rest).toString();
+    }
+
+    // =====================================================================================
+    // Drawing
+    // =====================================================================================
+
+    private void rect(Batch b, float x, float y, float w, float h, Color c, float alpha) {
+        b.setColor(tmp.set(c).mul(1, 1, 1, alpha));
+        b.draw(tex.white, x, y, w, h);
+    }
+
+    /** The lap counter heading the tower. */
+    void drawTowerHeader(Batch b) {
+        float y = TOWER_TOP - HEADER_H;
+        rect(b, TOWER_X, y, TOWER_W, HEADER_H, PANEL, 0.92f);
+        rect(b, TOWER_X, y, 4, HEADER_H, LIVE_RED, 1f);
+        fonts.draw(b, FontStyle.MONO_14, "LAP", TOWER_X + 14, y + 21, GREY, Align.left);
+        fonts.draw(b, FontStyle.RACE_24, lapText, TOWER_X + TOWER_W - 10, y + 25, Palette.TEXT, Align.right);
+    }
+
+    /** One tower row: position box, team colour bar, three-letter code, gap. */
+    void drawTowerRow(Batch b, int row, String code, Color team, boolean me, boolean finished) {
+        float y = TOWER_TOP - HEADER_H - 2 - (row + 1) * ROW_H;
+        rect(b, TOWER_X, y, TOWER_W, ROW_H - 1, me ? ROW_ME : ROW, 0.9f);
+        rect(b, TOWER_X, y, 24, ROW_H - 1, POS_BG, 1f);
+        fonts.draw(b, FontStyle.BODY_16, POS[Math.min(row, POS.length - 1)], TOWER_X + 12, y + 18, POS_TEXT, Align.center);
+        rect(b, TOWER_X + 28, y + 3, 4, ROW_H - 7, team, 1f);
+        fonts.draw(b, FontStyle.BODY_16, code, TOWER_X + 40, y + 18, Palette.TEXT, Align.left);
+        fonts.draw(b, FontStyle.MONO_14, gap[row], TOWER_X + TOWER_W - 8, y + 17, finished ? Palette.GOLD : GREY, Align.right);
+    }
+
+    /**
+     * Five red lights: one more comes on every step of the countdown, all go out at the start.
+     * lit: how many are on (0..5); fade: 1 shown, 0 gone (they fade after lights out).
+     */
+    void drawStartLights(Batch b, int lit, float fade) {
+        if (fade <= 0) return;
+        float x0 = 480 - LIGHT_PITCH * (LIGHTS - 1) / 2f;
+        rect(b, x0 - LIGHT_W / 2 - 8, LIGHT_Y + LIGHT_H - 6, LIGHT_PITCH * (LIGHTS - 1) + LIGHT_W + 16, 10, PANEL, fade);
+        for (int i = 0; i < LIGHTS; i++) {
+            float cx = x0 + i * LIGHT_PITCH;
+            b.setColor(tmp.set(PANEL).mul(1, 1, 1, 0.95f * fade));
+            tex.roundedPatch(8).draw(b, cx - LIGHT_W / 2, LIGHT_Y, LIGHT_W, LIGHT_H);
+            boolean on = i < lit;
+            for (int k = 0; k < 2; k++) {
+                float cy = LIGHT_Y + 22 + k * 40;
+                b.setColor(tmp.set(on ? LIGHT_RED : LIGHT_DARK).mul(1, 1, 1, fade));
+                b.draw(tex.circle, cx - LIGHT_D / 2, cy - LIGHT_D / 2, LIGHT_D, LIGHT_D);
+                if (on) {
+                    b.setColor(tmp.set(LIGHT_RED).mul(1, 1, 1, 0.45f * fade));
+                    b.draw(tex.glow, cx - LIGHT_D * 1.3f, cy - LIGHT_D * 1.3f, LIGHT_D * 2.6f, LIGHT_D * 2.6f);
+                }
+            }
+        }
+        b.setColor(Color.WHITE);
+    }
+
+    static float lightsFade(float sinceOut) {
+        return sinceOut < 0 ? 1 : 1 - MathUtils.clamp(sinceOut / LIGHTS_FADE, 0, 1);
+    }
+
+    void drawLowerThird(Batch b) {
+        if (l3Count == 0) return;
+        String title = l3Title[l3Head], detail = l3Detail[l3Head];
+        Color accent = l3Accent[l3Head];
+        float in = Interpolation.pow2Out.apply(MathUtils.clamp(l3Time / L3_SLIDE, 0, 1));
+        float out = Interpolation.pow2In.apply(MathUtils.clamp((l3Time - L3_HOLD - L3_SLIDE) / L3_SLIDE, 0, 1));
+        float w = 24 + fonts.width(FontStyle.RACE_24, title) + (detail != null ? 18 + fonts.width(FontStyle.BODY_16, detail) : 0) + 16;
+        float x = L3_X - (w + L3_X) * (1 - in) - (w + L3_X) * out;
+        rect(b, x, L3_Y, w, L3_H, PANEL, 0.92f);
+        rect(b, x, L3_Y, 8, L3_H, accent, 1f);
+        rect(b, x, L3_Y, w, 3, accent, 1f);
+        fonts.draw(b, FontStyle.RACE_24, title, x + 22, L3_Y + 33, Palette.TEXT, Align.left);
+        if (detail != null) {
+            fonts.draw(b, FontStyle.BODY_16, detail, x + 22 + fonts.width(FontStyle.RACE_24, title) + 18, L3_Y + 29, accent, Align.left);
+        }
+        b.setColor(Color.WHITE);
+    }
+
+    /** Speed and pedal bars. throttleOn / brakeOn: the current input; bars ease towards it. */
+    void drawTelemetry(Batch b, float delta, boolean throttleOn, boolean brakeOn) {
+        float k = 1f - (float) Math.exp(-14f * delta);
+        throttle += ((throttleOn ? 1 : 0) - throttle) * k;
+        brake += ((brakeOn ? 1 : 0) - brake) * k;
+        rect(b, TEL_X, TEL_Y, TEL_W, TEL_H, PANEL, 0.9f);
+        rect(b, TEL_X, TEL_Y + TEL_H - 3, TEL_W, 3, LIVE_RED, 1f);
+        fonts.draw(b, FontStyle.RACE_24, speedText, TEL_X + 86, TEL_Y + 52, Palette.TEXT, Align.right);
+        fonts.draw(b, FontStyle.MONO_14, "KM/H", TEL_X + 90, TEL_Y + 46, GREY, Align.left);
+        bar(b, TEL_Y + 18, "THR", throttle, THROTTLE);
+        bar(b, TEL_Y + 6, "BRK", brake, BRAKE);
+        b.setColor(Color.WHITE);
+    }
+
+    private void bar(Batch b, float y, String label, float v, Color c) {
+        fonts.draw(b, FontStyle.MONO_14, label, TEL_X + 8, y + 10, GREY, Align.left);
+        float x = TEL_X + 42, w = TEL_W - 50;
+        rect(b, x, y, w, 8, ROW_ME, 1f);
+        rect(b, x, y, w * MathUtils.clamp(v, 0, 1), 8, c, 1f);
+    }
+
+    void drawDrs(Batch b, int state) {
+        if (state == DRS_HIDDEN) return;
+        float x = TEL_X, w = TEL_W;
+        if (state == DRS_OPEN) {
+            rect(b, x, DRS_Y, w, DRS_H, DRS_GREEN, 1f);
+            fonts.draw(b, FontStyle.BODY_16, "DRS", x + w / 2, DRS_Y + 18, PANEL, Align.center);
+        } else if (state == DRS_AVAILABLE) {
+            rect(b, x, DRS_Y, w, DRS_H, PANEL, 0.9f);
+            outline(b, x, DRS_Y, w, DRS_H, DRS_GREEN);
+            fonts.draw(b, FontStyle.BODY_16, "DRS AVAILABLE", x + w / 2, DRS_Y + 18, DRS_GREEN, Align.center);
+        } else {
+            rect(b, x, DRS_Y, w, DRS_H, PANEL, 0.75f);
+            fonts.draw(b, FontStyle.BODY_16, "DRS", x + w / 2, DRS_Y + 18, GREY, Align.center);
+        }
+        b.setColor(Color.WHITE);
+    }
+
+    private void outline(Batch b, float x, float y, float w, float h, Color c) {
+        rect(b, x, y, w, 2, c, 1f);
+        rect(b, x, y + h - 2, w, 2, c, 1f);
+        rect(b, x, y, 2, h, c, 1f);
+        rect(b, x + w - 2, y, 2, h, c, 1f);
+    }
+
+    /** The red LIVE bug in the top-right corner, with a slowly pulsing dot. */
+    void drawLive(Batch b, float time) {
+        float x = 886, y = 508, w = 62, h = 22;
+        rect(b, x, y, w, h, LIVE_RED, 0.95f);
+        float a = 0.6f + 0.4f * MathUtils.sin(time * 3);
+        b.setColor(tmp.set(Color.WHITE).mul(1, 1, 1, a));
+        b.draw(tex.circle, x + 7, y + 7, 8, 8);
+        fonts.draw(b, FontStyle.BODY_16, "LIVE", x + 20, y + 17, Color.WHITE, Align.left);
+        b.setColor(Color.WHITE);
+    }
+
+    /** A small camera hint under the tower: which shot is on and the key to change it. */
+    void drawCameraHint(Batch b, CharSequence label, int rows) {
+        float y = TOWER_TOP - HEADER_H - 2 - rows * ROW_H - 22;
+        fonts.draw(b, FontStyle.MONO_14, label, TOWER_X + 2, y + 14, GREY, Align.left);
+    }
+
+    static Color fastestLapColor() { return PURPLE; }
+
+    static Color liveRed() { return LIVE_RED; }
+}

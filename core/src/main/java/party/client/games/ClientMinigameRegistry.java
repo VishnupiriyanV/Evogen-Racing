@@ -22,9 +22,9 @@ public final class ClientMinigameRegistry {
                         "Most gold after the showdown wins."},
                 new String[][] {{"Click", "dig"}, {"1-9", "dig"}});
         card(MinigameId.NEON_RACE, "Monza, Monaco, Silverstone... in neon.",
-                new String[] {"Three laps. Hit every checkpoint.", "Bump your rivals: contact is real.",
-                        "Leave the neon and you crawl."},
-                new String[][] {{"W A S D", "drive"}, {"Arrows", "drive"}});
+                new String[] {"Hit every checkpoint. Brake before the corners.", "Close behind in a DRS zone? SPACE opens the flap.",
+                        "Leave the track and you crawl."},
+                new String[][] {{"W", "throttle"}, {"S", "brake"}, {"A D", "steer"}, {"SPACE", "DRS"}, {"C", "camera"}});
         card(MinigameId.KING_OF_THE_HILL, "Stand your ground.",
                 new String[] {"Alone in the gold zone: +1 point a tick. It shrinks.", "Dash into rivals to shove them off.",
                         "Fall off: back in 1 s, minus 3. Most points in 60 s wins."},
