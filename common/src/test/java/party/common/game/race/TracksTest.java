@@ -9,9 +9,14 @@ class TracksTest {
         for (Track t : Tracks.ALL) {
             int n = t.xs.length;
             long minGap = 2L * t.halfWidth + 8;
+            // cumulative length along the loop, to skip pairs that are simply neighbours on a curve
+            double[] at = new double[n + 1];
+            for (int i = 0; i < n; i++) at[i + 1] = at[i] + Math.hypot(t.xs[(i + 1) % n] - t.xs[i], t.ys[(i + 1) % n] - t.ys[i]);
+            double loop = at[n];
             for (int i = 0; i < n; i++) {
                 for (int j = i + 2; j < n; j++) {
-                    if (i == 0 && j == n - 1) continue; // closing segment touches the first one
+                    double along = Math.min(at[j] - at[i + 1], loop - (at[j + 1] - at[i]));
+                    if (along < 4.0 * t.halfWidth) continue; // the same bend, not two parts of the circuit
                     int i2 = (i + 1) % n, j2 = (j + 1) % n;
                     long d2 = Math.min(Math.min(
                             Track.distSqToSegment(t.xs[i], t.ys[i], t.xs[j], t.ys[j], t.xs[j2], t.ys[j2]),
@@ -73,8 +78,27 @@ class TracksTest {
         assertEquals(0b11, mask);
         long dx = (long) b.x - a.x, dy = (long) b.y - a.y;
         assertTrue(Math.sqrt(dx * dx + dy * dy) / 65536.0 >= 2 * CarCollisions.RADIUS - 0.01);
-        assertEquals(3 << 16, a.speed);
+        assertEquals((4 << 16) * 15 / 16, a.speed);
         assertEquals(0, CarCollisions.resolve(new CarState[] {a, b}, t), "already apart");
+    }
+
+    @Test void drsZonesLieOnStraightsAndOpenTheFlap() {
+        for (Track t : Tracks.ALL) {
+            assertTrue(t.drsFrom.length > 0, t.name + " has a DRS zone");
+            for (int z = 0; z < t.drsFrom.length; z++) {
+                int seg = (t.drsFrom[z] + t.drsTo[z]) / 2;
+                int x = (t.xs[seg] + t.xs[(seg + 1) % t.xs.length]) / 2, y = (t.ys[seg] + t.ys[(seg + 1) % t.ys.length]) / 2;
+                assertEquals(z, t.drsZoneAt(x, y), t.name + " zone " + z);
+            }
+        }
+        Track t = Tracks.MONZA;
+        CarState s = new CarState();
+        s.reset(t, 0);
+        for (int i = 0; i < 60; i++) CarSim.step(s, Buttons.THROTTLE | Buttons.ACTION, false, t, true);
+        assertTrue(s.drsOpen);
+        assertTrue(s.speed > CarSim.MAX_SPEED, "DRS raises the top speed");
+        CarSim.step(s, Buttons.THROTTLE, false, t, false);
+        assertFalse(s.drsOpen, "leaving the allowance closes the flap");
     }
 
     @Test void isqrtIsExact() {

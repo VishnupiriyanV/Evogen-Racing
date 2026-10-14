@@ -18,6 +18,8 @@ public interface ClientMinigame extends Disposable {
     void fixedTick();
     /** Every frame, before drawing: animations, interpolation clocks. */
     void update(float delta);
+    /** 3D views draw their world here (batch not begun), before drawWorld and the HUD. */
+    default void render3D(GameRenderContext r, float alpha) {}
     /** Layers 0-4, world space. */
     void drawWorld(GameRenderContext r, float alpha);
     /** Layer 5, screen space. */

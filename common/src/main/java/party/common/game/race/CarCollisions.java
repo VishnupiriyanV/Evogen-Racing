@@ -3,12 +3,13 @@ package party.common.game.race;
 /**
  * Car-to-car contact, resolved by the server after every car has stepped. Cars are circles; when
  * two overlap they are pushed apart equally along the line between them and both lose a quarter of
- * their speed. Integer-only and in a fixed order, so it is deterministic.
+ * their speed lose 1/16 per touching tick. Integer-only and in a fixed order, so it is deterministic.
  */
 public final class CarCollisions {
     public static final int RADIUS = 11;                 // px
     private static final long MIN_DIST = (2L * RADIUS) << 16;
-    private static final int SPEED_KEEP_NUM = 3, SPEED_KEEP_DEN = 4;
+    // a contact usually lasts a few ticks, so the per-tick loss must be small: 1/16
+    private static final int SPEED_KEEP_NUM = 15, SPEED_KEEP_DEN = 16;
 
     private CarCollisions() {}
 

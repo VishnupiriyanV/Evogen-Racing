@@ -9,6 +9,7 @@ public final class RemoteCar {
     public static final int F_LAP = 1 << 4, F_NEXT_CP = 1 << 5, F_FLAGS = 1 << 6;
     public static final int ALL = 0x7F;
     public static final int FLAG_FINISHED = 1;
+    public static final int FLAG_DRS_OPEN = 1 << 1;
 
     public int qx, qy, qh, qs, lap, nextCp, flags;
     public boolean present;
@@ -25,7 +26,7 @@ public final class RemoteCar {
         qs = s.speed >> 8;
         lap = s.lap;
         nextCp = s.nextCp;
-        flags = s.finished ? FLAG_FINISHED : 0;
+        flags = (s.finished ? FLAG_FINISHED : 0) | (s.drsOpen ? FLAG_DRS_OPEN : 0);
         present = true;
         return this;
     }
@@ -50,6 +51,7 @@ public final class RemoteCar {
     }
 
     public boolean finished() { return (flags & FLAG_FINISHED) != 0; }
+    public boolean drsOpen() { return (flags & FLAG_DRS_OPEN) != 0; }
 
     public boolean sameAs(RemoteCar o) {
         return diff(o) == 0;

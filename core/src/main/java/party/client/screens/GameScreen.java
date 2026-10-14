@@ -138,6 +138,10 @@ public final class GameScreen extends BaseScreen {
 
         Camera cam = game.viewport.getCamera();
         Batch b = game.batch;
+        if (!drawsBackground()) {
+            // the 3D world first; 2D layers (particles, labels, HUD) are composed on top
+            view.render3D(ctx, alpha);
+        }
         game.shake.apply(cam);
         b.setProjectionMatrix(cam.combined);
         b.begin();

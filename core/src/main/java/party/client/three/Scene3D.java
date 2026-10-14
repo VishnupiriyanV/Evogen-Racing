@@ -1,0 +1,142 @@
+package party.client.three;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
+import com.badlogic.gdx.graphics.g3d.Environment;
+import com.badlogic.gdx.graphics.g3d.ModelBatch;
+import com.badlogic.gdx.graphics.g3d.RenderableProvider;
+import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.decals.CameraGroupStrategy;
+import com.badlogic.gdx.graphics.g3d.decals.Decal;
+import com.badlogic.gdx.graphics.g3d.decals.DecalBatch;
+import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
+import com.badlogic.gdx.graphics.g3d.environment.DirectionalShadowLight;
+import com.badlogic.gdx.graphics.g3d.environment.PointLight;
+import com.badlogic.gdx.graphics.g3d.utils.DepthShaderProvider;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.viewport.Viewport;
+
+/**
+ * The 3D layer every game draws its world with. The simulation stays a 2D plane in pixels (y-up);
+ * here that plane is the floor: sim (x, y) -> world (x * UNIT, 0, -y * UNIT). One perspective camera,
+ * one sun that casts shadows, optional point lights, and billboards (decals) for player avatars.
+ */
+@SuppressWarnings("deprecation") // DirectionalShadowLight is marked experimental, but it is the built-in shadow path
+public final class Scene3D implements Disposable {
+    /** World units per simulation pixel: 20 px = 1 unit. */
+    public static final float UNIT = 0.05f;
+    private static final int SHADOW_MAP = 2048;
+
+    public final PerspectiveCamera camera = new PerspectiveCamera(50, 960, 540);
+    public final Environment environment = new Environment();
+    private final ModelBatch batch = new ModelBatch();
+    private final ModelBatch shadowBatch = new ModelBatch(new DepthShaderProvider());
+    private final DecalBatch decals;
+    private final Viewport viewport;
+    private final DirectionalLight sun;
+    private DirectionalShadowLight shadow;
+    private final Array<PointLight> pointLights = new Array<>();
+    private final Vector3 tmp = new Vector3();
+    private float shadowSize = 60;
+
+    public Scene3D(Viewport viewport) {
+        this.viewport = viewport;
+        camera.near = 0.1f;
+        camera.far = 400f;
+        decals = new DecalBatch(new CameraGroupStrategy(camera));
+        sun = new DirectionalLight().set(0.8f, 0.78f, 0.75f, -0.4f, -1f, -0.3f);
+        setMood(new Color(0.35f, 0.33f, 0.42f, 1f), new Color(0.85f, 0.82f, 0.78f, 1f));
+    }
+
+    /** Ambient and sun colours, e.g. dark and moody for roulette, bright for the race. */
+    public void setMood(Color ambient, Color sunColor) {
+        environment.clear();
+        environment.set(new ColorAttribute(ColorAttribute.AmbientLight, ambient));
+        sun.color.set(sunColor);
+        environment.add(sun);
+        if (shadow != null) environment.shadowMap = shadow;
+        for (PointLight p : pointLights) environment.add(p);
+    }
+
+    public void setSunDirection(float x, float y, float z) {
+        sun.direction.set(x, y, z).nor();
+        if (shadow != null) shadow.direction.set(sun.direction);
+    }
+
+    /** Enables shadows covering a square of the given size (world units) around the camera target. */
+    public void enableShadows(float size) {
+        shadowSize = size;
+        if (shadow != null) shadow.dispose();
+        shadow = new DirectionalShadowLight(SHADOW_MAP, SHADOW_MAP, size, size, 1f, 200f);
+        shadow.set(0.8f, 0.78f, 0.75f, sun.direction.x, sun.direction.y, sun.direction.z);
+        environment.shadowMap = shadow;
+    }
+
+    public PointLight addPointLight(Color c, float x, float y, float z, float intensity) {
+        PointLight p = new PointLight().set(c, x, y, z, intensity);
+        pointLights.add(p);
+        environment.add(p);
+        return p;
+    }
+
+    public void clearPointLights() {
+        for (PointLight p : pointLights) environment.remove(p);
+        pointLights.clear();
+    }
+
+    /** Draws the models (with shadows when enabled) and any queued decals. Batch must not be begun. */
+    public void render(Iterable<? extends RenderableProvider> things, Vector3 shadowCenter) {
+        viewport.apply();
+        camera.viewportWidth = 960;
+        camera.viewportHeight = 540;
+        camera.update();
+        if (shadow != null) {
+            shadow.begin(shadowCenter, tmp.set(sun.direction));
+            shadowBatch.begin(shadow.getCamera());
+            for (RenderableProvider r : things) shadowBatch.render(r);
+            shadowBatch.end();
+            shadow.end();
+            viewport.apply();
+        }
+        Gdx.gl.glClear(GL20.GL_DEPTH_BUFFER_BIT);
+        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+        batch.begin(camera);
+        for (RenderableProvider r : things) batch.render(r, environment);
+        batch.end();
+        decals.flush();
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
+    }
+
+    public void decal(Decal d) {
+        decals.add(d);
+    }
+
+    /** Simulation pixels -> world position on the floor (plus height in world units). */
+    public static Vector3 toWorld(float simX, float simY, float height, Vector3 out) {
+        return out.set(simX * UNIT, height, -simY * UNIT);
+    }
+
+    /**
+     * World position -> 960x540 virtual screen coordinates (y-up), for HUD labels and 2D particles.
+     * Returns false if the point is behind the camera.
+     */
+    public boolean toScreen(Vector3 world, Vector2 out) {
+        tmp.set(world);
+        camera.project(tmp, 0, 0, 960, 540);
+        out.set(tmp.x, tmp.y);
+        return tmp.z < 1f;
+    }
+
+    @Override
+    public void dispose() {
+        batch.dispose();
+        shadowBatch.dispose();
+        decals.dispose();
+        if (shadow != null) shadow.dispose();
+    }
+}

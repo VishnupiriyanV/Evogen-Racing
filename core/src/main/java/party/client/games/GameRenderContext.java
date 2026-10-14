@@ -6,6 +6,8 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import java.util.function.Supplier;
 import party.client.fx.AvatarRenderer;
 import party.client.fx.Banner;
+import party.client.three.Models;
+import party.client.three.Scene3D;
 import party.client.fx.Flash;
 import party.client.fx.Particles;
 import party.client.fx.ScreenShake;
@@ -36,12 +38,15 @@ public final class GameRenderContext {
     public final ClientModel model;
     public final DebugFlags debug;
     public final Banner banner;
+    /** 3D layer and model factory, for games drawn in 3D. */
+    public final Scene3D scene;
+    public final Models models;
     private final Supplier<ClientSession> session;
 
     public GameRenderContext(SpriteBatch batch, ShapeRenderer shapes, OrthographicCamera camera, Assets assets,
                              Fonts fonts, Audio audio, Particles particles, ScreenShake shake, Flash flash,
                              TextureFactory tex, AvatarRenderer avatars, Toast toasts, ClientModel model,
-                             DebugFlags debug, Banner banner, Supplier<ClientSession> session) {
+                             DebugFlags debug, Banner banner, Scene3D scene, Models models, Supplier<ClientSession> session) {
         this.batch = batch;
         this.shapes = shapes;
         this.camera = camera;
@@ -57,6 +62,8 @@ public final class GameRenderContext {
         this.model = model;
         this.debug = debug;
         this.banner = banner;
+        this.scene = scene;
+        this.models = models;
         this.session = session;
     }
 

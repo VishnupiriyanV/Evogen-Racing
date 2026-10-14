@@ -8,6 +8,8 @@ public final class CarState {
     public int lap;         // completed laps
     public int nextCp;      // index of the checkpoint the car must reach next
     public boolean finished;
+    /** DRS flap open (higher top speed). Not part of hash(): the reference hash predates DRS. */
+    public boolean drsOpen;
 
     public void reset(Track t, int slot) {
         x = t.startX[slot] << 16;
@@ -17,11 +19,12 @@ public final class CarState {
         lap = 0;
         nextCp = 1;         // start is behind the finish zone: the first pass of zone 0 must not count
         finished = false;
+        drsOpen = false;
     }
 
     public void copyFrom(CarState o) {
         x = o.x; y = o.y; heading = o.heading; speed = o.speed;
-        lap = o.lap; nextCp = o.nextCp; finished = o.finished;
+        lap = o.lap; nextCp = o.nextCp; finished = o.finished; drsOpen = o.drsOpen;
     }
 
     /** Order-sensitive hash for determinism tests. */
@@ -34,6 +37,6 @@ public final class CarState {
 
     public boolean sameAs(CarState o) {
         return x == o.x && y == o.y && heading == o.heading && speed == o.speed
-            && lap == o.lap && nextCp == o.nextCp && finished == o.finished;
+            && lap == o.lap && nextCp == o.nextCp && finished == o.finished && drsOpen == o.drsOpen;
     }
 }

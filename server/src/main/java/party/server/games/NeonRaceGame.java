@@ -197,14 +197,71 @@ public final class NeonRaceGame implements Minigame {
     // Simulation
     // =====================================================================================
 
+    // =====================================================================================
+    // DRS: decided here because it depends on the other cars
+    // =====================================================================================
+
+    private final boolean[] drsEligible = new boolean[GameConstants.MAX_PLAYERS];
+    private final int[] drsZone = {-1, -1, -1, -1};
+    private double[] segStart;
+    private double lapLength;
+    private static final double DRS_GAP_SECONDS = 1.0;
+    private static final double PX_PER_SECOND = (CarSim.MAX_SPEED / 65536.0) * GameConstants.TICK_HZ;
+
+    /** In a zone and within a second of the car ahead at the detection point (and past lap 1). */
+    private boolean drsAllowed(int id) {
+        return drsEligible[id] && drsZone[id] >= 0;
+    }
+
+    private void updateDrs() {
+        for (PlayerInfo p : seats) {
+            int id = p.id();
+            CarState c = cars[id];
+            int zone = track.drsZoneAt(c.x >> 16, c.y >> 16);
+            if (zone < 0) drsEligible[id] = false;
+            else if (zone != drsZone[id]) drsEligible[id] = c.lap >= 1 && gapToCarAhead(id) <= DRS_GAP_SECONDS;
+            drsZone[id] = zone;
+        }
+    }
+
+    /** Seconds to the nearest car ahead on the road (by distance along the centreline). */
+    private double gapToCarAhead(int id) {
+        double mine = progress(cars[id]), best = Double.MAX_VALUE;
+        for (PlayerInfo p : seats) {
+            if (p.id() == id || cars[p.id()].finished) continue;
+            double d = progress(cars[p.id()]) - mine;
+            if (d > 0 && d < best) best = d;
+        }
+        return best / PX_PER_SECOND;
+    }
+
+    private double progress(CarState c) {
+        if (segStart == null) {
+            int n = track.xs.length;
+            segStart = new double[n + 1];
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n;
+                segStart[i + 1] = segStart[i] + Math.hypot(track.xs[j] - track.xs[i], track.ys[j] - track.ys[i]);
+            }
+            lapLength = segStart[n];
+        }
+        int px = c.x >> 16, py = c.y >> 16;
+        int seg = track.nearestSegment(px, py), j = (seg + 1) % track.xs.length;
+        double sx = track.xs[j] - track.xs[seg], sy = track.ys[j] - track.ys[seg];
+        double len = Math.hypot(sx, sy);
+        double along = len == 0 ? 0 : Math.max(0, Math.min(len, ((px - track.xs[seg]) * sx + (py - track.ys[seg]) * sy) / len));
+        return c.lap * lapLength + segStart[seg] + along;
+    }
+
     @Override
     public void tick(int t) {
         tick = t;
+        updateDrs();
         boolean frozen = phase == RaceSnapshot.PHASE_COUNTDOWN;
         for (PlayerInfo p : seats) {
             int id = p.id();
             int b = consume(id);
-            CarSim.step(cars[id], b, frozen, track);
+            CarSim.step(cars[id], b, frozen, track, drsAllowed(id));
             if (cars[id].finished && finishTick[id] < 0) {
                 finishTick[id] = t;
                 ctx.log("player " + id + " finished at tick " + t);
@@ -270,7 +327,7 @@ public final class NeonRaceGame implements Minigame {
         int format = mode == Mode.NAIVE ? RaceCodec.FORMAT_NAIVE : RaceCodec.FORMAT_QUANT;
         RaceCodec.writeSnapshot(out, base, phase, ticksLeft(), lastProcessed[viewerId], format,
                 cars[viewerId] != null ? cars[viewerId] : new CarState(), viewerId, cur,
-                useDelta ? history[base & (HISTORY - 1)] : null);
+                useDelta ? history[base & (HISTORY - 1)] : null, drsAllowed(viewerId));
     }
 
     private int ticksLeft() {

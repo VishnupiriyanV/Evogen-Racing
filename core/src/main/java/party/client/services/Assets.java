@@ -63,6 +63,24 @@ public final class Assets implements Disposable {
         return manager.isLoaded(path) || exists(path);
     }
 
+    /** A 3D model file (OBJ with its MTL and textures), or null if missing or unreadable. */
+    public com.badlogic.gdx.graphics.g3d.Model model(String path) {
+        if (!exists(path)) {
+            warnMissing(path);
+            return null;
+        }
+        try {
+            if (!manager.isLoaded(path)) {
+                manager.load(path, com.badlogic.gdx.graphics.g3d.Model.class);
+                manager.finishLoadingAsset(path);
+            }
+            return manager.get(path, com.badlogic.gdx.graphics.g3d.Model.class);
+        } catch (RuntimeException e) {
+            Log.warn("[Assets] cannot load model %s: %s", path, e.getMessage());
+            return null;
+        }
+    }
+
     public TextureRegion region(String path) {
         return new TextureRegion(texture(path));
     }

@@ -29,13 +29,22 @@ public final class RaceCodec {
      */
     public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
                                      int format, CarState own, int ownId, RemoteCar[] remotes, RemoteCar[] base) {
+        writeSnapshot(b, baselineTick, phase, ticksLeft, lastProcessed, format, own, ownId, remotes, base, false);
+    }
+
+    /** Own car flags: bit0 finished, bit1 DRS eligible (server decides), bit2 DRS open. */
+    public static final int OWN_FINISHED = 1, OWN_DRS_ELIGIBLE = 1 << 1, OWN_DRS_OPEN = 1 << 2;
+
+    public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
+                                     int format, CarState own, int ownId, RemoteCar[] remotes, RemoteCar[] base,
+                                     boolean drsEligible) {
         boolean delta = base != null;
         b.putInt(delta ? baselineTick : -1);
         b.put((byte) phase);
         b.putShort((short) ticksLeft);
         b.putShort((short) lastProcessed);
         b.put((byte) format);
-        writeOwn(b, own);
+        writeOwn(b, own, drsEligible);
         int count = 0;
         for (int id = 0; id < remotes.length; id++) if (id != ownId && remotes[id] != null && remotes[id].present) count++;
         b.put((byte) count);
@@ -53,14 +62,14 @@ public final class RaceCodec {
         }
     }
 
-    private static void writeOwn(ByteBuffer b, CarState s) {
+    private static void writeOwn(ByteBuffer b, CarState s, boolean drsEligible) {
         b.putInt(s.x);
         b.putInt(s.y);
         b.putShort((short) s.heading);
         b.putInt(s.speed);
         b.put((byte) s.lap);
         b.put((byte) s.nextCp);
-        b.put((byte) (s.finished ? 1 : 0));
+        b.put((byte) ((s.finished ? OWN_FINISHED : 0) | (drsEligible ? OWN_DRS_ELIGIBLE : 0) | (s.drsOpen ? OWN_DRS_OPEN : 0)));
     }
 
     private static void writeRemote(ByteBuffer b, RemoteCar r, int mask, int format) {
@@ -98,7 +107,9 @@ public final class RaceCodec {
         own.speed = b.getInt();
         own.lap = b.get() & 0xFF;
         own.nextCp = b.get() & 0xFF;
-        own.finished = b.get() != 0;
+        int ownFlags = b.get() & 0xFF;
+        own.finished = (ownFlags & OWN_FINISHED) != 0;
+        own.drsOpen = (ownFlags & OWN_DRS_OPEN) != 0;
         RemoteCar[] base = null;
         if (baselineTick >= 0) {
             base = baselines.remotesAt(baselineTick);
@@ -118,7 +129,8 @@ public final class RaceCodec {
             r.present = true;
             if (id < remotes.length) remotes[id] = r;
         }
-        return new RaceSnapshot(serverTick, baselineTick, phase, ticksLeft, lastProcessed, own, remotes, format);
+        return new RaceSnapshot(serverTick, baselineTick, phase, ticksLeft, lastProcessed, own, remotes, format,
+                (ownFlags & OWN_DRS_ELIGIBLE) != 0);
     }
 
     private static void readRemote(ByteBuffer b, RemoteCar r, int mask, int format) {

@@ -33,7 +33,19 @@ public final class CarSim {
      * Advance one car by one tick.
      * @param frozen true during the countdown (inputs ignored, car does not move)
      */
+    /** DRS: 20 % more top speed with the flap open (7.2 px/tick = 216 px/s). */
+    public static final int DRS_MAX_SPEED = 471859;
+
+    /** Without DRS, exactly as before (the reference hash depends on this). */
     public static void step(CarState s, int buttons, boolean frozen, Track t) {
+        step(s, buttons, frozen, t, false);
+    }
+
+    /**
+     * drsAllowed: the server says this car may use DRS here (in a zone, within a second of the car
+     * ahead). ACTION opens the flap; braking, or leaving the allowance, closes it.
+     */
+    public static void step(CarState s, int buttons, boolean frozen, Track t, boolean drsAllowed) {
         if (frozen) return;
         boolean thr = (buttons & Buttons.THROTTLE) != 0;
         boolean brk = (buttons & Buttons.BRAKE) != 0;
@@ -50,9 +62,12 @@ public final class CarSim {
         } else {
             s.speed = Fixed.approachZero(s.speed, onTrack ? FRICTION : OFFTRACK_FRICTION);
         }
-        int maxF = onTrack ? MAX_SPEED : OFFTRACK_MAX_SPEED;
+        if (!drsAllowed || brk || s.finished) s.drsOpen = false;
+        else if ((buttons & Buttons.ACTION) != 0) s.drsOpen = true;
+        int top = s.drsOpen ? DRS_MAX_SPEED : MAX_SPEED;
+        int maxF = onTrack ? top : OFFTRACK_MAX_SPEED;
         if (s.speed > maxF) s.speed = Math.max(maxF, s.speed - (onTrack ? ACCEL : OFFTRACK_DRAG));
-        if (s.speed > MAX_SPEED) s.speed = MAX_SPEED;
+        if (s.speed > top) s.speed = top;
         if (s.speed < -REVERSE_MAX) s.speed = -REVERSE_MAX;
 
         // ---- steering (weaker at low speed, inverted when reversing) ----

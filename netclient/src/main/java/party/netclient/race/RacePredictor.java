@@ -23,6 +23,8 @@ public final class RacePredictor {
     private int nextSeq;
     public float lastCorrectionPx, maxCorrectionPx;
     public boolean hasAuthoritative;
+    /** From the server: may this car use DRS right now (in a zone, close enough behind)? */
+    public boolean drsEligible;
 
     public RacePredictor(Track track, int seat) {
         this.track = track;
@@ -41,7 +43,7 @@ public final class RacePredictor {
         pendButtons[(pendStart + pendCount) & (PENDING - 1)] = b;
         pendCount++;
         previous.copyFrom(predicted);
-        CarSim.step(predicted, b, false, track);
+        CarSim.step(predicted, b, false, track, drsAllowedHere(predicted));
         return seq;
     }
 
@@ -54,13 +56,20 @@ public final class RacePredictor {
         }
         int bx = predicted.x, by = predicted.y;
         predicted.copyFrom(authoritative);
-        for (int i = 0; i < pendCount; i++) CarSim.step(predicted, pendButtons[(pendStart + i) & (PENDING - 1)], false, track);
+        for (int i = 0; i < pendCount; i++) {
+            CarSim.step(predicted, pendButtons[(pendStart + i) & (PENDING - 1)], false, track, drsAllowedHere(predicted));
+        }
         float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;
         lastCorrectionPx = (float) Math.sqrt(dx * dx + dy * dy);
         maxCorrectionPx = Math.max(maxCorrectionPx, lastCorrectionPx);
         // shift the render start by the same amount so the correction does not show as a jump
         previous.x += predicted.x - bx;
         previous.y += predicted.y - by;
+    }
+
+    /** The server's eligibility, plus being inside a zone (which the client can see for itself). */
+    private boolean drsAllowedHere(CarState s) {
+        return drsEligible && track.drsZoneAt(s.x >> 16, s.y >> 16) >= 0;
     }
 
     private void popFront() {

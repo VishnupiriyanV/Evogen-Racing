@@ -40,6 +40,8 @@ import party.client.games.race.NeonRaceView;
 import party.client.games.roulette.RouletteView;
 import party.client.games.GameRenderContext;
 import party.client.input.GlobalKeys;
+import party.client.three.Models;
+import party.client.three.Scene3D;
 import party.client.overlay.DebugFlags;
 import party.client.overlay.HelpOverlay;
 import party.client.overlay.NetGraphOverlay;
@@ -112,6 +114,8 @@ public final class MiniPartyGame extends Game {
     public DebugFlags debug;
     public GlobalKeys keys;
     public GameRenderContext renderContext;
+    public Scene3D scene3D;
+    public Models models3D;
     public final ClientMinigameRegistry minigames = new ClientMinigameRegistry();
     public final ClientModel model = new ClientModel();
 
@@ -179,8 +183,10 @@ public final class MiniPartyGame extends Game {
         netGraph = new NetGraphOverlay();
         netGraph.setExtra((l2, l3) -> targetScreen() instanceof GameScreen gs && gs.netGraphLines(l2, l3));
         keys = new GlobalKeys(this);
+        scene3D = new Scene3D(viewport);
+        models3D = new Models(assets);
         renderContext = new GameRenderContext(batch, shapes, (OrthographicCamera) viewport.getCamera(), assets,
-                fonts, audio, particles, shake, flash, tex, avatars, toasts, model, debug, banner, () -> session);
+                fonts, audio, particles, shake, flash, tex, avatars, toasts, model, debug, banner, scene3D, models3D, () -> session);
         applyLaunchArgs();
         audio.music(AssetPaths.MUSIC_LOBBY);
         setScreen(new SplashScreen(this));
@@ -322,6 +328,8 @@ public final class MiniPartyGame extends Game {
         }
         if (screen != null) screen.dispose();
         if (nextScreen != null) nextScreen.dispose();
+        scene3D.dispose();
+        models3D.dispose();
         ui.dispose();
         fonts.dispose();
         assets.dispose();

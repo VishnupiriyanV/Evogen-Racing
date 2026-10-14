@@ -62,6 +62,7 @@ public final class RaceBotBrain implements BotBrain {
         if (s.serverTick() > lastTick) {
             lastTick = s.serverTick();
             phase = s.phase();
+            predictor.drsEligible = s.drsEligible();
             predictor.reconcile(s.own(), s.lastProcessed());
         }
     }
@@ -97,7 +98,7 @@ public final class RaceBotBrain implements BotBrain {
         int b = 0;
         if (err > STEER_DEADZONE) b |= Buttons.LEFT;
         else if (err < -STEER_DEADZONE) b |= Buttons.RIGHT;
-        if (Math.abs(err) < BRAKE_ERROR || s.speed < SLOW_SPEED) b |= Buttons.THROTTLE;
+        if (Math.abs(err) < BRAKE_ERROR || s.speed < SLOW_SPEED) b |= Buttons.THROTTLE | Buttons.ACTION;
         else b |= Buttons.BRAKE;
         return b;
     }

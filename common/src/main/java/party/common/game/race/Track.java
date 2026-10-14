@@ -16,6 +16,8 @@ public final class Track {
     public final int laps;
     public final String name;
     public final int worldW, worldH;      // px; cars are kept 8 px inside
+    /** DRS zones as centreline segment ranges [from, to); empty when the track has none. */
+    public final int[] drsFrom, drsTo;
 
     public Track(int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY, int cpRadius,
                  int[] startX, int[] startY, int startHeading, int laps) {
@@ -26,10 +28,17 @@ public final class Track {
         this.name = "Neon Loop";
         this.worldW = 960;
         this.worldH = 540;
+        this.drsFrom = new int[0];
+        this.drsTo = new int[0];
     }
 
     public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
                  int cpRadius, int[] startX, int[] startY, int startHeading, int laps) {
+        this(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, new int[0], new int[0]);
+    }
+
+    public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
+                 int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo) {
         this.xs = xs; this.ys = ys; this.halfWidth = halfWidth;
         this.cpX = cpX; this.cpY = cpY; this.cpRadius = cpRadius;
         this.startX = startX; this.startY = startY; this.startHeading = startHeading;
@@ -37,11 +46,37 @@ public final class Track {
         this.name = name;
         this.worldW = worldW;
         this.worldH = worldH;
+        this.drsFrom = drsFrom;
+        this.drsTo = drsTo;
+    }
+
+    public Track withDrsZones(int[] from, int[] to) {
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from, to);
+    }
+
+    /** Index of the centreline segment nearest to a point. */
+    public int nearestSegment(int px, int py) {
+        int n = xs.length, best = 0;
+        long bestD = Long.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            long d = distSqToSegment(px, py, xs[i], ys[i], xs[j], ys[j]);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        return best;
+    }
+
+    /** The DRS zone a point is in (on the road), or -1. */
+    public int drsZoneAt(int px, int py) {
+        if (drsFrom.length == 0 || !isOnTrack(px, py)) return -1;
+        int seg = nearestSegment(px, py);
+        for (int z = 0; z < drsFrom.length; z++) if (seg >= drsFrom[z] && seg < drsTo[z]) return z;
+        return -1;
     }
 
     /** Same track, different number of laps (--laps). */
     public Track withLaps(int newLaps) {
-        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps);
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps, drsFrom, drsTo);
     }
 
     public int checkpointCount() { return cpX.length; }
