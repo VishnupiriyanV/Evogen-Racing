@@ -12,6 +12,7 @@ public final class MinigameRegistry {
     public static MinigameRegistry standard() {
         MinigameRegistry r = new MinigameRegistry();
         for (MinigameId id : MinigameId.values()) r.register(id, () -> new StubGame(id));
+        r.register(MinigameId.ROULETTE, RouletteGame::new);
         return r;
     }
 

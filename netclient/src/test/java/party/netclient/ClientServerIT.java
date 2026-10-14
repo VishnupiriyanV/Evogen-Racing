@@ -5,6 +5,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import party.netclient.bot.BotBrains;
 import party.netclient.bot.BotClient;
 import party.server.ServerConfig;
 import party.server.ServerMain;
@@ -20,13 +21,13 @@ class ClientServerIT {
                 "--udp-port=0", "--tcp-port=0", "--playlist=1", "--rounds=1", "--seed=7", "--log-dir=build/test-logs"});
         ServerMain.ServerHandle server = ServerMain.startInBackground(config);
         List<BotClient> bots = List.of(
-                new BotClient("127.0.0.1", server.tcpPort(), "Bot A", 1),
-                new BotClient("127.0.0.1", server.tcpPort(), "Bot B", 2));
+                BotBrains.registerAll(new BotClient("127.0.0.1", server.tcpPort(), "Bot A", 1)),
+                BotBrains.registerAll(new BotClient("127.0.0.1", server.tcpPort(), "Bot B", 2)));
         try {
             bots.forEach(BotClient::start);
             assertTrue(waitFor(10, () -> bots.stream().allMatch(b -> b.phase() == ClientModel.Phase.BOARD)),
                     "both bots should reach the board within 10 s, phases " + phases(bots));
-            assertTrue(waitFor(60, () -> bots.stream().allMatch(b -> b.sessionsCompleted() >= 1)),
+            assertTrue(waitFor(120, () -> bots.stream().allMatch(b -> b.sessionsCompleted() >= 1)),
                     "both bots should finish a session and get back to the lobby, phases " + phases(bots));
         } finally {
             bots.forEach(BotClient::stop);

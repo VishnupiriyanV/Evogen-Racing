@@ -8,7 +8,7 @@
 - [x] T04 netclient: ClientSession and headless bots
 - [x] T05 libGDX client shell: services, splash, connect, overlays
 - [x] T06 Session flow screens
-- [ ] T07 Russian Roulette  — FIRST PLAYABLE (target Wed 14 Oct)
+- [x] T07 Russian Roulette  — FIRST PLAYABLE (target Wed 14 Oct)
 - [ ] T08 Gold Rush Lite
 - [ ] T09 Neon Race I — MVP + cut-line review (target Sun 18 Oct)
 - [ ] T10 Neon Race II — interpolation + delta
@@ -41,6 +41,8 @@
 - 2026-10-14 — Fallback built-in font borrows '-', '.', 'x', '+' glyphs for em/en dash, middle dot, ellipsis, ×, ± so text never shows boxes.
 - 2026-10-14 — Launcher flags --host --name --autoconnect --preset, plus --autoready for scripted smoke tests; Enter/Space toggle ready in the lobby.
 - 2026-10-14 — Client logs, CSV and screenshots resolve to the project root even though :lwjgl3:run starts in assets/ (MiniPartyGame.outputPath).
+- 2026-10-14 — Roulette seats are indexed by position in the session's seat list (not player id) for nonces and spinsLeft, matching docs/games/10 (nonceBySeat).
+- 2026-10-14 — The first cylinder is committed at onStart; the first TURN_PROMPT waits until the 3 s start countdown is over.
 
 ## Measurements (for the report)
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
@@ -54,3 +56,4 @@
 2026-10-14 T04 — netclient: NetEvent, ClientSession (net thread + TCP reader, conditioners, metrics, JOIN after WELCOME, 5 s connect timeout, polite close/abort), ClientModel, ServerClock, BotClient/BotMain/BotBrain/BotActions/StubBotBrain. ClientServerIT (2 bots, full 1-round session, back to lobby) green in ~34 s. Manual: 4 bots join, play stub rounds; --reconnect-test bot reconnected to seat 0 after 3 s; killing bots gave 4 timeouts ~4.6 s later, then lobby.
 2026-10-14 T05 — client shell: services (Palette, AssetPaths, Assets w/ AssetManager+placeholders, Fonts FreeType 2x w/ built-in fallback, Audio/Sfx, UiSkin in code, Settings), fx (TextureFactory, PartyBackground, Particles, ScreenShake, Flash, BadgeRenderer, AvatarRenderer), overlays (Toast, Help, NetGraph, DebugFlags), GlobalKeys, Splash + Connect screens, MiniPartyGame with fade + routing. Verified with an empty assets/ folder: starts, logs each missing font once, lobby renders with fallbacks.
 2026-10-14 T06 — flow screens Lobby/Board/Intro/Game(accumulator + pause)/Results/Final, ClientMinigame/Registry/GameRenderContext/IntroCard/StubView, routing by message type, PLAYER_STATUS toasts, reconnect loop (HELLO with token every 2 s for 30 s), Add bot/F8 in-JVM BotClients. Smoke: client + 3 bots played full sessions twice (lobby -> board -> intro -> stub -> results -> final -> lobby), screenshots checked.
+2026-10-14 T07 — Russian Roulette: RouletteCodec, RouletteGame (commit before nonces, seat-indexed nonces, turn token, 10 s / 2 s auto-pull, STATE_SYNC on reconnect, --tamper-roulette), RouletteVerifier, RouletteBotBrain, RouletteView (table, rotated seats, cylinder anim, BANG flash/shake/burst/confetti, OUT stamp, timer ring, fairness badge, F4 panel). Tests: RouletteCodecTest 5, RouletteGameTest 9, RouletteVerifierTest 5. Live: client + 3 bots, every cylinder VERIFIED; tamper run -> TAMPER DETECTED on every reveal; 4-bot soak ran games back to back with no exceptions; bullet chamber distribution over 60k cylinders uniform (~10k each).
