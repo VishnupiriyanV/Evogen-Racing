@@ -15,7 +15,6 @@ import java.nio.ByteBuffer;
 import party.client.fx.BadgeRenderer;
 import party.client.games.ClientMinigame;
 import party.client.games.GameRenderContext;
-import party.client.services.AssetPaths;
 import party.client.services.FontStyle;
 import party.client.services.Palette;
 import party.client.services.Sfx;
@@ -133,7 +132,6 @@ public final class HillView implements ClientMinigame {
         ctx.scene.clearPointLights();
         Scene3D.toWorld(ArenaSim.ARENA_X, ArenaSim.ARENA_Y, 3f, w3);
         ctx.scene.addPointLight(Palette.GOLD, w3.x, w3.y, w3.z, 14f);
-        ctx.audio.music(AssetPaths.MUSIC_RACE);
     }
 
     private int seatOf(int id) {
@@ -681,6 +679,5 @@ public final class HillView implements ClientMinigame {
     @Override
     public void dispose() {
         ctx.scene.clearPointLights();
-        ctx.audio.music(AssetPaths.MUSIC_LOBBY);
     }
 }

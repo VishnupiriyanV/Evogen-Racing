@@ -56,6 +56,7 @@ import party.client.screens.FinalScreen;
 import party.client.screens.GameScreen;
 import party.client.screens.IntroScreen;
 import party.client.screens.LobbyScreen;
+import party.client.screens.MenuScreen;
 import party.client.screens.ResultsScreen;
 import party.client.screens.SplashScreen;
 import party.client.services.Assets;
@@ -191,7 +192,7 @@ public final class MiniPartyGame extends Game {
         renderContext = new GameRenderContext(batch, shapes, (OrthographicCamera) viewport.getCamera(), assets,
                 fonts, audio, particles, shake, flash, tex, avatars, toasts, model, debug, banner, scene3D, models3D, () -> session);
         applyLaunchArgs();
-        audio.music(AssetPaths.MUSIC_LOBBY);
+        audio.music(AssetPaths.MUSIC_MENU);
         setScreen(new SplashScreen(this));
     }
 
@@ -325,10 +326,25 @@ public final class MiniPartyGame extends Game {
 
     /** Switches screens with a 0.2 s fade out and 0.25 s fade in. The old screen is disposed. */
     public void setScreenWithFade(Screen next) {
+        // start the crossfade with the picture fade, so the two change together
+        audio.music(musicFor(next));
         if (nextScreen != null) nextScreen.dispose();
         nextScreen = next;
         fadingOut = true;
         fadingIn = false;
+    }
+
+    /** One place decides the music: by screen, and in a game by which game it is. */
+    private String musicFor(Screen next) {
+        if (next instanceof MenuScreen || next instanceof ConnectScreen || next instanceof SplashScreen) return AssetPaths.MUSIC_MENU;
+        if (next instanceof FinalScreen) return AssetPaths.MUSIC_MENU;
+        if (!(next instanceof GameScreen) || model.currentGame == null) return AssetPaths.MUSIC_LOBBY;
+        return switch (model.currentGame) {
+            case ROULETTE -> AssetPaths.MUSIC_ROULETTE;
+            case GOLD_RUSH, KING_OF_THE_HILL -> AssetPaths.MUSIC_HILL;
+            case NEON_RACE -> AssetPaths.MUSIC_RACE;
+            case SHADOW_HUNT -> AssetPaths.MUSIC_HUNT;
+        };
     }
 
     /** The screen that is showing, or about to be once the fade finishes. */

@@ -23,7 +23,13 @@
 - Casino Audio — spin (dice-shake-1), coin (chips-collide-2)
 - Music Jingles — finish (jingles_NES03), win_jingle (jingles_SAX00), lose_jingle (jingles_SAX10)
 
-Music (music/lobby.ogg, music/race.ogg) is not included yet.
+## Music (CC0 1.0)
+- Juhani Junkala, "5 Chiptunes (Action)" / Retro Game Music Pack (opengameart.org/content/5-chiptunes-action),
+  converted to Ogg Vorbis: menu.ogg (Title Screen; menu and podium), lobby.ogg (Ending; lobby, board,
+  intro and results), race.ogg (Level 1; Neon Race), hill.ogg (Level 2; King of the Hill and Gold Rush),
+  hunt.ogg (Level 3; Shadow Hunt)
+- congusbongus, "Abandoned Passages (Horror Ambience Loop)"
+  (opengameart.org/content/abandoned-passages-horror-ambience-loop): roulette.ogg (Buckshot Roulette)
 
 ## Gold Rush 3D models (CC0 1.0, Kenney — kenney.nl)
 - Platformer Kit — models/goldrush/: jewel (Mother Lode gem, recoloured gold in code), coin-gold, coin-bronze,

@@ -117,7 +117,7 @@ jpackage --name MiniParty --input lwjgl3/build/libs --main-jar mini-party.jar \
 
 ## Assets
 
-Fonts (Google Fonts, OFL) and Kenney 3D/2D art and sounds (CC0) are included under `assets/`; see
+Fonts (Google Fonts, OFL), Kenney 3D/2D art and sounds (CC0) and CC0 music (Juhani Junkala, congusbongus) are included under `assets/`; see
 `assets/CREDITS.md`. Every asset is still optional: missing files get generated placeholders. Kenney OBJ
 models need `python3 tools/split_obj_groups.py <files>` once (libGDX loads one material per group).
 

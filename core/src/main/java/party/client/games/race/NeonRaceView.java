@@ -14,7 +14,6 @@ import com.badlogic.gdx.utils.Align;
 import java.nio.ByteBuffer;
 import party.client.games.ClientMinigame;
 import party.client.games.GameRenderContext;
-import party.client.services.AssetPaths;
 import party.client.services.FontStyle;
 import party.client.services.Palette;
 import party.client.services.Sfx;
@@ -143,7 +142,6 @@ public final class NeonRaceView implements ClientMinigame {
         seats = seatPlayerIds;
         countdownTotal = countdownTicks * TICK_SECONDS;
         countdownEnd = countdownTotal;
-        ctx.audio.music(AssetPaths.MUSIC_RACE);
     }
 
     private int seatOf(int id) {
@@ -722,6 +720,5 @@ public final class NeonRaceView implements ClientMinigame {
     public void dispose() {
         if (trackRenderer != null) trackRenderer.dispose();
         if (scene3d != null) scene3d.dispose();
-        ctx.audio.music(AssetPaths.MUSIC_LOBBY);
     }
 }

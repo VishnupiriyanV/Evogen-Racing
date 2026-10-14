@@ -16,8 +16,13 @@ public final class AssetPaths {
     /** The brand mark and the stacked logo (assets/brand/LOGO.md); drawn much smaller than their size. */
     public static final String LOGO_SYMBOL = "brand/png/miniparty-symbol-512.png";
     public static final String LOGO_STACKED = "brand/png/miniparty-stacked-1200.png";
+    /** Looping tracks (assets/CREDITS.md): chiptunes by Juhani Junkala, the roulette drone by congusbongus. */
+    public static final String MUSIC_MENU = "music/menu.ogg";
     public static final String MUSIC_LOBBY = "music/lobby.ogg";
     public static final String MUSIC_RACE = "music/race.ogg";
+    public static final String MUSIC_HILL = "music/hill.ogg";
+    public static final String MUSIC_HUNT = "music/hunt.ogg";
+    public static final String MUSIC_ROULETTE = "music/roulette.ogg";
 
     public static final String[] GOLDRUSH = {
             "goldrush/dirt.png", "goldrush/hole.png", "goldrush/gold_big.png", "goldrush/gold_bar.png",
