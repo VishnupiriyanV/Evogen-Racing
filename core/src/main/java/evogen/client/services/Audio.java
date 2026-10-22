@@ -18,6 +18,7 @@ public final class Audio implements Disposable {
     private Music music, fadingOut;
     private String musicPath;
     private float fade = 1f;
+    private float duck = 1f;
 
     public Audio(Settings settings) {
         this.settings = settings;
@@ -89,7 +90,7 @@ public final class Audio implements Disposable {
     public void update(float delta) {
         if (fade >= 1f) return;
         fade = Math.min(1f, fade + delta / FADE_SECONDS);
-        float target = settings.musicVolume() * settings.masterVolume();
+        float target = musicTarget();
         if (music != null) music.setVolume(target * fade);
         if (fadingOut != null) {
             fadingOut.setVolume(target * (1 - fade));
@@ -101,7 +102,17 @@ public final class Audio implements Disposable {
     }
 
     public void refreshVolume() {
-        if (music != null) music.setVolume(settings.musicVolume() * settings.masterVolume());
+        if (music != null) music.setVolume(musicTarget() * fade);
+    }
+
+    /** Lowers the music under the engine while on track (1 = full volume). */
+    public void duckMusic(float level) {
+        duck = level;
+        refreshVolume();
+    }
+
+    private float musicTarget() {
+        return settings.musicVolume() * settings.masterVolume() * duck;
     }
 
     @Override

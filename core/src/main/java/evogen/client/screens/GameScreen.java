@@ -17,6 +17,7 @@ import evogen.common.game.GameConstants;
 
 public final class GameScreen extends BaseScreen {
     private static final float TICK = 1f / GameConstants.TICK_HZ;
+    private static final float MUSIC_ON_TRACK = 0.35f;
 
     private final RaceView view;
     private final GameRenderContext ctx;
@@ -64,6 +65,7 @@ public final class GameScreen extends BaseScreen {
 
     @Override
     public void show() {
+        game.audio.duckMusic(MUSIC_ON_TRACK);
         Gdx.input.setInputProcessor(new InputMultiplexer(game.keys, stage, new InputAdapter() {
             @Override public boolean keyDown(int keycode) {
                 if (keycode == Input.Keys.ESCAPE) {
@@ -136,6 +138,7 @@ public final class GameScreen extends BaseScreen {
 
     @Override
     public void dispose() {
+        game.audio.duckMusic(1f);
         view.dispose();
         super.dispose();
     }

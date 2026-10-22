@@ -51,8 +51,8 @@ public final class RaceView {
     private static final float KMH_PER_PX_S = 1.75f;
     private static final int BRAKE_DECEL_QS = 90;
     private static final float BRAKE_LIGHT_HOLD = 0.3f;
-    private static final float ENGINE_IDLE_PITCH = 0.6f, ENGINE_PITCH_RANGE = 1.25f, ENGINE_VOLUME = 0.35f;
-    private static final float TYRE_VOLUME = 0.45f, TYRE_MIN_SPEED = 0.55f, SOUND_SMOOTHING = 8f;
+    private static final float ENGINE_IDLE_PITCH = 0.6f, ENGINE_PITCH_RANGE = 1.25f, ENGINE_IDLE_VOLUME = 0.55f, ENGINE_VOLUME = 1f;
+    private static final float TYRE_VOLUME = 0.9f, TYRE_MIN_SPEED = 0.55f, SOUND_SMOOTHING = 8f;
 
     private final GameRenderContext ctx;
     private Track track;
@@ -342,7 +342,8 @@ public final class RaceView {
         boolean offTrack = !track.isOnTrack(p.x >> 16, p.y >> 16);
         float wantTyre = !p.finished && speed > TYRE_MIN_SPEED && (steering || offTrack) ? speed : 0;
         tyreLevel += (wantTyre - tyreLevel) * k;
-        float engineVolume = p.finished ? ENGINE_VOLUME * 0.4f : ENGINE_VOLUME;
+        float engineVolume = ENGINE_IDLE_VOLUME + (ENGINE_VOLUME - ENGINE_IDLE_VOLUME) * Math.min(1f, speed);
+        if (p.finished) engineVolume *= 0.4f;
         ctx.audio.shapeLoop(Sfx.ENGINE, engineId, engineVolume, enginePitch);
         ctx.audio.shapeLoop(Sfx.TYRE, tyreId, TYRE_VOLUME * tyreLevel, 0.9f + 0.2f * speed);
     }
