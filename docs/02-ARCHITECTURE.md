@@ -1,4 +1,4 @@
-# 02 · Architecture
+# 02 · Architecture — Evogen Racing
 
 ## 1. The shape in one picture
 
@@ -7,25 +7,25 @@
   │ lwjgl3  Lwjgl3Launcher                                     │        │ server  ServerMain                             │
   │ core    EvogenGame (libGDX Game)                        │        │   ServerLoop thread (30 Hz)                    │
   │   render thread: screens, input, 30 Hz prediction tick,    │  UDP   │     UdpServer ── Connection per player ──┐     │
-  │   interpolation, drawing, overlays                         │ 47000  │     Session FSM  ── Minigame (Roulette…) │     │
+  │   interpolation, drawing, overlays                         │ 47000  │     Session FSM  ── RaceGame (quali/race)│     │
   │        ▲ pollEvents()        │ send*() (queued)            │◄──────►│     per-viewer snapshot writer           │     │
   │ netclient ClientSession                                    │        │   TcpLobbyServer threads ─► lobby queue ─┘     │
   │   net thread: DatagramChannel + Connection + Conditioner   │  TCP   │                                                │
   │   tcp thread: lobby frames                                 │ 47001  │ common (shared, pure Java, float-free)          │
   │ common  protocol, codecs, fixed math, CarSim               │◄──────►│                                                │
   └────────────────────────────────────────────────────────────┘        └────────────────────────────────────────────────┘
-       Bots: netclient BotClient = ClientSession + BotBrain, no libGDX. Run in the client JVM (F8) or standalone (BotMain).
+       Bots: netclient BotClient = ClientSession + RaceBotBrain, no libGDX. Run in the client JVM (F8) or standalone (BotMain).
 ```
 
-Intent goes up (inputs, actions); views come down (snapshots, events). No client-to-client traffic.
-Every hidden fact stays on the server until the rules reveal it.
+Intent goes up (inputs); views come down (snapshots, events). No client-to-client traffic.
+The server decides everything: lap times, the grid, positions, points.
 
 ## 2. Gradle modules
 
 | Module | Plugin | Depends on | Contains | Must never contain |
 |---|---|---|---|---|
 | `common` | java-library | — | wire format, `Connection`, conditioner, codecs, fixed math, deterministic sims, ids | libGDX, float/double in `src/main` |
-| `server` | application | `common` | `ServerMain`, loop, UDP/TCP servers, session FSM, minigames | libGDX, any UI |
+| `server` | application | `common` | `ServerMain`, loop, UDP/TCP servers, race-weekend FSM, `RaceGame` | libGDX, any UI |
 | `netclient` | java-library | `common` | `ClientSession`, prediction, interpolation, metrics, CSV, bots | libGDX |
 | `core` | (liftoff) java-library | `netclient`, `server`, libGDX, gdx-freetype | screens, views, rendering, fx, audio, overlays | sockets (use `ClientSession`) |
 | `lwjgl3` | (liftoff) application | `core` | desktop launcher | game logic |
@@ -133,65 +133,59 @@ Paths: `<module>/src/main/java/<package path>/<Class>.java`. Tests mirror under 
 | `evogen.common.math` | `Fixed` (R), `FixedTrig` (R) | Q16.16 helpers, integer trig |
 | `evogen.common.util` | `Log` | levels, `[hh:mm:ss.SSS][thread][LVL] msg`, optional file |
 | `evogen.common.game` | `GameConstants` | `TICK_HZ = 30`, `TICK_NS = 33_333_333L`, `MAX_PLAYERS = 4`, `MIN_PLAYERS = 2` |
-| | `MinigameId` | enum with explicit `code` byte: ROULETTE(1), GOLD_RUSH(2), NEON_RACE(3), KING_OF_THE_HILL(4), SHADOW_HUNT(5); `fromCode(int)`; `displayName` |
 | | `PlayerInfo` | record (id, name, avatarIdx, colorIdx, isBot) + `write/read(ByteBuffer)` |
-| | `Scoring` | `pointsFor(placement)` → 5/3/1/0; `placementsFromScores(Map<Integer,Integer>)` with ties |
-| | `SessionCodec` | encode/decode SESSION_START, BOARD_STATE, MINIGAME_INTRO/START/END, SESSION_END, PLAYER_STATUS |
+| | `Scoring` | `pointsFor(placement)` → 25/18/15/12/10/8/6/4/2/1; `placementsFromScores(Map<Integer,Integer>)` with ties |
+| | `SessionCodec` | encode/decode JOIN_REQ/ACK, DISCONNECT, SESSION_START, STANDINGS, PART_START, PART_END, SESSION_END, PLAYER_STATUS |
 | | `LobbyCodec` | encode/decode HELLO, WELCOME, LOBBY_STATE, SET_READY, SET_AVATAR, REJECT |
-| `evogen.common.game.race` | `Buttons` (R), `Track` (R), `Tracks` (R), `CarState` (R), `CarSim` (R) | Neon Race deterministic sim |
-| | `RaceCodec` | snapshot write/read (own car full precision, remote quantised + delta), INPUT_CMD |
-| | `RemoteCar` | quantised remote car fields (int) used by codec and interpolation |
-| `evogen.common.game.roulette` | `RouletteRng` (R) | commit–reveal derivations |
-| | `RouletteCodec` | TURN_PROMPT/ACTION/EVENT/STATE_SYNC payloads |
-| `evogen.common.game.goldrush` | `GoldRushRules`, `GoldRushCodec` | tile multiset, sharing rule, payloads |
-| `evogen.common.game.hill` / `.hunt` | `HillCodec`, `HuntCodec` | skeletons (T13) |
+| | `WeekendPart` | enum with explicit wire `code`: QUALIFYING(1), RACE(2); first byte of every game message |
+| `evogen.common.game.race` | `Buttons` (R), `Track` (R), `Tracks` (R), `CarState` (R), `CarSim` (R) | deterministic car sim; four circuits |
+| | `CarCollisions` | integer-only car-to-car contact (race only; qualifying cars are ghosts) |
+| | `RaceCodec` | snapshot write/read (own car full precision, remote quantised + delta), INPUT_CMD, EV_TRACK, EV_LAP |
+| | `RemoteCar`, `RaceSnapshot` | quantised remote car fields; decoded snapshot |
 
 ### 3.2 `server`
 
 | Package | Class | Responsibility |
 |---|---|---|
 | `evogen.server` | `ServerMain` | parse CLI → `ServerConfig`, start `TcpLobbyServer` + `ServerLoop`; `startInBackground()` for Host |
-| | `ServerConfig` | record of all CLI options (see §6) |
+| | `ServerConfig` | record of all CLI options (see §6), including the calendar |
 | `evogen.server.net` | `UdpServer` | one non-blocking `DatagramChannel` + `Selector`; map `InetSocketAddress → PlayerSlot`; routes datagrams; conditioner hook |
 | | `TcpLobbyServer` | accept thread; one `LobbyHandler` thread per socket; pushes `LobbyEvent`s into a `ConcurrentLinkedQueue` |
 | | `LobbyHandler` | reads frames, `synchronized send(type, payload)` |
-| | `LobbyEvent` | sealed interface: `Hello`, `SetReady`, `SetAvatar`, `Closed` |
+| | `LobbyEvent` | sealed interface: `Hello`, `SetReady`, `SetAvatar`, `SetTransport`, `Tunnel`, `Closed` |
 | `evogen.server.session` | `ServerLoop` | the 30 Hz loop (§4.1) |
-| | `Session` | the FSM (§5): lobby, countdown, board, intro, minigame, results, final |
-| | `PlayerSlot` | id, name, avatar, token, `Connection` (nullable), `LobbyHandler`, ready, connected, score, isBot |
-| `evogen.server.games` | `Minigame`, `GameContext` | interfaces (docs/04) |
-| | `MinigameRegistry` | `MinigameId → Supplier<Minigame>` |
-| | `RouletteGame`, `GoldRushGame`, `NeonRaceGame`, `StubGame` | games |
-| | `HillGame`, `HuntGame` | skeletons, registered to `StubGame` until built |
+| | `Session` | the championship FSM (§5) |
+| | `PlayerSlot` | id, name, avatar, token, connection state, ready, championship points, isBot |
+| `evogen.server.games` | `RaceGame` | one qualifying session or one race on one track: input buffers, sim, lap timing, per-viewer delta snapshots, placements |
+| | `GameContext` | what `RaceGame` may use from the session: tick, send/broadcast, connection state, RTT, config, log |
 
 ### 3.3 `netclient`
 
 | Package | Class | Responsibility |
 |---|---|---|
-| `evogen.netclient` | `ClientSession` | TCP connect/HELLO, UDP JOIN, owns net thread + TCP reader; `pollEvents()`, `sendReliable`, `sendInput`, `setReady`, `setAvatar`, `setConditioner`, `setTransportTcp`, `close()` |
-| | `NetEvent` | sealed interface: `Welcome`, `LobbyState`, `Rejected`, `Joined`, `Message(channel, type, byte[] body)`, `Disconnected(reason)` |
+| `evogen.netclient` | `ClientSession` | TCP connect/HELLO, UDP JOIN, owns net thread + TCP reader; `pollEvent()`, `sendInput`, `setReady`, `setAvatar`, `setPreset`, `setTransportTcp`, `close()` |
+| | `NetEvent` | sealed interface: `Welcome`, `LobbyState`, `Rejected`, `Joined`, `Message(channel, type, byte[] body)`, `Disconnected(reason)`, `ConnectFailed` |
 | | `ServerClock` | estimates current server tick from snapshot ticks + `nanoTime` |
-| | `ClientModel` | plain data the screens read: my id, players, scores, current state, current game id |
-| `evogen.netclient.metrics` | `NetMetrics` | samples `Connection` counters every 250 ms → immutable `NetSnapshot` (rates, loss, rtt, history rings) |
-| | `CsvLogger` | one row per client tick while capturing |
+| | `ClientModel` | plain data the screens read: my id, players, points, calendar, round, current part/track/grid, last classification |
+| | `JoinLink` | invite codes and `evogen://` links (LAN + Tailscale address) |
+| `evogen.netclient.metrics` | `NetMetrics`, `NetSnapshot`, `CsvLogger` | 250 ms samples of `Connection` counters; CSV rows per client tick |
 | `evogen.netclient.race` | `RacePredictor` | prediction + reconciliation for the local car |
 | | `SnapshotBuffer` | decoded remote-car snapshots by tick; interpolation / dead reckoning |
-| `evogen.netclient.bot` | `BotClient`, `BotMain`, `BotBrain`, `RouletteBotBrain`, `GoldRushBotBrain`, `RaceBotBrain`, `StubBotBrain` | headless players |
+| `evogen.netclient.bot` | `BotClient`, `BotMain`, `RaceBotBrain`, `RaceDriver`, `BotActions` | headless drivers using the same codecs and predictor |
 
 ### 3.4 `core` (libGDX)
 
 | Package | Class | Responsibility |
 |---|---|---|
-| `evogen.client` | `EvogenGame` | `Game` subclass: creates services, owns `ClientSession`, switches screens with fade |
-| `evogen.client.services` | `Assets`, `Fonts`, `Audio`, `UiSkin`, `Palette`, `Settings` | asset access with fallbacks; generated skin; colours; prefs |
-| `evogen.client.screens` | `BaseScreen`, `SplashScreen`, `ConnectScreen`, `LobbyScreen`, `BoardScreen`, `IntroScreen`, `GameScreen`, `ResultsScreen`, `FinalScreen` | the flow in docs/05 |
-| `evogen.client.games` | `ClientMinigame`, `ClientMinigameRegistry`, `GameRenderContext`, `StubView` | client side of the framework |
-| `evogen.client.games.roulette` | `RouletteView` | |
-| `evogen.client.games.goldrush` | `GoldRushView` | |
-| `evogen.client.games.race` | `NeonRaceView`, `TrackRenderer`, `CarRenderer` | |
-| `evogen.client.fx` | `Particles`, `ScreenShake`, `MenuBackground`, `TextureFactory`, `Tweens` | juice; procedural textures |
-| `evogen.client.overlay` | `NetGraphOverlay`, `HelpOverlay`, `DebugFlags`, `Toast` | F-key overlays |
-| `evogen.client.input` | `GlobalKeys` | F1–F8, F11, Esc handling (an `InputProcessor` added first in a multiplexer) |
+| `evogen.client` | `EvogenGame` | `Game` subclass: creates services, owns `ClientSession`, routes messages to screens, fades |
+| `evogen.client.services` | `Assets`, `Fonts`, `Audio`, `Sfx`, `UiSkin`, `Palette`, `Settings`, `AssetPaths` | asset access with fallbacks; looping engine/tyre sounds; generated skin; prefs |
+| `evogen.client.screens` | `SplashScreen`, `MenuScreen`, `ConnectScreen`, `LobbyScreen`, `StandingsScreen`, `GameScreen`, `ClassificationScreen`, `FinalScreen` | the flow in docs/05 |
+| `evogen.client.games` | `GameRenderContext` | everything a view needs to draw (batch, 3D scene, fonts, audio, particles, model, session) |
+| `evogen.client.games.race` | `RaceView`, `RaceScene3D`, `BroadcastHud`, `RaceTiming`, `TrackRenderer`, `CircuitGeometry`, `TrackDressing`, `RaceTextures`, `CarRenderer` | the on-track view for qualifying and the race |
+| `evogen.client.three` | `Scene3D`, `Models`, `Avatars3D` | 3D camera, lights, shadows; procedural + OBJ models; team cars and podium drivers |
+| `evogen.client.fx` | `Particles`, `ScreenShake`, `Flash`, `Banner`, `MenuBackground`, `TextureFactory`, `AvatarRenderer`, `BadgeRenderer` | juice; procedural textures |
+| `evogen.client.overlay` | `NetGraphOverlay`, `HelpOverlay`, `HowToPlay`, `DebugFlags`, `Toast` | F-key overlays |
+| `evogen.client.input` | `GlobalKeys` | F1–F8, F11, Esc handling |
 
 ## 4. Threads and loops
 
@@ -209,7 +203,7 @@ while (running) {
     udp.receiveAll(now);              // -> Connection.onPacket -> Session.onMessage (same thread)
     session.drainLobbyEvents(now);    // TCP threads only enqueue
     if (now >= next) {
-        session.tick(tick++, now);    // FSM + minigame.tick + snapshots
+        session.tick(tick++, now);    // FSM + RaceGame.tick + snapshots
         next += GameConstants.TICK_NS;
         if (now - next > 5 * GameConstants.TICK_NS) next = now + GameConstants.TICK_NS; // never chase a huge backlog
     }
@@ -227,37 +221,42 @@ while (running) {
   outbound, sample `NetMetrics` every 250 ms and publish it through a `volatile` field.
 - **TCP reader thread**: blocking `DataInputStream` frame reads → `NetEvent.Welcome/LobbyState/Rejected`.
 - **Render thread** (`EvogenGame.render()` → current screen):
-  1. `for (NetEvent e; (e = session.pollEvent()) != null; ) route(e);` (update `ClientModel`, switch screens, forward game messages to the active `ClientMinigame`)
-  2. `acc += min(delta, 0.25f); while (acc >= TICK) { activeGame.fixedTick(); acc -= TICK; }` — samples input, predicts, sends `INPUT_CMD`
+  1. `for (NetEvent e; (e = session.pollEvent()) != null; ) route(e);` (update `ClientModel`, switch screens, forward game messages to the `RaceView` on `GameScreen`)
+  2. `acc += min(delta, 0.25f); while (acc >= TICK) { raceView.fixedTick(); acc -= TICK; }` — samples input, predicts, sends `INPUT_CMD`
   3. draw layers 0–7 (docs/05 §3) with `alpha = acc / TICK`.
 
 ### 4.3 Bots
 
 `BotClient` = one `ClientSession` + a bot thread running at 30 Hz: drain events, update a
-`ClientModel`, call `brain.onMessage/onTick`, which may send actions/inputs. Bots use exactly the same
-codecs and the same `RacePredictor` as the real client, so they exercise the real protocol.
+`ClientModel`, and while on track feed a `RaceBotBrain` (one per qualifying session or race), which
+sends inputs. Bots use exactly the same codecs and the same `RacePredictor` as the real client, so
+they exercise the real protocol.
 
 ## 5. Session state machine (server)
 
+The full rules are in `docs/04-RACE-WEEKEND.md`. In short:
+
 ```
             all ready & >=2 players            countdown 90 ticks done
-  LOBBY ───────────────────────────► COUNTDOWN ─────────────────────────► BOARD (150 ticks)
+  LOBBY ───────────────────────────► COUNTDOWN ─────────────────────────► STANDINGS (180 ticks)
     ▲   ◄─────── anyone un-readies ───────┘                                   │
     │                                                                          ▼
-  FINAL (240 ticks) ◄── last round ── RESULTS (150 ticks) ◄── game complete ── MINIGAME ◄── INTRO (180 ticks)
-                                         │                                                    ▲
-                                         └──────────── more rounds ─────────► BOARD ──────────┘
+    │                        ┌──────────── ON_TRACK (qualifying) ◄─────────────┘
+    │                        ▼
+    │                CLASSIFICATION (grid, 180) ──► ON_TRACK (race) ──► CLASSIFICATION (points, 180)
+    │                                                                          │
+  FINAL (300 ticks) ◄────────── last round ────────────────────────────────────┤
+                                                 more rounds ──► STANDINGS ────┘
 ```
 
 | State | On enter (server sends) | Leaves when |
 |---|---|---|
-| LOBBY | TCP `LOBBY_STATE` (ready flags reset, scores reset) | all ready and ≥ 2 players |
+| LOBBY | TCP `LOBBY_STATE` (ready flags reset, points reset) | all ready and ≥ 2 players |
 | COUNTDOWN | TCP `LOBBY_STATE` with countdownTicks | 90 ticks, or someone un-readies/leaves (→ LOBBY) |
-| BOARD | `SESSION_START` (first time only), then `BOARD_STATE` | 150 ticks |
-| INTRO | `MINIGAME_INTRO` | 180 ticks |
-| MINIGAME | `MINIGAME_START`; `game.onStart(...)` | `game.isComplete()` or its max duration |
-| RESULTS | `MINIGAME_END` (placements, points; scores updated) | 150 ticks |
-| FINAL | `SESSION_END` | 240 ticks → LOBBY |
+| STANDINGS | `SESSION_START` (first time only), then `STANDINGS` | 180 ticks |
+| ON_TRACK | `PART_START` (part, track, laps, countdown, duration, grid); `RaceGame.onStart` | `isComplete()` or its max duration |
+| CLASSIFICATION | `PART_END` (placements, points, totals, best laps) | 180 ticks; after qualifying the race starts, after a race the next round or FINAL |
+| FINAL | `SESSION_END` | 300 ticks → LOBBY |
 
 If the number of *connected humans* drops to 0, the session returns to LOBBY immediately.
 
@@ -267,26 +266,27 @@ Server CLI (`ServerConfig`), `--key=value`:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--udp-port` / `--tcp-port` | 47000 / 47001 | ports |
-| `--playlist` | `1,2,3` | minigame codes in order |
-| `--rounds` | playlist length | rounds per session (playlist repeats) |
-| `--laps` | 3 | Neon Race laps (overrides `Tracks.NEON_LOOP.laps` by building a copy) |
-| `--bots` | 0 | in-process bots to start at boot (testing) |
+| `--udp-port` / `--tcp-port` | 47000 / 47001 | ports (0 = any free port, used by tests) |
+| `--calendar` | `all` | tracks in order: names (`neon`, `monza`, `monaco`, `silverstone`) or ids, comma separated; `all`; `random` |
+| `--track` | — | alias of `--calendar` (one track) |
+| `--laps` | 3 | race laps (1–99) |
+| `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
+| `--bots` | 0 | parsed but ignored by the headless server; use `:netclient:runBot` |
 | `--conditioner` | `perfect` | server-side preset (client has its own, F5) |
 | `--snapshot-mode` | `delta` | `naive`, `quant`, `delta` (experiment 3) |
 | `--seed` | time-based | `SplittableRandom` seed for non-secure randomness |
-| `--tamper-roulette` | off | server reveals a wrong seed (to prove detection) |
 | `--log-dir` | `logs` | log/CSV output folder |
 
-Client: settings screen fields (name, last host, avatar, volume) saved in libGDX `Preferences`
-(`"miniparty"`). Launcher args `--host=IP --name=N --autoconnect --preset=lan` for scripted demos.
+Client: name, last host, avatar, volumes and the host's calendar are saved in libGDX `Preferences`
+(`"evogen-racing"`). Launcher args `--host=IP --join=CODE --name=N --autoconnect --autohost
+--autoready --preset=lan --debug --title=T` for scripted demos.
 
 ## 7. Error handling policy
 
 - Malformed packet or message → count it (`badPackets`, `invalidMessages`), log at most once per
   second per peer, ignore. Never throw out of a receive path.
 - Unknown `MsgType` → ignore + count.
-- A minigame throwing during `tick` → log the stack trace, end the game with current placements, keep
-  the session running. (Wrap calls in `try/catch` in `Session`.)
+- `RaceGame` throwing during `tick` → log the stack trace, end that session with current placements
+  (or grid order), keep the championship running. (Calls are wrapped in `try/catch` in `Session`.)
 - Client cannot connect within 5 s → error toast on Connect screen with the diagnosis order from
   docs/08 §Network.

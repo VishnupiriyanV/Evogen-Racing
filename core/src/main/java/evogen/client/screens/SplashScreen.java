@@ -13,7 +13,7 @@ public final class SplashScreen extends BaseScreen {
             "Press F3 at any time to see the network",
             "F5 cycles network presets: try 150 ms / 5 %",
             "F8 adds a bot to the lobby",
-            "Every roulette chamber is provably fair"};
+            "Qualifying sets the grid: your best lap is your start slot"};
 
     private static final String[] DIRECT_OPTIONS = {"autohost", "autoconnect", "join", "host"};
 

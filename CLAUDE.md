@@ -1,15 +1,21 @@
-# CLAUDE.md — Mini Party (project instructions for Claude Code)
+# CLAUDE.md — Evogen Racing (project instructions for Claude Code)
 
-You are implementing **Mini Party**: a 2–4 player LAN party game in Java whose real deliverable is a
-**hand-written reliable-UDP protocol**. The client is drawn with **libGDX**. The server is headless
-pure Java. Three minigames ship; the framework supports five.
+You are working on **Evogen Racing**: a 2–4 driver LAN racing championship in Java whose real
+deliverable is a **hand-written reliable-UDP protocol**. Every track on the calendar is a race
+weekend — qualifying sets the grid, then the race scores F1 points. The client is drawn with
+**libGDX**. The server is headless pure Java and authoritative over everything that matters:
+car positions, lap times, the grid, positions and points.
+
+Evogen Racing grew out of Mini Party (a five-minigame party game). Only the racing game was kept;
+the rest was removed on the `evogen-racing` branch.
 
 ## How you work in this repo
 
-The human starts each task with `/implement-task Txx` (skill in `.claude/skills/`). One task per
+The human starts each task with `/implement-task E-XXX-n` (skill in `.claude/skills/`). One task per
 session; the human runs `/clear` between tasks. If asked to work without the skill, follow the same steps:
 
-1. Open `docs/STATUS.md`. Find the first task whose box is not ticked. That is your task.
+1. Open `docs/STATUS.md`. Find the first Phase 2 task (`E-*`) whose box is not ticked. That is your task.
+   Phase 1 (`T00`–`T14`) is finished history.
 2. Open that task card in `docs/07-TASKS.md`. Read every spec section it links to **before** writing code.
 3. Create or edit **only** the files the task card lists. If you think another file must change,
    stop and say so in your plan instead of doing it.
@@ -28,14 +34,15 @@ the decision in `docs/STATUS.md` under "Decisions". Do not invent new features.
 | `docs/01-PRD.md` | What we are building and why. Requirements are numbered FR-x / NFR-x. |
 | `docs/02-ARCHITECTURE.md` | Modules, packages, threads, data flow, class list. |
 | `docs/03-PROTOCOL.md` | Every byte on the wire. Message codes and payload layouts. |
-| `docs/04-MINIGAME-FRAMEWORK.md` | The plug-in pipeline every game follows. |
-| `docs/games/*.md` | One full spec per minigame (rules, messages, server, client, bot, visuals). |
+| `docs/04-RACE-WEEKEND.md` | The rule book: championship, qualifying, race, grid, points, reconnection. |
+| `docs/race/race-netcode.md` | The car on track: sim, prediction, reconciliation, interpolation, delta snapshots, view, bot. |
 | `docs/05-CLIENT-UX.md` | Screens, layout coordinates, palette, fonts, animation, overlays, keys. |
 | `docs/06-ASSETS.md` | Asset file names, sources, licences, fallbacks. |
-| `docs/07-TASKS.md` | The ordered task cards with acceptance criteria. |
+| `docs/07-TASKS.md` | Task cards with acceptance criteria (Phase 2 = `E-*`). |
 | `docs/08-TESTING.md` | Test list, manual test scripts, experiments, demo script. |
-| `docs/reference/` | **Verified, tested source code.** Copy it; do not rewrite it from memory. |
+| `docs/reference/` | **Verified, tested source code** from Phase 1. Copy it; do not rewrite it from memory. |
 | `.claude/rules/` | Extra rules that load automatically when you touch `common/`, `server/`, `netclient/`, `core/`. |
+| `.claude/skills/add-race-feature/` | The pipeline for adding a race feature or mode across all modules. |
 | `.claude/agents/protocol-reviewer.md` | Read-only reviewer subagent: run it on your diff before ticking a task. |
 
 ## Hard invariants (never break these)
@@ -49,8 +56,12 @@ the decision in `docs/STATUS.md` under "Decisions". Do not invent new features.
   Never read a clock inside a simulation step. Floats are fine in `core`, `netclient` and tests.
 - **Sequence numbers are `int` masked with `& 0xFFFF`.** Never `short`. Use `Seq.isMoreRecent`.
 - **Read unsigned bytes as `b.get() & 0xFF`**, unsigned shorts as `b.getShort() & 0xFFFF`.
-- **Authoritative server.** Clients send intents (inputs/actions) and render views. Hidden
-  information is *never sent* to clients that may not know it.
+- **Authoritative server.** Clients send inputs and render views. The server alone decides positions,
+  lap times, the grid and points; snapshots are written per viewer. A client never tells the server
+  its own lap time or position.
+- **The part byte.** Every message on channels 2 and 3 starts with the `WeekendPart` code
+  (1 qualifying, 2 race). Drop and count anything for the wrong part.
+- **Retired message codes** (0x12, 0x20–0x24, 0x26 — Mini Party's other games) must never be reused.
 - **Threads:** never call a libGDX/OpenGL method off the render thread. Never touch a socket on the
   render thread. Network threads talk to the render thread through `ConcurrentLinkedQueue`.
 - **Time:** `System.nanoTime()` only. Never `System.currentTimeMillis()` for timing.
@@ -68,9 +79,9 @@ the decision in `docs/STATUS.md` under "Decisions". Do not invent new features.
 ```bash
 ./gradlew build                      # compile + all tests (must be green before you finish)
 ./gradlew :common:test               # fast unit tests
-./gradlew :server:run --args="--bots=0"
+./gradlew :server:run --args="--calendar=monza,monaco --quali-seconds=60"
 ./gradlew :lwjgl3:run                # the libGDX client
-./gradlew :netclient:runBot --args="127.0.0.1 3"   # three headless bots
+./gradlew :netclient:runBot --args="127.0.0.1 3"   # three headless bot drivers
 ```
 
 On Windows use `gradlew.bat`. If a command in a task card fails for an environment reason

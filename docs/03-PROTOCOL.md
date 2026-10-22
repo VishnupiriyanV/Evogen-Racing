@@ -1,4 +1,4 @@
-# 03 · Protocol specification
+# 03 · Protocol specification — Evogen Racing
 
 All integers are **big-endian**. Notation: `u8 u16 u32` unsigned, `i16 i32` signed two's complement,
 `str8` = `u8 length` + that many UTF-8 bytes (max 32 bytes; names max 16), `bytes[n]` raw.
@@ -27,7 +27,7 @@ One message per packet. If FLAGS.RELIABLE, the payload starts with `msgId u16` (
 |---|---|---|---|
 | 0 | CONTROL | reliable, ordered | JOIN_REQ, JOIN_ACK, DISCONNECT |
 | 1 | SESSION | reliable, ordered | session FSM messages |
-| 2 | TURN | reliable, unordered | turn prompts/actions, commit–reveal, game events |
+| 2 | EVENTS (`CH_TURN` in code) | reliable, unordered | race events: track announcement, lap times |
 | 3 | REALTIME | unreliable | INPUT_CMD, SNAPSHOT, heartbeat PING |
 
 ## 3. Reliability layer (what `Connection` does)
@@ -95,30 +95,27 @@ Client                                   Server
 | 0x02 | JOIN_ACK | 0 | S→C | `playerId u8, serverTick u32, tickHz u8` |
 | 0x03 | DISCONNECT | 0 | both | `reason u8` (0 quit, 1 timeout, 2 kicked, 3 shutdown) |
 | 0x04 | PING | 3 | both | empty — heartbeat, consumed inside `Connection` |
-| 0x10 | SESSION_START | 1 | S→C | `rounds u8, n u8, gameIds u8[n], count u8, PlayerInfo[count]` |
-| 0x11 | BOARD_STATE | 1 | S→C | `round u8, rounds u8, nextGameId u8, durationTicks u16, count u8, {id u8, score i16, lastDelta i16}[count]` |
-| 0x12 | MINIGAME_INTRO | 1 | S→C | `gameId u8, durationTicks u16` |
-| 0x13 | MINIGAME_START | 1 | S→C | `gameId u8, countdownTicks u16, seats u8, seatPlayerIds u8[seats]` |
-| 0x14 | MINIGAME_END | 1 | S→C | `gameId u8, durationTicks u16, count u8, {id u8, placement u8, points i16, total i16}[count]` |
-| 0x15 | SESSION_END | 1 | S→C | `durationTicks u16, count u8, {id u8, total i16, finalPlace u8}[count]` |
+| 0x10 | SESSION_START | 1 | S→C | `rounds u8, n u8, trackIds u8[n], count u8, PlayerInfo[count]` — the calendar |
+| 0x11 | STANDINGS | 1 | S→C | `round u8 (1-based), rounds u8, nextTrackId u8, durationTicks u16, count u8, {id u8, points i16, lastDelta i16}[count]` |
+| 0x13 | PART_START | 1 | S→C | `part u8 (1 qualifying, 2 race), trackId u8, laps u8, countdownTicks u16, durationTicks u16 (qualifying length, 0 for a race), n u8, grid u8[n]` (player ids, pole first) |
+| 0x14 | PART_END | 1 | S→C | `part u8, trackId u8, durationTicks u16, count u8, {id u8, placement u8, points i16, total i16, bestLapTicks u16 (0xFFFF = no lap)}[count]` sorted by placement |
+| 0x15 | SESSION_END | 1 | S→C | `durationTicks u16, count u8, {id u8, total i16, finalPlace u8}[count]` — championship result |
 | 0x16 | PLAYER_STATUS | 1 | S→C | `id u8, connected u8` |
-| 0x20 | TURN_PROMPT | 2 | S→C | `gameId u8` + game body |
-| 0x21 | TURN_ACTION | 2 | C→S | `gameId u8` + game body |
-| 0x22 | COMMIT | 2 | S→C | `gameId u8, round u8, hash bytes[32]` |
-| 0x23 | NONCE | 2 | C→S | `gameId u8, round u8, nonce bytes[16]` |
-| 0x24 | REVEAL | 2 | S→C | `gameId u8, round u8, seed bytes[32], nonceBySeat bytes[16][4]` |
-| 0x25 | EVENT | 2 | S→C | `gameId u8, eventCode u8` + body — public, broadcast |
-| 0x26 | PRIVATE_EVENT | 2 | S→C | `gameId u8, eventCode u8` + body — sent to exactly one player |
-| 0x30 | INPUT_CMD | 3 | C→S | `gameId u8, count u8 (1..3), {inputSeq u16, buttons u8}[count]` newest first |
-| 0x31 | SNAPSHOT | 3 | S→C | `gameId u8, serverTick u32, baselineTick i32 (−1 = full)` + game body. Header FLAGS.DELTA set when baselineTick ≥ 0 |
+| 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8`; 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16` |
+| 0x30 | INPUT_CMD | 3 | C→S | `part u8, count u8 (1..3), {inputSeq u16, buttons u8}[count]` newest first |
+| 0x31 | SNAPSHOT | 3 | S→C | `part u8, serverTick u32, baselineTick i32 (−1 = full)` + race body (`docs/race/race-netcode.md` §4). Header FLAGS.DELTA set when baselineTick ≥ 0 |
 | 0x32 | (reserved) | — | — | SNAPSHOT_ACK is not used: receipt is learned from packet acks (tag = tick) |
+
+Codes 0x12 and 0x20–0x24, 0x26 belonged to Mini Party's other games and are retired; never reuse
+them, so an old client talking to a new server fails loudly instead of misreading bytes.
 
 `PlayerInfo` = `id u8, name str8, avatarIdx u8, colorIdx u8, flags u8` (bit0 bot, bit1 connected).
 `colorIdx` = seat index (0..3) → player colour and shape badge (docs/05 §2).
 
-**Game bodies** (TURN_PROMPT, TURN_ACTION, EVENT, PRIVATE_EVENT, SNAPSHOT) are defined in each
-game's spec in `docs/games/`. Every one starts after the `gameId` byte. Receivers ignore messages
-whose `gameId` is not the running game.
+**The part byte.** Every message on channels 2 and 3 starts with the weekend part it belongs to
+(`WeekendPart.code`). The server drops (and counts) inputs whose part is not the one on track, and
+clients ignore events and snapshots for another part. A late qualifying packet that arrives after the
+race has started is therefore harmless — the same job the game id did when there were five games.
 
 ### 5.2 TCP lobby frames (port 47001)
 
@@ -141,7 +138,7 @@ Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol versi
 ## 6. Snapshots, deltas and acks (generic rules)
 
 - The server sends one SNAPSHOT per tick per connected viewer while a realtime game runs. It is
-  written **per viewer** (`Minigame.writeSnapshotFor`).
+  written **per viewer** (`RaceGame.writeSnapshotFor`).
 - The server sends it with `Connection.sendUnreliable(type, body, tag = serverTick, now)`. When the
   packet is acked, `onPacketAcked(seq, tag)` tells the game "viewer V has tick T" → V's baseline.
 - **Delta rule:** if V's newest acked tick is within the last **32** ticks and still in the server's
@@ -186,11 +183,11 @@ For a reliable message larger than 1186 bytes: split into chunks of ≤ 1180 byt
 reliable message on the same channel with FLAGS.FRAG (and FRAG_LAST on the last), body prefix
 `group u16, index u8, count u8`. The receiver reassembles by group; incomplete groups are discarded
 after 2 s. Ordered channels deliver the whole message when complete. Only implement if time allows
-(T12 stretch) to satisfy the "4 KB message" check.
+(see task E-NET-6) to satisfy the "4 KB message" check.
 
-## 10. Bandwidth expectations (Neon Race, 4 players, 30 Hz)
+## 10. Bandwidth expectations (race, 4 players, 30 Hz)
 
-Fixed part of every race snapshot: UDP-level header 12 + `gameId, serverTick, baselineTick` 9 +
+Fixed part of every race snapshot: UDP-level header 12 + `part, serverTick, baselineTick` 9 +
 race header 6 (phase, ticksLeft, lastProcessedInput, format) + own car (full precision) 17 +
 remote count 1 = **45 bytes**.
 
@@ -204,7 +201,7 @@ Measure your own numbers (netgraph, CSV) for the report; this table only shows t
 
 ## 11. Wireshark
 
-`docs/reference/tools/miniparty.lua` is a dissector for the header and message names. Copy it to
+`tools/evogen.lua` is a dissector for the header, message names and the part byte. Copy it to
 Wireshark's personal plugins folder (Help → About → Folders → Personal Lua Plugins), restart, and
-filter with `miniparty` or `miniparty.type == 0x26`. Install Npcap with loopback support to capture
+filter with `evogen` or `evogen.type == 0x31`. Install Npcap with loopback support to capture
 two clients on one machine.

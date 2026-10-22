@@ -1,17 +1,18 @@
-# Mini Party
+# Evogen Racing
 
-A 2–4 player LAN party game in 3D whose real subject is a hand-written reliable-UDP protocol.
+A 2–4 driver LAN racing championship in 3D whose real subject is a hand-written reliable-UDP protocol.
 Java 25, libGDX client, headless pure-Java server, no networking or serialisation libraries.
 
-Five minigames, each showing off one networking idea:
+Every track on the calendar is a **race weekend**: qualifying (ghost cars, best lap sets the grid),
+then the race (contact on, DRS, F1 points 25/18/15/12…). Most points after the last round is champion.
 
-| Game | Networking idea |
+| What you see | Networking idea behind it |
 |---|---|
-| **Buckshot Roulette** | commit–reveal: shell order and item deals are provably fair; the magnifier peek is sent only to you |
-| **Gold Rush** | per-viewer hidden information: you only receive the values you dug |
-| **Neon Race** | client prediction, reconciliation, interpolation, delta snapshots; F1 tracks, DRS, broadcast HUD |
-| **King of the Hill** | server-side physics with lag compensation (shoves judged against what the shover saw) |
-| **Shadow Hunt** | interest management: the server never sends what a player cannot see |
+| Your car reacts instantly, even at 250 ms | client-side prediction + reconciliation (replay unacknowledged inputs) |
+| Other cars glide smoothly at 5 % loss | interpolation 100 ms in the past, dead reckoning, freeze |
+| ~2 kB/s per player | per-viewer, quantised, delta-encoded snapshots against the last acked tick |
+| Lap times, grid and points never disagree | authoritative server; reliable ordered/unordered channels over UDP |
+| F6 makes the race stutter | the same packets tunnelled over TCP: head-of-line blocking |
 
 ## Build
 
@@ -20,7 +21,7 @@ Requires **JDK 25** (the repo pins Temurin 25 in `mise.toml`; any JDK 25 works).
 ```bash
 ./gradlew build                 # compile + all tests
 ./gradlew :server:serverJar     # server/build/libs/server-all.jar
-./gradlew :lwjgl3:jar           # lwjgl3/build/libs/mini-party.jar (assets and natives included)
+./gradlew :lwjgl3:jar           # lwjgl3/build/libs/evogen-racing.jar (assets and natives included)
 ```
 On Windows use `gradlew.bat`.
 
@@ -28,48 +29,58 @@ On Windows use `gradlew.bat`.
 
 From the repo's **Releases** page, download the zip for your system and unzip it. No Java needed.
 
-- **Windows:** run `MiniParty\MiniParty.exe`. If SmartScreen warns, click *More info* -> *Run anyway*
+- **Windows:** run `EvogenRacing\EvogenRacing.exe`. If SmartScreen warns, click *More info* → *Run anyway*
   (the app is not code-signed).
-- **macOS (Apple silicon):** move `MiniParty.app` to Applications, then once in Terminal run
-  `xattr -dr com.apple.quarantine /Applications/MiniParty.app` (unsigned apps from the internet are
-  blocked otherwise).
-- **Linux:** run `MiniParty/bin/MiniParty`.
+- **macOS (Apple silicon):** move `EvogenRacing.app` to Applications, then once in Terminal run
+  `xattr -dr com.apple.quarantine /Applications/EvogenRacing.app`.
+- **Linux:** run `EvogenRacing/bin/EvogenRacing`.
 
-## Quick start: play with bots
+## Quick start: race against bots
 
 ```bash
 ./gradlew :lwjgl3:run
 ```
-1. Type a name, pick an animal, click **HOST GAME**.
-2. In the lobby, click **Add bot** (or press **F8**) up to three times.
-3. Click **I'M READY**. The five games play in order, then the podium.
+1. **PLAY** → type a name, pick a driver.
+2. Under **Calendar (host)** tick the tracks you want (Neon Loop, Monza, Monaco, Silverstone), then
+   **HOST GAME**.
+3. In the lobby click **Add bot** (or **F8**) up to three times, then **I'M READY**.
 
 ## Play with friends (same Wi-Fi or switch)
 
-- **Host:** run the client, click **HOST GAME**, then **COPY INVITE** and send the link or the code
-  (for example `0A1A1-VFDWS` or `miniparty://192.168.1.23:47001`).
-- **Friends:** run the client, paste the code, link or IP into **Address or invite**, click **JOIN**.
-- Open the ports first on Windows (see *Network setup* below).
-- **Friends elsewhere:** everyone installs [Tailscale](https://tailscale.com) and joins the host's tailnet.
-  When the host runs Tailscale, the invite carries both addresses (a longer code such as
+- **Host:** HOST GAME, then **COPY INVITE** and send the code or link
+  (for example `0A1A1-VFDWS` or `evogen://192.168.1.23:47001`).
+- **Friends:** paste the code, link or IP into **Address or invite**, click **JOIN** (not HOST GAME).
+- Open the ports first (see *Network setup*).
+- **Friends elsewhere:** everyone installs [Tailscale](https://tailscale.com) and joins the host's
+  tailnet. When the host runs Tailscale the invite carries both addresses (a longer code such as
   `0A18X-WHE8B-1J4ZMG5`, lobby label "WI-FI + TAILSCALE"); joiners try the Wi-Fi address first, then
-  the Tailscale one, so the same code works for everybody.
+  the Tailscale one, so one code works for everybody.
+- Campus and guest Wi-Fi often block devices from reaching each other (client isolation). If a friend
+  cannot even `ping` you, use a phone hotspot or Tailscale.
 
 ## Run (all commands)
 
 ```bash
 ./gradlew :server:run                              # server on UDP 47000 / TCP 47001
-./gradlew :lwjgl3:run                              # the client (HOST starts a server in-process)
+./gradlew :lwjgl3:run                              # the client (HOST GAME starts a server in-process)
 ./gradlew :netclient:runBot --args="127.0.0.1 3"   # three headless bots
 ```
 Or from the jars: `scripts/run-server.sh` / `.bat` and `scripts/run-client.sh <host>` / `.bat <host>`.
 
-Useful server options (`--key=value`): `--playlist=1,2,3,4,5`, `--rounds=N`, `--laps=N`,
-`--track=random|neon|monza|monaco|silverstone`, `--conditioner=perfect|lan|wifi|bad`,
-`--snapshot-mode=naive|quant|delta`, `--seed=N`, `--tamper-roulette`, `--log-dir=logs`,
-`--udp-port`, `--tcp-port`.
+Server options (`--key=value`):
 
-Example: `./gradlew :server:run --args="--playlist=1,2,3,4,5 --track=monaco"`.
+| Option | Default | Meaning |
+|---|---|---|
+| `--calendar` | `all` | tracks in order: `neon`, `monza`, `monaco`, `silverstone` or ids 0–3, comma separated; `all`; `random`. `--track` is an alias |
+| `--laps` | 3 | race laps (1–99) |
+| `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
+| `--conditioner` | `perfect` | server-side network preset: `perfect`, `lan`, `wifi`, `bad` |
+| `--snapshot-mode` | `delta` | `naive`, `quant`, `delta` (bandwidth experiment) |
+| `--seed` | time | seed for non-secure randomness (reproducible runs) |
+| `--log-dir` | `logs` | log folder |
+| `--udp-port` / `--tcp-port` | 47000 / 47001 | ports |
+
+Example: `./gradlew :server:run --args="--calendar=monza,monaco --laps=5 --quali-seconds=90"`.
 
 Client launcher options: `--host=IP[:port] --join=<invite> --name=N --autoconnect --autohost --autoready
 --preset=wifi --debug --title=T` (`--debug` opens the netgraph and debug overlays at start). With Gradle:
@@ -77,23 +88,24 @@ Client launcher options: `--host=IP[:port] --join=<invite> --name=N --autoconnec
 
 ## Dedicated server (your PC or a free cloud VM)
 
-Instead of one player clicking HOST GAME, run the server on its own; everyone (you too) clicks JOIN.
-It keeps running when a game window closes, and needs no screen.
+Instead of one player hosting, run the server on its own; everyone (you too) clicks JOIN. It keeps
+running when a game window closes, and needs no screen. A client that is hosting holds the same
+ports, so close it (or leave its lobby) before starting a separate server.
 
 **Linux, as an always-on service** (home PC, Raspberry Pi 5, or a cloud VM):
 ```bash
-unzip MiniPartyServer-<version>-linux-<arch>.zip      # from Releases, or ./gradlew :server:zipApp
-sudo ./install-server.sh                                # installs, starts at boot, opens ufw/firewalld
-journalctl -u miniparty-server -f                       # live log
+unzip EvogenRacingServer-<version>-linux-<arch>.zip    # from Releases, or ./gradlew :server:zipApp
+sudo ./install-server.sh                                # installs to /opt/evogen-server, starts at boot, opens ufw/firewalld
+journalctl -u evogen-server -f                          # live log
 ```
 Players join the machine's address (LAN IP, Tailscale IP, or the VM's public IP).
 
-**Just run it** (any OS): `MiniPartyServer/bin/MiniPartyServer` (Windows: `MiniPartyServer.exe`), or
-`./gradlew :server:run` from a checkout. Stop it with Ctrl+C.
+**Just run it** (any OS): `EvogenRacingServer/bin/EvogenRacingServer` (Windows:
+`EvogenRacingServer.exe`), or `./gradlew :server:run` from a checkout. Stop it with Ctrl+C.
 
-**Free cloud VMs** that work (they allow UDP): Oracle Cloud *Always Free* (Arm, best), Google Cloud
-e2-micro (US regions), AWS free tier (12 months). Pick the region nearest your players, open
-**UDP 47000** and **TCP 47001** in the provider's firewall (on Oracle also in the VM:
+**Free cloud VMs** that allow UDP: Oracle Cloud *Always Free* (Arm, best), Google Cloud e2-micro
+(US regions), AWS free tier (12 months). Open **UDP 47000** and **TCP 47001** in the provider's
+firewall (on Oracle also in the VM:
 `sudo iptables -I INPUT -p udp --dport 47000 -j ACCEPT && sudo iptables -I INPUT -p tcp --dport 47001 -j ACCEPT`),
 use the `linux-arm64` zip on Arm machines, then install as above.
 
@@ -101,69 +113,67 @@ use the `linux-arm64` zip on Arm machines, then install as above.
 
 | Key | Action |
 |---|---|
-| F1 or the **?** button (bottom-left) | how to play: rules, items and controls for the current game |
+| F1 or the **?** button (bottom-left) | how to play: championship, qualifying or race rules and controls |
 | F2 | screenshot → `reports/shots/` |
 | F3 | netgraph (RTT, loss, bandwidth, prediction, buffers) |
-| F4 | per-game debug view (server ghost, "what the server told me", fairness checks) |
+| F4 | debug view (server ghost of your car, correction Δ, interpolation buffers) |
 | F5 | next network preset: perfect → 50 ms / 1 % → 150 ms / 5 % → 250 ms / 10 % + reorder |
 | F6 | UDP ↔ TCP transport (head-of-line blocking demo) |
 | F7 | CSV capture on/off → `logs/client-*.csv` |
 | F8 | add a bot (lobby) |
 | F11 | fullscreen |
-| `[` `]` | interpolation delay (Neon Race) |
+| `[` `]` | interpolation delay |
 | Esc | pause / back |
 
-### In the games
+**Driving:** **W** or **Up** throttle, **A/D** or **Left/Right** steer, **SPACE** (or S / Down) brake —
+you need it in the corners, **E** or **Shift** opens DRS in a DRS zone, **C** switches chase / TV camera.
 
-| Game | Controls |
-|---|---|
-| Buckshot Roulette | 1–4 or click a player to aim, **S** aim at yourself, **SPACE** fire, **Q W E R T** use items |
-| Gold Rush | click a tile or **1–9** (numpad layout) |
-| Neon Race | **W/A/D** or arrows, **SPACE** (or S) brakes, you need it in corners, **E** or **Shift** DRS, **C** chase / TV camera |
-| King of the Hill | **W/A/S/D** move, **SPACE** dash |
-| Shadow Hunt | **W/A/S/D** move, **SPACE** scan (hunter) |
+## Network setup
 
-## Network setup (two machines)
+Ports: **UDP 47000** (game) and **TCP 47001** (lobby). Only the machine running the server (the host)
+needs them open.
 
-Ports: **UDP 47000** (game) and **TCP 47001** (lobby). On Windows, in an elevated prompt on both machines:
-```
-netsh advfirewall firewall add rule name="MiniParty UDP" dir=in action=allow protocol=UDP localport=47000 profile=any
-netsh advfirewall firewall add rule name="MiniParty TCP" dir=in action=allow protocol=TCP localport=47001 profile=any
-```
-The lobby shows the host's LAN address. If joining fails, follow the diagnosis order in
+- **Windows** (elevated prompt):
+  ```
+  netsh advfirewall firewall add rule name="Evogen UDP" dir=in action=allow protocol=UDP localport=47000 profile=any
+  netsh advfirewall firewall add rule name="Evogen TCP" dir=in action=allow protocol=TCP localport=47001 profile=any
+  ```
+  Or click **Allow** on the first-run firewall popup, and set the Wi-Fi network to **Private**.
+- **Linux (ufw):** `sudo ufw allow 47000/udp && sudo ufw allow 47001/tcp`.
+
+The lobby shows the host's address. If joining fails, follow the diagnosis order in
 `docs/08-TESTING.md` §3 (ping, firewall, then a headless bot from the client machine).
 
 ## Diagnostics
 
 - `tools/plot.py logs/<file>.csv` draws the report figures into `reports/figures/`
   (needs `pip install matplotlib`).
-- `tools/miniparty.lua` is a Wireshark dissector: copy it to Wireshark's personal plugins folder and
-  filter with `miniparty`.
+- `tools/evogen.lua` is a Wireshark dissector (header, message names, weekend part): copy it to
+  Wireshark's personal Lua plugins folder and filter with `evogen`.
 
 ## Packaging (share it without Java)
 
 ```bash
-./gradlew packageAll        # build/dist/MiniParty-<ver>-<os>-<arch>.zip and MiniPartyServer-....zip
+./gradlew packageAll        # build/dist/EvogenRacing-<ver>-<os>-<arch>.zip and EvogenRacingServer-....zip
 ./gradlew :lwjgl3:zipApp    # only the game
 ./gradlew :server:zipApp    # only the headless server (for a cloud VM)
 ```
-Each zip carries its own trimmed Java runtime (jpackage + jlink), so players need nothing installed.
-`jpackage` builds for the OS it runs on only; the GitHub workflow (`.github/workflows/release.yml`)
-builds Windows, macOS and Linux:
+Each zip carries its own trimmed Java runtime (jpackage + jlink). `jpackage` builds for the OS it
+runs on only; the GitHub workflow (`.github/workflows/release.yml`) builds Windows, macOS and Linux:
 
-- **Release:** `git tag v0.2.0 && git push origin v0.2.0`. The zips appear on the repo's Releases page.
-- **Test build:** Actions -> Package -> *Run workflow*. The zips are attached to the run as artifacts.
+- **Release:** `git tag v0.2.0 && git push origin v0.2.0`. The zips appear on the Releases page.
+- **Test build:** Actions → Package → *Run workflow*. The zips are attached to the run as artifacts.
 
-Icons come from `packaging/miniparty.{ico,icns,png}` (made from `assets/brand`).
+Icons come from `packaging/evogen.{ico,icns,png}` (made from `assets/brand`).
 
 ## Assets
 
-Fonts (Google Fonts, OFL), Kenney 3D/2D art and sounds (CC0) and CC0 music (Juhani Junkala, congusbongus) are included under `assets/`; see
-`assets/CREDITS.md`. Every asset is still optional: missing files get generated placeholders. Kenney OBJ
-models need `python3 tools/split_obj_groups.py <files>` once (libGDX loads one material per group).
+Fonts (Titillium Web, Orbitron, JetBrains Mono — OFL), Kenney Racing Kit cars and scenery (CC0),
+CC0 engine and tyre sounds, CC0 music, and the original Evogen Racing logo are under `assets/`; see
+`assets/CREDITS.md`. Every asset is optional: missing files get generated placeholders or silence.
 
 ## Documents
 
 `docs/01-PRD.md` (requirements) · `docs/02-ARCHITECTURE.md` · `docs/03-PROTOCOL.md` (every byte) ·
-`docs/04-MINIGAME-FRAMEWORK.md` · `docs/games/` · `docs/05-CLIENT-UX.md` · `docs/08-TESTING.md` ·
-`docs/STATUS.md` (progress log, decisions, measurements).
+`docs/04-RACE-WEEKEND.md` (rules) · `docs/race/race-netcode.md` · `docs/05-CLIENT-UX.md` ·
+`docs/07-TASKS.md` (roadmap) · `docs/08-TESTING.md` · `docs/STATUS.md` (progress, decisions, measurements).

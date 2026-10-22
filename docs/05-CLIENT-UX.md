@@ -1,9 +1,10 @@
-# 05 · Client UX and visual design
+# 05 · Client UX and visual design — Evogen Racing
 
-**Direction: "Neon Party Night."** Deep plum-black backgrounds, soft glows in the four player
-colours, chunky rounded display type, everything bouncy (`swingOut`, `bounceOut`). Clean flat
-shapes do most of the work; sprites add charm (animal avatars, gold, dirt). Every texture has a
-procedural fallback, so the look holds even with no downloads.
+**Direction: "Night race broadcast."** Deep plum-black menus, a floodlit 3D night circuit with cyan
+LED barriers, and an F1-style broadcast HUD (timing tower, start lights, lower thirds, telemetry).
+Type is a motorsport sans (Titillium Web) plus Orbitron for numbers and the wordmark. Menus stay
+lively (`swingOut`, `bounceOut`): team cars spin on turntables, points bars grow, rows slide in.
+Every texture and sound has a fallback, so the look holds even with an empty `assets/`.
 
 ## 1. Viewport and scaling
 
@@ -29,8 +30,8 @@ procedural fallback, so the look holds even with no downloads.
 | `SUCCESS` | `#5BC98D` | ready, verified |
 | `WARN` / `GOLD` | `#FFD34E` | timers ending, gold, 1st place |
 | `DANGER` | `#FF5A3C` | errors, tamper, bang |
-| `NEON_CYAN` | `#3CF2FF` | Neon Race edges |
-| `VIOLET` | `#7B5CFF` | accents, King of the Hill |
+| `NEON_CYAN` | `#3CF2FF` | **the brand accent**: logo, titles on standings/classification, LED barriers, track card |
+| `VIOLET` | `#7B5CFF` | logo middle stripe, fastest lap (with the HUD's `#A24BFF`) |
 | `DIAGNOSTIC` | `#FF6EA8` | **network diagnostics only** |
 
 **Player identity = colour + shape badge** (colour-blind safe; badge also printed on cars/avatars):
@@ -44,15 +45,15 @@ procedural fallback, so the look holds even with no downloads.
 
 `Palette.player(int colorIdx)` returns the `Color`; `BadgeRenderer.draw(shapes, colorIdx, x, y, size, color)` draws the badge.
 
-Game accents (intro cards, titles): Roulette `#FF7A59`, Gold Rush `#FFD34E`, Neon Race `#3CF2FF`,
-King of the Hill `#7B5CFF`, Shadow Hunt `#4FD1C5`.
+Team colour = seat colour: it paints the car's grey body panels, the timing-tower stripe, the
+minimap dot, the points bar and the podium turntable. `CTA` coral stays the colour of primary buttons.
 
 ## 3. Draw layers (every in-game frame, in this order)
 
 | Layer | Content | Space | Notes |
 |---|---|---|---|
 | 0 | background | world | one fill / gradient / grid |
-| 1 | static geometry (track, table, board) | world | cache in a `FrameBuffer` when expensive |
+| 1 | static geometry (the 3D circuit, built once by `RaceScene3D`) | world | minimap texture cached in a `FrameBuffer` |
 | 2 | remote players (interpolated, t = now − 100 ms) | world | |
 | 3 | local player (predicted, t = now) | world | |
 | 4 | effects (particles, trails, flashes) | world | first to cut if frames are slow |
@@ -66,17 +67,17 @@ Layers 2 and 3 run on different clocks — that split *is* the transport design 
 
 | `FontStyle` | File | Virtual size | Use |
 |---|---|---|---|
-| `TITLE_96` | `LilitaOne-Regular.ttf` | 96 | logo |
-| `TITLE_64`, `TITLE_48`, `TITLE_32` | LilitaOne | 64 / 48 / 32 | screen titles, big numbers |
-| `BUTTON_24` | LilitaOne | 24 | buttons |
-| `BODY_20`, `BODY_16` | `Nunito-ExtraBold.ttf` | 20 / 16 | text, labels |
-| `RACE_96`, `RACE_24` | `Orbitron-Black.ttf` | 96 / 24 | race countdown, race HUD |
-| `MONO_14` | `JetBrainsMono-Regular.ttf` | 14 | netgraph, debug |
+| `TITLE_96` | `TitilliumWeb-Black.ttf` | 96 | text logo fallback |
+| `TITLE_64`, `TITLE_48`, `TITLE_32` | Titillium Web Black | 64 / 48 / 32 | screen titles, big numbers |
+| `BUTTON_24` | Titillium Web Black | 24 | buttons |
+| `BODY_20`, `BODY_16` | `TitilliumWeb-Bold.ttf` | 20 / 16 | text, labels |
+| `RACE_96`, `RACE_24` | `Orbitron-Black.ttf` | 96 / 24 | HUD numbers, timing tower header, track names |
+| `MONO_14` | `JetBrainsMono-Regular.ttf` | 14 | netgraph, debug, lap times |
 
 Generation: `parameter.size = virtualSize * 2`, `minFilter = magFilter = Linear`,
 `characters = FreeTypeFontGenerator.DEFAULT_CHARS + "·…×–—"`; titles add `borderWidth = 2`,
 `borderColor = #0E0B16` α 0.8, `shadowOffsetY = 3`, `shadowColor` black α 0.4. If a TTF is missing,
-fall back to `new BitmapFont()` scaled to `virtualSize / 15f` and log once. **Never put emoji or
+fall back to a system TTF through FreeType (then to `new BitmapFont()`) and log once. **Never put emoji or
 ✓/✗ glyphs in game text** — draw icons or use words.
 
 ## 5. Procedural textures (`evogen.client.fx.TextureFactory`)
@@ -136,87 +137,80 @@ Used by all menu screens: fill `BG`; 6 large glow sprites (radius 180–320) in 
 
 ## 8. Screens
 
-All positions are in virtual pixels, origin bottom-left. "→" means "transitions to". Every
-transition uses a 0.2 s fade-out to `BG_DEEP` and a 0.25 s fade-in, drawn by `EvogenGame`.
+All positions are in virtual pixels, origin bottom-left. Every transition is an iris wipe drawn by
+`EvogenGame` (0.3 s closing, 0.35 s opening) with the music crossfading at the same time.
 
-### 8.1 Splash / loading (`SplashScreen`)
-Logo "MINI PARTY" (`TITLE_96`) centred at y 320: each letter drawn separately in the player colours
-cycling, bobbing `sin(t*4 + i*0.5) * 6` px. Progress bar 400 × 12 at (280, 180). Tip text below
-(`BODY_16`, muted), rotating every 2.5 s ("Press F3 at any time to see the network"). Loads textures
-and sounds with an `AssetManager` (only files that exist), then generates fonts → Connect. Minimum
-display 1.2 s so the animation is seen.
+```
+Splash → Menu → Connect → Lobby → [ Standings → Game (qualifying) → Classification (grid)
+                                     → Game (race) → Classification (points) ] × calendar → Final → Lobby
+```
 
-### 8.2 Connect (`ConnectScreen`)
-- Logo `TITLE_64` at y 455 (same letter animation).
-- Panel 560 × 300 centred at (480, 245):
-  - "Your name" label + `TextField` (max 16, default from `Settings`).
-  - Avatar row: 8 avatar buttons 56 px, gap 10, centred; selected one has a 4 px `CTA` ring and is
-    scaled 1.15; hover wiggle ±6° over 0.3 s.
-  - "Server address" + `TextField` (default last used, else `127.0.0.1`).
-  - Buttons row: **HOST GAME** (`default`) and **JOIN** (`secondary`), each 220 × 56.
-  - Status line under the buttons: spinner + "Connecting…" / error in `DANGER` with the hint
-    "Check: server running? same network? firewall (docs/08)".
-- Footer (480, 18): "F1 help · F11 fullscreen", muted.
-- HOST: `ServerMain.startInBackground(defaultConfig)` then connect to `127.0.0.1`.
-- On WELCOME → Lobby. On REJECT → status line shows the reason.
+### 8.1 Splash (`SplashScreen`)
+Brand logo, progress bar and a rotating tip while the `AssetManager` loads (minimum 1.2 s). Launch
+options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip the menu.
 
-### 8.3 Lobby (`LobbyScreen`)
-- Title "LOBBY" `TITLE_48` at (40, 500) left-aligned; at right (920, 505) right-aligned: when
-  hosting, "Others join: 192.168.1.23" listing site-local IPv4 addresses (from `NetworkInterface`).
-- Four seat cards, 200 × 270, at x = 35 + i·230, y = 140. Card: `panel` drawable; top stripe 8 px in
-  the seat colour; badge top-right; avatar 112 px centred at card y + 175, bobbing ±4 px (each card
-  phase-shifted); name `BODY_20` below; status chip at the bottom (`READY` green / `NOT READY` muted /
-  `BOT` violet tag added beside); disconnected → whole card at α 0.4 with "OFFLINE".
-- Empty seat: dashed rounded outline (`STROKE`, 10 px dashes), "Waiting for player…" pulsing α,
-  and a small **Add bot** button.
-- Bottom centre: **READY** toggle 300 × 64 at (330, 40): `CTA` "I'M READY" ↔ `SUCCESS` "READY!"
-  with a stamp animation (scale 1.3 → 1.0 `bounceOut`). Top-left small **Leave** button (`small`).
-- Countdown (LOBBY_STATE phase 1): huge number `TITLE_96` centre, scale 1.5 → 1.0 per second,
-  tick sound; un-ready cancels.
+### 8.2 Menu (`MenuScreen`)
+- Stacked brand logo (`brand/png/evogen-stacked-1200.png`, drawn 440 wide with its bottom at y 318):
+  the "E" mark spins in and sways gently over the wordmark; text logo fallback when the PNG is missing.
+- Buttons 300 wide: **PLAY** (→ Connect), **HOW TO PLAY** (opens the help overlay), **SETTINGS**
+  (master / music / SFX volume in 10 % steps, fullscreen), **QUIT**. Enter = PLAY.
+- Four team cars (Racing Kit car painted in the seat colours) on glowing turntables at
+  x 95 / 195 / 765 / 865, turning 30°/s in alternate directions (`PetStage.car`).
+- Footer: "2-4 drivers · qualifying and races · one LAN (or Tailscale)".
 
-### 8.4 Board (`BoardScreen`, 5 s)
-- Title "ROUND 2 OF 3" `TITLE_48` at (40, 495); round dots at (40, 455): filled = played.
-- Scoreboard (left, x 40–560, rows 70 px from y 380 down, sorted by score): avatar 52 px, name,
-  bar growing from the old to the new score width over 0.8 s (`pow3Out`, max width 300 at the leader's
-  score), number counting up, "+5" chip in `GOLD` fading in for `lastDelta > 0`.
-- Next-up card (right, 300 × 300 at (620, 120)): accent-coloured border, game icon (`icons/game_N.png`
-  or a big coloured initial), name `TITLE_32`, one-line teaser; enters with scaleX 0 → 1 flip (0.4 s)
-  after 0.5 s; "NEXT UP" label above it.
+### 8.3 Connect (`ConnectScreen`)
+- Brand logo above a 560 × 328 panel at (200, 82):
+  - "Your name" + `TextField` (max 16); avatar row of 8 portraits.
+  - "Address or invite" + `TextField` (IP, IP:port, `evogen://` link or invite code).
+  - **Calendar (host)**: four toggle chips — Neon Loop, Monza, Monaco, Silverstone. Lit = on the
+    calendar; at least one stays lit; saved in `Settings.hostCalendar`. Only used when you host.
+  - **HOST GAME** / **JOIN** (220 × 52) and a status line (spinner, or the error + "Check: server
+    running? same network? firewall (docs/08)").
+- HOST starts an in-process server with `--calendar=<chips>` and joins 127.0.0.1.
 
-### 8.5 Intro (`IntroScreen`, 6 s)
-- Game title `TITLE_64` in the accent colour slides in from x −400 to 60 at y 430 (`swingOut`, 0.5 s).
-- Three rule lines (`BODY_20`) at y 330 / 290 / 250, each with a coloured bullet dot, staggered fade-in.
-- Controls row at y 160: keycaps (rounded 44 × 44 `PANEL_LIGHT` squares with the key text, wider for
-  SPACE) followed by their action label.
-- Countdown ring bottom-right (870, 80), radius 40, "Starting in 5".
+### 8.4 Lobby (`LobbyScreen`)
+- "LOBBY" title and **Leave**; invite card top right (code, link, LAN / WI-FI + TAILSCALE label,
+  **COPY INVITE**).
+- Four seat cards: seat-colour stripe and badge, the driver's 3D Cube Pet on a ring, name, READY /
+  NOT READY chip, BOT tag, OFFLINE when disconnected. Empty seat: "Waiting for player…" + **Add bot**.
+- **I'M READY** toggle (Enter / Space). LOBBY_STATE countdown shows a big 3-2-1.
 
-Intro text per game (`IntroCard`):
+### 8.5 Standings (`StandingsScreen`, 6 s)
+- "ROUND n OF N" with calendar dots (played rounds lit cyan); "DRIVERS' CHAMPIONSHIP".
+- Rows sorted by points: position, avatar, name, a seat-colour bar growing from the old to the new
+  total over 0.8 s, "N PTS", and a gold "+25" chip for last race's points.
+- Next-round card (330 × 310, cyan border): track name in `RACE_24`, "QUALIFYING · RACE", and the
+  circuit drawn as a chain of dots scaled into the card with a lit "car" running round it and a gold
+  start/finish tick. "Qualifying in n" below.
 
-| Game | Lines | Controls |
+### 8.6 Game (`GameScreen` + `RaceView`)
+`GameScreen` owns the 30 Hz accumulator and the pause overlay (**Esc**: Resume, volume, Leave game);
+`RaceView` draws the 3D scene and the broadcast HUD (`BroadcastHud`, refreshed 4×/s):
+
+| Element | Qualifying | Race |
 |---|---|---|
-| Roulette | "Six chambers. One bang flag." / "On your turn: PULL, or SPIN once per game." / "Last one standing wins. Every chamber is provably fair." | SPACE pull · S spin & pull |
-| Gold Rush | "Nine hidden claims. Three digs." / "Only you see what you dig up." / "Most gold after the showdown wins." | Click / 1–9 dig |
-| Neon Race | "Three laps. Hit every checkpoint." / "Ghost cars: no crashes, just speed." / "Leave the neon and you crawl." | W/A/S/D or arrows |
-| King of the Hill | "Hold the shrinking zone alone to score." / "Dash into rivals to shove them out." / "Most points in 60 s wins." | W/A/S/D move · SPACE dash |
-| Shadow Hunt | "One hunter, three hiders." / "The hunter only sees what is in their light." / "Survive 90 s, or tag them all." | W/A/S/D · SPACE scan |
+| Banner on load | "QUALIFYING" | track name |
+| Tower header | `TIME m:ss` (session clock from `ticksLeft`) | `LAP n / N` (leader's lap) |
+| Tower rows | sorted by best lap; best lap time or `NO TIME` | position order; LEADER / +gap / +n LAP / FIN |
+| Lower thirds | PROVISIONAL POLE, PERSONAL BEST, LAP TIME, CHEQUERED FLAG | LAP n, FINAL LAP, FASTEST LAP, NAME FINISHES Pn |
+| Start lights | five lights during the countdown | same |
+| DRS box | AVAILABLE in any zone once running | AVAILABLE within 1 s of the car ahead |
 
-### 8.6 Game (`GameScreen`)
-Hosts the active `ClientMinigame`: owns the accumulator, calls `fixedTick/update/drawWorld/drawHud/
-drawDebug`, adds the view's UI actors to its stage, shows toasts for PLAYER_STATUS, and the pause
-overlay on **Esc** (dim α 0.6, panel with **Resume**, volume slider, **Leave game**).
+Always: LIVE bug, telemetry (km/h, throttle and brake bars), minimap on the big circuits, camera hint
+(`C` chase / TV), "Finish within n s!" after the leader finishes, FINISHED Pn banner. Sound: engine
+loop pitched by speed, tyre squeal when cornering hard (see `docs/race/race-netcode.md` §8).
 
-### 8.7 Results (`ResultsScreen`, 5 s)
-Title "RESULTS · <GAME>" in the accent colour. Rows sorted by placement (from y 370, 80 px apart):
-medal circle 44 px (1st `GOLD`, 2nd `#C9D1E0`, 3rd `#D08A4E`, 4th `STROKE`) with the number, avatar,
-name, "+5" which then flies (0.6 s, `pow2In`) to a running total on the right. Winner row gets a
-gentle glow behind it.
+### 8.7 Classification (`ClassificationScreen`, 6 s)
+- After qualifying: "QUALIFYING · <TRACK>", "STARTING GRID", rows P1… with best lap; no points.
+  Banner "CHEQUERED FLAG". Footer "Lights out in n".
+- After the race: "RACE · <TRACK>", "CLASSIFICATION", medal circles 1–3, best lap, "+25" flying into
+  the points total, win/lose jingle for you. Banner "FINISH!". Footer "Next in n".
+- The fastest lap of the session is printed in violet.
 
-### 8.8 Final (`FinalScreen`, 8 s)
-Podium centred: blocks 160 wide — 2nd at x 240 (height 140), 1st at x 400 (height 200), 3rd at x
-560 (height 100), base y 70, `PANEL_LIGHT` with the placement number in `TITLE_48`. Avatars (96 px)
-drop onto the blocks (`bounceOut`, staggered 0.25 s) and keep hopping; a crown (polygon in `GOLD` or
-`icons/crown.png`) lands on the winner. Title "<NAME> WINS!" `TITLE_64` at y 470. Confetti emitter
-for the first 3 s. 4th place shown small at (800, 90). "Back to the lobby in 8" countdown.
+### 8.8 Final (`FinalScreen`, 10 s)
+Championship podium: blocks 2nd / 1st / 3rd, each driver's Cube Pet drops on and hops, crown on the
+champion, confetti for 3 s. Title "<NAME> IS CHAMPION!" (or "SHARED TITLE!"). 4th shown small at
+the right. "Back to the lobby in n".
 
 ## 9. Juice toolkit (`evogen.client.fx`)
 
@@ -240,28 +234,32 @@ for the first 3 s. 4th place shown small at (800, 90). "Back to the lobby in 8" 
 |---|---|---|
 | `HOVER`, `SELECT`, `BACK` | `sfx/hover.ogg`, `select.ogg`, `back.ogg` | UI |
 | `READY`, `COUNTDOWN`, `GO` | `ready.ogg`, `countdown.ogg`, `go.ogg` | lobby, race start |
-| `TURN`, `CLICK`, `SPIN`, `BANG`, `VERIFY` | `turn.ogg`, `click.ogg`, `spin.ogg`, `bang.ogg`, `verify.ogg` | Roulette |
-| `TICK`, `DIG`, `COIN`, `THUD`, `BOOM` | `tick.ogg`, `dig.ogg`, `coin.ogg`, `thud.ogg`, `boom.ogg` | Gold Rush |
-| `FINISH`, `CHECKPOINT` | `finish.ogg`, `checkpoint.ogg` | Neon Race |
-| `WIN`, `LOSE` | `win_jingle.ogg`, `lose_jingle.ogg` | results / final |
+| `COIN`, `THUD` | `coin.ogg`, `thud.ogg` | points landing; car contact |
+| `FINISH`, `CHECKPOINT` | `finish.ogg`, `checkpoint.ogg` | on track |
+| `ENGINE`, `TYRE` | `engine.ogg`, `tyre.ogg` | **loops** (`Audio.loop` / `shapeLoop` / `stopLoop`): engine pitch 0.6–2.0 by speed, tyre volume by cornering |
+| `WIN`, `LOSE` | `win_jingle.ogg`, `lose_jingle.ogg` | race classification / final |
 
-Music (optional): `music/lobby.ogg` (menus), `music/race.ogg` (Neon Race).
+Music: `music/menu.ogg` (menu, connect, podium), `music/lobby.ogg` (lobby, standings,
+classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it per screen.
 
 ## 11. Overlays and keys
 
 | Key | Action | Notes |
 |---|---|---|
-| F1 | help overlay | centred panel listing these keys |
+| F1 or **?** button | help overlay | championship rules, or the qualifying / race page while on track |
 | F2 | screenshot | `Pixmap` from `ScreenUtils.getFrameBufferPixels(0,0,w,h,true)` → `PixmapIO.writePNG` to `reports/shots/shot-<time>.png`; toast with the path |
 | F3 | netgraph | below |
-| F4 | debug ghosts / panels | per game (see game specs) |
+| F4 | debug: server ghost car + Δ px, buffer bars, interp/prediction panel | see `docs/race/race-netcode.md` §8 |
 | F5 | next conditioner preset | toast "Network: 150 ms / 5 %" |
 | F6 | toggle UDP ↔ TCP transport | toast; netgraph shows "TCP" in `DANGER` colour |
 | F7 | CSV capture on/off | toast with file path |
 | F8 | add a bot to a free seat | lobby only; toast if full |
 | F11 | fullscreen | |
-| `[` / `]` | interpolation delay −/+ 1 tick | Neon Race; shown in netgraph |
-| Esc | pause overlay | in game; back on menus |
+| `[` / `]` | interpolation delay −/+ 1 tick | on track; shown in netgraph |
+| C | chase cam ↔ TV cameras | on track |
+| Esc | pause overlay | on track; back on menus; closes help first |
+
+Driving keys: **W / ↑** throttle, **SPACE / S / ↓** brake, **A D / ← →** steer, **E / Shift** DRS.
 
 **Netgraph** (`NetGraphOverlay`): panel 300 × 196 at (10, 10), `PANEL` α 0.85, pink 1 px border.
 Rows (each 40 px high, 120-sample sparklines updated every frame from `NetSnapshot` history; text
@@ -275,7 +273,10 @@ refreshed at 4 Hz with a reused `StringBuilder`):
 **Toasts**: top-centre, max 3 stacked, rounded `PANEL` with a coloured left bar, slide down 0.2 s,
 stay 2.5 s, fade.
 
-## 12. Avatars
+## 12. Avatars (driver portraits)
+
+Each driver picks a portrait; on the podium and in the lobby it appears as the matching Kenney Cube
+Pet. (Racing helmets would fit the theme better — see `docs/06-ASSETS.md`, suggested downloads.)
 
 | `avatarIdx` | Animal | File | Fallback |
 |---|---|---|---|

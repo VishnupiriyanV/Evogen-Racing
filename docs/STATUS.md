@@ -1,6 +1,49 @@
 # STATUS — progress tracker (the agent updates this after every task)
 
 ## Tasks
+
+### Phase 2 — Evogen Racing (branch `evogen-racing`; cards in docs/07-TASKS.md)
+- [x] E00 Evogen pivot: race only, race-weekend championship, rename, assets
+- [ ] E-NET-1 Up to 16 cars
+- [ ] E-TOOL-2 Automated experiment runner and graphs
+- [ ] E-NET-2 Priority snapshots with a byte budget
+- [ ] E-NET-3 Redundant inputs: measure and tune
+- [ ] E-NET-4 Adaptive interpolation delay
+- [ ] E-NET-13 LAN discovery
+- [ ] E-TOOL-1 Wireshark dissector polish
+- [ ] E-NET-5 Server input buffer and client time dilation
+- [ ] E-NET-6 Predicting car-to-car contact
+- [ ] E-NET-7 Congestion control
+- [ ] E-NET-8 HMAC packet authentication and challenge handshake
+- [ ] E-TOOL-3 One-hour soak test
+- [ ] E-TOOL-5 Replays from inputs
+- [ ] E-TOOL-7 Cheat check by re-simulation
+- [ ] E-TOOL-6 Ghost car and time trial
+- [ ] E-GAME-1 Fastest-lap bonus point
+- [ ] E-GAME-2 Slipstream
+- [ ] E-GAME-11 Spectator mode
+- [ ] E-NET-10 Fragmentation for large reliable messages
+- [ ] E-NET-9 Path MTU discovery
+- [ ] E-TOOL-4 Live web dashboard for the server
+- [ ] E-GAME-10 Reverse-grid sprint option
+- [ ] E-GAME-8 Elimination mode
+- [ ] E-GAME-9 Team racing
+- [ ] E-GAME-3 Better handling and drift
+- [ ] E-GAME-4 Tyre wear and pit stops
+- [ ] E-GAME-6 Track loader and editor
+- [ ] E-GAME-5 Weather
+- [ ] E-GAME-7 Kart mode with server-decided item boxes
+- [ ] E-NET-11 IPv6
+- [ ] E-NET-12 NAT hole punching with a rendezvous helper
+- [ ] E-PLAT-1 Gamepad support
+- [ ] E-PLAT-3 Split-screen local + online
+- [ ] E-PLAT-4 Browser spectator via WebSocket bridge
+- [ ] E-PLAT-2 Android build
+- [ ] E-POL-1 Prediction on/off debug key
+- [ ] E-POL-2 Layered engine sound
+- [ ] E-POL-3 Team helmets instead of animal portraits
+
+### Phase 1 — Mini Party (history)
 - [x] T00 Repository and project skeleton
 - [x] T01 common: protocol foundation and codecs
 - [x] T02 Conditioner, metrics, CSV
@@ -57,6 +100,18 @@
 - 2026-10-14 — Assets were downloaded by the agent at the user's request (overrides the docs/06 'human downloads' note); all CC0/OFL, listed in assets/CREDITS.md. No music loops yet.
 - 2026-10-14 — Whole client going 3D at the user's request: the simulation, protocol and netcode stay 2D; only drawing changes (sim (x,y) px -> world (x*0.05, 0, -y*0.05)).
 - 2026-10-14 — CarState.drsOpen is not part of hash() so the reference hash test stays valid.
+- 2026-10-22 — Pivot to Evogen Racing on branch `evogen-racing`: racing is the only game; Roulette, Gold Rush, King of the Hill, Shadow Hunt and the minigame framework (Minigame, registries, stubs, intro cards, board) removed — the race exercises the protocol most.
+- 2026-10-22 — `WeekendPart` (QUALIFYING 1, RACE 2) is the first byte of every message on channels 2 and 3, replacing the game id; the server drops inputs whose part is not on track, so late qualifying packets are harmless during the race.
+- 2026-10-22 — New session messages STANDINGS 0x11, PART_START 0x13, PART_END 0x14 (adds bestLapTicks u16, 0xFFFF = none); codes 0x12, 0x20–0x24, 0x26 retired and never reused; EVENT 2 LAP added (playerId, lap, lapTicks, bestTicks).
+- 2026-10-22 — Qualifying: same RaceGame, cars are ghosts (no CarCollisions), laps unlimited (QUALI_LAPS 255), ends on the clock even mid-lap, free DRS in zones; grid = best lap ascending, untimed drivers after timed ones by progress, equal keys broken by player id so the grid is a strict order. No points.
+- 2026-10-22 — `--quali-seconds=0` skips qualifying; the grid is then seat order.
+- 2026-10-22 — F1 points 25/18/15/12/10/8/6/4/2/1 at the race classification; championship ties share a place.
+- 2026-10-22 — `--calendar` (names, ids, `all`, `random`; `--track` alias) replaces `--playlist`/`--rounds`; default `all` (4 rounds). Host screen chips pick the calendar (prefs key hostCalendar).
+- 2026-10-22 — Java packages `party.*` → `evogen.*`; MiniPartyGame → EvogenGame, PartyBackground → MenuBackground; artifacts EvogenRacing / EvogenRacingServer, jar evogen-racing.jar, systemd evogen-server (user evogen), dissector tools/evogen.lua.
+- 2026-10-22 — Invite links use `evogen://`; libGDX Preferences key `evogen-racing` (old Mini Party settings are not migrated); fallback output folder ~/EvogenRacing.
+- 2026-10-22 — Fonts: Titillium Web Black/Bold (OFL) replace Lilita One and Nunito; Orbitron stays for the HUD and wordmark.
+- 2026-10-22 — Audio: CC0 engine loop (domasx2, loop_2) pitched 0.6–1.85 by own-car speed; CC0 tyre squeal (BigSoundBank #0500, 1.5 s cut) looped when steering above 55 % speed or off track. Unused party sounds and the hill/hunt/roulette music removed.
+- 2026-10-22 — Brand: new speed-stripe "E" mark + Orbitron/Titillium wordmark, app icon, PNG/ICO/ICNS exports (ICNS written by a small script; ImageMagick cannot write it); the menu shows team cars on turntables instead of the party mascots (Cube Pets kept for the podium and lobby).
 
 ## Measurements (for the report)
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
@@ -94,3 +149,4 @@
 2026-10-15 music — CC0 tracks in assets/music (Juhani Junkala chiptunes, congusbongus horror drone for roulette; Ogg Vorbis q4, 5.7 MB); EvogenGame.musicFor picks the track per screen / game and crossfades with the screen fade (menu, lobby/board/results, one per game, podium); views no longer set music themselves; volumes in Settings.
 2026-10-15 packaging — ./gradlew packageAll: jpackage app-images with a jlink runtime trimmed to the jdeps modules (client java.base,java.desktop,jdk.unsupported; server java.base), zipped with exec bits kept: client 56 MB zip / 116 MB unpacked, server 20 MB / 58 MB on Linux x64. Packaged client started from / (read-only cwd: outputs fall back to ~/MiniParty), loaded assets from the jar and joined the packaged server. Icons ico/icns/png generated from assets/brand. .github/workflows/release.yml: tests, then zips on ubuntu/windows/macos, Release on v* tags. macOS build is arm64 and unsigned (README: xattr).
 2026-10-15 server deploy — packaging/server: systemd unit (user miniparty, Restart=on-failure, ProtectSystem=strict, logs in /var/lib/miniparty-server/logs) + install-server.sh (unzip, install to /opt, enable, ufw/firewalld ports), both shipped inside the server zip; README "Dedicated server" section incl. free cloud VMs. Clean-clone check: fresh git clone -> ./gradlew build packageAll green, both zips built. Installer not executed here (needs sudo).
+2026-10-22 E00 — Evogen pivot on branch evogen-racing: other four games, framework, their tests/assets/docs removed; race-weekend Session (STANDINGS → qualifying → CLASSIFICATION → race → CLASSIFICATION per track → FINAL), RaceGame quali mode with lap timing + EVENT LAP, F1 points, calendar option and host chips, StandingsScreen/ClassificationScreen/qualifying HUD; full rename to evogen.*; new logo, icons, fonts, engine/tyre audio. ./gradlew build green; SessionTest runs a 2-round championship (quali 2 s, 1 lap, idle cars) end to end; ClientServerIT ~72 s: two bots qualify, race and reach the podium back to lobby (TCP-tunnel variant ~45 s); live run: client + 1 bot, qualifying tower and grid (P1 0:10.967 / P2 0:12.133 on Neon Loop) checked by screenshot.

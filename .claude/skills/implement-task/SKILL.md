@@ -1,13 +1,14 @@
 ---
 name: implement-task
-description: Executes exactly one Mini Party task card from docs/07-TASKS.md end to end (read specs, plan, code, test, review, update STATUS). Invoke as /implement-task T03, or /implement-task with no argument for the next unticked task.
-argument-hint: "[task-id, e.g. T03]"
+description: Executes exactly one Evogen Racing task card from docs/07-TASKS.md end to end (read specs, plan, code, test, review, update STATUS). Invoke as /implement-task E-NET-1, or /implement-task with no argument for the next unticked task.
+argument-hint: "[task-id, e.g. E-NET-1]"
 disable-model-invocation: true
 ---
 
 # Implement one task card
 
-Requested task: **$ARGUMENTS** (if empty: the first unticked task in `docs/STATUS.md`).
+Requested task: **$ARGUMENTS** (if empty: the first unticked Phase 2 `E-*` task in `docs/STATUS.md`;
+Phase 1 `T00`–`T14` is finished history).
 
 Follow these steps in order. Do not skip steps. Do not combine two task cards in one run.
 
@@ -20,6 +21,7 @@ Follow these steps in order. Do not skip steps. Do not combine two task cards in
 - Every document section the card links to.
 - Every existing file the card says you will modify (read the current contents first).
 - If the card references `docs/reference/...`, open those files: you will copy them.
+- If the card touches the car on track, also follow the `add-race-feature` skill.
 
 ## 3. Plan, then wait
 Write a short plan: files to create, files to modify, public classes/methods with signatures, tests
@@ -48,8 +50,8 @@ Ask the `protocol-reviewer` subagent to review your changes (`git diff` plus new
 
 ## 7. Record
 - Tick the task box in `docs/STATUS.md`.
-- Append to the Log: `YYYY-MM-DD Txx — what was built; numbers measured; anything surprising.`
-- Stage the changes and propose a commit message `Txx: <summary>` (and the card's git tag). Commit only
+- Append to the Log: `YYYY-MM-DD E-XXX-n — what was built; numbers measured; anything surprising.`
+- Stage the changes and propose a commit message `E-XXX-n: <summary>` (and the card's git tag). Commit only
   if the user says so. Never push.
 
 ## Decision tree when stuck

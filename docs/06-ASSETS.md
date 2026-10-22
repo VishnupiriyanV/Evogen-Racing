@@ -1,99 +1,75 @@
-# 06 · Assets — what to download, from where, renamed to what
+# 06 · Assets — what ships, where it came from, what could be better
 
-**Rule:** every file below is optional. The asset services generate a placeholder (or play silence)
-and log `[Assets] missing: <path> (using fallback)` once. So you can build everything first and drop
-assets in at any time — the game picks them up on next launch.
+**Rule:** every file is optional. The asset services generate a placeholder (or play silence) and log
+`[Assets] missing: <path>` once, so the game starts and is playable with an empty `assets/` folder.
+Licences and authors are in `assets/CREDITS.md`; this page is the map. Everything shipped is CC0 or
+SIL OFL 1.1 (fonts), except the brand, which is original work for this project.
 
-**Your job (≈ 20–30 minutes):** download the packs, copy the chosen files into the repo's `assets/`
-folder **with exactly the target names below**, and fill in `assets/CREDITS.md`. The agent never
-downloads assets. Kenney packs are CC0 (credit appreciated, not required); fonts are SIL OFL 1.1.
-
-## 1. Folder layout (target)
+## 1. What is in `assets/` (about 4 MB)
 
 ```
 assets/
-  fonts/        LilitaOne-Regular.ttf  Nunito-ExtraBold.ttf  Orbitron-Black.ttf  JetBrainsMono-Regular.ttf
-  avatars/      avatar_0.png … avatar_7.png
-  particles/    spark.png  star.png  circle.png  smoke.png
-  goldrush/     dirt.png  hole.png  gold_big.png  gold_bar.png  nugget.png  pebbles.png  tnt.png  pickaxe.png
-  roulette/     felt.png (optional texture)  crown.png
-  icons/        game_1.png … game_5.png  crown.png
-  sfx/          hover select back ready countdown go turn click spin bang verify tick dig coin thud boom finish checkpoint win_jingle lose_jingle  (.ogg)
-  music/        lobby.ogg  race.ogg
+  brand/        evogen-mark.svg  evogen-app-icon.svg  LOGO.md
+    png/        evogen-stacked-1200.png  evogen-symbol-512.png  icon-512.png  icon-192.png  favicon-32.png  favicon-16.png
+  fonts/        TitilliumWeb-Black.ttf  TitilliumWeb-Bold.ttf  Orbitron-Black.ttf  JetBrainsMono-Regular.ttf
+  avatars/      avatar_0.png … avatar_7.png            driver portraits (Kenney Animal Pack Remastered)
+  models/race/  raceCarWhite, grandStandCovered, overheadLights, lightPostLarge, bannerTowerGreen/Red,
+                flagCheckers, pylon, tentLong, treeLarge, treeSmall  (.obj/.mtl + Textures/)   Kenney Racing Kit
+  models/pets/  pet_0 … pet_7 (.obj/.mtl + Textures/colormap.png)                               Kenney Cube Pets
+  particles/    spark.png  star.png  circle.png  smoke.png                                       Kenney Particle Pack
+  sfx/          hover select back ready countdown go coin thud finish checkpoint win_jingle lose_jingle
+                engine tyre   (.ogg)
+  music/        menu.ogg  lobby.ogg  race.ogg                                                   Juhani Junkala chiptunes
   CREDITS.md
+packaging/      evogen.png (512)  evogen.ico (16/32/48/256)  evogen.icns (128–1024)   installer icons
 ```
 
-## 2. Fonts (Google Fonts, SIL Open Font License)
+Paths are constants in `evogen.client.services.AssetPaths` and the `Sfx` enum; do not rename files
+without changing those.
 
-Download the family zip; use the file from its **`static/`** folder (FreeType uses a variable font's
-default weight, which is not the one we want).
+## 2. How each kind is used
 
-| Target | Family page | File in zip |
+| Kind | Loaded by | Fallback when missing |
 |---|---|---|
-| `fonts/LilitaOne-Regular.ttf` | https://fonts.google.com/specimen/Lilita+One | `LilitaOne-Regular.ttf` |
-| `fonts/Nunito-ExtraBold.ttf` | https://fonts.google.com/specimen/Nunito | `static/Nunito-ExtraBold.ttf` |
-| `fonts/Orbitron-Black.ttf` | https://fonts.google.com/specimen/Orbitron | `static/Orbitron-Black.ttf` |
-| `fonts/JetBrainsMono-Regular.ttf` | https://fonts.google.com/specimen/JetBrains+Mono | `static/JetBrainsMono-Regular.ttf` |
+| Fonts | `Fonts` (FreeType, generated at 2×) | a system TTF through FreeType, then libGDX's built-in font |
+| Brand PNGs | `Assets` (mipmapped), `BaseScreen.drawBrandLogo`, launcher window icon | "EVOGEN RACING" drawn as text; default window icon |
+| Avatars, particles | `Assets.texture` | coloured circle with a letter; procedural glow dots |
+| 3D models | `Models.file` (libGDX `ObjLoader`, V flipped) | boxes in the team colour (cars), nothing (scenery) |
+| Track surfaces | none — `RaceTextures` generates grass, asphalt, kerbs, gravel | always procedural |
+| Sounds | `Audio.play`, `Audio.loop` for `engine` and `tyre` | silence |
+| Music | `Audio.music` (crossfade 0.5 s) | silence |
 
-Fallback: libGDX's built-in font, scaled. Works, looks plain — fonts are the single biggest visual
-upgrade per minute spent, so do these first.
+Multi-material Kenney OBJ files must have one group per material for libGDX's loader;
+`tools/split_obj_groups.py` fixes a file that renders with one colour.
 
-## 3. Images
+## 3. Brand
 
-| Target | Source (all CC0) | What to pick | Fallback |
+The mark, app icon and wordmark are described in `assets/brand/LOGO.md`. To change the logo, edit the
+SVG masters, then re-export: `rsvg-convert` for the PNG sizes, ImageMagick with the TTFs in
+`assets/fonts` for the stacked wordmark, `magick … packaging/evogen.ico` for Windows, and a short
+script that wraps PNGs in the ICNS container for macOS (ImageMagick cannot write `.icns`). Keep the
+stacked PNG's layout (mark in x 470–730 / y 20–280, wordmark from y 318): the menu crops those regions.
+
+## 4. Sound notes
+
+- `sfx/engine.ogg` is one 0.68 s loop (domasx2's `loop_2`). `RaceView` pitches it from 0.6 to about 2.0
+  with speed. libGDX caps pitch at 0.5–2.0, which is why a single loop starts to sound thin at the top.
+- `sfx/tyre.ogg` is 1.5 s cut from BigSoundBank #0500 with 40 ms fades so it loops without clicks.
+- Music is Ogg Vorbis q4 so the client zip stays small; keep new tracks under about 1 MB each.
+
+## 5. Suggested downloads (optional)
+
+None of these are needed. Each would make the game look or sound more like a racing game; check the
+licence on the page before adding a file, add it to `assets/CREDITS.md`, and keep the target name.
+
+| Improvement | Where to look | Licence to look for | Target |
 |---|---|---|---|
-| `avatars/avatar_0..7.png` | **Kenney Animal Pack Redux** — https://kenney.nl/assets/animal-pack-redux | The *round* style (with or without outline — pick one and stay consistent). In order: duck, penguin, frog, panda, pig, rabbit, monkey, bear | coloured circle + initial |
-| `particles/spark.png`, `star.png`, `circle.png`, `smoke.png` | **Kenney Particle Pack** — https://kenney.nl/assets/particle-pack | From the transparent PNG folder: one spark-like, one star, one soft circle/light, one smoke puff (names like `spark_*.png`, `star_*.png`, `circle_*.png`, `smoke_*.png`) | generated glow / square |
-| `goldrush/dirt.png` | **Kenney Platformer Pack Redux** — https://kenney.nl/assets/platformer-pack-redux (or **New Platformer Pack**, https://kenney.nl/assets/new-platformer-pack) | a square dirt/ground tile (128 × 128) | brown rounded rect + speckles |
-| `goldrush/hole.png` | same packs, or leave it | a dark hole/door/cave tile; else skip | dark ellipse |
-| `goldrush/gold_big.png`, `gold_bar.png`, `nugget.png` | same platformer packs (item folder: coins, gems) | big = gold gem or coin stack, bar = gold coin, nugget = bronze/small coin | gold circles/polygons |
-| `goldrush/pebbles.png`, `tnt.png` | same packs (rocks, bomb/TNT) or **Kenney Tiny Dungeon** / any CC0 rock and bomb | | grey dots / red rock pile |
-| `goldrush/pickaxe.png` | **Kenney Game Icons** — https://kenney.nl/assets/game-icons, or any CC0 pickaxe from OpenGameArt | a tool icon | none (system cursor) |
-| `icons/game_1..5.png`, `icons/crown.png` | **Kenney Game Icons** | 1 target/star, 2 trophy/gem, 3 flag/car, 4 crown/flag, 5 eye/torch; crown for the podium | big coloured initial; crown polygon |
+| Racing music (electronic / synthwave instead of chiptune) | opengameart.org, filter *Music* + licence CC0; freemusicarchive.org (check each track) | CC0 (CC-BY is fine if credited) | `music/race.ogg`, `music/menu.ogg`, `music/lobby.ogg` |
+| Engine with several RPM layers (crossfade instead of extreme pitch) | the remaining domasx2 loops (`loop_0` … `loop_5`, opengameart.org/content/racing-car-engine-sound-loops) are already CC0 and pitched differently; code would crossfade 2–3 of them (task E-POL-2) | CC0 | `sfx/engine_low.ogg`, `engine_mid.ogg`, `engine_high.ogg` |
+| More car shapes per team | Kenney **Car Kit** (kenney.nl/assets/car-kit) — includes race cars in OBJ | CC0 | `models/cars/` + a model choice per team |
+| Pit lane, tyre stacks, barriers | Kenney **Racing Kit** has more pieces than we ship (kenney.nl/assets/racing-kit) | CC0 | `models/race/` |
+| Driver helmets instead of animal portraits | no verified CC0 helmet set yet; alternatively draw helmets procedurally in the team colour (task E-POL-3) | CC0 / OFL | `avatars/helmet_0..7.png` |
+| Crowd / ambience bed under the race | opengameart.org or freesound.org, *ambience* + CC0 | CC0 | `sfx/crowd.ogg` (loop) |
+| Collision and kerb sounds | Kenney **Impact Sounds** (kenney.nl/assets/impact-sounds), already the source of `thud` | CC0 | `sfx/kerb.ogg`, `sfx/crash.ogg` |
 
-Images are loaded as individual `Texture`s with linear filtering; no atlas is required for ~40 files.
-
-## 4. Sounds (`.ogg`) and music
-
-Kenney audio packs (CC0): **Interface Sounds** https://kenney.nl/assets/interface-sounds ,
-**UI Audio** https://kenney.nl/assets/ui-audio , **Impact Sounds** https://kenney.nl/assets/impact-sounds ,
-**Casino Audio** https://kenney.nl/assets/casino-audio , **Digital Audio** https://kenney.nl/assets/digital-audio ,
-**Music Jingles** https://kenney.nl/assets/music-jingles . Listen and choose; suggested matches:
-
-| Target | Suggested source |
-|---|---|
-| `hover`, `select`, `back` | Interface Sounds / UI Audio — soft clicks and a "back" blip |
-| `ready`, `verify` | Interface Sounds — confirmation tones |
-| `countdown`, `go`, `checkpoint` | Digital Audio — short beeps, a higher "go" tone, a power-up blip |
-| `turn`, `tick` | Interface Sounds — light tick / notification |
-| `click` | a dry metallic click (Interface Sounds "click"; or a CC0 "revolver click" on freesound.org) |
-| `spin` | Casino Audio — dice shake/roll or a ratchet-like sound |
-| `bang` | a **party popper** or cartoon pop (search freesound.org with the CC0 licence filter), layered feel; it is a flag gun |
-| `dig` | Impact Sounds — gravel/dirt footstep, or a CC0 "shovel" sound |
-| `coin` | Casino Audio chips, or Digital Audio pick-up |
-| `thud`, `boom` | Impact Sounds — soft impact; heavy impact/explosion |
-| `finish` | Music Jingles — short victory sting |
-| `win_jingle`, `lose_jingle` | Music Jingles — a happy and a sad sting |
-| `music/lobby.ogg`, `music/race.ogg` | OpenGameArt.org (filter licence CC0, search "loop"), or Kevin MacLeod at incompetech.com (CC BY 4.0 — credit required) |
-
-Convert MP3/WAV to OGG with Audacity if needed (libGDX also plays MP3/WAV, but keep one format).
-
-## 5. `assets/CREDITS.md` template
-
-```markdown
-# Credits
-Fonts: Lilita One (Juan Montoreano), Nunito (Vernon Adams et al.), Orbitron (Matt McInerney),
-JetBrains Mono (JetBrains) — SIL Open Font License 1.1.
-Art: Kenney (kenney.nl) — Animal Pack Redux, Particle Pack, Platformer Pack Redux, Game Icons — CC0.
-Audio: Kenney (kenney.nl) — Interface Sounds, Impact Sounds, Casino Audio, Digital Audio, Music Jingles — CC0.
-<any freesound / OpenGameArt / incompetech items with author, URL and licence>
-```
-
-## 6. How the code finds assets (for the agent)
-
-- `Assets.texture("avatars/avatar_3.png")` → `Texture`; if `Gdx.files.internal(path).exists()` is
-  false, returns a cached generated placeholder chosen by folder (`avatars/` → coloured circle,
-  `goldrush/` → per-name shape, anything else → grey square with a "?" — never pink).
-- `Audio.play(Sfx.CLICK)` → `sfx/click.ogg` or nothing.
-- `Fonts` → FreeType from `fonts/…` or the built-in font.
-- All paths are constants in `evogen.client.services.AssetPaths` so a rename touches one file.
+Fallbacks still apply to everything added later: a missing or broken file must never stop the game.

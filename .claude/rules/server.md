@@ -11,12 +11,12 @@ paths:
    write their own socket; they never mutate `Session` directly.
 3. Fixed timestep: `sleepUntil` with `LockSupport.parkNanos` + spin for the last 2 ms (Windows timer
    resolution). Never `Thread.sleep(33)`.
-4. **Per-viewer information.** `Minigame.writeSnapshotFor(viewer, out)` and any message carrying
-   hidden state must be built per recipient. A dig result, a hidden hand or an out-of-sight player is
-   simply not written. Send private facts with `ctx.sendTo(playerId, ...)` — never `broadcast`.
-5. Validate everything a client sends: right game id, right phase, it is that player's turn, values
-   in range. Ignore (and count) invalid messages; never throw from a message handler.
-6. Disconnected players stay in the session for its whole length; games must handle a seat whose
-   player is disconnected (auto-action or idle). Reconnects receive full state.
-7. Randomness: `SecureRandom` for anything players could dispute (roulette seed, nonces);
-   `SplittableRandom` seeded from config for everything else so test runs are reproducible.
+4. **Per-viewer snapshots.** `RaceGame.writeSnapshotFor(viewer, out)` builds each snapshot for one
+   recipient (own car at full precision, delta only against a baseline that viewer acked). Anything
+   meant for one driver goes with `ctx.sendTo(playerId, ...)`; public events with `broadcast`.
+5. Validate everything a client sends: right part byte, right phase, values in range. Ignore (and
+   count) invalid messages; never throw from a message handler.
+6. Disconnected drivers stay in the championship for its whole length; their car gets zero input
+   and every part still ends on its clock. Reconnects receive full state (docs/04 §6).
+7. Randomness: `SecureRandom` for session tokens; `SplittableRandom` seeded from config for everything
+   else (e.g. `--calendar=random`) so test runs are reproducible.

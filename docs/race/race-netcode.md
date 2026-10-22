@@ -1,21 +1,21 @@
-# Game 3 · Neon Race — prediction, reconciliation, interpolation, delta snapshots
+# Race netcode — prediction, reconciliation, interpolation, delta snapshots
 
 **Networking concept:** the client predicts its own car (zero perceived input lag), reconciles with
 the authoritative server (snap + replay pending inputs), and draws other cars 100 ms in the past by
 interpolating snapshots (dead-reckoning up to 250 ms, then freezing). Snapshots are per-viewer,
 quantised and delta-encoded against the last snapshot the viewer acknowledged.
 
-This is the most valuable piece of the project. Build it in two tasks: T09 (prediction) and T10
-(interpolation + delta).
+This is the most valuable piece of the project. It was built in Phase 1 (done). The same code runs
+both parts of a race weekend (`docs/04-RACE-WEEKEND.md`): qualifying (§13) and the race.
 
 ## 1. Rules
 
-- Up to 4 cars, **3 laps** of the Neon Loop, top-down, whole track visible (no camera movement).
+- Up to 4 cars, `--laps` laps (default 3) of one of four circuits (§12); a 3D chase or TV camera.
 - 4 checkpoint zones in order 1 → 2 → 3 → 0 (0 is the finish line). A lap counts when you reach
   zone 0 after zone 3. Missing a checkpoint means you must go back for it.
-- **Ghost cars:** cars pass through each other (no car–car collision).
+- **Race:** car-to-car contact is on (§12 Collisions). **Qualifying:** cars are ghosts (§13).
 - Off track (beyond the neon edges) your top speed drops to 75 px/s.
-- 3-second countdown (inputs ignored), then race. When the first car finishes, the others have
+- 3-second countdown with five start lights (inputs ignored), then race. When the first car finishes, the others have
   **20 s** to finish. Hard cap 150 s.
 - Placement: finished cars by finish tick; unfinished by progress (checkpoints passed, then distance
   to next checkpoint). Equal → shared placement.
@@ -38,7 +38,7 @@ Positions Q16.16 px, speed Q16.16 px/tick. One `CarSim.step` = one tick = one in
 
 ![track](../reference/track_preview.png) *(preview drawn in screen coordinates; the code uses y-up)*
 
-## 3. Server (`NeonRaceGame`)
+## 3. Server (`RaceGame`)
 
 Per seat: `CarState car`, `InputBuffer inputs`, `int lastProcessed = 0xFFFF`, `int lastButtons = 0`,
 `int finishTick = -1`, `int baselineTick = -1` (newest acked snapshot tick for this viewer).
@@ -69,14 +69,14 @@ FINISHING: if all finished || t - phaseTick >= 600 → DONE (phaseTick = t)
 DONE:      complete after 60 more ticks (celebration)
 store quantised RemoteCar for every seat into history[t & 63]; historyTick[t & 63] = t
 ```
-`maxDurationTicks()` = 4500 (150 s). `wantsSnapshots()` = true for the whole game.
+`maxDurationTicks()` = 4500 (150 s) for a race. Snapshots are sent every tick for the whole part.
 
-## 4. Snapshot body (`RaceCodec`, written after `gameId u8, serverTick u32`)
+## 4. Snapshot body (`RaceCodec`, written after `part u8, serverTick u32`)
 
 ```
 baselineTick i32        -1 = full snapshot; else the tick the remote deltas are relative to
 phase u8                0 COUNTDOWN, 1 RUNNING, 2 FINISHING, 3 DONE
-ticksLeft u16           countdown or finishing ticks left, else 0
+ticksLeft u16           countdown or finishing ticks left; in qualifying RUNNING, the session clock; else 0
 lastProcessedInput u16  for THIS viewer
 format u8               0 naive (floats), 1 quantised
 -- own car, FULL precision, never delta (prediction needs the exact state):
@@ -117,7 +117,7 @@ tick as a baseline). Missing baseline → discard + `undecodable++`.
 
 ## 5. Input message (`RaceCodec.writeInput`)
 
-`INPUT_CMD` body after `gameId`: `count u8 (1..3)`, then `{inputSeq u16, buttons u8}` newest
+`INPUT_CMD` body after the part byte (`WeekendPart.code`): `count u8 (1..3)`, then `{inputSeq u16, buttons u8}` newest
 first — the newest three pending inputs. Redundancy recovers a lost packet with zero added latency
 for 6 extra bytes.
 
@@ -193,9 +193,9 @@ wrap8(d) = ((d + 128) & 255) - 128
 Also expose `bufferDepth(playerId, renderTick)` = number of stored ticks > renderTick (netgraph and
 F4 bars).
 
-## 8. Client view (`NeonRaceView`)
+## 8. Client view (`RaceView`)
 
-**fixedTick()** (30 Hz): read keys (W/↑ throttle, S/↓ brake, A/← left, D/→ right);
+**fixedTick()** (30 Hz): read keys (W/↑ throttle, SPACE/S/↓ brake, A/← left, D/→ right, E/Shift DRS);
 `allowed = latestPhase == RUNNING || latestPhase == FINISHING`;
 `predictor.predict(buttons, allowed)`; build INPUT_CMD from `recentInputs`; `session.sendInput(...)`;
 if CSV capture is on, write a row (docs/08 §CSV).
@@ -204,7 +204,15 @@ if CSV capture is on, write a row (docs/08 §CSV).
 `serverTick > lastAppliedTick`: `predictor.reconcile(snapshot.own, snapshot.lastProcessed)`,
 update phase / ticksLeft / laps.
 
-**Drawing (layers per docs/05 §3):**
+**Engine and tyre sound.** `updateEngineSound` keeps two looping sounds (`Sfx.ENGINE`, `Sfx.TYRE`,
+`Audio.loop/shapeLoop`). The engine's pitch follows the predicted speed (0.6 + 1.25 × speed / MAX_SPEED,
+smoothed); the tyre loop fades in when steering or off track above 55 % of top speed. Both stop in
+`dispose()`. Missing files mean silence, as for every sound.
+
+**Drawing.** The original 2D layer plan below is kept for reference; Phase 1 replaced it with the 3D
+night circuit, cars and broadcast HUD described in §12. The F4 debug content is unchanged.
+
+**Original 2D layers (superseded):**
 
 | Layer | What |
 |---|---|
@@ -239,8 +247,10 @@ target offset of ±10 px and a 0–6 tick reaction delay so bots do not drive in
   correction is small and the predictor converges.
 - `SnapshotBufferTest`: interpolation midpoint; heading wraps across 255→0 the short way;
   extrapolation stops at 7.5 ticks (FROZEN).
-- `NeonRaceGameTest`: 4 seats with scripted autopilot inputs finish 3 laps; placements match finish
-  order; `isComplete` after DONE + 60 ticks; time cap ends the race.
+- `RaceGameTest`: 4 seats with scripted autopilot inputs finish 3 laps; placements match finish
+  order; `isComplete` after DONE + 60 ticks; time cap ends the race; every completed lap is broadcast as
+  EV_LAP; qualifying ends on the clock, nobody finishes, placements follow best laps; events carry the
+  part code.
 
 ## 11. Acceptance (from the milestones)
 
@@ -258,13 +268,14 @@ These extend the spec above; everything else is unchanged.
 
 - **Tracks.** `Tracks.ALL` = Neon Loop (id 0, 960 × 540, the reference track) plus three F1-inspired
   circuits in a 1920 × 1080 world: Monza (id 1), Monaco (id 2, narrower: half-width 36) and
-  Silverstone (id 3). Server option `--track=random|neon|monza|monaco|silverstone` (default `random`).
+  Silverstone (id 3). Which tracks run, in which order, is the championship calendar
+  (`--calendar=neon,monza,…`, default all four; `--track` is an alias).
   `TracksTest` checks every layout (no shortcuts between road segments, start slots and checkpoints on
   the road, autopilot finishes 3 laps under the 150 s cap).
 - **World size.** `Track` carries `worldW/worldH`; `CarSim` clamps to them. For the Neon Loop they are
   960 × 540, so `CarSimTest.matchesKnownHash` is unchanged.
-- **EVENT 1 TRACK** (CH_TURN, all, and again to a reconnecting player): `trackId u8, laps u8`. Clients
-  and bots start predicting only after it arrives.
+- **EVENT 1 TRACK** (CH_TURN, all, and again to a reconnecting player): `part u8, 1, trackId u8, laps u8`.
+  Clients and bots start predicting only after it arrives.
 - **Quantisation.** Remote positions are 1/8 px (`qx = x >> 13`) so an i16 covers 4095 px. Sizes on the
   wire are unchanged.
 - **Collisions.** After all cars step (not during the countdown), `CarCollisions.resolve` treats racing
@@ -294,3 +305,22 @@ These extend the spec above; everything else is unchanged.
   nearest to the followed car with 30 % hysteresis, FOV narrowed by distance, hard cuts). Spectators and
   drivers who have finished get TV cameras and follow the leading car still racing. During the
   countdown an overhead start-grid shot runs until 1 s before the start.
+
+## 13. Qualifying mode
+
+`new RaceGame(WeekendPart.QUALIFYING, trackId)`, started with `onStart(ctx, grid, countdownTicks,
+durationTicks)` where `durationTicks = --quali-seconds × 30`.
+
+- **Laps:** the track is copied with `QUALI_LAPS = 255`, so nobody finishes; `PART_START.laps` says 255.
+- **Ghosts:** `CarCollisions` is skipped, so cars never touch.
+- **Clock:** COUNTDOWN → RUNNING → DONE when `durationTicks` have passed in RUNNING (no FINISHING).
+  While RUNNING, `ticksLeft` carries the remaining session time, which the HUD shows as `TIME m:ss`.
+  `maxDurationTicks()` = countdown + duration + 60 + 30 ticks.
+- **Lap timing (both parts):** a lap is timed from lights out (or the previous line crossing) to the
+  next finish-line crossing, in ticks. Each completed lap is broadcast reliably on channel 2 as
+  `EVENT 2 LAP: playerId u8, lap u8, lapTicks u16, bestTicks u16`; `bestLapTicks(id)` feeds `PART_END`.
+- **DRS:** free in every DRS zone (no 1 s gap rule, no lap-2 rule); the HUD only shows AVAILABLE once
+  the session is running.
+- **Placements:** best lap ascending; drivers without a lap come after, by progress round the lap.
+- **Client:** `RaceView` sorts the timing tower by best lap (`NO TIME` last), shows lower thirds for
+  PERSONAL BEST and PROVISIONAL POLE, and CHEQUERED FLAG when the clock hits zero.
