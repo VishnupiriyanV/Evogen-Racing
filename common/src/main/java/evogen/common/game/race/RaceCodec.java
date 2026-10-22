@@ -1,10 +1,11 @@
 package evogen.common.game.race;
 
+import evogen.common.game.GameConstants;
 import java.nio.ByteBuffer;
 
 public final class RaceCodec {
     public static final int FORMAT_NAIVE = 0, FORMAT_QUANT = 1;
-    public static final int MAX_PLAYERS = 4;
+    public static final int MAX_PLAYERS = GameConstants.MAX_PLAYERS;
     public static final int MAX_INPUTS = 3;
     private static final long TWO_PI_Q16 = 411775L;
 

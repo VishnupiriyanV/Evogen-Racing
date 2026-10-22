@@ -19,7 +19,7 @@ import evogen.common.game.race.Tracks;
 
 /** After qualifying: the starting grid with lap times. After the race: the result and the points. */
 public final class ClassificationScreen extends BaseScreen {
-    private static final float ROW_Y = 370, ROW_H = 80;
+    private static final float ROW_Y = 370, ROW_H = 80, LIST_H = 350;
     private static final float ROWS_IN = 0.9f, ROW_SLIDE = 0.45f;
     private static final float FLY_DELAY = 1.8f, FLY = 0.6f, ROW_STAGGER = 0.15f;
     private static final float LAP_X = 640, TOTAL_X = 860;
@@ -29,6 +29,8 @@ public final class ClassificationScreen extends BaseScreen {
     private final String title, subtitle;
     private final boolean[] landed;
     private final int fastest;
+    private final float rowH, scale;
+    private final boolean compact;
 
     public ClassificationScreen(EvogenGame game) {
         super(game);
@@ -48,6 +50,9 @@ public final class ClassificationScreen extends BaseScreen {
             if (race && e.id() == game.model.myId) game.audio.play(e.placement() == 1 ? Sfx.WIN : Sfx.LOSE);
         }
         fastest = who;
+        rowH = Math.min(ROW_H, LIST_H / Math.max(1, entries.size()));
+        scale = rowH / ROW_H;
+        compact = scale < 0.7f;
         landed = new boolean[entries.size()];
         game.banner.show(race ? "FINISH!" : "CHEQUERED FLAG", Palette.NEON_CYAN, 0.45f);
         game.particles.clear();
@@ -70,7 +75,7 @@ public final class ClassificationScreen extends BaseScreen {
             float dx = (1 - Interpolation.swingOut.apply(t)) * 700;
             float hop = race && entries.get(i).placement() == 1 && time > FLY_DELAY + 0.8f
                     ? Math.abs(MathUtils.sin((time - FLY_DELAY) * 6)) * 10 : 0;
-            drawRow(b, entries.get(i), ROW_Y - i * ROW_H + hop, i, dx);
+            drawRow(b, entries.get(i), ROW_Y - i * rowH + hop * scale, i, dx);
         }
         game.particles.draw(b);
         int left = (int) Math.ceil(Math.max(0, game.model.phaseDurationTicks / (float) GameConstants.TICK_HZ - time));
@@ -90,19 +95,21 @@ public final class ClassificationScreen extends BaseScreen {
         String name = p != null ? p.name() : "?";
         if (e.placement() == 1) {
             b.setColor(tmp().set(Palette.GOLD).mul(1, 1, 1, 0.18f + 0.06f * MathUtils.sin(time * 3)));
-            b.draw(game.tex.glow, 120, y - 70, 720, 140);
+            b.draw(game.tex.glow, 120, y - 70 * scale, 720, 140 * scale);
         }
+        float medal = 44 * Math.max(scale, 0.45f);
         b.setColor(race ? Palette.medal(e.placement()) : Palette.STROKE);
-        b.draw(game.tex.circle, 160 - 22, y - 22, 44, 44);
+        b.draw(game.tex.circle, 160 - medal / 2, y - medal / 2, medal, medal);
         b.setColor(Color.WHITE);
         String pos = race ? String.valueOf(e.placement()) : "P" + e.placement();
-        game.fonts.drawCentered(b, FontStyle.TITLE_32, pos, 160, y, race && e.placement() <= 3 ? Palette.BG_DEEP : Palette.TEXT);
-        if (p != null) game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), 230, y, 52, p.connected() ? 1f : 0.4f);
-        game.fonts.draw(b, FontStyle.BODY_20, name, 274, y + 10, Palette.TEXT, Align.left);
+        game.fonts.drawCentered(b, compact ? FontStyle.BODY_16 : FontStyle.TITLE_32, pos, 160, y,
+                race && e.placement() <= 3 ? Palette.BG_DEEP : Palette.TEXT);
+        if (p != null) game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), 230, y, 52 * Math.max(scale, 0.4f), p.connected() ? 1f : 0.4f);
+        game.fonts.draw(b, compact ? FontStyle.BODY_16 : FontStyle.BODY_20, name, 274, y + (compact ? 7 : 10), Palette.TEXT, Align.left);
 
         boolean timed = e.bestLapTicks() != SessionCodec.NO_LAP;
         String lap = timed ? lapTime(e.bestLapTicks()) : "NO TIME";
-        game.fonts.draw(b, FontStyle.MONO_14, lap, LAP_X, y + 6, e.id() == fastest ? Palette.VIOLET : Palette.TEXT, Align.center);
+        game.fonts.draw(b, FontStyle.MONO_14, lap, LAP_X, y + (compact ? 5 : 6), e.id() == fastest ? Palette.VIOLET : Palette.TEXT, Align.center);
         if (!race) return;
 
         float t = MathUtils.clamp((time - FLY_DELAY - i * ROW_STAGGER) / FLY, 0, 1);
@@ -112,11 +119,13 @@ public final class ClassificationScreen extends BaseScreen {
             game.particles.sparkle(TOTAL_X - 20, y, 14);
             game.audio.play(Sfx.COIN, 0.6f, 1f + i * 0.08f);
         }
+        FontStyle big = compact ? FontStyle.BODY_16 : FontStyle.TITLE_32;
+        float textY = y + (compact ? 7 : 14);
         if (e.points() > 0 && t < 1) {
             float x = MathUtils.lerp(LAP_X + 60, TOTAL_X - 40, Interpolation.pow2In.apply(t));
-            game.fonts.draw(b, FontStyle.TITLE_32, "+" + e.points(), x, y + 14, Palette.GOLD, Align.left);
+            game.fonts.draw(b, big, "+" + e.points(), x, textY, Palette.GOLD, Align.left);
         }
-        game.fonts.draw(b, FontStyle.TITLE_32, String.valueOf(shownTotal), TOTAL_X, y + 14, Palette.TEXT, Align.right);
+        game.fonts.draw(b, big, String.valueOf(shownTotal), TOTAL_X, textY, Palette.TEXT, Align.right);
     }
 
     private static String lapTime(int ticks) {

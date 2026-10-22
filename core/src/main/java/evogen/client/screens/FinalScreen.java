@@ -27,12 +27,15 @@ public final class FinalScreen extends BaseScreen {
     private float confettiTimer;
     private String title = "";
     private final PetStage pets;
-    private final float[] standX = new float[4], standY = new float[4], standHop = new float[4];
-    private final int[] standSeat = {-1, -1, -1, -1};
+    private static final int MAX = GameConstants.MAX_PLAYERS;
+    private static final float REST_X = 744, REST_TOP = 330, REST_ROW = 20;
+    private final float[] standX = new float[MAX], standY = new float[MAX], standHop = new float[MAX];
+    private final int[] standSeat = new int[MAX];
     private float crownAt = -1;
 
     public FinalScreen(EvogenGame game) {
         super(game);
+        java.util.Arrays.fill(standSeat, -1);
         entries.addAll(game.model.finalStandings);
         entries.sort((a, b) -> Integer.compare(a.finalPlace(), b.finalPlace()));
         seconds = game.model.phaseDurationTicks / (float) GameConstants.TICK_HZ;
@@ -72,14 +75,18 @@ public final class FinalScreen extends BaseScreen {
             game.fonts.drawCentered(b, FontStyle.TITLE_48, String.valueOf(place), x + BLOCK_W / 2, BASE_Y + h / 2, Palette.medal(place));
         }
         int[] onBlock = new int[4];
+        int rest = 0;
         for (int i = 0; i < entries.size(); i++) {
             SessionCodec.FinalEntry e = entries.get(i);
             PlayerInfo p = game.model.players.get(e.id());
             if (p == null) continue;
             int place = e.finalPlace();
             if (place > 3) {
-                game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), 800, 90, 48, 1f);
-                game.fonts.draw(b, FontStyle.BODY_16, place + ". " + p.name() + "  " + e.total(), 830, 96, Palette.TEXT_MUTED, Align.left);
+                float ry = REST_TOP - rest++ * REST_ROW;
+                b.setColor(Palette.player(p.colorIdx()));
+                b.draw(game.tex.circle, REST_X, ry - 12, 10, 10);
+                b.setColor(Color.WHITE);
+                game.fonts.draw(b, FontStyle.BODY_16, place + ". " + p.name() + "  " + e.total(), REST_X + 16, ry, Palette.TEXT_MUTED, Align.left);
                 continue;
             }
             int slot = onBlock[place]++;

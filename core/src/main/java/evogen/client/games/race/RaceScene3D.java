@@ -45,10 +45,11 @@ public final class RaceScene3D implements Disposable {
     private final Array<Model> owned = new Array<>();
     private final Array<ModelInstance> world = new Array<>();
     private final Array<ModelInstance> frame = new Array<>();
-    private final ModelInstance[] cars = new ModelInstance[4];
-    private final ModelInstance[] brakeLight = new ModelInstance[4], wingLight = new ModelInstance[4];
-    private final ModelInstance[] brakeOff = new ModelInstance[4], wingOff = new ModelInstance[4];
-    private final ModelInstance[] halo = new ModelInstance[4], drsFlap = new ModelInstance[4];
+    private static final int MAX = evogen.common.game.GameConstants.MAX_PLAYERS;
+    private final ModelInstance[] cars = new ModelInstance[MAX];
+    private final ModelInstance[] brakeLight = new ModelInstance[MAX], wingLight = new ModelInstance[MAX];
+    private final ModelInstance[] brakeOff = new ModelInstance[MAX], wingOff = new ModelInstance[MAX];
+    private final ModelInstance[] halo = new ModelInstance[MAX], drsFlap = new ModelInstance[MAX];
     private ModelInstance ghost;
     private ModelInstance checkpointRing;
     private float[] tvCams = new float[0];

@@ -185,7 +185,7 @@ reliable message on the same channel with FLAGS.FRAG (and FRAG_LAST on the last)
 after 2 s. Ordered channels deliver the whole message when complete. Only implement if time allows
 (see task E-NET-6) to satisfy the "4 KB message" check.
 
-## 10. Bandwidth expectations (race, 4 players, 30 Hz)
+## 10. Bandwidth (race, 30 Hz)
 
 Fixed part of every race snapshot: UDP-level header 12 + `part, serverTick, baselineTick` 9 +
 race header 6 (phase, ticksLeft, lastProcessedInput, format) + own car (full precision) 17 +
@@ -197,7 +197,18 @@ remote count 1 = **45 bytes**.
 | quant (int16 x/y, u8 heading, int16 speed, full every tick) | 11 | 78 | ≈ 2.3 kB/s |
 | delta (changed fields only, vs acked baseline) | ≈ 7–9 while driving | ≈ 69 | ≈ 2.1 kB/s |
 
-Measure your own numbers (netgraph, CSV) for the report; this table only shows the expected shape.
+With 16 cars (E-NET-1, 15 remotes per viewer; measured by `RaceGameTest.sixteenCarSnapshotsFitAndDeltaIsSmaller`,
+16 autopilot cars on the Neon Loop, acks 3 ticks late):
+
+| Snapshot mode | Snapshot total (15 remotes) | Per viewer at 30 Hz |
+|---|---|---|
+| naive | 45 + 15 × 20 = 345 B | ≈ 10.4 kB/s |
+| quant (full) | 45 + 15 × 11 = **210 B** | ≈ 6.3 kB/s |
+| delta | **121 B** average | ≈ 3.6 kB/s |
+
+Even the naive 16-car snapshot is a third of the 1200-byte datagram, so one packet per tick always
+suffices; E-NET-2 (priority with a byte budget) is about bandwidth per viewer, not packet size.
+Measure your own numbers (netgraph, CSV) for the report.
 
 ## 11. Wireshark
 

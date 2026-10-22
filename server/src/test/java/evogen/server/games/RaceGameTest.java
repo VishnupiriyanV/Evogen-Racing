@@ -22,8 +22,12 @@ class RaceGameTest {
     private final Track track = Tracks.NEON_LOOP;
     private FakeContext ctx;
     private RaceGame game;
-    private final int[] seq = new int[4];
-    private final int[] target = {1, 1, 1, 1};
+    private final int[] seq = new int[evogen.common.game.GameConstants.MAX_PLAYERS];
+    private final int[] target = new int[evogen.common.game.GameConstants.MAX_PLAYERS];
+
+    {
+        java.util.Arrays.fill(target, 1);
+    }
 
     private void start(int players, String... args) {
         start(WeekendPart.RACE, 0, players, args);
@@ -192,5 +196,30 @@ class RaceGameTest {
         FakeContext.Sent trackEvent = ctx.last(MsgType.EVENT);
         assertEquals(WeekendPart.QUALIFYING.code, trackEvent.body()[0]);
         assertEquals(RaceCodec.EV_TRACK, trackEvent.body()[1]);
+    }
+
+    @Test void sixteenCarSnapshotsFitAndDeltaIsSmaller() {
+        int n = evogen.common.game.GameConstants.MAX_PLAYERS;
+        start(n);
+        ByteBuffer out = ByteBuffer.allocate(2048);
+        long fullBytes = 0, deltaBytes = 0;
+        int fulls = 0, deltas = 0, maxBytes = 0;
+        int ackLag = 3;
+        for (int t = 0; t < 30 * 40; t++) {
+            for (int p = 0; p < n; p++) send(p, autopilot(p));
+            game.tick(++ctx.tick);
+            out.clear();
+            game.writeSnapshotFor(0, ctx.tick, out);
+            int bytes = 12 + 1 + 4 + out.position();
+            maxBytes = Math.max(maxBytes, bytes);
+            if (out.getInt(0) < 0) { fullBytes += bytes; fulls++; } else { deltaBytes += bytes; deltas++; }
+            if (ctx.tick > ackLag) game.onSnapshotAcked(0, ctx.tick - ackLag);
+        }
+        assertTrue(maxBytes <= evogen.common.net.Connection.MAX_PACKET, "largest snapshot " + maxBytes + " B");
+        assertTrue(deltas > 0 && fulls > 0);
+        double full = fullBytes / (double) fulls, delta = deltaBytes / (double) deltas;
+        System.out.printf("16 cars: full %.0f B, delta %.0f B avg, max %d B, %.1f kB/s per viewer at 30 Hz%n",
+                full, delta, maxBytes, delta * 30 / 1000);
+        assertTrue(delta < full, "delta " + delta + " vs full " + full);
     }
 }

@@ -52,6 +52,10 @@ public final class Track {
         this.gripLimited = gripLimited;
     }
 
+    public Track withStartSlots(int[] sx, int[] sy) {
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, sx, sy, startHeading, laps, drsFrom, drsTo, gripLimited);
+    }
+
     public Track withDrsZones(int[] from, int[] to) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from, to, gripLimited);
     }

@@ -4,7 +4,7 @@
 
 ### Phase 2 — Evogen Racing (branch `evogen-racing`; cards in docs/07-TASKS.md)
 - [x] E00 Evogen pivot: race only, race-weekend championship, rename, assets
-- [ ] E-NET-1 Up to 16 cars
+- [x] E-NET-1 Up to 16 cars
 - [ ] E-TOOL-2 Automated experiment runner and graphs
 - [ ] E-NET-2 Priority snapshots with a byte budget
 - [ ] E-NET-3 Redundant inputs: measure and tune
@@ -114,6 +114,7 @@
 - 2026-10-22 — Brand: new speed-stripe "E" mark + Orbitron/Titillium wordmark, app icon, PNG/ICO/ICNS exports (ICNS written by a small script; ImageMagick cannot write it); the menu shows team cars on turntables instead of the party mascots (Cube Pets kept for the podium and lobby).
 
 ## Measurements (for the report)
+- 2026-10-22 — E-NET-1, 16 cars, Neon Loop autopilot, acks 3 ticks late: full quantised snapshot 210 B, delta 121 B average (max 210 B), ≈ 3.6 kB/s per viewer at 30 Hz; 4 cars was 78 / ≈ 69 B.
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
 
 ## Log
@@ -150,3 +151,4 @@
 2026-10-15 packaging — ./gradlew packageAll: jpackage app-images with a jlink runtime trimmed to the jdeps modules (client java.base,java.desktop,jdk.unsupported; server java.base), zipped with exec bits kept: client 56 MB zip / 116 MB unpacked, server 20 MB / 58 MB on Linux x64. Packaged client started from / (read-only cwd: outputs fall back to ~/MiniParty), loaded assets from the jar and joined the packaged server. Icons ico/icns/png generated from assets/brand. .github/workflows/release.yml: tests, then zips on ubuntu/windows/macos, Release on v* tags. macOS build is arm64 and unsigned (README: xattr).
 2026-10-15 server deploy — packaging/server: systemd unit (user miniparty, Restart=on-failure, ProtectSystem=strict, logs in /var/lib/miniparty-server/logs) + install-server.sh (unzip, install to /opt, enable, ufw/firewalld ports), both shipped inside the server zip; README "Dedicated server" section incl. free cloud VMs. Clean-clone check: fresh git clone -> ./gradlew build packageAll green, both zips built. Installer not executed here (needs sudo).
 2026-10-22 E00 — Evogen pivot on branch evogen-racing: other four games, framework, their tests/assets/docs removed; race-weekend Session (STANDINGS → qualifying → CLASSIFICATION → race → CLASSIFICATION per track → FINAL), RaceGame quali mode with lap timing + EVENT LAP, F1 points, calendar option and host chips, StandingsScreen/ClassificationScreen/qualifying HUD; full rename to evogen.*; new logo, icons, fonts, engine/tyre audio. ./gradlew build green; SessionTest runs a 2-round championship (quali 2 s, 1 lap, idle cars) end to end; ClientServerIT ~72 s: two bots qualify, race and reach the podium back to lobby (TCP-tunnel variant ~45 s); live run: client + 1 bot, qualifying tower and grid (P1 0:10.967 / P2 0:12.133 on Neon Loop) checked by screenshot.
+2026-10-22 E-NET-1 — MAX_PLAYERS 4 -> 16 (GameConstants; RaceCodec uses it). Tracks.grid extends each track's 4 hand-placed slots to 16 by walking slots 2/3 back along the centreline in 40 px rows, keeping lateral offsets (integer-only; slots 0-3 unchanged so the CarSim hash holds); TracksTest checks all 16 on the road and none overlapping. Server/bot/3D arrays sized by the constant; 16 team colours (first four unchanged, badge shape = seat % 4); lobby is a 4x4 grid of compact cards with 2D portraits; timing tower rows 19 px; standings switch to two compact columns past 5 drivers; classification rows shrink to fit 16; podium lists 4th+ in a column. Live: headless server, Monza, --quali-seconds=20, 16 runBot bots: full weekend, all 16 finished, no exceptions. Snapshot sizes in Measurements. Visual check of the 16-seat screens still to do by the human (my screenshots were covered by the user's own game window).

@@ -13,7 +13,7 @@ import evogen.common.game.GameConstants;
 
 final class BroadcastHud {
     private static final float REFRESH = 0.25f;
-    private static final float TOWER_X = 12, TOWER_TOP = 528, TOWER_W = 196, HEADER_H = 30, ROW_H = 24;
+    private static final float TOWER_X = 12, TOWER_TOP = 528, TOWER_W = 196, HEADER_H = 30, ROW_H = 19;
     private static final int LIGHTS = 5;
     private static final float LIGHT_PITCH = 46, LIGHT_W = 38, LIGHT_H = 84, LIGHT_Y = 404, LIGHT_D = 28;
     private static final float LIGHTS_FADE = 0.8f;
@@ -29,7 +29,10 @@ final class BroadcastHud {
     private static final Color LIVE_RED = Color.valueOf("E10600"), DRS_GREEN = Color.valueOf("2BD46A");
     private static final Color GREY = Color.valueOf("8A8796"), PURPLE = Color.valueOf("A24BFF");
     private static final Color THROTTLE = Color.valueOf("2BD46A"), BRAKE = Color.valueOf("FF2D2D");
-    private static final String[] POS = {"1", "2", "3", "4"};
+    private static final String[] POS = new String[GameConstants.MAX_PLAYERS];
+    static {
+        for (int i = 0; i < POS.length; i++) POS[i] = String.valueOf(i + 1);
+    }
 
     private final Fonts fonts;
     private final TextureFactory tex;
@@ -146,10 +149,10 @@ final class BroadcastHud {
         float y = TOWER_TOP - HEADER_H - 2 - (row + 1) * ROW_H;
         rect(b, TOWER_X, y, TOWER_W, ROW_H - 1, me ? ROW_ME : ROW, 0.9f);
         rect(b, TOWER_X, y, 24, ROW_H - 1, POS_BG, 1f);
-        fonts.draw(b, FontStyle.BODY_16, POS[Math.min(row, POS.length - 1)], TOWER_X + 12, y + 18, POS_TEXT, Align.center);
+        fonts.draw(b, FontStyle.BODY_16, POS[Math.min(row, POS.length - 1)], TOWER_X + 12, y + 15, POS_TEXT, Align.center);
         rect(b, TOWER_X + 28, y + 3, 4, ROW_H - 7, team, 1f);
-        fonts.draw(b, FontStyle.BODY_16, code, TOWER_X + 40, y + 18, Palette.TEXT, Align.left);
-        fonts.draw(b, FontStyle.MONO_14, gap[row], TOWER_X + TOWER_W - 8, y + 17, finished ? Palette.GOLD : GREY, Align.right);
+        fonts.draw(b, FontStyle.BODY_16, code, TOWER_X + 40, y + 15, Palette.TEXT, Align.left);
+        fonts.draw(b, FontStyle.MONO_14, gap[row], TOWER_X + TOWER_W - 8, y + 14, finished ? Palette.GOLD : GREY, Align.right);
     }
 
     void drawStartLights(Batch b, int lit, float fade) {

@@ -102,13 +102,15 @@ class SessionTest {
         assertEquals(1, session.invalidMessages);
     }
 
-    @Test void fifthHelloIsRejected() {
-        for (int i = 1; i <= 4; i++) hello(i, "P" + i);
-        lobby(new LobbyEvent.Hello(5, new LobbyCodec.Hello(1, 0, "Late", 0, false)));
+    @Test void helloPastTheLastSeatIsRejected() {
+        int seats = evogen.common.game.GameConstants.MAX_PLAYERS;
+        for (int i = 1; i <= seats; i++) assertEquals(i - 1, hello(i, "P" + i).playerId());
+        int late = seats + 1;
+        lobby(new LobbyEvent.Hello(late, new LobbyCodec.Hello(1, 0, "Late", 0, false)));
         RecordingOutbox.Sent r = out.last(MsgType.REJECT);
-        assertEquals(5, r.target());
+        assertEquals(late, r.target());
         assertEquals("Game full", LobbyCodec.decodeReject(r.buf()));
-        assertTrue(out.closed.contains(5));
+        assertTrue(out.closed.contains(late));
     }
 
     @Test void badVersionAndBadNameAreRejected() {

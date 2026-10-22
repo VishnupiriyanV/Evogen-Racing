@@ -30,7 +30,15 @@ class TracksTest {
 
     @Test void startSlotsAndCheckpointsAreOnTheRoad() {
         for (Track t : Tracks.ALL) {
-            for (int s = 0; s < 4; s++) assertTrue(t.isOnTrack(t.startX[s], t.startY[s]), t.name + " slot " + s);
+            assertEquals(Tracks.GRID_SLOTS, t.startX.length, t.name + " grid size");
+            for (int s = 0; s < Tracks.GRID_SLOTS; s++) {
+                assertTrue(t.isOnTrack(t.startX[s], t.startY[s]), t.name + " slot " + s);
+                for (int o = 0; o < s; o++) {
+                    long dx = t.startX[s] - t.startX[o], dy = t.startY[s] - t.startY[o];
+                    assertTrue(dx * dx + dy * dy >= 4L * CarCollisions.RADIUS * CarCollisions.RADIUS,
+                            t.name + " slots " + o + " and " + s + " overlap");
+                }
+            }
             for (int c = 0; c < t.checkpointCount(); c++) assertTrue(t.isOnTrack(t.cpX[c], t.cpY[c]), t.name + " cp " + c);
             for (int x : t.xs) assertTrue(x > t.halfWidth && x < t.worldW - t.halfWidth, t.name + " fits");
             for (int y : t.ys) assertTrue(y > t.halfWidth && y < t.worldH - t.halfWidth, t.name + " fits");

@@ -23,7 +23,7 @@ public final class RaceBotBrain {
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
     private int lastTick = Integer.MIN_VALUE;
     private RaceDriver driver;
-    private final double[] others = new double[6];
+    private final double[] others = new double[2 * (RaceCodec.MAX_PLAYERS - 1)];
     private int otherCount;
     private int[] delayLine;
     private int delayPos;

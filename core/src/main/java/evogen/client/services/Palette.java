@@ -23,8 +23,12 @@ public final class Palette {
     public static final Color SILVER = Color.valueOf("C9D1E0");
     public static final Color BRONZE = Color.valueOf("D08A4E");
 
+    /** Team colours by seat. The first four are the colour-blind-safe originals; badge shape (seat % 4) also tells seats apart. */
     private static final Color[] PLAYERS = {
-            Color.valueOf("E5A44A"), Color.valueOf("58B4E8"), Color.valueOf("5BC98D"), Color.valueOf("AE92F5")};
+            Color.valueOf("E5A44A"), Color.valueOf("58B4E8"), Color.valueOf("5BC98D"), Color.valueOf("AE92F5"),
+            Color.valueOf("E5534B"), Color.valueOf("2EC4B6"), Color.valueOf("F4D35E"), Color.valueOf("9BDE53"),
+            Color.valueOf("5A6FF0"), Color.valueOf("FF9F1C"), Color.valueOf("C9A9A6"), Color.valueOf("7FDBFF"),
+            Color.valueOf("D0D4DC"), Color.valueOf("A1887F"), Color.valueOf("FFFFFF"), Color.valueOf("3D9970")};
 
     private Palette() {}
 

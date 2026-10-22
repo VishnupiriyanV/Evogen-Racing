@@ -10,13 +10,13 @@ import evogen.client.three.Avatars3D;
 import evogen.client.three.Scene3D;
 
 final class PetStage {
-    private static final int MAX = 4;
+    private static final int MAX = evogen.common.game.GameConstants.MAX_PLAYERS;
     private static final float REFERENCE_DISTANCE = 11f;
 
     private final EvogenGame game;
     private final Scene3D scene;
     private final ModelInstance[] pets = new ModelInstance[MAX], bases = new ModelInstance[MAX];
-    private final int[] petAvatar = {-1, -1, -1, -1};
+    private final int[] petAvatar = new int[MAX];
     private final ModelInstance[] cars = new ModelInstance[MAX];
     private static final float CAR_SIZE = 1.3f;
     private final Array<ModelInstance> frame = new Array<>();
@@ -24,6 +24,7 @@ final class PetStage {
 
     PetStage(EvogenGame game) {
         this.game = game;
+        java.util.Arrays.fill(petAvatar, -1);
         this.scene = game.scene3D;
     }
 

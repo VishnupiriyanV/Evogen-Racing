@@ -3,7 +3,7 @@ package evogen.common.game.race;
 public final class Tracks {
     private Tracks() {}
 
-    public static final Track NEON_LOOP = neonLoop().withDrsZones(new int[] {0}, new int[] {2});
+    public static final Track NEON_LOOP = grid(neonLoop().withDrsZones(new int[] {0}, new int[] {2}));
 
     private static Track neonLoop() {
         return new Track(
@@ -21,7 +21,7 @@ public final class Tracks {
     );
     }
 
-    public static final Track MONZA = smooth(withRawDrs(new int[] {0, 8}, new int[] {2, 9}, new Track("Monza", 1920, 1080,
+    public static final Track MONZA = grid(smooth(withRawDrs(new int[] {0, 8}, new int[] {2, 9}, new Track("Monza", 1920, 1080,
         new int[]{300, 840, 1380, 1470, 1580, 1720, 1760, 1700, 1560, 1200, 1080, 940, 600, 320, 190, 200},
         new int[]{880, 890, 880, 800, 840, 760, 560, 400, 320, 300, 210, 300, 270, 280, 480, 720},
         40,
@@ -30,9 +30,9 @@ public final class Tracks {
         52,
         new int[]{540, 540, 450, 450},
         new int[]{900, 868, 900, 868},
-        0, 3)));
+        0, 3))));
 
-    public static final Track MONACO = smooth(withRawDrs(new int[] {0, 11}, new int[] {1, 12}, new Track("Monaco", 1920, 1080,
+    public static final Track MONACO = grid(smooth(withRawDrs(new int[] {0, 11}, new int[] {1, 12}, new Track("Monaco", 1920, 1080,
         new int[]{360, 1120, 1280, 1520, 1720, 1740, 1400, 1310, 1400, 1740, 1760, 1640, 1240, 1120, 1000, 800, 660, 560, 440, 280, 200, 200, 240},
         new int[]{880, 880, 820, 890, 820, 680, 680, 590, 500, 500, 320, 180, 180, 250, 180, 200, 260, 200, 260, 240, 400, 640, 800},
         36,
@@ -41,9 +41,9 @@ public final class Tracks {
         48,
         new int[]{580, 580, 490, 490},
         new int[]{895, 865, 895, 865},
-        0, 2)));
+        0, 2))));
 
-    public static final Track SILVERSTONE = smooth(withRawDrs(new int[] {0, 7}, new int[] {1, 9}, new Track("Silverstone", 1920, 1080,
+    public static final Track SILVERSTONE = grid(smooth(withRawDrs(new int[] {0, 7}, new int[] {1, 9}, new Track("Silverstone", 1920, 1080,
         new int[]{320, 840, 1120, 1280, 1420, 1540, 1680, 1740, 1720, 1600, 1300, 1120, 840, 600, 360, 220, 180, 240},
         new int[]{840, 900, 840, 900, 800, 880, 780, 600, 320, 180, 220, 320, 280, 200, 240, 400, 600, 760},
         40,
@@ -52,9 +52,57 @@ public final class Tracks {
         52,
         new int[]{500, 500, 410, 410},
         new int[]{877, 845, 866, 834},
-        1200, 3)));
+        1200, 3))));
 
     private static final int SMOOTH_STEP = 40;
+    /** Grid slots per track; the first four come from the track data, the rest are generated. */
+    public static final int GRID_SLOTS = 16;
+    /** Distance between grid rows beyond the second, along the centreline. */
+    static final int GRID_ROW_STEP = 40;
+
+    /**
+     * Extends the four hand-placed slots to {@link #GRID_SLOTS}: rows 3+ follow slots 2 and 3 back
+     * along the centreline (so the back of the grid bends with the track), keeping each side's
+     * lateral offset from the centreline. Integer-only, like the rest of the track code.
+     */
+    static Track grid(Track t) {
+        int[] sx = new int[GRID_SLOTS], sy = new int[GRID_SLOTS];
+        for (int k = 0; k < GRID_SLOTS; k++) {
+            if (k < t.startX.length) {
+                sx[k] = t.startX[k];
+                sy[k] = t.startY[k];
+                continue;
+            }
+            int side = 2 + k % 2, rowsBack = k / 2 - 1;
+            int[] p = backAlong(t, t.startX[side], t.startY[side], rowsBack * GRID_ROW_STEP);
+            sx[k] = p[0];
+            sy[k] = p[1];
+        }
+        return t.withStartSlots(sx, sy);
+    }
+
+    private static int[] backAlong(Track t, int px, int py, int dist) {
+        int n = t.xs.length, seg = t.nearestSegment(px, py);
+        long ax = t.xs[seg], ay = t.ys[seg];
+        long dx = t.xs[(seg + 1) % n] - ax, dy = t.ys[(seg + 1) % n] - ay;
+        long len = Math.max(1, isqrt(dx * dx + dy * dy));
+        long along = ((px - ax) * dx + (py - ay) * dy) / len;
+        long lateral = (dx * (py - ay) - dy * (px - ax)) / len;
+        long remaining = dist;
+        while (remaining > along) {
+            remaining -= along;
+            seg = (seg - 1 + n) % n;
+            ax = t.xs[seg];
+            ay = t.ys[seg];
+            dx = t.xs[(seg + 1) % n] - ax;
+            dy = t.ys[(seg + 1) % n] - ay;
+            len = Math.max(1, isqrt(dx * dx + dy * dy));
+            along = len;
+        }
+        long at = along - remaining;
+        long qx = ax + dx * at / len, qy = ay + dy * at / len;
+        return new int[] {(int) (qx - dy * lateral / len), (int) (qy + dx * lateral / len)};
+    }
 
     private static Track withRawDrs(int[] from, int[] to, Track raw) {
         return raw.withDrsZones(from, to);

@@ -17,8 +17,8 @@ import evogen.common.game.race.Tracks;
 
 /** Championship table before each round, with the next circuit drawn on a card. */
 public final class StandingsScreen extends BaseScreen {
-    private static final float BAR_SECONDS = 0.8f, BAR_MAX = 300;
-    private static final float ROW_H = 70, FIRST_ROW_Y = 380;
+    private static final float BAR_SECONDS = 0.8f, BAR_MAX = 300, BAR_MAX_COMPACT = 120;
+    private static final float ROW_H = 70, FIRST_ROW_Y = 380, LIST_H = 340, COLUMN_W = 275, ONE_COLUMN_MAX = 5;
     private static final float CARD_X = 600, CARD_Y = 110, CARD_W = 330, CARD_H = 310;
     private static final float CARD_DELAY = 0.5f, CARD_FLIP = 0.4f;
     private static final float MAP_PAD = 26, MAP_TOP_GAP = 110, DOT = 5, DOT_SPACING = 6;
@@ -61,7 +61,11 @@ public final class StandingsScreen extends BaseScreen {
             float dx = -(1 - Interpolation.swingOut.apply(t)) * 640;
             b.getTransformMatrix().translate(dx, 0, 0);
             b.setTransformMatrix(b.getTransformMatrix());
-            drawRow(b, rows.get(i), i + 1, FIRST_ROW_Y - i * ROW_H, k);
+            int columns = rows.size() > ONE_COLUMN_MAX ? 2 : 1;
+            int perColumn = (rows.size() + columns - 1) / columns;
+            float rowH = Math.min(ROW_H, LIST_H / perColumn);
+            float x = (i / perColumn) * COLUMN_W;
+            drawRow(b, rows.get(i), i + 1, x, FIRST_ROW_Y - (i % perColumn) * rowH, rowH / ROW_H, columns == 1 ? BAR_MAX : BAR_MAX_COMPACT, k);
             b.getTransformMatrix().translate(-dx, 0, 0);
             b.setTransformMatrix(b.getTransformMatrix());
         }
@@ -70,25 +74,30 @@ public final class StandingsScreen extends BaseScreen {
         game.fonts.draw(b, FontStyle.BODY_16, "Qualifying in " + left, CARD_X + CARD_W / 2, 70, Palette.TEXT_MUTED, Align.center);
     }
 
-    private void drawRow(Batch b, Row r, int position, float y, float k) {
+    private void drawRow(Batch b, Row r, int position, float x, float y, float scale, float barMax, float k) {
         PlayerInfo p = r.player;
-        game.fonts.drawCentered(b, FontStyle.RACE_24, String.valueOf(position), 40, y, position == 1 ? Palette.GOLD : Palette.TEXT_MUTED);
-        game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), 86, y, 52, p.connected() ? 1f : 0.4f);
-        game.fonts.draw(b, FontStyle.BODY_20, p.name(), 124, y + 24, Palette.TEXT, Align.left);
+        boolean compact = scale < 0.99f;
+        game.fonts.drawCentered(b, compact ? FontStyle.BODY_16 : FontStyle.RACE_24, String.valueOf(position), x + 40, y,
+                position == 1 ? Palette.GOLD : Palette.TEXT_MUTED);
+        game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), x + 76, y, 52 * scale, p.connected() ? 1f : 0.4f);
+        float textX = x + 76 + 30 * scale + 8;
+        game.fonts.draw(b, compact ? FontStyle.BODY_16 : FontStyle.BODY_20, p.name(), textX, y + (compact ? 14 : 24), Palette.TEXT, Align.left);
         float score = r.oldScore + (r.newScore - r.oldScore) * k;
-        float w = Math.max(8, BAR_MAX * score / maxScore);
+        float w = Math.max(6, barMax * score / maxScore);
+        float barH = compact ? 8 : 16;
         b.setColor(Palette.player(p.colorIdx()));
-        game.tex.roundedPatch(7).draw(b, 124, y - 20, w, 16);
+        game.tex.roundedPatch(compact ? 4 : 7).draw(b, textX, y - (compact ? 10 : 20), w, barH);
         b.setColor(Color.WHITE);
-        String total = Math.round(score) + " PTS";
-        game.fonts.draw(b, FontStyle.BODY_16, total, 134 + w, y - 6, Palette.TEXT, Align.left);
+        String total = Math.round(score) + (compact ? "" : " PTS");
+        game.fonts.draw(b, FontStyle.BODY_16, total, textX + w + 8, y - (compact ? 1 : 6), Palette.TEXT, Align.left);
         if (r.delta > 0) {
             float a = Math.min(1f, Math.max(0, (time - 0.3f) / 0.4f));
-            float chipX = 124 + game.fonts.width(FontStyle.BODY_20, p.name()) + 12;
+            float chipX = textX + game.fonts.width(compact ? FontStyle.BODY_16 : FontStyle.BODY_20, p.name()) + 10;
+            float chipW = compact ? 36 : 48, chipH = compact ? 18 : 24;
             b.setColor(tmp().set(Palette.GOLD).mul(1, 1, 1, a));
-            game.tex.roundedPatch(11).draw(b, chipX, y + 2, 48, 24);
+            game.tex.roundedPatch(compact ? 8 : 11).draw(b, chipX, y + (compact ? 4 : 2), chipW, chipH);
             b.setColor(Color.WHITE);
-            game.fonts.drawCentered(b, FontStyle.BODY_16, "+" + r.delta, chipX + 24, y + 14, tmp().set(Palette.BG_DEEP).mul(1, 1, 1, a));
+            game.fonts.drawCentered(b, FontStyle.BODY_16, "+" + r.delta, chipX + chipW / 2, y + (compact ? 13 : 14), tmp().set(Palette.BG_DEEP).mul(1, 1, 1, a));
         }
     }
 

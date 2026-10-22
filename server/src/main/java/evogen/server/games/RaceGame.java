@@ -102,6 +102,7 @@ public final class RaceGame {
     public RaceGame(WeekendPart part, int trackId) {
         this.part = part;
         this.trackId = trackId;
+        java.util.Arrays.fill(drsZone, -1);
     }
 
     public WeekendPart part() { return part; }
@@ -197,7 +198,7 @@ public final class RaceGame {
     }
 
     private final boolean[] drsEligible = new boolean[GameConstants.MAX_PLAYERS];
-    private final int[] drsZone = {-1, -1, -1, -1};
+    private final int[] drsZone = new int[GameConstants.MAX_PLAYERS];
     private double[] segStart;
     private double lapLength;
     private static final double DRS_GAP_SECONDS = 1.0;

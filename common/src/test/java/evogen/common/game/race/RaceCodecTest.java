@@ -13,7 +13,7 @@ class RaceCodecTest {
     }
 
     private static RemoteCar[] remotes(CarState... cars) {
-        RemoteCar[] r = new RemoteCar[4];
+        RemoteCar[] r = new RemoteCar[RaceCodec.MAX_PLAYERS];
         for (int i = 0; i < cars.length; i++) if (cars[i] != null) r[i] = new RemoteCar().set(cars[i]);
         return r;
     }
@@ -48,6 +48,22 @@ class RaceCodecTest {
         RaceCodec.writeSnapshot(b, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, rs, null);
         // header 12 + gameId 1 + serverTick 4 + this body = 45 + 3 remote cars * 11
         assertEquals(45 + 3 * 11, 12 + 1 + 4 + b.position());
+    }
+
+    @Test void sixteenCarQuantisedSnapshotFitsOnePacket() {
+        CarState[] cars = new CarState[RaceCodec.MAX_PLAYERS];
+        for (int i = 0; i < cars.length; i++) cars[i] = car(i, 5, Buttons.THROTTLE);
+        RemoteCar[] rs = remotes(cars);
+        ByteBuffer b = ByteBuffer.allocate(2048);
+        RaceCodec.writeSnapshot(b, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, cars[0], 0, rs, null);
+        int onWire = 12 + 1 + 4 + b.position();
+        assertEquals(45 + 15 * 11, onWire);
+        assertTrue(onWire <= evogen.common.net.Connection.MAX_PACKET, onWire + " bytes");
+        b.clear();
+        RaceCodec.writeSnapshot(b, -1, 1, 0, 3, RaceCodec.FORMAT_NAIVE, cars[0], 0, rs, null);
+        assertTrue(12 + 1 + 4 + b.position() <= evogen.common.net.Connection.MAX_PACKET, "naive format also fits");
+        RaceSnapshot s = RaceCodec.read(withTick(9, ByteBuffer.wrap(java.util.Arrays.copyOf(b.array(), b.position()))), t -> null);
+        for (int i = 1; i < cars.length; i++) assertNotNull(s.remotes()[i], "remote " + i);
     }
 
     @Test void deltaWithOnlyXChangedCostsIdMaskAndTwoBytes() {
