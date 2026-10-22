@@ -18,6 +18,8 @@ final class TrackDressing {
     private static final long UV_ATTRS = VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal
             | VertexAttributes.Usage.TextureCoordinates;
     private static final float GRASS_TILE = 3f, ASPHALT_TILE = 4f, GRAVEL_TILE = 2f;
+    /** Photo textures are real-world scans of a few metres; tile them tighter so the grain reads at car scale. */
+    private static final float PHOTO_GRASS_TILE = 2.2f, PHOTO_ASPHALT_TILE = 1.6f, PHOTO_GRAVEL_TILE = 1.2f;
     private static final float GROUND_MARGIN = 60f;
     private static final float KERB_RADIUS = 14f, GRAVEL_RADIUS = 9f;
     private static final int KERB_DILATE = 2, GRAVEL_DILATE = 4, BARRIER_SMOOTH = 4;
@@ -44,9 +46,15 @@ final class TrackDressing {
     private MeshPartBuilder current;
     private int emitted;
 
+    private final float grassTile, asphaltTile, gravelTile;
+
     TrackDressing(CircuitGeometry g, RaceTextures tex) {
         this.g = g;
         this.tex = tex;
+        boolean photo = tex.photographic();
+        grassTile = photo ? PHOTO_GRASS_TILE : GRASS_TILE;
+        asphaltTile = photo ? PHOTO_ASPHALT_TILE : ASPHALT_TILE;
+        gravelTile = photo ? PHOTO_GRAVEL_TILE : GRAVEL_TILE;
         int n = g.n;
         kerb = new boolean[n];
         gravel = new int[n];
@@ -153,16 +161,16 @@ final class TrackDressing {
     private void buildGround(ModelBuilder mb, float ww, float wh) {
         MeshPartBuilder p = part(mb, "grass", GL20.GL_TRIANGLES, UV_ATTRS, textured(tex.grass));
         float x0 = -GROUND_MARGIN, x1 = ww + GROUND_MARGIN, z0 = GROUND_MARGIN, z1 = -wh - GROUND_MARGIN;
-        v00.setPos(x0, 0, z0).setNor(0, 1, 0).setUV(x0 / GRASS_TILE, z0 / GRASS_TILE);
-        v10.setPos(x1, 0, z0).setNor(0, 1, 0).setUV(x1 / GRASS_TILE, z0 / GRASS_TILE);
-        v11.setPos(x1, 0, z1).setNor(0, 1, 0).setUV(x1 / GRASS_TILE, z1 / GRASS_TILE);
-        v01.setPos(x0, 0, z1).setNor(0, 1, 0).setUV(x0 / GRASS_TILE, z1 / GRASS_TILE);
+        v00.setPos(x0, 0, z0).setNor(0, 1, 0).setUV(x0 / grassTile, z0 / grassTile);
+        v10.setPos(x1, 0, z0).setNor(0, 1, 0).setUV(x1 / grassTile, z0 / grassTile);
+        v11.setPos(x1, 0, z1).setNor(0, 1, 0).setUV(x1 / grassTile, z1 / grassTile);
+        v01.setPos(x0, 0, z1).setNor(0, 1, 0).setUV(x0 / grassTile, z1 / grassTile);
         rect(p);
     }
 
     private void buildRoad(ModelBuilder mb) {
         MeshPartBuilder p = part(mb, "road", GL20.GL_TRIANGLES, UV_ATTRS, textured(tex.asphalt));
-        for (int i = 0; i < g.n; i++) strip(p, i, 0, 1, -g.hw, g.hw, Y_ROAD, Y_ROAD, ASPHALT_TILE);
+        for (int i = 0; i < g.n; i++) strip(p, i, 0, 1, -g.hw, g.hw, Y_ROAD, Y_ROAD, asphaltTile);
     }
 
     private void buildLines(ModelBuilder mb) {
@@ -198,13 +206,14 @@ final class TrackDressing {
             int s = gravel[i];
             if (s == 0 || gravel[wrap(i + 1)] != s) continue;
             float a = g.hw + KERB_OUT * 0.6f, b = g.hw + KERB_OUT + GRAVEL_W;
-            if (s > 0) strip(p, i, 0, 1, a, b, Y_GRAVEL, Y_GRAVEL, GRAVEL_TILE);
-            else strip(p, i, 0, 1, -b, -a, Y_GRAVEL, Y_GRAVEL, GRAVEL_TILE);
+            if (s > 0) strip(p, i, 0, 1, a, b, Y_GRAVEL, Y_GRAVEL, gravelTile);
+            else strip(p, i, 0, 1, -b, -a, Y_GRAVEL, Y_GRAVEL, gravelTile);
         }
     }
 
     private void buildWalls(ModelBuilder mb) {
-        MeshPartBuilder p = part(mb, "walls", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(Models.plain(CONCRETE)));
+        Material wallMat = tex.concrete != null ? textured(tex.concrete) : Models.doubleSided(Models.plain(CONCRETE));
+        MeshPartBuilder p = part(mb, "walls", GL20.GL_TRIANGLES, UV_ATTRS, wallMat);
         for (int i = 0; i < g.n; i++) {
             int j = wrap(i + 1);
             if (wallPos[i] && wallPos[j]) wall(p, i, j, 1, barrierPos);

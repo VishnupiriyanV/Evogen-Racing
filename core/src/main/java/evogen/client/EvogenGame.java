@@ -129,6 +129,7 @@ public final class EvogenGame extends Game {
     private boolean reconnecting;
     private float reconnectElapsed, reconnectWait;
     private boolean screenshotRequested;
+    private float autoShotEvery, autoShotWait;
     private float csvAcc;
     private long csvStartNs;
     private int csvTick;
@@ -168,6 +169,8 @@ public final class EvogenGame extends Game {
         renderContext = new GameRenderContext(batch, shapes, (OrthographicCamera) viewport.getCamera(), assets,
                 fonts, audio, particles, shake, flash, tex, avatars, toasts, model, debug, banner, scene3D, models3D, () -> session);
         applyLaunchArgs();
+        String shots = launchOption("autoshot");
+        if (shots != null && !shots.isEmpty()) autoShotEvery = Float.parseFloat(shots);
         audio.music(AssetPaths.MUSIC_MENU);
         setScreen(new SplashScreen(this));
     }
@@ -206,6 +209,13 @@ public final class EvogenGame extends Game {
         batch.setProjectionMatrix(viewport.getCamera().combined);
         if (screen != null) screen.render(delta);
         drawOverlays(delta);
+        if (autoShotEvery > 0 && targetScreen() instanceof GameScreen) {
+            autoShotWait -= delta;
+            if (autoShotWait <= 0) {
+                autoShotWait = autoShotEvery;
+                screenshotRequested = true;
+            }
+        }
         if (screenshotRequested) {
             screenshotRequested = false;
             screenshot();

@@ -64,7 +64,7 @@ public final class RaceScene3D implements Disposable {
         this.scene = scene;
         this.models = models;
         this.geo = new CircuitGeometry(track);
-        this.textures = new RaceTextures();
+        this.textures = new RaceTextures(models.assets());
         build();
     }
 
@@ -80,9 +80,55 @@ public final class RaceScene3D implements Disposable {
         buildFinish(hw);
         buildCheckpoints(hw);
         buildScenery(hw, towers);
+        buildTyreWalls(dressing);
+        buildSky();
         checkpointRing = new ModelInstance(models.cylinder("race-cp-ring", 1, 0.05f, 1, 32,
                 Models.translucent(Palette.GOLD, 0.35f)));
         buildCarLights();
+    }
+
+    private static final float SKY_RADIUS = 300f, SKY_BRIGHTNESS = 0.5f;
+    private static final float TYRE_SPACING = 1.1f, TYRE_INSET = 0.32f, TYRE_SCALE = 0.62f, TYRE_HEIGHT = 0.103f;
+    private static final int TYRE_STACKS_MAX = 18, TYRES_PER_STACK = 3;
+
+    /** The night sky panorama on an inward-facing sphere; without the file the scene keeps its clear colour. */
+    private void buildSky() {
+        com.badlogic.gdx.graphics.Texture t = models.assets().has(evogen.client.services.AssetPaths.TEX_SKY_NIGHT)
+                ? models.assets().texture(evogen.client.services.AssetPaths.TEX_SKY_NIGHT) : null;
+        if (t == null) return;
+        t.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Linear, com.badlogic.gdx.graphics.Texture.TextureFilter.Linear);
+        Material m = new Material(com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute.createDiffuse(t),
+                com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createDiffuse(SKY_BRIGHTNESS, SKY_BRIGHTNESS, SKY_BRIGHTNESS, 1f),
+                com.badlogic.gdx.graphics.g3d.attributes.IntAttribute.createCullFace(com.badlogic.gdx.graphics.GL20.GL_NONE));
+        Model sphere = new com.badlogic.gdx.graphics.g3d.utils.ModelBuilder().createSphere(2 * SKY_RADIUS, 2 * SKY_RADIUS,
+                2 * SKY_RADIUS, 48, 24, m, com.badlogic.gdx.graphics.VertexAttributes.Usage.Position
+                        | com.badlogic.gdx.graphics.VertexAttributes.Usage.TextureCoordinates);
+        owned.add(sphere);
+        scene.setSky(new ModelInstance(sphere));
+    }
+
+    /** Stacks of scanned tyres in front of the barrier on the outside of the tightest corners. */
+    private void buildTyreWalls(TrackDressing d) {
+        Model tyre = models.file(evogen.client.services.AssetPaths.MODEL_TYRE);
+        if (tyre == null) return;
+        int stacks = 0;
+        float last = -TYRE_SPACING;
+        for (int i = 0; i < geo.n && stacks < TYRE_STACKS_MAX; i++) {
+            int side = d.gravel[i];
+            if (side == 0 || geo.dist[i] - last < TYRE_SPACING) continue;
+            boolean wall = side > 0 ? d.wallPos[i] : d.wallNeg[i];
+            if (!wall) continue;
+            float off = side * ((side > 0 ? d.barrierPos[i] : d.barrierNeg[i]) - TYRE_INSET);
+            float x = geo.ox(i, off), z = geo.oz(i, off);
+            for (int k = 0; k < TYRES_PER_STACK; k++) {
+                ModelInstance inst = new ModelInstance(tyre);
+                inst.transform.setToTranslation(x, TYRE_HEIGHT * (k + 0.5f), z).rotate(Vector3.X, 90).rotate(Vector3.Z, k * 37f)
+                        .scale(TYRE_SCALE, TYRE_SCALE, TYRE_SCALE);
+                world.add(inst);
+            }
+            last = geo.dist[i];
+            stacks++;
+        }
     }
 
     private float[] placeTowers(TrackDressing d) {
@@ -252,6 +298,8 @@ public final class RaceScene3D implements Disposable {
                 world.add(l);
             }
         }
+        // With the photo sky the panorama's real tree line replaces the low-poly trees.
+        if (models.assets().has(evogen.client.services.AssetPaths.TEX_SKY_NIGHT)) return;
         Model treeFallback = models.cone("race-tree", 1.4f, 3f, 1.4f, 7, Models.plain(Color.valueOf("1F5A3A")));
         float ww = track.worldW * U, wh = track.worldH * U;
         for (int t = 0, tries = 0; t < TREES && tries < TREES * 20; tries++) {
@@ -454,6 +502,7 @@ public final class RaceScene3D implements Disposable {
 
     @Override
     public void dispose() {
+        scene.setSky(null);
         scene.camera.fieldOfView = CHASE_FOV;
         scene.camera.update();
         for (Model m : owned) m.dispose();

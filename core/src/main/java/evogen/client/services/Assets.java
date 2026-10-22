@@ -63,6 +63,22 @@ public final class Assets implements Disposable {
         return placeholders.computeIfAbsent(path, Assets::placeholder);
     }
 
+    /** A repeating, mipmapped texture for surfaces; null when the file is missing (callers fall back). */
+    public Texture tiled(String path) {
+        if (!exists(path)) {
+            warnMissing(path);
+            return null;
+        }
+        if (!manager.isLoaded(path)) {
+            manager.load(path, Texture.class, mipmapped());
+            manager.finishLoadingAsset(path);
+        }
+        Texture t = manager.get(path, Texture.class);
+        t.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
+        t.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        return t;
+    }
+
     public boolean has(String path) {
         return manager.isLoaded(path) || exists(path);
     }

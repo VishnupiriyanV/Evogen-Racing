@@ -5,7 +5,7 @@
 Licences and authors are in `assets/CREDITS.md`; this page is the map. Everything shipped is CC0 or
 SIL OFL 1.1 (fonts), except the brand, which is original work for this project.
 
-## 1. What is in `assets/` (about 4 MB)
+## 1. What is in `assets/` (about 6 MB)
 
 ```
 assets/
@@ -16,6 +16,9 @@ assets/
   models/race/  raceCarWhite, grandStandCovered, overheadLights, lightPostLarge, bannerTowerGreen/Red,
                 flagCheckers, pylon, tentLong, treeLarge, treeSmall  (.obj/.mtl + Textures/)   Kenney Racing Kit
   models/pets/  pet_0 … pet_7 (.obj/.mtl + Textures/colormap.png)                               Kenney Cube Pets
+  models/track/ tyre.obj/.mtl + textures/   scanned tyre for corner tyre stacks              Poly Haven
+  textures/track/ asphalt.jpg  grass.jpg  gravel.jpg  concrete.jpg   photo-scanned surfaces   Poly Haven
+  textures/sky/ night.jpg (4096 × 2048 panorama)                                              Poly Haven
   particles/    spark.png  star.png  circle.png  smoke.png                                       Kenney Particle Pack
   sfx/          hover select back ready countdown go coin thud finish checkpoint win_jingle lose_jingle
                 engine tyre   (.ogg)
@@ -35,12 +38,19 @@ without changing those.
 | Brand PNGs | `Assets` (mipmapped), `BaseScreen.drawBrandLogo`, launcher window icon | "EVOGEN RACING" drawn as text; default window icon |
 | Avatars, particles | `Assets.texture` | coloured circle with a letter; procedural glow dots |
 | 3D models | `Models.file` (libGDX `ObjLoader`, V flipped) | boxes in the team colour (cars), nothing (scenery) |
-| Track surfaces | none — `RaceTextures` generates grass, asphalt, kerbs, gravel | always procedural |
+| Track surfaces | `Assets.tiled` (mipmapped, repeating) → `RaceTextures`; photo textures are tiled tighter (`TrackDressing.PHOTO_*_TILE`) | `RaceTextures` generates grass, asphalt and gravel; walls go flat grey |
+| Night sky | `RaceScene3D.buildSky` → an unlit inward sphere drawn first by `Scene3D` | the scene's clear colour, plus low-poly Kenney trees |
+| Tyre stacks | `Models.file(AssetPaths.MODEL_TYRE)`, 3-high stacks on the outside of gravel-trap corners (max 18) | none |
 | Sounds | `Audio.play`, `Audio.loop` for `engine` and `tyre` | silence |
 | Music | `Audio.music` (crossfade 0.5 s) | silence |
 
 Multi-material Kenney OBJ files must have one group per material for libGDX's loader;
 `tools/split_obj_groups.py` fixes a file that renders with one colour.
+
+glTF models (Poly Haven, Sketchfab, itch.io) are converted with `tools/gltf2obj.py model.gltf
+assets/models/<dir>/<name>.obj` (positions, normals, UVs, base-colour texture; node transforms applied).
+Copy the base-colour texture into the `textures/` folder next to the OBJ. Keep models light: every
+instance is drawn every frame and again for the shadow map.
 
 ## 3. Brand
 
@@ -66,6 +76,7 @@ licence on the page before adding a file, add it to `assets/CREDITS.md`, and kee
 |---|---|---|---|
 | Racing music (electronic / synthwave instead of chiptune) | opengameart.org, filter *Music* + licence CC0; freemusicarchive.org (check each track) | CC0 (CC-BY is fine if credited) | `music/race.ogg`, `music/menu.ogg`, `music/lobby.ogg` |
 | Engine with several RPM layers (crossfade instead of extreme pitch) | the remaining domasx2 loops (`loop_0` … `loop_5`, opengameart.org/content/racing-car-engine-sound-loops) are already CC0 and pitched differently; code would crossfade 2–3 of them (task E-POL-2) | CC0 | `sfx/engine_low.ogg`, `engine_mid.ogg`, `engine_high.ogg` |
+| A realistic race car (the biggest remaining visual gap) | no modern F1 car was found that is both CC0 and downloadable without an account. Closest: the CC0 retro open-wheeler "f2002" on itch.io (som-natalino.itch.io/low, manual download); TurboSquid's free F1 models (check each licence); Sketchfab CC-BY cars (account needed, credit the author). Convert with `tools/gltf2obj.py`, keep it under ~20k triangles, name the body material `grey` so team colours apply | CC0, or CC-BY with credit | `models/race/raceCarWhite.obj` (replace) |
 | More car shapes per team | Kenney **Car Kit** (kenney.nl/assets/car-kit) — includes race cars in OBJ | CC0 | `models/cars/` + a model choice per team |
 | Pit lane, tyre stacks, barriers | Kenney **Racing Kit** has more pieces than we ship (kenney.nl/assets/racing-kit) | CC0 | `models/race/` |
 | Driver helmets instead of animal portraits | no verified CC0 helmet set yet; alternatively draw helmets procedurally in the team colour (task E-POL-3) | CC0 / OFL | `avatars/helmet_0..7.png` |

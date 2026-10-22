@@ -1,0 +1,7 @@
+newmtl old_tyre
+Kd 1 1 1
+Ka 0 0 0
+Ks 0.04 0.04 0.04
+Ns 10
+map_Kd textures/old_tyre_diff_1k.jpg
+

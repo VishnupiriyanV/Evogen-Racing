@@ -12,6 +12,12 @@ public final class AssetPaths {
     public static final String PARTICLE_SMOKE = "particles/smoke.png";
 
     public static final String CROWN = "icons/crown.png";
+    public static final String TEX_ASPHALT = "textures/track/asphalt.jpg";
+    public static final String TEX_GRASS = "textures/track/grass.jpg";
+    public static final String TEX_GRAVEL = "textures/track/gravel.jpg";
+    public static final String TEX_CONCRETE = "textures/track/concrete.jpg";
+    public static final String TEX_SKY_NIGHT = "textures/sky/night.jpg";
+    public static final String MODEL_TYRE = "models/track/tyre.obj";
     public static final String LOGO_SYMBOL = "brand/png/evogen-symbol-512.png";
     public static final String LOGO_STACKED = "brand/png/evogen-stacked-1200.png";
     public static final String MUSIC_MENU = "music/menu.ogg";

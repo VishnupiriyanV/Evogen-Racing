@@ -37,6 +37,12 @@ public final class Scene3D implements Disposable {
     private final Array<PointLight> pointLights = new Array<>();
     private final Vector3 tmp = new Vector3();
     private float shadowSize = 60;
+    private com.badlogic.gdx.graphics.g3d.ModelInstance sky;
+
+    /** A sky sphere drawn unlit around the camera behind everything; null removes it. */
+    public void setSky(com.badlogic.gdx.graphics.g3d.ModelInstance sky) {
+        this.sky = sky;
+    }
 
     public Scene3D(Viewport viewport) {
         this.viewport = viewport;
@@ -112,6 +118,13 @@ public final class Scene3D implements Disposable {
             viewport.apply();
         }
         Gdx.gl.glClear(GL20.GL_DEPTH_BUFFER_BIT);
+        if (sky != null) {
+            sky.transform.setTranslation(camera.position);
+            batch.begin(camera);
+            batch.render(sky);
+            batch.end();
+            Gdx.gl.glClear(GL20.GL_DEPTH_BUFFER_BIT);
+        }
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
         batch.begin(camera);
         for (RenderableProvider r : things) batch.render(r, environment);

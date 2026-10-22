@@ -77,6 +77,10 @@ public final class Models implements Disposable {
         return b.part(id, GL20.GL_TRIANGLES, ATTRS, m);
     }
 
+    public evogen.client.services.Assets assets() {
+        return assets;
+    }
+
     public Model file(String path) {
         return assets.model(path);
     }

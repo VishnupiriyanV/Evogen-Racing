@@ -83,7 +83,7 @@ Server options (`--key=value`):
 Example: `./gradlew :server:run --args="--calendar=monza,monaco --laps=5 --quali-seconds=90"`.
 
 Client launcher options: `--host=IP[:port] --join=<invite> --name=N --autoconnect --autohost --autoready
---preset=wifi --debug --title=T` (`--debug` opens the netgraph and debug overlays at start). With Gradle:
+--preset=wifi --debug --title=T --autoshot=SECONDS` (`--debug` opens the netgraph and debug overlays at start; `--autoshot` saves an in-game screenshot to `reports/shots/` every N seconds while on track). With Gradle:
 `./gradlew :lwjgl3:run --args="--join=0A1A1-VFDWS --name=Ana"`.
 
 ## Dedicated server (your PC or a free cloud VM)

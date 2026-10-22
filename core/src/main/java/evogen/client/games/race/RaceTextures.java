@@ -3,19 +3,38 @@ package evogen.client.games.race;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.Disposable;
+import evogen.client.services.AssetPaths;
+import evogen.client.services.Assets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 final class RaceTextures implements Disposable {
     private static final int SIZE = 256, SMALL = 128;
     private static final long SEED = 0x5EED_CAFEL;
 
-    final Texture grass, asphalt, gravel, lightPool;
+    /** Photo textures from the asset service when present, otherwise generated ones; concrete may be null. */
+    final Texture grass, asphalt, gravel, concrete, lightPool;
+    private final List<Texture> generated = new ArrayList<>();
 
-    RaceTextures() {
-        grass = repeat(grass());
-        asphalt = repeat(asphalt());
-        gravel = repeat(gravel());
-        lightPool = clamp(lightPool());
+    RaceTextures(Assets assets) {
+        Texture g = assets.tiled(AssetPaths.TEX_GRASS), a = assets.tiled(AssetPaths.TEX_ASPHALT);
+        Texture gr = assets.tiled(AssetPaths.TEX_GRAVEL);
+        grass = g != null ? g : own(repeat(grass()));
+        asphalt = a != null ? a : own(repeat(asphalt()));
+        gravel = gr != null ? gr : own(repeat(gravel()));
+        concrete = assets.tiled(AssetPaths.TEX_CONCRETE);
+        lightPool = own(clamp(lightPool()));
+    }
+
+    /** Photo textures cover more ground per tile than the generated ones. */
+    boolean photographic() {
+        return generated.size() == 1;
+    }
+
+    private Texture own(Texture t) {
+        generated.add(t);
+        return t;
     }
 
     private static Texture repeat(Pixmap p) {
@@ -116,9 +135,6 @@ final class RaceTextures implements Disposable {
 
     @Override
     public void dispose() {
-        grass.dispose();
-        asphalt.dispose();
-        gravel.dispose();
-        lightPool.dispose();
+        for (Texture t : generated) t.dispose();
     }
 }
