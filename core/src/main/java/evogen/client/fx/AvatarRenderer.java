@@ -1,12 +1,12 @@
-package party.client.fx;
+package evogen.client.fx;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
-import party.client.services.AssetPaths;
-import party.client.services.Assets;
-import party.client.services.FontStyle;
-import party.client.services.Fonts;
-import party.client.services.Palette;
+import evogen.client.services.AssetPaths;
+import evogen.client.services.Assets;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Fonts;
+import evogen.client.services.Palette;
 
 public final class AvatarRenderer {
     private static final String INITIALS = "DPFPPRMB";

@@ -1,4 +1,4 @@
-package party.client.overlay;
+package evogen.client.overlay;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
@@ -6,10 +6,10 @@ import com.badlogic.gdx.graphics.g2d.NinePatch;
 import com.badlogic.gdx.math.Interpolation;
 import java.util.ArrayList;
 import java.util.List;
-import party.client.fx.TextureFactory;
-import party.client.services.FontStyle;
-import party.client.services.Fonts;
-import party.client.services.Palette;
+import evogen.client.fx.TextureFactory;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Fonts;
+import evogen.client.services.Palette;
 
 public final class Toast {
     private static final int MAX = 3;

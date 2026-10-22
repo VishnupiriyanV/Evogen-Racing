@@ -1,4 +1,4 @@
-package party.common.net;
+package evogen.common.net;
 
 /**
  * Smoothed RTT and retransmission timeout per RFC 6298 (Jacobson/Karels), integer microseconds.

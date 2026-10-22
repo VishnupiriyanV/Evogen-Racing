@@ -1,10 +1,10 @@
-package party.server.session;
+package evogen.server.session;
 
 import java.nio.ByteBuffer;
-import party.common.net.Connection;
-import party.common.net.MsgType;
-import party.server.net.TcpLobbyServer;
-import party.server.net.UdpServer;
+import evogen.common.net.Connection;
+import evogen.common.net.MsgType;
+import evogen.server.net.TcpLobbyServer;
+import evogen.server.net.UdpServer;
 
 public final class NetOutbox implements ServerOutbox {
     private final UdpServer udp;

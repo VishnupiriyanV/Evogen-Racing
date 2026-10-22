@@ -1,8 +1,8 @@
-package party.netclient.metrics;
+package evogen.netclient.metrics;
 
-import party.common.game.GameConstants;
-import party.common.net.Connection;
-import party.common.net.Seq;
+import evogen.common.game.GameConstants;
+import evogen.common.net.Connection;
+import evogen.common.net.Seq;
 
 public final class NetMetrics {
     public static final long SAMPLE_NS = 250_000_000L;

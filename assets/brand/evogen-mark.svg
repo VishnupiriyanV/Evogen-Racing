@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260" width="260" height="260" role="img" aria-labelledby="t">
+  <title id="t">Evogen Racing mark</title>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7DF7FF"/>
+      <stop offset="1" stop-color="#1FC8E0"/>
+    </linearGradient>
+  </defs>
+  <!-- An italic "E" of three racing stripes on a slanted spine; the violet middle stripe and the two
+       speed lines trailing behind it make the letter read as moving forward. -->
+  <polygon points="78,34 128,34 92,226 42,226" fill="url(#g)"/>
+  <polygon points="122,34 246,34 237,82 113,82" fill="url(#g)"/>
+  <polygon points="104,106 196,106 187,154 95,154" fill="#7B5CFF"/>
+  <polygon points="86,178 210,178 201,226 77,226" fill="url(#g)"/>
+  <polygon points="14,106 74,106 71,122 11,122" fill="#7DF7FF" opacity="0.6"/>
+  <polygon points="34,138 82,138 79,154 31,154" fill="#7DF7FF" opacity="0.35"/>
+</svg>

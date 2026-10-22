@@ -8,7 +8,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
-application { mainClass = 'party.server.ServerMain' }
+application { mainClass = 'evogen.server.ServerMain' }
 run { workingDir = rootProject.projectDir; standardInput = System.in }
 test { useJUnitPlatform(); testLogging { events 'failed'; exceptionFormat 'full' } }
 
@@ -16,16 +16,16 @@ test { useJUnitPlatform(); testLogging { events 'failed'; exceptionFormat 'full'
 tasks.register('serverJar', Jar) {
     archiveBaseName = 'server-all'
     archiveVersion = ''
-    manifest { attributes 'Main-Class': 'party.server.ServerMain' }
+    manifest { attributes 'Main-Class': 'evogen.server.ServerMain' }
     from sourceSets.main.output
     dependsOn configurations.runtimeClasspath
     from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-// ./gradlew :server:zipApp -> build/dist/MiniPartyServer-<version>-<os>-<arch>.zip (headless, for a cloud VM)
-ext.pkg = [name: 'MiniPartyServer', jarTask: 'serverJar', jarName: 'server-all.jar', mainClass: 'party.server.ServerMain',
+// ./gradlew :server:zipApp -> build/dist/EvogenRacingServer-<version>-<os>-<arch>.zip (headless, for a cloud VM)
+ext.pkg = [name: 'EvogenRacingServer', jarTask: 'serverJar', jarName: 'server-all.jar', mainClass: 'evogen.server.ServerMain',
            modules: 'java.base', javaOptions: [], console: true,
            // Linux: unzip, then sudo ./install-server.sh runs it as an always-on systemd service
-           extraFiles: ['packaging/server/install-server.sh', 'packaging/server/miniparty-server.service']]
+           extraFiles: ['packaging/server/install-server.sh', 'packaging/server/evogen-server.service']]
 apply from: rootProject.file('packaging/jpackage.gradle')

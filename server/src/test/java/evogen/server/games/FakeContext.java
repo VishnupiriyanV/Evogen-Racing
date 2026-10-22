@@ -1,4 +1,4 @@
-package party.server.games;
+package evogen.server.games;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -6,7 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
-import party.server.ServerConfig;
+import evogen.server.ServerConfig;
 
 final class FakeContext implements GameContext {
     record Sent(int to, int channel, int type, byte[] body) {

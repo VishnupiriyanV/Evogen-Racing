@@ -1,10 +1,10 @@
-package party.netclient;
+package evogen.netclient;
 
 import java.util.List;
 import java.util.Locale;
 
 public record JoinLink(String host, int port, String alt) {
-    public static final String SCHEME = "miniparty://";
+    public static final String SCHEME = "evogen://";
     private static final String ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private static final int CODE_CHARS = 10;
     private static final int ALT_CHARS = 7;

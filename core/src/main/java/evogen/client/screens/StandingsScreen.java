@@ -1,4 +1,4 @@
-package party.client.screens;
+package evogen.client.screens;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
@@ -7,13 +7,13 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Align;
 import java.util.ArrayList;
 import java.util.List;
-import party.client.MiniPartyGame;
-import party.client.services.FontStyle;
-import party.client.services.Palette;
-import party.common.game.GameConstants;
-import party.common.game.PlayerInfo;
-import party.common.game.race.Track;
-import party.common.game.race.Tracks;
+import evogen.client.EvogenGame;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Palette;
+import evogen.common.game.GameConstants;
+import evogen.common.game.PlayerInfo;
+import evogen.common.game.race.Track;
+import evogen.common.game.race.Tracks;
 
 /** Championship table before each round, with the next circuit drawn on a card. */
 public final class StandingsScreen extends BaseScreen {
@@ -29,7 +29,7 @@ public final class StandingsScreen extends BaseScreen {
     private final int maxScore;
     private final Track next;
 
-    public StandingsScreen(MiniPartyGame game) {
+    public StandingsScreen(EvogenGame game) {
         super(game);
         var m = game.model;
         for (PlayerInfo p : m.players.values()) {

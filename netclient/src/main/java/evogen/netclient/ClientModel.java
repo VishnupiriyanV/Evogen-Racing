@@ -1,16 +1,16 @@
-package party.netclient;
+package evogen.netclient;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import party.common.game.LobbyCodec;
-import party.common.game.PlayerInfo;
-import party.common.game.SessionCodec;
-import party.common.game.WeekendPart;
-import party.common.net.Connection;
-import party.common.net.MsgType;
+import evogen.common.game.LobbyCodec;
+import evogen.common.game.PlayerInfo;
+import evogen.common.game.SessionCodec;
+import evogen.common.game.WeekendPart;
+import evogen.common.net.Connection;
+import evogen.common.net.MsgType;
 
 public final class ClientModel {
     public enum Phase { CONNECTING, LOBBY, COUNTDOWN, STANDINGS, ON_TRACK, CLASSIFICATION, FINAL, DISCONNECTED }

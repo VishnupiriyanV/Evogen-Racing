@@ -1,4 +1,4 @@
-package party.server.net;
+package evogen.server.net;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import party.common.util.Log;
+import evogen.common.util.Log;
 
 public final class TcpLobbyServer implements AutoCloseable {
     private final ServerSocket serverSocket;

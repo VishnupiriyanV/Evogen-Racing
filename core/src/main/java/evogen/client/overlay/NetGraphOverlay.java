@@ -1,4 +1,4 @@
-package party.client.overlay;
+package evogen.client.overlay;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -6,11 +6,11 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Align;
-import party.client.fx.TextureFactory;
-import party.client.services.FontStyle;
-import party.client.services.Fonts;
-import party.client.services.Palette;
-import party.netclient.metrics.NetSnapshot;
+import evogen.client.fx.TextureFactory;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Fonts;
+import evogen.client.services.Palette;
+import evogen.netclient.metrics.NetSnapshot;
 
 public final class NetGraphOverlay {
     private static final float X = 10, Y = 10, W = 300, H = 196, ROW = 40;

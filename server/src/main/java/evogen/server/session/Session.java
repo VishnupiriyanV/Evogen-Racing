@@ -1,4 +1,4 @@
-package party.server.session;
+package evogen.server.session;
 
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
@@ -9,21 +9,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import party.common.game.GameConstants;
-import party.common.game.LobbyCodec;
-import party.common.game.PlayerInfo;
-import party.common.game.Scoring;
-import party.common.game.SessionCodec;
-import party.common.game.WeekendPart;
-import party.common.game.race.Tracks;
-import party.common.net.Connection;
-import party.common.net.MsgType;
-import party.common.util.Log;
-import party.server.ServerConfig;
-import party.server.games.GameContext;
-import party.server.games.RaceGame;
-import party.server.net.LobbyEvent;
-import party.server.net.UdpServer;
+import evogen.common.game.GameConstants;
+import evogen.common.game.LobbyCodec;
+import evogen.common.game.PlayerInfo;
+import evogen.common.game.Scoring;
+import evogen.common.game.SessionCodec;
+import evogen.common.game.WeekendPart;
+import evogen.common.game.race.Tracks;
+import evogen.common.net.Connection;
+import evogen.common.net.MsgType;
+import evogen.common.util.Log;
+import evogen.server.ServerConfig;
+import evogen.server.games.GameContext;
+import evogen.server.games.RaceGame;
+import evogen.server.net.LobbyEvent;
+import evogen.server.net.UdpServer;
 
 /**
  * The championship: lobby, countdown, then for every track on the calendar standings, qualifying,

@@ -1,4 +1,4 @@
-package party.client.screens;
+package evogen.client.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -13,19 +13,19 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.utils.Align;
-import party.client.MiniPartyGame;
-import party.client.services.AssetPaths;
-import party.client.services.FontStyle;
-import party.client.services.Palette;
-import party.netclient.NetEvent;
+import evogen.client.EvogenGame;
+import evogen.client.services.AssetPaths;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Palette;
+import evogen.netclient.NetEvent;
 
 public abstract class BaseScreen extends ScreenAdapter {
-    protected final MiniPartyGame game;
+    protected final EvogenGame game;
     protected final Stage stage;
     protected float time;
     private final Color tmp = new Color();
 
-    protected BaseScreen(MiniPartyGame game) {
+    protected BaseScreen(EvogenGame game) {
         this.game = game;
         this.stage = new Stage(game.viewport, game.batch);
     }
@@ -70,7 +70,7 @@ public abstract class BaseScreen extends ScreenAdapter {
 
     public void onNetEvent(NetEvent e) {}
 
-    private static final String LOGO = "MINI PARTY";
+    private static final String LOGO = "EVOGEN RACING";
     private FontStyle logoStyle;
     private final float[] logoOffsets = new float[LOGO.length() + 1];
 

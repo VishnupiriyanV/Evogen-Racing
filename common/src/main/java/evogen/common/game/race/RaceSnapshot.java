@@ -1,4 +1,4 @@
-package party.common.game.race;
+package evogen.common.game.race;
 
 public record RaceSnapshot(int serverTick, int baselineTick, int phase, int ticksLeft, int lastProcessed,
                            CarState own, RemoteCar[] remotes, int format, boolean drsEligible) {

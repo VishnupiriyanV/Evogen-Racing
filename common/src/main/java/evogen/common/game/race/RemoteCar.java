@@ -1,4 +1,4 @@
-package party.common.game.race;
+package evogen.common.game.race;
 
 public final class RemoteCar {
     public static final int F_X = 1, F_Y = 1 << 1, F_HEADING = 1 << 2, F_SPEED = 1 << 3;

@@ -1,4 +1,4 @@
-package party.client.screens;
+package evogen.client.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -10,10 +10,10 @@ import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import java.nio.ByteBuffer;
-import party.client.MiniPartyGame;
-import party.client.games.GameRenderContext;
-import party.client.games.race.RaceView;
-import party.common.game.GameConstants;
+import evogen.client.EvogenGame;
+import evogen.client.games.GameRenderContext;
+import evogen.client.games.race.RaceView;
+import evogen.common.game.GameConstants;
 
 public final class GameScreen extends BaseScreen {
     private static final float TICK = 1f / GameConstants.TICK_HZ;
@@ -23,7 +23,7 @@ public final class GameScreen extends BaseScreen {
     private final Table pause;
     private float acc;
 
-    public GameScreen(MiniPartyGame game) {
+    public GameScreen(EvogenGame game) {
         super(game);
         ctx = game.renderContext;
         view = new RaceView(ctx);
@@ -129,7 +129,7 @@ public final class GameScreen extends BaseScreen {
     }
 
     private static void resetCamera(Camera cam) {
-        cam.position.set(MiniPartyGame.W / 2, MiniPartyGame.H / 2, 0);
+        cam.position.set(EvogenGame.W / 2, EvogenGame.H / 2, 0);
         if (cam instanceof com.badlogic.gdx.graphics.OrthographicCamera o) o.zoom = 1f;
         cam.update();
     }

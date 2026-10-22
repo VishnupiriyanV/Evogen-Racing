@@ -1,14 +1,14 @@
-package party.netclient.bot;
+package evogen.netclient.bot;
 
 import java.nio.ByteBuffer;
-import party.common.game.race.RaceCodec;
-import party.common.game.race.RaceSnapshot;
-import party.common.game.race.RemoteCar;
-import party.common.game.race.Track;
-import party.common.game.race.Tracks;
-import party.common.net.MsgType;
-import party.netclient.race.RacePredictor;
-import party.netclient.race.SnapshotBuffer;
+import evogen.common.game.race.RaceCodec;
+import evogen.common.game.race.RaceSnapshot;
+import evogen.common.game.race.RemoteCar;
+import evogen.common.game.race.Track;
+import evogen.common.game.race.Tracks;
+import evogen.common.net.MsgType;
+import evogen.netclient.race.RacePredictor;
+import evogen.netclient.race.SnapshotBuffer;
 
 public final class RaceBotBrain {
     private static final double MAX_LANE = 0.35, MIN_NERVE = 0.92, MAX_NERVE = 1.04;

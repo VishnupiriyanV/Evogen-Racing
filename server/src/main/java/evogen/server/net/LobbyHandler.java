@@ -1,4 +1,4 @@
-package party.server.net;
+package evogen.server.net;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -9,10 +9,10 @@ import java.net.Socket;
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.util.Queue;
-import party.common.game.LobbyCodec;
-import party.common.net.MsgType;
-import party.common.net.TcpFrames;
-import party.common.util.Log;
+import evogen.common.game.LobbyCodec;
+import evogen.common.net.MsgType;
+import evogen.common.net.TcpFrames;
+import evogen.common.util.Log;
 
 public final class LobbyHandler implements Runnable {
     private final Socket socket;

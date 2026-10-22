@@ -1,4 +1,4 @@
-package party.netclient.bot;
+package evogen.netclient.bot;
 
 import java.util.SplittableRandom;
 

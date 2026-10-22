@@ -1,4 +1,4 @@
-package party.client.services;
+package evogen.client.services;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.Music;
@@ -7,7 +7,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Disposable;
 import java.util.EnumMap;
 import java.util.Map;
-import party.common.util.Log;
+import evogen.common.util.Log;
 
 public final class Audio implements Disposable {
     private static final float FADE_SECONDS = 0.5f;
@@ -30,6 +30,25 @@ public final class Audio implements Disposable {
     public void play(Sfx s, float volume, float pitch) {
         Sound sound = sound(s);
         if (sound != null) sound.play(volume * settings.sfxVolume() * settings.masterVolume(), pitch, 0);
+    }
+
+    /** Starts a looping sound at zero volume and returns its handle, or -1 when the file is missing. */
+    public long loop(Sfx s) {
+        Sound sound = sound(s);
+        return sound == null ? -1 : sound.loop(0f);
+    }
+
+    /** volume 0..1 before the player's settings; pitch 0.5..2 (libGDX's range). */
+    public void shapeLoop(Sfx s, long id, float volume, float pitch) {
+        Sound sound = id < 0 ? null : sounds.get(s);
+        if (sound == null) return;
+        sound.setVolume(id, volume * settings.sfxVolume() * settings.masterVolume());
+        sound.setPitch(id, MathUtils.clamp(pitch, 0.5f, 2f));
+    }
+
+    public void stopLoop(Sfx s, long id) {
+        Sound sound = id < 0 ? null : sounds.get(s);
+        if (sound != null) sound.stop(id);
     }
 
     private Sound sound(Sfx s) {

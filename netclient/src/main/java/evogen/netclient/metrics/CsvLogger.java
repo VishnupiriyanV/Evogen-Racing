@@ -1,11 +1,11 @@
-package party.netclient.metrics;
+package evogen.netclient.metrics;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import party.common.util.Log;
+import evogen.common.util.Log;
 
 public final class CsvLogger {
     public static final String HEADER = "t_ms,tick,game,preset,transport,snapshot_mode,interp_delay_ms,"

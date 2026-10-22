@@ -1,4 +1,4 @@
-package party.client.fx;
+package evogen.client.fx;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -6,9 +6,9 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
-import party.client.services.AssetPaths;
-import party.client.services.Assets;
-import party.client.services.Palette;
+import evogen.client.services.AssetPaths;
+import evogen.client.services.Assets;
+import evogen.client.services.Palette;
 
 public final class Particles {
     public static final int MAX = 600;

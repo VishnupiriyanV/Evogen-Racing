@@ -1,4 +1,4 @@
-package party.netclient.metrics;
+package evogen.netclient.metrics;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

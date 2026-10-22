@@ -1,4 +1,4 @@
-package party.common.game.race;
+package evogen.common.game.race;
 
 /**
  * Immutable track definition in integer world pixels, y-UP (libGDX convention), world 960 x 540.

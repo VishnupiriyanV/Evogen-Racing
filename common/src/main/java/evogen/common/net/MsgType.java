@@ -1,4 +1,4 @@
-package party.common.net;
+package evogen.common.net;
 
 public final class MsgType {
     public static final int JOIN_REQ = 0x01;

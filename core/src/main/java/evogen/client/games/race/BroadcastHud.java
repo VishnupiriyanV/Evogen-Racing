@@ -1,15 +1,15 @@
-package party.client.games.race;
+package evogen.client.games.race;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Align;
-import party.client.fx.TextureFactory;
-import party.client.services.FontStyle;
-import party.client.services.Fonts;
-import party.client.services.Palette;
-import party.common.game.GameConstants;
+import evogen.client.fx.TextureFactory;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Fonts;
+import evogen.client.services.Palette;
+import evogen.common.game.GameConstants;
 
 final class BroadcastHud {
     private static final float REFRESH = 0.25f;

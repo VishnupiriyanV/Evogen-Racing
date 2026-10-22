@@ -1,4 +1,4 @@
-package party.common.game.race;
+package evogen.common.game.race;
 
 /** Input bitmask carried in INPUT_CMD (1 byte). Same bits are used by every realtime minigame. */
 public final class Buttons {

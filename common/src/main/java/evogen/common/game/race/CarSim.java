@@ -1,7 +1,7 @@
-package party.common.game.race;
+package evogen.common.game.race;
 
-import party.common.math.Fixed;
-import party.common.math.FixedTrig;
+import evogen.common.math.Fixed;
+import evogen.common.math.FixedTrig;
 
 public final class CarSim {
     private CarSim() {}

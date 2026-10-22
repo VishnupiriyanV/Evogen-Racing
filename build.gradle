@@ -1,6 +1,6 @@
 subprojects {
   version = projectVersion
-  ext.appName = 'mini-party'
+  ext.appName = 'evogen-racing'
   repositories {
     mavenCentral()
   }

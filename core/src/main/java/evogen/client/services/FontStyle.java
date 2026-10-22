@@ -1,4 +1,4 @@
-package party.client.services;
+package evogen.client.services;
 
 public enum FontStyle {
     TITLE_96(AssetPaths.FONT_TITLE, 96, true),

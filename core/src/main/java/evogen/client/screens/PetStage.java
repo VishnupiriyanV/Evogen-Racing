@@ -1,26 +1,28 @@
-package party.client.screens;
+package evogen.client.screens;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
-import party.client.MiniPartyGame;
-import party.client.three.Avatars3D;
-import party.client.three.Scene3D;
+import evogen.client.EvogenGame;
+import evogen.client.three.Avatars3D;
+import evogen.client.three.Scene3D;
 
 final class PetStage {
     private static final int MAX = 4;
     private static final float REFERENCE_DISTANCE = 11f;
 
-    private final MiniPartyGame game;
+    private final EvogenGame game;
     private final Scene3D scene;
     private final ModelInstance[] pets = new ModelInstance[MAX], bases = new ModelInstance[MAX];
     private final int[] petAvatar = {-1, -1, -1, -1};
+    private final ModelInstance[] cars = new ModelInstance[MAX];
+    private static final float CAR_SIZE = 1.3f;
     private final Array<ModelInstance> frame = new Array<>();
     private final Vector3 at = new Vector3(), center = new Vector3();
 
-    PetStage(MiniPartyGame game) {
+    PetStage(EvogenGame game) {
         this.game = game;
         this.scene = game.scene3D;
     }
@@ -51,6 +53,20 @@ final class PetStage {
         bases[seat].transform.setTranslation(at.x, 0.06f * scale, at.z);
         frame.add(pets[seat]);
         frame.add(bases[seat]);
+    }
+
+    /** A team car on a coloured turntable, for screens that show the cars rather than the drivers. */
+    void car(int slot, int colorIdx, float vx, float vy, float scale, float yawDeg) {
+        if (cars[slot] == null) {
+            cars[slot] = game.renderContext.avatars3d.car(colorIdx);
+            bases[slot] = game.renderContext.avatars3d.base(colorIdx);
+        }
+        if (!scene.floorAt(vx, vy, at)) return;
+        scale *= at.dst(scene.camera.position) / REFERENCE_DISTANCE;
+        Avatars3D.place(cars[slot], bases[slot], at, yawDeg, scale * CAR_SIZE);
+        bases[slot].transform.setToTranslation(at.x, 0.06f * scale, at.z).scale(scale, scale, scale);
+        frame.add(cars[slot]);
+        frame.add(bases[slot]);
     }
 
     void render() {

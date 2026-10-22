@@ -1,4 +1,4 @@
-package party.client.screens;
+package evogen.client.screens;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
@@ -6,17 +6,17 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.utils.Align;
-import party.client.MiniPartyGame;
-import party.client.fx.BadgeRenderer;
-import party.client.services.FontStyle;
-import party.client.services.Palette;
-import party.client.services.Sfx;
-import party.common.game.GameConstants;
-import party.common.game.PlayerInfo;
-import party.netclient.ClientModel;
-import party.netclient.ClientSession;
-import party.netclient.JoinLink;
-import party.netclient.NetEvent;
+import evogen.client.EvogenGame;
+import evogen.client.fx.BadgeRenderer;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Palette;
+import evogen.client.services.Sfx;
+import evogen.common.game.GameConstants;
+import evogen.common.game.PlayerInfo;
+import evogen.netclient.ClientModel;
+import evogen.netclient.ClientSession;
+import evogen.netclient.JoinLink;
+import evogen.netclient.NetEvent;
 
 public final class LobbyScreen extends BaseScreen {
     private static final float CARD_W = 200, CARD_H = 270, CARD_Y = 140;
@@ -39,7 +39,7 @@ public final class LobbyScreen extends BaseScreen {
     private final float[] hopAt = new float[GameConstants.MAX_PLAYERS];
     private final float[] joinAt = new float[GameConstants.MAX_PLAYERS];
 
-    public LobbyScreen(MiniPartyGame game) {
+    public LobbyScreen(EvogenGame game) {
         super(game);
         pets = new PetStage(game);
         readyButton = game.ui.button("I'M READY", "default", this::toggleReady);

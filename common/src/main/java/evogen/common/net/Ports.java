@@ -1,4 +1,4 @@
-package party.common.net;
+package evogen.common.net;
 
 public final class Ports {
     public static final int UDP = 47000;

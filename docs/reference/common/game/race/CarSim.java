@@ -1,7 +1,7 @@
-package party.common.game.race;
+package evogen.common.game.race;
 
-import party.common.math.Fixed;
-import party.common.math.FixedTrig;
+import evogen.common.math.Fixed;
+import evogen.common.math.FixedTrig;
 
 /**
  * Deterministic arcade car physics. ONE call = ONE 30 Hz tick = ONE input.

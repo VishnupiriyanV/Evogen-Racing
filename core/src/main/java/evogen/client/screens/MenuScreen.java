@@ -1,4 +1,4 @@
-package party.client.screens;
+package evogen.client.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -11,16 +11,16 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.utils.Align;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import party.client.MiniPartyGame;
-import party.client.input.GlobalKeys;
-import party.client.services.FontStyle;
-import party.client.services.Palette;
+import evogen.client.EvogenGame;
+import evogen.client.input.GlobalKeys;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Palette;
 
 public final class MenuScreen extends BaseScreen {
     private static final float LOGO_BOTTOM = 318, LOGO_WIDTH = 440;
     private static final float BUTTON_W = 300, PLAY_H = 60, BUTTON_H = 48, BUTTON_GAP = 10, BUTTONS_TOP = 284;
     private static final float[] PET_X = {95, 195, 765, 865};
-    private static final float PET_Y = 70, PET_SCALE = 0.62f;
+    private static final float PET_Y = 70, PET_SCALE = 0.62f, TURNTABLE_DEG_S = 30f;
     private static final float VOLUME_STEP = 0.1f;
     private static final float SETTINGS_W = 420, SETTINGS_H = 300, SCRIM_ALPHA = 0.7f;
 
@@ -28,7 +28,7 @@ public final class MenuScreen extends BaseScreen {
     private final Table menu = new Table(), settings = new Table();
     private final Label fullscreenValue;
 
-    public MenuScreen(MiniPartyGame game) {
+    public MenuScreen(EvogenGame game) {
         super(game);
         pets = new PetStage(game);
         var skin = game.ui.skin;
@@ -127,7 +127,7 @@ public final class MenuScreen extends BaseScreen {
             b.draw(game.tex.white, 0, 0, 960, 540);
             b.setColor(Color.WHITE);
         }
-        game.fonts.draw(b, FontStyle.BODY_16, "2-4 players · five games · one LAN (or Tailscale)", 480, 26,
+        game.fonts.draw(b, FontStyle.BODY_16, "2-4 drivers · qualifying and races · one LAN (or Tailscale)", 480, 26,
                 Palette.TEXT_MUTED, Align.center);
     }
 
@@ -135,9 +135,8 @@ public final class MenuScreen extends BaseScreen {
     protected void render3D(float delta) {
         pets.begin();
         for (int i = 0; i < PET_X.length; i++) {
-            float hop = Math.abs(MathUtils.sin(time * 3.2f + i * 1.3f)) * 0.35f;
-            float turn = (PET_X[i] < 480 ? 25 : -25) + PetStage.sway(time, i);
-            pets.pet(i, i * 2, i, PET_X[i], PET_Y, PET_SCALE, hop, turn);
+            float turn = time * TURNTABLE_DEG_S * (i % 2 == 0 ? 1 : -1) + i * 90;
+            pets.car(i, i, PET_X[i], PET_Y, PET_SCALE, turn);
         }
         pets.render();
     }

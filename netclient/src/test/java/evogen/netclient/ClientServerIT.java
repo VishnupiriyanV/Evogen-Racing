@@ -1,13 +1,13 @@
-package party.netclient;
+package evogen.netclient;
 
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import party.netclient.bot.BotClient;
-import party.server.ServerConfig;
-import party.server.ServerMain;
+import evogen.netclient.bot.BotClient;
+import evogen.server.ServerConfig;
+import evogen.server.ServerMain;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("slow")

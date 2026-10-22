@@ -1,16 +1,16 @@
-package party.netclient.bot;
+package evogen.netclient.bot;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.SplittableRandom;
 import java.util.concurrent.locks.LockSupport;
-import party.common.game.GameConstants;
-import party.common.game.PlayerInfo;
-import party.common.net.Connection;
-import party.common.util.Log;
-import party.netclient.ClientModel;
-import party.netclient.ClientSession;
-import party.netclient.NetEvent;
+import evogen.common.game.GameConstants;
+import evogen.common.game.PlayerInfo;
+import evogen.common.net.Connection;
+import evogen.common.util.Log;
+import evogen.netclient.ClientModel;
+import evogen.netclient.ClientSession;
+import evogen.netclient.NetEvent;
 
 public final class BotClient {
     private static final long READY_MIN_NS = 500_000_000L;

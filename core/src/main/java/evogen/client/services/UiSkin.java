@@ -1,4 +1,4 @@
-package party.client.services;
+package evogen.client.services;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
@@ -19,7 +19,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
-import party.client.fx.TextureFactory;
+import evogen.client.fx.TextureFactory;
 
 public final class UiSkin implements Disposable {
     public final Skin skin = new Skin();

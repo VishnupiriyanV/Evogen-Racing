@@ -1,4 +1,4 @@
-package party.client.services;
+package evogen.client.services;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.assets.AssetManager;
@@ -12,7 +12,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import party.common.util.Log;
+import evogen.common.util.Log;
 
 public final class Assets implements Disposable {
     private static final int PLACEHOLDER_SIZE = 64;

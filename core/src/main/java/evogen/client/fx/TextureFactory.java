@@ -1,4 +1,4 @@
-package party.client.fx;
+package evogen.client.fx;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;

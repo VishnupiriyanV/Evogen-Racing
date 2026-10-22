@@ -1,4 +1,4 @@
-package party.server;
+package evogen.server;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -6,12 +6,12 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.SplittableRandom;
-import party.common.util.Log;
-import party.server.net.TcpLobbyServer;
-import party.server.net.UdpServer;
-import party.server.session.NetOutbox;
-import party.server.session.ServerLoop;
-import party.server.session.Session;
+import evogen.common.util.Log;
+import evogen.server.net.TcpLobbyServer;
+import evogen.server.net.UdpServer;
+import evogen.server.session.NetOutbox;
+import evogen.server.session.ServerLoop;
+import evogen.server.session.Session;
 
 public final class ServerMain {
     private ServerMain() {}

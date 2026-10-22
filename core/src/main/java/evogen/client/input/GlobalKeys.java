@@ -1,19 +1,19 @@
-package party.client.input;
+package evogen.client.input;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.Vector2;
-import party.client.MiniPartyGame;
-import party.client.overlay.HelpOverlay;
+import evogen.client.EvogenGame;
+import evogen.client.overlay.HelpOverlay;
 
 public final class GlobalKeys extends InputAdapter {
     private static final int WINDOW_W = 1280, WINDOW_H = 720;
 
-    private final MiniPartyGame game;
+    private final EvogenGame game;
     private final Vector2 touch = new Vector2();
 
-    public GlobalKeys(MiniPartyGame game) {
+    public GlobalKeys(EvogenGame game) {
         this.game = game;
     }
 

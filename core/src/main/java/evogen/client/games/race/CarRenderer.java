@@ -1,12 +1,12 @@
-package party.client.games.race;
+package evogen.client.games.race;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
-import party.client.fx.TextureFactory;
-import party.client.services.Palette;
+import evogen.client.fx.TextureFactory;
+import evogen.client.services.Palette;
 
 public final class CarRenderer {
     public static final float LENGTH = 28, WIDTH = 15;

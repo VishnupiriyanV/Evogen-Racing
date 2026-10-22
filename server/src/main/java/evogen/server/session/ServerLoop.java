@@ -1,9 +1,9 @@
-package party.server.session;
+package evogen.server.session;
 
 import java.io.IOException;
-import party.common.game.GameConstants;
-import party.common.util.Log;
-import party.server.net.UdpServer;
+import evogen.common.game.GameConstants;
+import evogen.common.util.Log;
+import evogen.server.net.UdpServer;
 
 public final class ServerLoop implements Runnable {
     private static final long SPIN_NS = 2_000_000L;

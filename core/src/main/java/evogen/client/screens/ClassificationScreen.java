@@ -1,4 +1,4 @@
-package party.client.screens;
+package evogen.client.screens;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
@@ -7,15 +7,15 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Align;
 import java.util.ArrayList;
 import java.util.List;
-import party.client.MiniPartyGame;
-import party.client.services.FontStyle;
-import party.client.services.Palette;
-import party.client.services.Sfx;
-import party.common.game.GameConstants;
-import party.common.game.PlayerInfo;
-import party.common.game.SessionCodec;
-import party.common.game.WeekendPart;
-import party.common.game.race.Tracks;
+import evogen.client.EvogenGame;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Palette;
+import evogen.client.services.Sfx;
+import evogen.common.game.GameConstants;
+import evogen.common.game.PlayerInfo;
+import evogen.common.game.SessionCodec;
+import evogen.common.game.WeekendPart;
+import evogen.common.game.race.Tracks;
 
 /** After qualifying: the starting grid with lap times. After the race: the result and the points. */
 public final class ClassificationScreen extends BaseScreen {
@@ -30,7 +30,7 @@ public final class ClassificationScreen extends BaseScreen {
     private final boolean[] landed;
     private final int fastest;
 
-    public ClassificationScreen(MiniPartyGame game) {
+    public ClassificationScreen(EvogenGame game) {
         super(game);
         SessionCodec.PartEnd end = game.model.lastResults;
         if (end != null) entries.addAll(end.entries());

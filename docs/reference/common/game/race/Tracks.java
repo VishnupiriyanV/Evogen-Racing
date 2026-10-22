@@ -1,4 +1,4 @@
-package party.common.game.race;
+package evogen.common.game.race;
 
 /** The one shipped track. Verified offline: no overlapping segments, fits 960x540 with a 40 px HUD band on top. */
 public final class Tracks {

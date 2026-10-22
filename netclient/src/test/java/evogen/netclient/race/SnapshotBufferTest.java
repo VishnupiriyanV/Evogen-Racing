@@ -1,7 +1,7 @@
-package party.netclient.race;
+package evogen.netclient.race;
 
 import org.junit.jupiter.api.Test;
-import party.common.game.race.RemoteCar;
+import evogen.common.game.race.RemoteCar;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SnapshotBufferTest {

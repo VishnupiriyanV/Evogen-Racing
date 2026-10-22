@@ -1,7 +1,7 @@
-package party.common.game;
+package evogen.common.game;
 
 import java.nio.ByteBuffer;
-import party.common.net.ByteIO;
+import evogen.common.net.ByteIO;
 
 public record PlayerInfo(int id, String name, int avatarIdx, int colorIdx, boolean bot, boolean connected) {
     public static final int MAX_NAME_BYTES = 16;

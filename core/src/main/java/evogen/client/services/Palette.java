@@ -1,4 +1,4 @@
-package party.client.services;
+package evogen.client.services;
 
 import com.badlogic.gdx.graphics.Color;
 

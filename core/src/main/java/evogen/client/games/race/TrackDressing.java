@@ -1,4 +1,4 @@
-package party.client.games.race;
+package evogen.client.games.race;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -11,8 +11,8 @@ import com.badlogic.gdx.graphics.g3d.attributes.IntAttribute;
 import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute;
 import com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
-import party.client.services.Palette;
-import party.client.three.Models;
+import evogen.client.services.Palette;
+import evogen.client.three.Models;
 
 final class TrackDressing {
     private static final long UV_ATTRS = VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal

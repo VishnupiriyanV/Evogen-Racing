@@ -1,4 +1,4 @@
-package party.client.three;
+package evogen.client.three;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import party.client.services.Assets;
+import evogen.client.services.Assets;
 
 public final class Models implements Disposable {
     public static final long ATTRS = VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal;

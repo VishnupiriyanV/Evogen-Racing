@@ -1,4 +1,4 @@
-package party.client;
+package evogen.client;
 
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
@@ -27,58 +27,58 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import party.client.fx.AvatarRenderer;
-import party.client.fx.Banner;
-import party.client.fx.Flash;
-import party.client.fx.Particles;
-import party.client.fx.PartyBackground;
-import party.client.fx.ScreenShake;
-import party.client.fx.TextureFactory;
-import party.client.games.GameRenderContext;
-import party.client.input.GlobalKeys;
-import party.client.three.Models;
-import party.client.three.Scene3D;
-import party.client.overlay.DebugFlags;
-import party.client.overlay.HelpOverlay;
-import party.client.overlay.HowToPlay;
-import party.client.overlay.NetGraphOverlay;
-import party.client.overlay.Toast;
-import party.client.screens.BaseScreen;
-import party.client.screens.ClassificationScreen;
-import party.client.screens.ConnectScreen;
-import party.client.screens.FinalScreen;
-import party.client.screens.GameScreen;
-import party.client.screens.LobbyScreen;
-import party.client.screens.MenuScreen;
-import party.client.screens.SplashScreen;
-import party.client.screens.StandingsScreen;
-import party.client.services.Assets;
-import party.client.services.Audio;
-import party.client.services.AssetPaths;
-import party.client.services.FontStyle;
-import party.client.services.Fonts;
-import party.client.services.Palette;
-import party.client.services.Settings;
-import party.client.services.UiSkin;
-import party.common.game.GameConstants;
-import party.common.game.PlayerInfo;
-import party.common.game.SessionCodec;
-import party.common.net.ConditionerProfile;
-import party.common.net.Connection;
-import party.common.net.MsgType;
-import party.common.net.Ports;
-import party.common.util.Log;
-import party.netclient.ClientModel;
-import party.netclient.ClientSession;
-import party.netclient.JoinLink;
-import party.netclient.NetEvent;
-import party.netclient.bot.BotClient;
-import party.netclient.metrics.CsvLogger;
-import party.netclient.metrics.NetSnapshot;
-import party.server.ServerConfig;
-import party.server.ServerMain;
+import evogen.client.fx.AvatarRenderer;
+import evogen.client.fx.Banner;
+import evogen.client.fx.Flash;
+import evogen.client.fx.Particles;
+import evogen.client.fx.MenuBackground;
+import evogen.client.fx.ScreenShake;
+import evogen.client.fx.TextureFactory;
+import evogen.client.games.GameRenderContext;
+import evogen.client.input.GlobalKeys;
+import evogen.client.three.Models;
+import evogen.client.three.Scene3D;
+import evogen.client.overlay.DebugFlags;
+import evogen.client.overlay.HelpOverlay;
+import evogen.client.overlay.HowToPlay;
+import evogen.client.overlay.NetGraphOverlay;
+import evogen.client.overlay.Toast;
+import evogen.client.screens.BaseScreen;
+import evogen.client.screens.ClassificationScreen;
+import evogen.client.screens.ConnectScreen;
+import evogen.client.screens.FinalScreen;
+import evogen.client.screens.GameScreen;
+import evogen.client.screens.LobbyScreen;
+import evogen.client.screens.MenuScreen;
+import evogen.client.screens.SplashScreen;
+import evogen.client.screens.StandingsScreen;
+import evogen.client.services.Assets;
+import evogen.client.services.Audio;
+import evogen.client.services.AssetPaths;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Fonts;
+import evogen.client.services.Palette;
+import evogen.client.services.Settings;
+import evogen.client.services.UiSkin;
+import evogen.common.game.GameConstants;
+import evogen.common.game.PlayerInfo;
+import evogen.common.game.SessionCodec;
+import evogen.common.net.ConditionerProfile;
+import evogen.common.net.Connection;
+import evogen.common.net.MsgType;
+import evogen.common.net.Ports;
+import evogen.common.util.Log;
+import evogen.netclient.ClientModel;
+import evogen.netclient.ClientSession;
+import evogen.netclient.JoinLink;
+import evogen.netclient.NetEvent;
+import evogen.netclient.bot.BotClient;
+import evogen.netclient.metrics.CsvLogger;
+import evogen.netclient.metrics.NetSnapshot;
+import evogen.server.ServerConfig;
+import evogen.server.ServerMain;
 
-public final class MiniPartyGame extends Game {
+public final class EvogenGame extends Game {
     public static final float W = 960, H = 540;
     private static final float FADE_OUT = 0.3f, FADE_IN = 0.35f;
     private static final float MAX_DELTA = 0.25f;
@@ -94,7 +94,7 @@ public final class MiniPartyGame extends Game {
     public Audio audio;
     public UiSkin ui;
     public Settings settings;
-    public PartyBackground background;
+    public MenuBackground background;
     public Particles particles;
     public ScreenShake shake;
     public Flash flash;
@@ -133,7 +133,7 @@ public final class MiniPartyGame extends Game {
     private long csvStartNs;
     private int csvTick;
 
-    public MiniPartyGame(String... launchArgs) {
+    public EvogenGame(String... launchArgs) {
         this.launchArgs = launchArgs;
     }
 
@@ -151,7 +151,7 @@ public final class MiniPartyGame extends Game {
         assets = new Assets();
         audio = new Audio(settings);
         ui = new UiSkin(fonts, audio, tex);
-        background = new PartyBackground(tex);
+        background = new MenuBackground(tex);
         particles = new Particles(tex, assets);
         shake = new ScreenShake();
         flash = new Flash();
@@ -632,7 +632,7 @@ public final class MiniPartyGame extends Game {
     public static Path outputPath(String relative) {
         File cwd = new File("").getAbsoluteFile();
         File root = cwd.getName().equals("assets") && cwd.getParentFile() != null ? cwd.getParentFile() : cwd;
-        if (!root.canWrite()) root = new File(System.getProperty("user.home"), "MiniParty");
+        if (!root.canWrite()) root = new File(System.getProperty("user.home"), "EvogenRacing");
         return root.toPath().resolve(relative);
     }
 

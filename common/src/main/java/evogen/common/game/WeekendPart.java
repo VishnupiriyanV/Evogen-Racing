@@ -1,4 +1,4 @@
-package party.common.game;
+package evogen.common.game;
 
 public enum WeekendPart {
     QUALIFYING(1, "Qualifying"),

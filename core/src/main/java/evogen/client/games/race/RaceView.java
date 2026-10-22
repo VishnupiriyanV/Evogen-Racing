@@ -1,4 +1,4 @@
-package party.client.games.race;
+package evogen.client.games.race;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -10,28 +10,29 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Align;
 import java.nio.ByteBuffer;
-import party.client.games.GameRenderContext;
-import party.client.services.FontStyle;
-import party.client.services.Palette;
-import party.client.services.Sfx;
-import party.client.three.Scene3D;
-import party.common.game.GameConstants;
-import party.common.game.PlayerInfo;
-import party.common.game.SessionCodec;
-import party.common.game.WeekendPart;
-import party.common.game.race.Buttons;
-import party.common.game.race.CarState;
-import party.common.game.race.RaceCodec;
-import party.common.game.race.RaceSnapshot;
-import party.common.game.race.RemoteCar;
-import party.common.game.race.Track;
-import party.common.game.race.Tracks;
-import party.common.net.Header;
-import party.common.net.MsgType;
-import party.netclient.ClientModel;
-import party.netclient.ServerClock;
-import party.netclient.race.RacePredictor;
-import party.netclient.race.SnapshotBuffer;
+import evogen.client.games.GameRenderContext;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Palette;
+import evogen.client.services.Sfx;
+import evogen.client.three.Scene3D;
+import evogen.common.game.GameConstants;
+import evogen.common.game.PlayerInfo;
+import evogen.common.game.SessionCodec;
+import evogen.common.game.WeekendPart;
+import evogen.common.game.race.Buttons;
+import evogen.common.game.race.CarSim;
+import evogen.common.game.race.CarState;
+import evogen.common.game.race.RaceCodec;
+import evogen.common.game.race.RaceSnapshot;
+import evogen.common.game.race.RemoteCar;
+import evogen.common.game.race.Track;
+import evogen.common.game.race.Tracks;
+import evogen.common.net.Header;
+import evogen.common.net.MsgType;
+import evogen.netclient.ClientModel;
+import evogen.netclient.ServerClock;
+import evogen.netclient.race.RacePredictor;
+import evogen.netclient.race.SnapshotBuffer;
 
 public final class RaceView {
     private static final int TRAIL = 18;
@@ -50,6 +51,8 @@ public final class RaceView {
     private static final float KMH_PER_PX_S = 1.75f;
     private static final int BRAKE_DECEL_QS = 90;
     private static final float BRAKE_LIGHT_HOLD = 0.3f;
+    private static final float ENGINE_IDLE_PITCH = 0.6f, ENGINE_PITCH_RANGE = 1.25f, ENGINE_VOLUME = 0.35f;
+    private static final float TYRE_VOLUME = 0.45f, TYRE_MIN_SPEED = 0.55f, SOUND_SMOOTHING = 8f;
 
     private final GameRenderContext ctx;
     private Track track;
@@ -80,6 +83,8 @@ public final class RaceView {
     private int partCode;
     private int fastestLap = SessionCodec.NO_LAP;
     private boolean chequeredShown;
+    private long engineId = -1, tyreId = -1;
+    private float enginePitch = ENGINE_IDLE_PITCH, tyreLevel;
 
     private ClientModel model;
     private int myId;
@@ -325,7 +330,25 @@ public final class RaceView {
         return modes[id] != null && modes[id] != SnapshotBuffer.Mode.NONE;
     }
 
+    /** Engine note follows speed; the tyres squeal when steering hard at speed or sliding off the tarmac. */
+    private void updateEngineSound(float delta) {
+        if (engineId < 0) engineId = ctx.audio.loop(Sfx.ENGINE);
+        if (tyreId < 0) tyreId = ctx.audio.loop(Sfx.TYRE);
+        CarState p = predictor.predicted;
+        float speed = Math.min(1.5f, Math.abs(p.speed) / (float) CarSim.MAX_SPEED);
+        float k = Math.min(1f, delta * SOUND_SMOOTHING);
+        enginePitch += (ENGINE_IDLE_PITCH + ENGINE_PITCH_RANGE * speed - enginePitch) * k;
+        boolean steering = (lastButtons & (Buttons.LEFT | Buttons.RIGHT)) != 0;
+        boolean offTrack = !track.isOnTrack(p.x >> 16, p.y >> 16);
+        float wantTyre = !p.finished && speed > TYRE_MIN_SPEED && (steering || offTrack) ? speed : 0;
+        tyreLevel += (wantTyre - tyreLevel) * k;
+        float engineVolume = p.finished ? ENGINE_VOLUME * 0.4f : ENGINE_VOLUME;
+        ctx.audio.shapeLoop(Sfx.ENGINE, engineId, engineVolume, enginePitch);
+        ctx.audio.shapeLoop(Sfx.TYRE, tyreId, TYRE_VOLUME * tyreLevel, 0.9f + 0.2f * speed);
+    }
+
     private void updateOwn(float delta) {
+        updateEngineSound(delta);
         CarState p = predictor.predicted;
         float x = p.x / 65536f, y = p.y / 65536f;
         pushTrail(myId, x, y);
@@ -703,6 +726,8 @@ public final class RaceView {
     }
 
     public void dispose() {
+        ctx.audio.stopLoop(Sfx.ENGINE, engineId);
+        ctx.audio.stopLoop(Sfx.TYRE, tyreId);
         if (trackRenderer != null) trackRenderer.dispose();
         if (scene3d != null) scene3d.dispose();
     }

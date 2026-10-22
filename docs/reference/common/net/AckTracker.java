@@ -1,4 +1,4 @@
-package party.common.net;
+package evogen.common.net;
 
 /**
  * Remembers which of the peer's packets we have received, so every outgoing packet can

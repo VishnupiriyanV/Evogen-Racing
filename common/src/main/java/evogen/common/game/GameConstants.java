@@ -1,4 +1,4 @@
-package party.common.game;
+package evogen.common.game;
 
 public final class GameConstants {
     public static final int TICK_HZ = 30;

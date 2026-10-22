@@ -1,10 +1,10 @@
-package party.client.screens;
+package evogen.client.screens;
 
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.utils.Align;
-import party.client.MiniPartyGame;
-import party.client.services.FontStyle;
-import party.client.services.Palette;
+import evogen.client.EvogenGame;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Palette;
 
 public final class SplashScreen extends BaseScreen {
     private static final float MIN_SECONDS = 1.2f;
@@ -20,7 +20,7 @@ public final class SplashScreen extends BaseScreen {
     private boolean loaded;
     private boolean leaving;
 
-    public SplashScreen(MiniPartyGame game) {
+    public SplashScreen(EvogenGame game) {
         super(game);
         game.assets.queueAll();
     }

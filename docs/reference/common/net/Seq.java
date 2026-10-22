@@ -1,4 +1,4 @@
-package party.common.net;
+package evogen.common.net;
 
 /**
  * 16-bit sequence-number arithmetic that survives wraparound at 65535 -> 0.

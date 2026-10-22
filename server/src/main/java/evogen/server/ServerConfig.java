@@ -1,12 +1,12 @@
-package party.server;
+package evogen.server;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
-import party.common.game.race.Tracks;
-import party.common.net.ConditionerProfile;
-import party.common.net.Ports;
-import party.common.util.Log;
+import evogen.common.game.race.Tracks;
+import evogen.common.net.ConditionerProfile;
+import evogen.common.net.Ports;
+import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir) {

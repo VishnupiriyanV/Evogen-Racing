@@ -96,4 +96,4 @@ Audio: Kenney (kenney.nl) — Interface Sounds, Impact Sounds, Casino Audio, Dig
   `goldrush/` → per-name shape, anything else → grey square with a "?" — never pink).
 - `Audio.play(Sfx.CLICK)` → `sfx/click.ogg` or nothing.
 - `Fonts` → FreeType from `fonts/…` or the built-in font.
-- All paths are constants in `party.client.services.AssetPaths` so a rename touches one file.
+- All paths are constants in `evogen.client.services.AssetPaths` so a rename touches one file.

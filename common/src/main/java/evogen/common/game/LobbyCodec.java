@@ -1,9 +1,9 @@
-package party.common.game;
+package evogen.common.game;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import party.common.net.ByteIO;
+import evogen.common.net.ByteIO;
 
 public final class LobbyCodec {
     public static final int PROTO_VERSION = 1;

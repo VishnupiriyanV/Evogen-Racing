@@ -1,4 +1,4 @@
-package party.netclient.metrics;
+package evogen.netclient.metrics;
 
 public record NetSnapshot(
         float rttMs, float rttVarMs, float jitterMs,

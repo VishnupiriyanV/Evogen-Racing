@@ -3,7 +3,7 @@ apply plugin: 'application'
 tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
 
 sourceSets.main.resources.srcDirs += [ rootProject.file('assets').path ]
-application.mainClass = 'party.client.lwjgl3.Lwjgl3Launcher'
+application.mainClass = 'evogen.client.lwjgl3.Lwjgl3Launcher'
 
 dependencies {
   implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
@@ -18,9 +18,9 @@ run {
   if (System.getProperty('os.name').toLowerCase().contains('mac')) jvmArgs += ['-XstartOnFirstThread']
 }
 
-// one runnable jar with assets and natives: java -jar lwjgl3/build/libs/mini-party.jar
+// one runnable jar with assets and natives: java -jar lwjgl3/build/libs/evogen-racing.jar
 jar {
-  archiveBaseName = 'mini-party'
+  archiveBaseName = 'evogen-racing'
   archiveVersion = ''
   duplicatesStrategy = DuplicatesStrategy.EXCLUDE
   dependsOn configurations.runtimeClasspath
@@ -35,8 +35,8 @@ run {
   doFirst { rootProject.file('logs').mkdirs() }
 }
 
-// ./gradlew :lwjgl3:zipApp -> build/dist/MiniParty-<version>-<os>-<arch>.zip (no Java needed to play)
-ext.pkg = [name: 'MiniParty', jarTask: 'jar', jarName: 'mini-party.jar', mainClass: application.mainClass.get(),
+// ./gradlew :lwjgl3:zipApp -> build/dist/EvogenRacing-<version>-<os>-<arch>.zip (no Java needed to play)
+ext.pkg = [name: 'EvogenRacing', jarTask: 'jar', jarName: 'evogen-racing.jar', mainClass: application.mainClass.get(),
            modules: 'java.base,java.desktop,jdk.unsupported',
            javaOptions: ['--enable-native-access=ALL-UNNAMED'] +
                    (System.getProperty('os.name').toLowerCase().contains('mac') ? ['-XstartOnFirstThread'] : []),

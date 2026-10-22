@@ -1,4 +1,4 @@
-package party.server.net;
+package evogen.server.net;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -11,13 +11,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import party.common.game.GameConstants;
-import party.common.net.Conditioner;
-import party.common.net.ConditionerProfile;
-import party.common.net.Connection;
-import party.common.net.Header;
-import party.common.net.MsgType;
-import party.common.util.Log;
+import evogen.common.game.GameConstants;
+import evogen.common.net.Conditioner;
+import evogen.common.net.ConditionerProfile;
+import evogen.common.net.Connection;
+import evogen.common.net.Header;
+import evogen.common.net.MsgType;
+import evogen.common.util.Log;
 
 public final class UdpServer implements AutoCloseable {
     public interface Handler {

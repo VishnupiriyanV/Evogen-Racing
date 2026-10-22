@@ -1,4 +1,4 @@
-package party.common.game;
+package evogen.common.game;
 
 import java.nio.ByteBuffer;
 import java.util.List;

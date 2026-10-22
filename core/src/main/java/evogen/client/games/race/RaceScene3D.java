@@ -1,4 +1,4 @@
-package party.client.games.race;
+package evogen.client.games.race;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g3d.Material;
@@ -11,10 +11,10 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 import java.util.Random;
-import party.client.services.Palette;
-import party.client.three.Models;
-import party.client.three.Scene3D;
-import party.common.game.race.Track;
+import evogen.client.services.Palette;
+import evogen.client.three.Models;
+import evogen.client.three.Scene3D;
+import evogen.common.game.race.Track;
 
 public final class RaceScene3D implements Disposable {
     private static final float U = Scene3D.UNIT;

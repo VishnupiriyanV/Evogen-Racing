@@ -1,9 +1,9 @@
-package party.client.games.race;
+package evogen.client.games.race;
 
 import java.util.ArrayList;
 import java.util.List;
-import party.client.three.Scene3D;
-import party.common.game.race.Track;
+import evogen.client.three.Scene3D;
+import evogen.common.game.race.Track;
 
 final class CircuitGeometry {
     private static final float U = Scene3D.UNIT;

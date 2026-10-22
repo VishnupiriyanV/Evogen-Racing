@@ -1,6 +1,6 @@
-package party.netclient;
+package evogen.netclient;
 
-import party.common.game.LobbyCodec;
+import evogen.common.game.LobbyCodec;
 
 public sealed interface NetEvent {
     record Welcome(LobbyCodec.Welcome welcome) implements NetEvent {}

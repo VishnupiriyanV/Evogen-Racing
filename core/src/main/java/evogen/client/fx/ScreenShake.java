@@ -1,4 +1,4 @@
-package party.client.fx;
+package evogen.client.fx;
 
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.math.MathUtils;

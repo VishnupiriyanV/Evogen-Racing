@@ -1,4 +1,4 @@
-package party.server.session;
+package evogen.server.session;
 
 import java.nio.ByteBuffer;
 

@@ -1,4 +1,4 @@
-package party.server.games;
+package evogen.server.games;
 
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
@@ -6,21 +6,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import party.common.game.GameConstants;
-import party.common.game.WeekendPart;
-import party.common.game.SessionCodec;
-import party.common.game.PlayerInfo;
-import party.common.game.race.CarCollisions;
-import party.common.game.race.CarSim;
-import party.common.game.race.CarState;
-import party.common.game.race.RaceCodec;
-import party.common.game.race.RaceSnapshot;
-import party.common.game.race.RemoteCar;
-import party.common.game.race.Track;
-import party.common.game.race.Tracks;
-import party.common.net.Connection;
-import party.common.net.MsgType;
-import party.common.net.Seq;
+import evogen.common.game.GameConstants;
+import evogen.common.game.WeekendPart;
+import evogen.common.game.SessionCodec;
+import evogen.common.game.PlayerInfo;
+import evogen.common.game.race.CarCollisions;
+import evogen.common.game.race.CarSim;
+import evogen.common.game.race.CarState;
+import evogen.common.game.race.RaceCodec;
+import evogen.common.game.race.RaceSnapshot;
+import evogen.common.game.race.RemoteCar;
+import evogen.common.game.race.Track;
+import evogen.common.game.race.Tracks;
+import evogen.common.net.Connection;
+import evogen.common.net.MsgType;
+import evogen.common.net.Seq;
 
 public final class RaceGame {
     public static final int FINISHING_TICKS = 600;

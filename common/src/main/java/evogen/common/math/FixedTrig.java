@@ -1,4 +1,4 @@
-package party.common.math;
+package evogen.common.math;
 
 public final class FixedTrig {
     private FixedTrig() {}

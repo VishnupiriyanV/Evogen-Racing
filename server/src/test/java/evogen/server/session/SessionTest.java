@@ -1,4 +1,4 @@
-package party.server.session;
+package evogen.server.session;
 
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
@@ -6,13 +6,13 @@ import java.util.List;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import party.common.game.LobbyCodec;
-import party.common.game.SessionCodec;
-import party.common.game.WeekendPart;
-import party.common.net.Connection;
-import party.common.net.MsgType;
-import party.server.ServerConfig;
-import party.server.net.LobbyEvent;
+import evogen.common.game.LobbyCodec;
+import evogen.common.game.SessionCodec;
+import evogen.common.game.WeekendPart;
+import evogen.common.net.Connection;
+import evogen.common.net.MsgType;
+import evogen.server.ServerConfig;
+import evogen.server.net.LobbyEvent;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SessionTest {

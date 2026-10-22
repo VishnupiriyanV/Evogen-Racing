@@ -1,7 +1,7 @@
-package party.server.games;
+package evogen.server.games;
 
 import java.util.SplittableRandom;
-import party.server.ServerConfig;
+import evogen.server.ServerConfig;
 
 public interface GameContext {
     int tick();

@@ -1,6 +1,6 @@
-package party.server.net;
+package evogen.server.net;
 
-import party.common.game.LobbyCodec;
+import evogen.common.game.LobbyCodec;
 
 public sealed interface LobbyEvent {
     int connId();

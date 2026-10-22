@@ -1,4 +1,4 @@
-package party.common.net;
+package evogen.common.net;
 
 public final class RttEstimator {
     public static final long MIN_RTO_US = 50_000L;

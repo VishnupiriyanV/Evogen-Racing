@@ -1,4 +1,4 @@
-package party.common.game.race;
+package evogen.common.game.race;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

@@ -1,26 +1,26 @@
-package party.client.games;
+package evogen.client.games;
 
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import java.util.function.Supplier;
-import party.client.fx.AvatarRenderer;
-import party.client.fx.Banner;
-import party.client.three.Avatars3D;
-import party.client.three.Models;
-import party.client.three.Scene3D;
-import party.client.fx.Flash;
-import party.client.fx.Particles;
-import party.client.fx.ScreenShake;
-import party.client.fx.TextureFactory;
-import party.client.overlay.DebugFlags;
-import party.client.overlay.Toast;
-import party.client.services.Assets;
-import party.client.services.Audio;
-import party.client.services.Fonts;
-import party.netclient.ClientModel;
-import party.netclient.ClientSession;
-import party.netclient.metrics.NetSnapshot;
+import evogen.client.fx.AvatarRenderer;
+import evogen.client.fx.Banner;
+import evogen.client.three.Avatars3D;
+import evogen.client.three.Models;
+import evogen.client.three.Scene3D;
+import evogen.client.fx.Flash;
+import evogen.client.fx.Particles;
+import evogen.client.fx.ScreenShake;
+import evogen.client.fx.TextureFactory;
+import evogen.client.overlay.DebugFlags;
+import evogen.client.overlay.Toast;
+import evogen.client.services.Assets;
+import evogen.client.services.Audio;
+import evogen.client.services.Fonts;
+import evogen.netclient.ClientModel;
+import evogen.netclient.ClientSession;
+import evogen.netclient.metrics.NetSnapshot;
 
 public final class GameRenderContext {
     public final SpriteBatch batch;

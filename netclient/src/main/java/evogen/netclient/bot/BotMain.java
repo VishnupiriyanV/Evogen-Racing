@@ -1,11 +1,11 @@
-package party.netclient.bot;
+package evogen.netclient.bot;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
-import party.common.net.Ports;
-import party.common.util.Log;
-import party.netclient.ClientModel;
+import evogen.common.net.Ports;
+import evogen.common.util.Log;
+import evogen.netclient.ClientModel;
 
 public final class BotMain {
     private static final long RECONNECT_DROP_NS = 3_000_000_000L;

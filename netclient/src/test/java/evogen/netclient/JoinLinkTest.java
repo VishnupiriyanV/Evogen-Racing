@@ -1,4 +1,4 @@
-package party.netclient;
+package evogen.netclient;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,10 +15,10 @@ class JoinLinkTest {
     }
 
     @Test void linksAddressesAndPorts() {
-        assertEquals(new JoinLink("192.168.1.23", 47001), JoinLink.parse("miniparty://192.168.1.23:47001/", 1));
+        assertEquals(new JoinLink("192.168.1.23", 47001), JoinLink.parse("evogen://192.168.1.23:47001/", 1));
         assertEquals(new JoinLink("192.168.1.23", 47001), JoinLink.parse("  192.168.1.23  ", 47001));
         assertEquals(new JoinLink("myhost.lan", 5000), JoinLink.parse("myhost.lan:5000", 47001));
-        assertEquals("miniparty://1.2.3.4:47001", new JoinLink("1.2.3.4", 47001).link());
+        assertEquals("evogen://1.2.3.4:47001", new JoinLink("1.2.3.4", 47001).link());
     }
 
     @Test void inviteWithATailscaleAddress() {
@@ -27,7 +27,7 @@ class JoinLinkTest {
         assertEquals(19, code.length());
         assertEquals(l, JoinLink.parse(code, 1));
         assertEquals(l, JoinLink.parse(code.toLowerCase().replace("-", ""), 1));
-        assertEquals("miniparty://192.168.1.23,100.101.102.103:47001", l.link());
+        assertEquals("evogen://192.168.1.23,100.101.102.103:47001", l.link());
         assertEquals(l, JoinLink.parse(l.link(), 1));
         assertEquals(java.util.List.of("192.168.1.23", "100.101.102.103"), l.hosts());
         assertEquals(new JoinLink("192.168.1.23", 47001), JoinLink.parse(new JoinLink("192.168.1.23", 47001).code(), 1));

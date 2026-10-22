@@ -16,8 +16,8 @@ Gradle commands use `./gradlew`; on Windows use `gradlew.bat`.
 | Field | Value |
 |---|---|
 | Project name | `mini-party` |
-| Package | `party.client` |
-| Main class | `MiniPartyGame` |
+| Package | `evogen.client` |
+| Main class | `EvogenGame` |
 | Destination | the repo root (or an empty folder, then move the contents in) |
 | Platforms | **Core** and **LWJGL3** only (untick Android, iOS, HTML, Headless) |
 | Languages | Java only |
@@ -35,7 +35,7 @@ Tell Claude in this session whether your old transport tests pass. Default decis
 - create `common/build.gradle`, `server/build.gradle`, `netclient/build.gradle` — exactly as docs/02 §2.1
 - modify `core/build.gradle` — add `api project(':netclient')` and `api project(':server')`; ensure Java release 25
 - modify `lwjgl3/src/main/java/party/client/lwjgl3/Lwjgl3Launcher.java` — title "Mini Party", windowed 1280 × 720, resizable, vsync on, `setForegroundFPS(refreshRate + 1)`
-- modify `core/src/main/java/party/client/MiniPartyGame.java` — clear to `#0E0B16` each frame (temporary)
+- modify `core/src/main/java/party/client/EvogenGame.java` — clear to `#0E0B16` each frame (temporary)
 - create `common/src/main/java/party/common/util/Log.java` — `static void info/warn/error(String fmt, Object... args)`, format `[HH:mm:ss.SSS][thread][LVL] msg`, `static void toFile(Path)` to also append to a file
 - create `common/src/main/java/party/common/game/GameConstants.java` — `TICK_HZ = 30`, `TICK_NS = 33_333_333L`, `MAX_PLAYERS = 4`, `MIN_PLAYERS = 2`
 - create `server/src/main/java/party/server/ServerMain.java` — temporary: `Log.info("server ok")`
@@ -187,12 +187,12 @@ config with `--playlist=1 --rounds=1`; may take ~30 s — mark with `@Tag("slow"
 - `services/Palette.java`, `AssetPaths.java`, `Assets.java` (AssetManager for existing files + placeholders),
   `Fonts.java` (FreeType per docs/05 §4, fallbacks), `Audio.java` + `Sfx.java`, `UiSkin.java` (docs/05 §6),
   `Settings.java` (Preferences "miniparty": name, host, avatar, volumes, lastToken, lastTokenHost).
-- `fx/TextureFactory.java` (docs/05 §5), `fx/PartyBackground.java`, `fx/Particles.java`, `fx/ScreenShake.java`, `fx/Flash.java`, `fx/BadgeRenderer.java`.
+- `fx/TextureFactory.java` (docs/05 §5), `fx/MenuBackground.java`, `fx/Particles.java`, `fx/ScreenShake.java`, `fx/Flash.java`, `fx/BadgeRenderer.java`.
 - `overlay/Toast.java`, `overlay/HelpOverlay.java`, `overlay/NetGraphOverlay.java`, `overlay/DebugFlags.java`.
 - `input/GlobalKeys.java` (F1, F2, F3, F4, F5, F7, F8, F11; F6 shows "TCP mode arrives in T12" toast for now).
 - `screens/BaseScreen.java` (stage on the shared viewport, background, overlays, input multiplexer with
   GlobalKeys first), `screens/SplashScreen.java`, `screens/ConnectScreen.java`.
-- `MiniPartyGame.java` — creates services in `create()`, owns `ClientSession`, `ClientModel`,
+- `EvogenGame.java` — creates services in `create()`, owns `ClientSession`, `ClientModel`,
   `setScreenWithFade(Screen)`, drains events every `render()` and routes them (for now: WELCOME →
   temporary "Connected as player N" label on the Connect screen).
 
@@ -215,7 +215,7 @@ config with `--playlist=1 --rounds=1`; may take ~30 s — mark with `@Tag("slow"
 **Create:** `screens/LobbyScreen`, `BoardScreen`, `IntroScreen`, `GameScreen` (accumulator,
 pause overlay), `ResultsScreen`, `FinalScreen`; `games/ClientMinigame`, `ClientMinigameRegistry`
 (all five ids → `StubView` + `IntroCard`s from docs/05 §8.5), `games/GameRenderContext`,
-`games/StubView`. **Modify:** `MiniPartyGame` routing: LOBBY_STATE → Lobby; SESSION_START/BOARD_STATE →
+`games/StubView`. **Modify:** `EvogenGame` routing: LOBBY_STATE → Lobby; SESSION_START/BOARD_STATE →
 Board; MINIGAME_INTRO → Intro; MINIGAME_START → Game; MINIGAME_END → Results; SESSION_END → Final;
 PLAYER_STATUS → toast; game-channel messages → the active view (check gameId).
 Reconnect: if the session drops while not in the lobby, show "Reconnecting…" and retry HELLO with

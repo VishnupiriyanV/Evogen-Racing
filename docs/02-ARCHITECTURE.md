@@ -5,7 +5,7 @@
 ```
   ┌──────────────────────── CLIENT JVM ────────────────────────┐        ┌──────────── SERVER JVM (headless) ────────────┐
   │ lwjgl3  Lwjgl3Launcher                                     │        │ server  ServerMain                             │
-  │ core    MiniPartyGame (libGDX Game)                        │        │   ServerLoop thread (30 Hz)                    │
+  │ core    EvogenGame (libGDX Game)                        │        │   ServerLoop thread (30 Hz)                    │
   │   render thread: screens, input, 30 Hz prediction tick,    │  UDP   │     UdpServer ── Connection per player ──┐     │
   │   interpolation, drawing, overlays                         │ 47000  │     Session FSM  ── Minigame (Roulette…) │     │
   │        ▲ pollEvents()        │ send*() (queued)            │◄──────►│     per-viewer snapshot writer           │     │
@@ -65,14 +65,14 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
-application { mainClass = 'party.server.ServerMain' }
+application { mainClass = 'evogen.server.ServerMain' }
 run { workingDir = rootProject.projectDir; standardInput = System.in }
 test { useJUnitPlatform(); testLogging { events 'failed'; exceptionFormat 'full' } }
 
 // fat jar: java -jar server/build/libs/server-all.jar
 tasks.register('serverJar', Jar) {
     archiveBaseName = 'server-all'
-    manifest { attributes 'Main-Class': 'party.server.ServerMain' }
+    manifest { attributes 'Main-Class': 'evogen.server.ServerMain' }
     from sourceSets.main.output
     dependsOn configurations.runtimeClasspath
     from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
@@ -97,7 +97,7 @@ test { useJUnitPlatform(); testLogging { events 'failed'; exceptionFormat 'full'
 tasks.register('runBot', JavaExec) {
     group = 'application'
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'party.netclient.bot.BotMain'
+    mainClass = 'evogen.netclient.bot.BotMain'
     workingDir = rootProject.projectDir
 }
 ```
@@ -119,7 +119,7 @@ Paths: `<module>/src/main/java/<package path>/<Class>.java`. Tests mirror under 
 
 | Package | Class | Responsibility |
 |---|---|---|
-| `party.common.net` | `Header` (R) | 12-byte header read/write |
+| `evogen.common.net` | `Header` (R) | 12-byte header read/write |
 | | `Seq` (R) | wrap-safe 16-bit compare/diff |
 | | `AckTracker` (R) | received-seq window → ack/ackBits |
 | | `RttEstimator` (R) | RFC 6298 SRTT/RTTVAR/RTO, integer µs |
@@ -130,36 +130,36 @@ Paths: `<module>/src/main/java/<package path>/<Class>.java`. Tests mirror under 
 | | `TcpFrames` | length-prefixed lobby framing over `DataInputStream/DataOutputStream` |
 | | `ConditionerProfile` | record: name, oneWayDelayMs, jitterMs, lossPct, dupPct, reorder; presets PERFECT/LAN/WIFI/BAD |
 | | `Conditioner` | delays/drops/duplicates/reorders datagrams in each direction; `pump(now, …)` releases due ones |
-| `party.common.math` | `Fixed` (R), `FixedTrig` (R) | Q16.16 helpers, integer trig |
-| `party.common.util` | `Log` | levels, `[hh:mm:ss.SSS][thread][LVL] msg`, optional file |
-| `party.common.game` | `GameConstants` | `TICK_HZ = 30`, `TICK_NS = 33_333_333L`, `MAX_PLAYERS = 4`, `MIN_PLAYERS = 2` |
+| `evogen.common.math` | `Fixed` (R), `FixedTrig` (R) | Q16.16 helpers, integer trig |
+| `evogen.common.util` | `Log` | levels, `[hh:mm:ss.SSS][thread][LVL] msg`, optional file |
+| `evogen.common.game` | `GameConstants` | `TICK_HZ = 30`, `TICK_NS = 33_333_333L`, `MAX_PLAYERS = 4`, `MIN_PLAYERS = 2` |
 | | `MinigameId` | enum with explicit `code` byte: ROULETTE(1), GOLD_RUSH(2), NEON_RACE(3), KING_OF_THE_HILL(4), SHADOW_HUNT(5); `fromCode(int)`; `displayName` |
 | | `PlayerInfo` | record (id, name, avatarIdx, colorIdx, isBot) + `write/read(ByteBuffer)` |
 | | `Scoring` | `pointsFor(placement)` → 5/3/1/0; `placementsFromScores(Map<Integer,Integer>)` with ties |
 | | `SessionCodec` | encode/decode SESSION_START, BOARD_STATE, MINIGAME_INTRO/START/END, SESSION_END, PLAYER_STATUS |
 | | `LobbyCodec` | encode/decode HELLO, WELCOME, LOBBY_STATE, SET_READY, SET_AVATAR, REJECT |
-| `party.common.game.race` | `Buttons` (R), `Track` (R), `Tracks` (R), `CarState` (R), `CarSim` (R) | Neon Race deterministic sim |
+| `evogen.common.game.race` | `Buttons` (R), `Track` (R), `Tracks` (R), `CarState` (R), `CarSim` (R) | Neon Race deterministic sim |
 | | `RaceCodec` | snapshot write/read (own car full precision, remote quantised + delta), INPUT_CMD |
 | | `RemoteCar` | quantised remote car fields (int) used by codec and interpolation |
-| `party.common.game.roulette` | `RouletteRng` (R) | commit–reveal derivations |
+| `evogen.common.game.roulette` | `RouletteRng` (R) | commit–reveal derivations |
 | | `RouletteCodec` | TURN_PROMPT/ACTION/EVENT/STATE_SYNC payloads |
-| `party.common.game.goldrush` | `GoldRushRules`, `GoldRushCodec` | tile multiset, sharing rule, payloads |
-| `party.common.game.hill` / `.hunt` | `HillCodec`, `HuntCodec` | skeletons (T13) |
+| `evogen.common.game.goldrush` | `GoldRushRules`, `GoldRushCodec` | tile multiset, sharing rule, payloads |
+| `evogen.common.game.hill` / `.hunt` | `HillCodec`, `HuntCodec` | skeletons (T13) |
 
 ### 3.2 `server`
 
 | Package | Class | Responsibility |
 |---|---|---|
-| `party.server` | `ServerMain` | parse CLI → `ServerConfig`, start `TcpLobbyServer` + `ServerLoop`; `startInBackground()` for Host |
+| `evogen.server` | `ServerMain` | parse CLI → `ServerConfig`, start `TcpLobbyServer` + `ServerLoop`; `startInBackground()` for Host |
 | | `ServerConfig` | record of all CLI options (see §6) |
-| `party.server.net` | `UdpServer` | one non-blocking `DatagramChannel` + `Selector`; map `InetSocketAddress → PlayerSlot`; routes datagrams; conditioner hook |
+| `evogen.server.net` | `UdpServer` | one non-blocking `DatagramChannel` + `Selector`; map `InetSocketAddress → PlayerSlot`; routes datagrams; conditioner hook |
 | | `TcpLobbyServer` | accept thread; one `LobbyHandler` thread per socket; pushes `LobbyEvent`s into a `ConcurrentLinkedQueue` |
 | | `LobbyHandler` | reads frames, `synchronized send(type, payload)` |
 | | `LobbyEvent` | sealed interface: `Hello`, `SetReady`, `SetAvatar`, `Closed` |
-| `party.server.session` | `ServerLoop` | the 30 Hz loop (§4.1) |
+| `evogen.server.session` | `ServerLoop` | the 30 Hz loop (§4.1) |
 | | `Session` | the FSM (§5): lobby, countdown, board, intro, minigame, results, final |
 | | `PlayerSlot` | id, name, avatar, token, `Connection` (nullable), `LobbyHandler`, ready, connected, score, isBot |
-| `party.server.games` | `Minigame`, `GameContext` | interfaces (docs/04) |
+| `evogen.server.games` | `Minigame`, `GameContext` | interfaces (docs/04) |
 | | `MinigameRegistry` | `MinigameId → Supplier<Minigame>` |
 | | `RouletteGame`, `GoldRushGame`, `NeonRaceGame`, `StubGame` | games |
 | | `HillGame`, `HuntGame` | skeletons, registered to `StubGame` until built |
@@ -168,30 +168,30 @@ Paths: `<module>/src/main/java/<package path>/<Class>.java`. Tests mirror under 
 
 | Package | Class | Responsibility |
 |---|---|---|
-| `party.netclient` | `ClientSession` | TCP connect/HELLO, UDP JOIN, owns net thread + TCP reader; `pollEvents()`, `sendReliable`, `sendInput`, `setReady`, `setAvatar`, `setConditioner`, `setTransportTcp`, `close()` |
+| `evogen.netclient` | `ClientSession` | TCP connect/HELLO, UDP JOIN, owns net thread + TCP reader; `pollEvents()`, `sendReliable`, `sendInput`, `setReady`, `setAvatar`, `setConditioner`, `setTransportTcp`, `close()` |
 | | `NetEvent` | sealed interface: `Welcome`, `LobbyState`, `Rejected`, `Joined`, `Message(channel, type, byte[] body)`, `Disconnected(reason)` |
 | | `ServerClock` | estimates current server tick from snapshot ticks + `nanoTime` |
 | | `ClientModel` | plain data the screens read: my id, players, scores, current state, current game id |
-| `party.netclient.metrics` | `NetMetrics` | samples `Connection` counters every 250 ms → immutable `NetSnapshot` (rates, loss, rtt, history rings) |
+| `evogen.netclient.metrics` | `NetMetrics` | samples `Connection` counters every 250 ms → immutable `NetSnapshot` (rates, loss, rtt, history rings) |
 | | `CsvLogger` | one row per client tick while capturing |
-| `party.netclient.race` | `RacePredictor` | prediction + reconciliation for the local car |
+| `evogen.netclient.race` | `RacePredictor` | prediction + reconciliation for the local car |
 | | `SnapshotBuffer` | decoded remote-car snapshots by tick; interpolation / dead reckoning |
-| `party.netclient.bot` | `BotClient`, `BotMain`, `BotBrain`, `RouletteBotBrain`, `GoldRushBotBrain`, `RaceBotBrain`, `StubBotBrain` | headless players |
+| `evogen.netclient.bot` | `BotClient`, `BotMain`, `BotBrain`, `RouletteBotBrain`, `GoldRushBotBrain`, `RaceBotBrain`, `StubBotBrain` | headless players |
 
 ### 3.4 `core` (libGDX)
 
 | Package | Class | Responsibility |
 |---|---|---|
-| `party.client` | `MiniPartyGame` | `Game` subclass: creates services, owns `ClientSession`, switches screens with fade |
-| `party.client.services` | `Assets`, `Fonts`, `Audio`, `UiSkin`, `Palette`, `Settings` | asset access with fallbacks; generated skin; colours; prefs |
-| `party.client.screens` | `BaseScreen`, `SplashScreen`, `ConnectScreen`, `LobbyScreen`, `BoardScreen`, `IntroScreen`, `GameScreen`, `ResultsScreen`, `FinalScreen` | the flow in docs/05 |
-| `party.client.games` | `ClientMinigame`, `ClientMinigameRegistry`, `GameRenderContext`, `StubView` | client side of the framework |
-| `party.client.games.roulette` | `RouletteView` | |
-| `party.client.games.goldrush` | `GoldRushView` | |
-| `party.client.games.race` | `NeonRaceView`, `TrackRenderer`, `CarRenderer` | |
-| `party.client.fx` | `Particles`, `ScreenShake`, `PartyBackground`, `TextureFactory`, `Tweens` | juice; procedural textures |
-| `party.client.overlay` | `NetGraphOverlay`, `HelpOverlay`, `DebugFlags`, `Toast` | F-key overlays |
-| `party.client.input` | `GlobalKeys` | F1–F8, F11, Esc handling (an `InputProcessor` added first in a multiplexer) |
+| `evogen.client` | `EvogenGame` | `Game` subclass: creates services, owns `ClientSession`, switches screens with fade |
+| `evogen.client.services` | `Assets`, `Fonts`, `Audio`, `UiSkin`, `Palette`, `Settings` | asset access with fallbacks; generated skin; colours; prefs |
+| `evogen.client.screens` | `BaseScreen`, `SplashScreen`, `ConnectScreen`, `LobbyScreen`, `BoardScreen`, `IntroScreen`, `GameScreen`, `ResultsScreen`, `FinalScreen` | the flow in docs/05 |
+| `evogen.client.games` | `ClientMinigame`, `ClientMinigameRegistry`, `GameRenderContext`, `StubView` | client side of the framework |
+| `evogen.client.games.roulette` | `RouletteView` | |
+| `evogen.client.games.goldrush` | `GoldRushView` | |
+| `evogen.client.games.race` | `NeonRaceView`, `TrackRenderer`, `CarRenderer` | |
+| `evogen.client.fx` | `Particles`, `ScreenShake`, `MenuBackground`, `TextureFactory`, `Tweens` | juice; procedural textures |
+| `evogen.client.overlay` | `NetGraphOverlay`, `HelpOverlay`, `DebugFlags`, `Toast` | F-key overlays |
+| `evogen.client.input` | `GlobalKeys` | F1–F8, F11, Esc handling (an `InputProcessor` added first in a multiplexer) |
 
 ## 4. Threads and loops
 
@@ -226,7 +226,7 @@ while (running) {
   (commands queued by the render thread), call `connection.pollOutgoing(now)`, pump conditioner
   outbound, sample `NetMetrics` every 250 ms and publish it through a `volatile` field.
 - **TCP reader thread**: blocking `DataInputStream` frame reads → `NetEvent.Welcome/LobbyState/Rejected`.
-- **Render thread** (`MiniPartyGame.render()` → current screen):
+- **Render thread** (`EvogenGame.render()` → current screen):
   1. `for (NetEvent e; (e = session.pollEvent()) != null; ) route(e);` (update `ClientModel`, switch screens, forward game messages to the active `ClientMinigame`)
   2. `acc += min(delta, 0.25f); while (acc >= TICK) { activeGame.fixedTick(); acc -= TICK; }` — samples input, predicts, sends `INPUT_CMD`
   3. draw layers 0–7 (docs/05 §3) with `alpha = acc / TICK`.

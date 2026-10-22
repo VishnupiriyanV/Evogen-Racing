@@ -1,4 +1,4 @@
-package party.common.game.race;
+package evogen.common.game.race;
 
 public final class CarState {
     public int x, y;

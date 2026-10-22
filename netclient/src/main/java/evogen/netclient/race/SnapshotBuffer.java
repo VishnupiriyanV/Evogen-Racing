@@ -1,7 +1,7 @@
-package party.netclient.race;
+package evogen.netclient.race;
 
-import party.common.game.race.RaceCodec;
-import party.common.game.race.RemoteCar;
+import evogen.common.game.race.RaceCodec;
+import evogen.common.game.race.RemoteCar;
 
 public final class SnapshotBuffer implements RaceCodec.Baselines {
     public static final int SIZE = 64;

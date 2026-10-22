@@ -1,4 +1,4 @@
-package party.common.util;
+package evogen.common.util;
 
 import java.io.IOException;
 import java.io.PrintStream;

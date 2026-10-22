@@ -1,4 +1,4 @@
-package party.netclient;
+package evogen.netclient;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -13,16 +13,16 @@ import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import party.common.game.LobbyCodec;
-import party.common.game.SessionCodec;
-import party.common.net.Conditioner;
-import party.common.net.ConditionerProfile;
-import party.common.net.Connection;
-import party.common.net.MsgType;
-import party.common.net.TcpFrames;
-import party.common.util.Log;
-import party.netclient.metrics.NetMetrics;
-import party.netclient.metrics.NetSnapshot;
+import evogen.common.game.LobbyCodec;
+import evogen.common.game.SessionCodec;
+import evogen.common.net.Conditioner;
+import evogen.common.net.ConditionerProfile;
+import evogen.common.net.Connection;
+import evogen.common.net.MsgType;
+import evogen.common.net.TcpFrames;
+import evogen.common.util.Log;
+import evogen.netclient.metrics.NetMetrics;
+import evogen.netclient.metrics.NetSnapshot;
 
 public final class ClientSession {
     public static final long CONNECT_TIMEOUT_NS = 5_000_000_000L;

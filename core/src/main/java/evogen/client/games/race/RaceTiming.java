@@ -1,7 +1,7 @@
-package party.client.games.race;
+package evogen.client.games.race;
 
-import party.common.game.GameConstants;
-import party.common.game.race.Track;
+import evogen.common.game.GameConstants;
+import evogen.common.game.race.Track;
 
 final class RaceTiming {
     static final float GAP_SPEED_PX_S = 180f;

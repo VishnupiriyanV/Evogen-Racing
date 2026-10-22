@@ -1,23 +1,23 @@
-# Mini Party dedicated server as a systemd service (installed by install-server.sh).
-# Logs: journalctl -u miniparty-server -f   and   /var/lib/miniparty-server/logs/
+# Evogen Racing dedicated server as a systemd service (installed by install-server.sh).
+# Logs: journalctl -u evogen-server -f   and   /var/lib/evogen-server/logs/
 [Unit]
-Description=Mini Party game server (UDP 47000, TCP 47001)
+Description=Evogen Racing game server (UDP 47000, TCP 47001)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=miniparty
-Group=miniparty
-WorkingDirectory=/var/lib/miniparty-server
-ExecStart=/opt/miniparty-server/bin/MiniPartyServer --log-dir=/var/lib/miniparty-server/logs
+User=evogen
+Group=evogen
+WorkingDirectory=/var/lib/evogen-server
+ExecStart=/opt/evogen-server/bin/EvogenRacingServer --log-dir=/var/lib/evogen-server/logs
 Restart=on-failure
 RestartSec=3
 # the server needs nothing beyond its own folders and the network
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/miniparty-server
+ReadWritePaths=/var/lib/evogen-server
 PrivateTmp=true
 
 [Install]

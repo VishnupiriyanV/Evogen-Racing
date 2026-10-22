@@ -1,4 +1,4 @@
-package party.common.math;
+package evogen.common.math;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

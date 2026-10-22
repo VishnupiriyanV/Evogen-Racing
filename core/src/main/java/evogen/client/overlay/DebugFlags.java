@@ -1,4 +1,4 @@
-package party.client.overlay;
+package evogen.client.overlay;
 
 public final class DebugFlags {
     public boolean netGraph;

@@ -1,9 +1,9 @@
-package party.netclient.bot;
+package evogen.netclient.bot;
 
-import party.common.game.race.Buttons;
-import party.common.game.race.CarSim;
-import party.common.game.race.CarState;
-import party.common.game.race.Track;
+import evogen.common.game.race.Buttons;
+import evogen.common.game.race.CarSim;
+import evogen.common.game.race.CarState;
+import evogen.common.game.race.Track;
 
 public final class RaceDriver {
     private static final double TWO_PI = 2 * Math.PI;

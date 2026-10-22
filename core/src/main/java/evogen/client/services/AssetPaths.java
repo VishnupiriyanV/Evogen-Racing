@@ -1,8 +1,8 @@
-package party.client.services;
+package evogen.client.services;
 
 public final class AssetPaths {
-    public static final String FONT_TITLE = "fonts/LilitaOne-Regular.ttf";
-    public static final String FONT_BODY = "fonts/Nunito-ExtraBold.ttf";
+    public static final String FONT_TITLE = "fonts/TitilliumWeb-Black.ttf";
+    public static final String FONT_BODY = "fonts/TitilliumWeb-Bold.ttf";
     public static final String FONT_RACE = "fonts/Orbitron-Black.ttf";
     public static final String FONT_MONO = "fonts/JetBrainsMono-Regular.ttf";
 
@@ -12,8 +12,8 @@ public final class AssetPaths {
     public static final String PARTICLE_SMOKE = "particles/smoke.png";
 
     public static final String CROWN = "icons/crown.png";
-    public static final String LOGO_SYMBOL = "brand/png/miniparty-symbol-512.png";
-    public static final String LOGO_STACKED = "brand/png/miniparty-stacked-1200.png";
+    public static final String LOGO_SYMBOL = "brand/png/evogen-symbol-512.png";
+    public static final String LOGO_STACKED = "brand/png/evogen-stacked-1200.png";
     public static final String MUSIC_MENU = "music/menu.ogg";
     public static final String MUSIC_LOBBY = "music/lobby.ogg";
     public static final String MUSIC_RACE = "music/race.ogg";

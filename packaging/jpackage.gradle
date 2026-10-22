@@ -3,14 +3,14 @@
 // jpackage cannot cross-build: run this on each OS (the GitHub workflow does all three).
 //
 // A module sets, before applying this file:
-//   ext.pkg = [name: 'MiniParty', jarTask: 'jar', jarName: 'mini-party.jar', mainClass: '...',
+//   ext.pkg = [name: 'EvogenRacing', jarTask: 'jar', jarName: 'evogen-racing.jar', mainClass: '...',
 //              modules: 'java.base,...', javaOptions: [...], console: false, extraFiles: [...]]
 
 def osName = System.getProperty('os.name').toLowerCase()
 def osTag = osName.contains('win') ? 'windows' : osName.contains('mac') ? 'macos' : 'linux'
 def arch = System.getProperty('os.arch') in ['aarch64', 'arm64'] ? 'arm64' : 'x64'
 def jpackage = new File(System.getProperty('java.home'), "bin/jpackage${osTag == 'windows' ? '.exe' : ''}")
-def iconFile = rootProject.file("packaging/miniparty.${[windows: 'ico', macos: 'icns', linux: 'png'][osTag]}")
+def iconFile = rootProject.file("packaging/evogen.${[windows: 'ico', macos: 'icns', linux: 'png'][osTag]}")
 
 def stageDir = layout.buildDirectory.dir('jpackage/input')
 def imageDir = layout.buildDirectory.dir('jpackage/image')
@@ -36,7 +36,7 @@ tasks.register('packageApp', Exec) {
     def cmd = [jpackage.path, '--type', 'app-image', '--name', pkg.name,
                '--input', stageDir.get().asFile.path, '--main-jar', pkg.jarName, '--main-class', pkg.mainClass,
                '--dest', imageDir.get().asFile.path, '--add-modules', pkg.modules,
-               '--icon', iconFile.path, '--vendor', 'Mini Party']
+               '--icon', iconFile.path, '--vendor', 'Evogen Racing']
     // macOS wants the first version number above zero; it keeps its default 1.0 there
     if (osTag != 'macos') cmd += ['--app-version', project.version.toString()]
     pkg.javaOptions.each { cmd += ['--java-options', it] }

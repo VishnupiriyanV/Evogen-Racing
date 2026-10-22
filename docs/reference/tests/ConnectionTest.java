@@ -1,4 +1,4 @@
-package party.common.net;
+package evogen.common.net;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;

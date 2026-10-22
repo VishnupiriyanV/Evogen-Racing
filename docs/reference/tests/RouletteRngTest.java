@@ -1,4 +1,4 @@
-package party.common.game.roulette;
+package evogen.common.game.roulette;
 
 import java.security.SecureRandom;
 import org.junit.jupiter.api.Test;

@@ -1,13 +1,13 @@
-package party.netclient.race;
+package evogen.netclient.race;
 
 import java.util.ArrayDeque;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
-import party.common.game.race.Buttons;
-import party.common.game.race.CarSim;
-import party.common.game.race.CarState;
-import party.common.game.race.Track;
-import party.common.game.race.Tracks;
+import evogen.common.game.race.Buttons;
+import evogen.common.game.race.CarSim;
+import evogen.common.game.race.CarState;
+import evogen.common.game.race.Track;
+import evogen.common.game.race.Tracks;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RacePredictorTest {

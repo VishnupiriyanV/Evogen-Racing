@@ -1,4 +1,4 @@
-package party.client.games.race;
+package evogen.client.games.race;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -12,8 +12,8 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Disposable;
-import party.client.services.Palette;
-import party.common.game.race.Track;
+import evogen.client.services.Palette;
+import evogen.common.game.race.Track;
 
 public final class TrackRenderer implements Disposable {
     private static final int MAX_FBO = 4096;

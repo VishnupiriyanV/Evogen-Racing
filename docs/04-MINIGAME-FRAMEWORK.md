@@ -7,7 +7,7 @@ Every minigame plugs into the same three interfaces: a server `Minigame`, a clie
 ## 1. Ids and metadata (`common`)
 
 ```java
-package party.common.game;
+package evogen.common.game;
 
 public enum MinigameId {
     ROULETTE(1, "Russian Roulette", false),
@@ -25,7 +25,7 @@ public enum MinigameId {
 ## 2. Server side
 
 ```java
-package party.server.games;
+package evogen.server.games;
 
 public interface Minigame {
     MinigameId id();
@@ -107,7 +107,7 @@ enter RESULTS:
 ## 3. Client side (`core`)
 
 ```java
-package party.client.games;
+package evogen.client.games;
 
 public interface ClientMinigame extends Disposable {
     MinigameId id();
@@ -140,7 +140,7 @@ keycaps, accent colour, icon path) used by `IntroScreen`.
 ## 4. Bots (`netclient`)
 
 ```java
-package party.netclient.bot;
+package evogen.netclient.bot;
 
 public interface BotBrain {
     void begin(ClientModel model, int myPlayerId, int[] seatPlayerIds, int countdownTicks);

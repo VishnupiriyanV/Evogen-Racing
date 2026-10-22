@@ -56,7 +56,7 @@ the decision in `docs/STATUS.md` under "Decisions". Do not invent new features.
 - **Time:** `System.nanoTime()` only. Never `System.currentTimeMillis()` for timing.
 - **Ticks:** server simulation and client prediction both run at exactly **30 Hz**
   (`GameConstants.TICK_HZ`). Rendering runs at the display rate and interpolates.
-- **Ports:** UDP `47000`, TCP `47001` (constants in `party.common.net.Ports`, overridable by CLI).
+- **Ports:** UDP `47000`, TCP `47001` (constants in `evogen.common.net.Ports`, overridable by CLI).
 - **Diagnostic colour:** pink `#FF6EA8` is reserved for network diagnostics (ghosts, netgraph).
   Never use it for gameplay.
 - **Assets are optional at runtime.** Every texture/sound/font load goes through the asset services,
@@ -84,4 +84,4 @@ Never run `git push`; the human pushes.
 Java 25 language level. Prefer `final` classes, records for immutable messages/events, small methods,
 explicit constants (no magic numbers in logic — put them in a `*Constants` class or at the top of the
 class). One public top-level class per file. Comment the *why*, not the *what*. Log with the tiny
-`party.common.util.Log` class (no logging frameworks).
+`evogen.common.util.Log` class (no logging frameworks).

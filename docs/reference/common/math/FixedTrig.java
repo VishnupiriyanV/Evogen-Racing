@@ -1,4 +1,4 @@
-package party.common.math;
+package evogen.common.math;
 
 /**
  * Deterministic integer trigonometry. NO float/double anywhere.

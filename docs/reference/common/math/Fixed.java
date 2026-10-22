@@ -1,4 +1,4 @@
-package party.common.math;
+package evogen.common.math;
 
 /**
  * Q16.16 fixed-point helpers. A Q16.16 value is an int where 65536 == 1.0.

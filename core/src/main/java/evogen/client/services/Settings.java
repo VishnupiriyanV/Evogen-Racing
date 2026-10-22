@@ -1,4 +1,4 @@
-package party.client.services;
+package evogen.client.services;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
@@ -9,7 +9,7 @@ public final class Settings {
     private static final String TOKEN = "lastToken", TOKEN_HOST = "lastTokenHost";
     private static final String CALENDAR = "hostCalendar", ALL_TRACKS = "0,1,2,3";
 
-    private final Preferences prefs = Gdx.app.getPreferences("miniparty");
+    private final Preferences prefs = Gdx.app.getPreferences("evogen-racing");
 
     public String name() { return prefs.getString(NAME, "Player"); }
     public String host() { return prefs.getString(HOST, "127.0.0.1"); }

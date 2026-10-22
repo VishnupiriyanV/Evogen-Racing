@@ -1,4 +1,4 @@
-package party.client.games.race;
+package evogen.client.games.race;
 
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;

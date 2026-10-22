@@ -13,7 +13,7 @@ procedural fallback, so the look holds even with no downloads.
   `setUseIntegerPositions(false)` → crisp up to 1080p.
 - Textures: linear filtering; generated textures at 2× and drawn at 1×.
 
-## 2. Palette (`party.client.services.Palette`)
+## 2. Palette (`evogen.client.services.Palette`)
 
 | Name | Hex | Use |
 |---|---|---|
@@ -79,7 +79,7 @@ Generation: `parameter.size = virtualSize * 2`, `minFilter = magFilter = Linear`
 fall back to `new BitmapFont()` scaled to `virtualSize / 15f` and log once. **Never put emoji or
 ✓/✗ glyphs in game text** — draw icons or use words.
 
-## 5. Procedural textures (`party.client.fx.TextureFactory`)
+## 5. Procedural textures (`evogen.client.fx.TextureFactory`)
 
 All generated once in `create()`, cached, disposed on exit.
 
@@ -128,7 +128,7 @@ Button feel (attach a `ClickListener` subclass in `UiSkin.button(...)` helper): 
 over 0.12 s (`swingOut`) + `Sfx.HOVER`; press → scale 0.95; release → 1.0 + `Sfx.SELECT`. Set
 `button.setTransform(true)` and origin at the centre for scaling.
 
-## 7. Shared background (`PartyBackground`)
+## 7. Shared background (`MenuBackground`)
 
 Used by all menu screens: fill `BG`; 6 large glow sprites (radius 180–320) in the player colours at
 α 0.10–0.16 drifting slowly on Lissajous paths (periods 18–40 s); a faint dot grid (every 32 px,
@@ -137,7 +137,7 @@ Used by all menu screens: fill `BG`; 6 large glow sprites (radius 180–320) in 
 ## 8. Screens
 
 All positions are in virtual pixels, origin bottom-left. "→" means "transitions to". Every
-transition uses a 0.2 s fade-out to `BG_DEEP` and a 0.25 s fade-in, drawn by `MiniPartyGame`.
+transition uses a 0.2 s fade-out to `BG_DEEP` and a 0.25 s fade-in, drawn by `EvogenGame`.
 
 ### 8.1 Splash / loading (`SplashScreen`)
 Logo "MINI PARTY" (`TITLE_96`) centred at y 320: each letter drawn separately in the player colours
@@ -218,7 +218,7 @@ drop onto the blocks (`bounceOut`, staggered 0.25 s) and keep hopping; a crown (
 `icons/crown.png`) lands on the winner. Title "<NAME> WINS!" `TITLE_64` at y 470. Confetti emitter
 for the first 3 s. 4th place shown small at (800, 90). "Back to the lobby in 8" countdown.
 
-## 9. Juice toolkit (`party.client.fx`)
+## 9. Juice toolkit (`evogen.client.fx`)
 
 - **`Particles`**: pooled array (max 600) of `{x, y, vx, vy, life, maxLife, size, rotation, spin, color, gravity, texture}`.
   `burst(x, y, count, Color... colors, speedMin, speedMax, gravity, life, texture)`, `confetti(x, y, count)`

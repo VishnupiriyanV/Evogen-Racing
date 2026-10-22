@@ -1,9 +1,9 @@
-package party.netclient.race;
+package evogen.netclient.race;
 
-import party.common.game.race.CarSim;
-import party.common.game.race.CarState;
-import party.common.game.race.Track;
-import party.common.net.Seq;
+import evogen.common.game.race.CarSim;
+import evogen.common.game.race.CarState;
+import evogen.common.game.race.Track;
+import evogen.common.net.Seq;
 
 public final class RacePredictor {
     private static final int PENDING = 256;

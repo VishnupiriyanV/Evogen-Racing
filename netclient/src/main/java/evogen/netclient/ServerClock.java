@@ -1,6 +1,6 @@
-package party.netclient;
+package evogen.netclient;
 
-import party.common.game.GameConstants;
+import evogen.common.game.GameConstants;
 
 public final class ServerClock {
     private static final double TICK_NS = GameConstants.TICK_NS;

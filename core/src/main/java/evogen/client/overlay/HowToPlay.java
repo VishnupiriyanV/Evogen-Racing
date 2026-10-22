@@ -1,6 +1,6 @@
-package party.client.overlay;
+package evogen.client.overlay;
 
-import party.common.game.WeekendPart;
+import evogen.common.game.WeekendPart;
 
 public record HowToPlay(String title, String teaser, String[] rules, String[][] extras, String extrasTitle,
                         String[][] controls) {

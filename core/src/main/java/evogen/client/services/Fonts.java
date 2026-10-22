@@ -1,4 +1,4 @@
-package party.client.services;
+package evogen.client.services;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
@@ -13,7 +13,7 @@ import com.badlogic.gdx.utils.Disposable;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
-import party.common.util.Log;
+import evogen.common.util.Log;
 
 public final class Fonts implements Disposable {
     private static final String EXTRA_CHARS = "·…×–—";

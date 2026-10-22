@@ -1,6 +1,6 @@
-package party.server.session;
+package evogen.server.session;
 
-import party.common.game.PlayerInfo;
+import evogen.common.game.PlayerInfo;
 
 public final class PlayerSlot {
     public final int id;

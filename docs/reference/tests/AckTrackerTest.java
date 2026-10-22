@@ -1,4 +1,4 @@
-package party.common.net;
+package evogen.common.net;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

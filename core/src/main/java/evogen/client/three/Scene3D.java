@@ -1,4 +1,4 @@
-package party.client.three;
+package evogen.client.three;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;

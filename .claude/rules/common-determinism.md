@@ -8,7 +8,7 @@ paths:
 differently on two machines breaks client-side prediction (reconciliation drifts) or corrupts packets.
 
 1. **No `float`, `double`, `Float`, `Double`, `Math.sin/cos/sqrt/atan2/pow`** in `common/src/main`.
-   Use `party.common.math.Fixed` (Q16.16) and `party.common.math.FixedTrig`.
+   Use `evogen.common.math.Fixed` (Q16.16) and `evogen.common.math.FixedTrig`.
    Check before finishing:
    `grep -rnE "^[^/*]*\b(float|double)\b" common/src/main/java` must print nothing.
 2. Multiply fixed-point values through `long`: `(int)(((long) a * b) >> 16)`.

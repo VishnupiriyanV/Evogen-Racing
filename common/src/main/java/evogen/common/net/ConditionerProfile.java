@@ -1,4 +1,4 @@
-package party.common.net;
+package evogen.common.net;
 
 public record ConditionerProfile(String name, String label, int oneWayDelayMs, int jitterMs,
                                  int lossPermille, int dupPermille, boolean reorder) {

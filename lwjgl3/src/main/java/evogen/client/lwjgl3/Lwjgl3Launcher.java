@@ -1,14 +1,14 @@
-package party.client.lwjgl3;
+package evogen.client.lwjgl3;
 
 import com.badlogic.gdx.Files;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import java.io.File;
 import java.util.Arrays;
-import party.client.MiniPartyGame;
+import evogen.client.EvogenGame;
 
 public final class Lwjgl3Launcher {
-    private static final String TITLE = "Mini Party";
+    private static final String TITLE = "Evogen Racing";
     private static final int WINDOW_WIDTH = 1280;
     private static final int WINDOW_HEIGHT = 720;
     private static final int DEPTH_BITS = 24, MSAA_SAMPLES = 4;
@@ -18,7 +18,7 @@ public final class Lwjgl3Launcher {
     private Lwjgl3Launcher() {}
 
     public static void main(String[] args) {
-        new Lwjgl3Application(new MiniPartyGame(args), configuration(args));
+        new Lwjgl3Application(new EvogenGame(args), configuration(args));
     }
 
     private static Lwjgl3ApplicationConfiguration configuration(String[] args) {
