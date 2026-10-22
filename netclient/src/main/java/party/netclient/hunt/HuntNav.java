@@ -7,11 +7,6 @@ import party.common.game.hunt.HuntState;
 import party.common.game.hunt.Visibility;
 import party.common.game.race.Buttons;
 
-/**
- * Navigation on the Shadow Hunt map for bots: a 20 px grid of cells a player fits in, breadth-first
- * distances from a cell, the next waypoint toward a goal, and W/A/S/D buttons that steer toward a
- * point. Built once (the map is static).
- */
 public final class HuntNav {
     public static final int CELL = 20;
     public static final int COLS = HuntMap.WIDTH / CELL, ROWS = HuntMap.HEIGHT / CELL;
@@ -29,7 +24,6 @@ public final class HuntNav {
         HuntState probe = new HuntState();
         for (int r = 0; r < ROWS; r++) {
             for (int c = 0; c < COLS; c++) {
-                // a little margin so paths do not graze wall corners
                 boolean ok = true;
                 for (int oy = -2; oy <= 2 && ok; oy += 4) {
                     for (int ox = -2; ox <= 2 && ok; ox += 4) {
@@ -54,7 +48,6 @@ public final class HuntNav {
 
     public boolean isFree(int cell) { return cell >= 0 && cell < free.length && free[cell]; }
 
-    /** The free cell nearest to a point (players hugging a wall sit in a blocked cell). */
     public int nearestFree(int px, int py) {
         int start = cellOf(px, py);
         if (free[start]) return start;
@@ -68,13 +61,11 @@ public final class HuntNav {
         return best;
     }
 
-    /** Breadth-first step counts from a point to every free cell (8-connected, no corner cutting). */
     public void computeFrom(int px, int py) {
         distFrom = nearestFree(px, py);
         fill(distFrom, dist);
     }
 
-    /** Like computeFrom, into a caller's array (cellCount() long); unreachable cells get -1. */
     public void distancesFrom(int px, int py, int[] out) {
         fill(nearestFree(px, py), out);
         for (int i = 0; i < out.length; i++) if (out[i] == UNREACHABLE) out[i] = -1;
@@ -101,15 +92,10 @@ public final class HuntNav {
         }
     }
 
-    /** Steps from the last computeFrom origin, or -1 if unreachable. */
     public int distanceTo(int cell) {
         return cell >= 0 && dist[cell] != UNREACHABLE ? dist[cell] : -1;
     }
 
-    /**
-     * The waypoint (cell) a few steps along the shortest path from me toward goal. Uses distances
-     * computed FROM the goal (computeFrom(goal)), walking downhill from my cell.
-     */
     public int nextWaypoint(int myX, int myY) {
         int cur = nearestFree(myX, myY);
         if (cur < 0 || dist[cur] == UNREACHABLE) return -1;
@@ -131,7 +117,6 @@ public final class HuntNav {
 
     public int origin() { return distFrom; }
 
-    /** W/A/S/D buttons that move from (x, y) toward (tx, ty) in the nearest of 8 directions. */
     public static int steer(float x, float y, float tx, float ty) {
         float dx = tx - x, dy = ty - y;
         if (Math.abs(dx) < ARRIVE_PX && Math.abs(dy) < ARRIVE_PX) return 0;
@@ -146,7 +131,6 @@ public final class HuntNav {
         return b;
     }
 
-    /** True if a cell centre is out of the hunter's sight from (hx, hy): beyond its range or behind a wall. */
     public static boolean hiddenFrom(int cell, int hx, int hy) {
         long dx = cx(cell) - hx, dy = cy(cell) - hy;
         long r = Visibility.HUNTER_RANGE + 20;

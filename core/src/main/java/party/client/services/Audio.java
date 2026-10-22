@@ -9,7 +9,6 @@ import java.util.EnumMap;
 import java.util.Map;
 import party.common.util.Log;
 
-/** Sound effects and music. Missing files are silent. */
 public final class Audio implements Disposable {
     private static final float FADE_SECONDS = 0.5f;
 
@@ -53,7 +52,6 @@ public final class Audio implements Disposable {
         return sound;
     }
 
-    /** Crossfades to a looping track; null stops the music. */
     public void music(String path) {
         if (path != null && path.equals(musicPath)) return;
         musicPath = path;

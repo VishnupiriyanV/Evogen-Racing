@@ -4,18 +4,13 @@ import party.common.game.GameConstants;
 import party.common.net.Connection;
 import party.common.net.Seq;
 
-/**
- * Turns Connection counters into rates and loss estimates every 250 ms. Lives on the net thread;
- * other threads only read the published snapshot.
- */
 public final class NetMetrics {
     public static final long SAMPLE_NS = 250_000_000L;
     public static final int HISTORY = 120;
-    private static final int LOSS_WINDOW = 8;   // samples, so 2 s
+    private static final int LOSS_WINDOW = 8;
     private static final int SEQ_UNSET = 0xFFFF;
     private static final float NS_PER_MS = 1_000_000f;
 
-    /** The raw cumulative numbers one sample needs; split out so tests can fake them. */
     public record Counters(long packetsSent, long packetsReceived, long bytesSent, long bytesReceived,
                            long acksReceived, long resends, long duplicates, long outOfOrder,
                            int remoteSeq, long srttUs, long rttvarUs) {
@@ -26,7 +21,6 @@ public final class NetMetrics {
         }
     }
 
-    // ring of the last LOSS_WINDOW + 1 samples for windowed loss
     private final Counters[] window = new Counters[LOSS_WINDOW + 1];
     private int windowCount;
     private int windowHead;
@@ -50,7 +44,6 @@ public final class NetMetrics {
     public void setPresetLabel(String label) { presetLabel = label; }
     public void setTcp(boolean on) { tcp = on; }
 
-    /** Call every net-loop iteration; only does work once per 250 ms. */
     public void sample(Connection c, long nowNs) {
         if (last != null && nowNs - lastSampleNs < SAMPLE_NS) return;
         sample(Counters.of(c), nowNs);
@@ -93,10 +86,6 @@ public final class NetMetrics {
         lossInPct = expected > 0 ? clampPct(100f * (1f - (float) received / expected)) : 0;
     }
 
-    /**
-     * RFC 3550 interarrival jitter on snapshot ticks: transit = arrival - send time, where the
-     * send time is the tick times the tick length (the unknown clock offset cancels out in D).
-     */
     public void onSnapshotArrival(int serverTick, long nowNs) {
         long transit = nowNs - serverTick * GameConstants.TICK_NS;
         if (haveTransit) {

@@ -17,7 +17,6 @@ class SessionCodecTest {
     }
 
     @Test void joinReqExactBytes() {
-        // the server peeks the token at this offset before a Connection exists, so pin the layout
         SessionCodec.encodeJoinReq(b, new SessionCodec.JoinReq(0xCAFEBABEL, 2));
         assertArrayEquals(new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 2}, written());
     }

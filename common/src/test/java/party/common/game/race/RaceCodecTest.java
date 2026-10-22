@@ -46,7 +46,7 @@ class RaceCodecTest {
         RemoteCar[] rs = remotes(own, car(1, 5, 1), car(2, 5, 1), car(3, 5, 1));
         ByteBuffer b = ByteBuffer.allocate(512);
         RaceCodec.writeSnapshot(b, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, rs, null);
-        // header 12 + gameId 1 + serverTick 4 + this body = 45 + 3 remote cars * 11 (docs/03 §10)
+        // header 12 + gameId 1 + serverTick 4 + this body = 45 + 3 remote cars * 11
         assertEquals(45 + 3 * 11, 12 + 1 + 4 + b.position());
     }
 
@@ -115,7 +115,6 @@ class RaceCodecTest {
         assertEquals(0, RaceCodec.readInput(ByteBuffer.wrap(new byte[] {9}), s, bt));
     }
 
-    /** Heading difference on the 256-step circle. */
     private static final class SnapshotHeading {
         static int diff(int a, int b) { return ((a - b + 128) & 255) - 128; }
     }

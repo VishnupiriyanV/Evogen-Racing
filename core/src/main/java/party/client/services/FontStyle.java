@@ -1,6 +1,5 @@
 package party.client.services;
 
-/** Every text style in the game (docs/05 §4). */
 public enum FontStyle {
     TITLE_96(AssetPaths.FONT_TITLE, 96, true),
     TITLE_64(AssetPaths.FONT_TITLE, 64, true),

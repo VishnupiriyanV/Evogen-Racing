@@ -11,7 +11,6 @@ import party.server.ServerConfig;
 import party.server.ServerMain;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** A real server on ephemeral ports and two real bots, end to end over localhost. */
 @Tag("slow")
 class ClientServerIT {
     private static final long POLL_NS = 50_000_000L;

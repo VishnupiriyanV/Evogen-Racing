@@ -17,14 +17,8 @@ import party.common.net.MsgType;
 import party.common.net.Seq;
 import party.server.replay.WorldHistory;
 
-/**
- * King of the Hill (docs/games/40-king-of-the-hill.md): the authoritative arena. Discs step with
- * the shared ArenaSim, collide here only, and a dash shove is judged against the world the shover
- * saw (WorldHistory rewound by its RTT plus the client's interpolation delay).
- */
 public final class HillGame implements Minigame {
     public static final int DONE_TICKS = 60;
-    /** The client draws other discs this many ticks in the past (NeonRaceView/HillView default). */
     public static final int INTERP_DELAY_TICKS = 3;
     public static final int INPUT_CAPACITY = 32;
     private static final int NO_INPUT = 0xFFFF;
@@ -32,7 +26,6 @@ public final class HillGame implements Minigame {
     private static final int SPAWN_ANGLES = 256;
     private static final int MAX = GameConstants.MAX_PLAYERS;
 
-    /** Pending inputs of one disc: up to 32 (seq, buttons), unordered. */
     private static final class InputBuffer {
         final int[] seq = new int[INPUT_CAPACITY];
         final int[] buttons = new int[INPUT_CAPACITY];
@@ -73,7 +66,6 @@ public final class HillGame implements Minigame {
     private final int[] lastProcessed = new int[MAX];
     private final int[] lastButtons = new int[MAX];
     private final int[] dashRewind = new int[MAX];
-    /** Victims already shoved by each player's current dash (one shove per victim per dash). */
     private final int[] shovedMask = new int[MAX];
     private final WorldHistory history = new WorldHistory(MAX);
     private final int[] inSeq = new int[RaceCodec.MAX_INPUTS], inButtons = new int[RaceCodec.MAX_INPUTS];
@@ -85,7 +77,6 @@ public final class HillGame implements Minigame {
     private int tick;
     private int zoneRadius = ArenaSim.zoneRadius(0);
 
-    /** Report figures: shoves judged, rewind depth statistics, invalid messages. */
     public int shoves, rewindSum, rewindMax, invalid, falls;
     public long skipped, starved;
 
@@ -108,10 +99,6 @@ public final class HillGame implements Minigame {
         }
         history.record(tick, discs);
     }
-
-    // =====================================================================================
-    // Inputs
-    // =====================================================================================
 
     @Override
     public void onMessage(int playerId, int type, ByteBuffer body) {
@@ -138,7 +125,6 @@ public final class HillGame implements Minigame {
         }
     }
 
-    /** One input per disc per tick: the next in sequence, else the oldest buffered, else repeat. */
     private int consume(int id) {
         InputBuffer buf = inputs[id];
         int want = Seq.next(lastProcessed[id]);
@@ -162,10 +148,6 @@ public final class HillGame implements Minigame {
         lastButtons[id] = b;
         return b;
     }
-
-    // =====================================================================================
-    // Simulation
-    // =====================================================================================
 
     @Override
     public void tick(int t) {
@@ -207,11 +189,6 @@ public final class HillGame implements Minigame {
         history.record(t, discs);
     }
 
-    /**
-     * A dashing disc is tested against every other disc where the shover saw it: rewind ticks ago
-     * (rewind 0 = now). The victim can be shoved from a spot it already left: that is the price of
-     * making a hit on your screen a hit on the server.
-     */
     private void lagCompensatedShoves(int t) {
         for (PlayerInfo sp : seats) {
             int s = sp.id();
@@ -221,7 +198,7 @@ public final class HillGame implements Minigame {
             int rewind = dashRewind[s];
             int ht = t - rewind;
             if (rewind > 0 && !history.has(ht)) {
-                rewind = 0; // older than the ring (cannot happen with the clamp, kept for safety)
+                rewind = 0;
                 ht = t;
             }
             for (PlayerInfo vp : seats) {
@@ -253,7 +230,6 @@ public final class HillGame implements Minigame {
         }
     }
 
-    /** One point per tick to a player who is alone in the zone. */
     private void score() {
         int inside = -1, count = 0;
         for (PlayerInfo p : seats) {
@@ -278,10 +254,6 @@ public final class HillGame implements Minigame {
         return sb.toString().trim();
     }
 
-    // =====================================================================================
-    // Snapshots
-    // =====================================================================================
-
     @Override public boolean wantsSnapshots() { return true; }
 
     @Override
@@ -301,20 +273,14 @@ public final class HillGame implements Minigame {
 
     @Override
     public void onConnectionChanged(int playerId, boolean connected) {
-        // snapshots are always full, so a returning player is caught up by the next one
         ctx.log("hill: player " + playerId + (connected ? " back" : " lost") + ", disc " + (connected ? "under control" : "idles"));
     }
-
-    // =====================================================================================
-    // Results
-    // =====================================================================================
 
     @Override
     public boolean isComplete() {
         return phase == HillCodec.PHASE_DONE && tick - phaseTick >= DONE_TICKS;
     }
 
-    /** By points, highest first; equal points share a placement. */
     @Override
     public Map<Integer, Integer> placements() {
         Map<Integer, Integer> out = new TreeMap<>();
@@ -332,7 +298,6 @@ public final class HillGame implements Minigame {
         return countdownTicks + ArenaSim.ROUND_TICKS + DONE_TICKS + GameConstants.TICK_HZ;
     }
 
-    // visible for tests
     DiscState disc(int id) { return discs[id]; }
     int phase() { return phase; }
     int zoneRadius() { return zoneRadius; }

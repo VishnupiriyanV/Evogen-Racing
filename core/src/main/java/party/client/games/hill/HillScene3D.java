@@ -17,12 +17,6 @@ import party.client.three.Scene3D;
 import party.common.game.GameConstants;
 import party.common.game.hill.ArenaSim;
 
-/**
- * King of the Hill in 3D: a raised hex-tiled platform with a violet neon rim over a dark pit, a
- * pulsing gold zone that shrinks with the server's radius, Kenney mini-arena columns and banners
- * around it, and each player as their Cube Pet riding a glowing disc in their seat colour.
- * Everything has a procedural fallback; the simulation plane maps to the floor through Scene3D.UNIT.
- */
 final class HillScene3D {
     private static final float U = Scene3D.UNIT;
     static final float CX = ArenaSim.ARENA_X * U, CZ = -ArenaSim.ARENA_Y * U;
@@ -31,7 +25,6 @@ final class HillScene3D {
     private static final float PLATFORM_H = 1.2f, PIT_Y = -3f;
     private static final float HEX_R = 0.95f, HEX_GAP = 0.07f;
     private static final float PET_SCALE = 0.72f;
-    /** Avatars3D.base is 1.8 units across at scale 1. */
     private static final float BASE_DIAMETER = 1.8f;
     private static final float CAM_UP = 18.5f, CAM_BACK = 12f, CAM_FOLLOW = 0.18f, CAM_RATE = 3f;
     private static final int COLUMNS = 12, RING_SEGMENTS = 96;
@@ -82,10 +75,6 @@ final class HillScene3D {
         }
     }
 
-    // =====================================================================================
-    // Building
-    // =====================================================================================
-
     private void buildArena() {
         ModelInstance pit = new ModelInstance(models.box("hill-pit", 160, 0.2f, 160, Models.plain(PIT)));
         pit.transform.setToTranslation(CX, PIT_Y - 0.1f, CZ);
@@ -98,7 +87,6 @@ final class HillScene3D {
         tiles.transform.setToTranslation(CX, 0, CZ);
         world.add(tiles);
         ModelInstance rim = new ModelInstance(models.custom("hill-rim", mb -> {
-            // write each part completely before starting the next (ModelBuilder ends a part on the next)
             MeshPartBuilder top = Models.part(mb, "rim-top", Models.doubleSided(Models.glow(Palette.VIOLET)));
             annulus(top, ARENA_R - 0.18f, ARENA_R + 0.05f, 0.05f, RING_SEGMENTS);
             MeshPartBuilder wall = Models.part(mb, "rim-wall", Models.doubleSided(Models.glow(Palette.VIOLET)));
@@ -110,9 +98,8 @@ final class HillScene3D {
         world.add(rim);
     }
 
-    /** Hexagon tiles in three dark tones; the gaps between them show the darker platform: a hex grid. */
     private void hexFloor(ModelBuilder mb) {
-        float w = (float) Math.sqrt(3) * HEX_R; // centre-to-centre across flats
+        float w = (float) Math.sqrt(3) * HEX_R;
         int n = (int) (ARENA_R / w) + 2;
         float r = HEX_R - HEX_GAP;
         for (int tone = 0; tone < HEX_TONES.length; tone++) {
@@ -142,7 +129,6 @@ final class HillScene3D {
         p.rect(vx[3], y, vz[3], vx[4], y, vz[4], vx[5], y, vz[5], vx[0], y, vz[0], 0, 1, 0);
     }
 
-    /** A flat ring (or a disc when inner = 0) at height y, centred on the origin. */
     static void annulus(MeshPartBuilder p, float inner, float outer, float y, int segments) {
         for (int i = 0; i < segments; i++) {
             float a0 = MathUtils.PI2 * i / segments, a1 = MathUtils.PI2 * (i + 1) / segments;
@@ -159,7 +145,6 @@ final class HillScene3D {
         }
     }
 
-    /** Kenney mini-arena columns and banners stand in the pit around the platform; a trophy hovers over the hill. */
     private void buildScenery() {
         Model column = models.file("models/hill/column.obj");
         Model banner = models.file("models/hill/banner.obj");
@@ -173,7 +158,6 @@ final class HillScene3D {
             ModelInstance m = new ModelInstance(bannerSlot ? banner : column != null ? column : fallbackColumn);
             float s = bannerSlot ? 3.6f : 4.2f;
             float y = column != null || bannerSlot ? PIT_Y : PIT_Y + s / 2;
-            // face the arena centre
             m.transform.setToTranslation(x, y, z).rotate(Vector3.Y, -a * MathUtils.radiansToDegrees - 90).scale(s, s, s);
             world.add(m);
         }
@@ -191,16 +175,11 @@ final class HillScene3D {
         trophy = new ModelInstance(cup != null ? cup : models.cone("hill-trophy", 0.5f, 0.6f, 0.5f, 12, Models.glow(Palette.GOLD)));
     }
 
-    // =====================================================================================
-    // Per frame
-    // =====================================================================================
-
     void update(float delta) {
         time += delta;
         for (int i = 0; i < flashes.length; i++) flashAge[i] += delta;
     }
 
-    /** The zone: three stacked translucent discs (a cheap radial gradient) and a glowing ring. */
     void zone(float radiusPx, float pulse) {
         float r = radiusPx * U;
         float[] scale = {1f, 0.72f, 0.42f};
@@ -218,10 +197,6 @@ final class HillScene3D {
         frame.add(trophy);
     }
 
-    /**
-     * A player at sim (x, y) px. height lifts or drops the whole disc (respawn animation), scale
-     * shrinks it while falling. headingRad/speed point the pet (and the dash streak) along its travel.
-     */
     void player(int id, int avatarIdx, int colorIdx, float simX, float simY, float height, float scale,
                 float headingRad, float speedPx, boolean dashing, float glow) {
         if (pets[id] == null) {
@@ -233,13 +208,11 @@ final class HillScene3D {
             yaw[id] = 0;
         }
         if (speedPx > 0.4f) {
-            // pets face +z at yaw 0; sim heading h points along (cos h, 0, -sin h) in the world
             float want = MathUtils.atan2(MathUtils.cos(headingRad), -MathUtils.sin(headingRad)) * MathUtils.radiansToDegrees;
             float d = ((want - yaw[id]) % 360 + 540) % 360 - 180;
             yaw[id] += d * Math.min(1f, 0.25f);
         }
         Scene3D.toWorld(simX, simY, height, tmp);
-        // the pet rides on its disc (a little hop while dashing); the disc is the sim's 36 px
         tmp2.set(tmp).add(0, 0.12f * scale + (dashing ? 0.25f : 0), 0);
         Avatars3D.place(pets[id], null, tmp2, yaw[id], PET_SCALE * scale);
         float bs = DISC_D / BASE_DIAMETER * scale;
@@ -259,14 +232,12 @@ final class HillScene3D {
         }
     }
 
-    /** F4: where the server last put my disc. */
     void ghost(float simX, float simY) {
         Scene3D.toWorld(simX, simY, 0.05f, tmp);
         ghost.transform.setToTranslation(tmp);
         frame.add(ghost);
     }
 
-    /** F4: a hollow pink ring where the server judged a shove victim to be. */
     void rewindGhost(int slot, float simX, float simY, float fade) {
         ModelInstance m = rewindRings[slot % rewindRings.length];
         ColorAttribute e = (ColorAttribute) m.materials.get(0).get(ColorAttribute.Emissive);
@@ -277,7 +248,6 @@ final class HillScene3D {
         frame.add(m);
     }
 
-    /** A white ring burst on the floor (contact flash). */
     void flash(float simX, float simY) {
         int best = 0;
         for (int i = 1; i < flashes.length; i++) if (flashAge[i] > flashAge[best]) best = i;
@@ -297,10 +267,6 @@ final class HillScene3D {
         }
     }
 
-    /**
-     * Angled camera over the arena: it drifts a little toward my disc and pulls back when the
-     * players spread out, so everyone stays in view.
-     */
     void camera(float focusX, float focusY, boolean hasFocus, float spreadPx, float delta) {
         float fx = CX, fz = CZ;
         if (hasFocus) {

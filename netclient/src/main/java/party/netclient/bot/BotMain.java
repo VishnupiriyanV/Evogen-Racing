@@ -7,7 +7,6 @@ import party.common.net.Ports;
 import party.common.util.Log;
 import party.netclient.ClientModel;
 
-/** Runs headless bots: BotMain <host> <count> [--reconnect-test] [--tcp-port=N]. */
 public final class BotMain {
     private static final long RECONNECT_DROP_NS = 3_000_000_000L;
     private static final long POLL_NS = 100_000_000L;
@@ -40,7 +39,6 @@ public final class BotMain {
         while (true) LockSupport.parkNanos(Long.MAX_VALUE);
     }
 
-    /** Waits for the first minigame, then drops the bot's sockets for 3 s. */
     private static void runReconnectTest(BotClient bot) {
         while (bot.phase() != ClientModel.Phase.GAME) LockSupport.parkNanos(POLL_NS);
         bot.dropAndReconnect(RECONNECT_DROP_NS);

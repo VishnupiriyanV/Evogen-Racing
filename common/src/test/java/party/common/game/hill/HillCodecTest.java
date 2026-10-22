@@ -31,7 +31,6 @@ class HillCodecTest {
         b.putInt(4242);
         HillCodec.writeSnapshot(b, HillCodec.PHASE_RUNNING, 1234, 0xFFFE, ArenaSim.zoneRadius(900), own, 1, discs);
         int size = b.position();
-        // serverTick 4 + baseline 4 + header 7 + own 23 + count 1 + 2 remotes * 12
         assertEquals(4 + 4 + 7 + 23 + 1 + 2 * 12, size);
         b.flip();
         HillCodec.Snapshot s = HillCodec.read(b);

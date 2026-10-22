@@ -8,7 +8,6 @@ import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Two Connections joined by a fake wire that drops 30%, duplicates 5% and reorders (random delay). */
 class ConnectionTest {
 
     static final class Wire {
@@ -55,8 +54,8 @@ class ConnectionTest {
         for (int i = 0; i < 10_000; i++) { ByteBuffer.wrap(buf).putInt(i); a.sendReliable(Connection.CH_SESSION, 0x11, buf); }
         for (int i = 0; i < 3_000; i++)  { ByteBuffer.wrap(buf).putInt(i); a.sendReliable(Connection.CH_TURN, 0x25, buf); }
 
-        long step = 5_000_000L;              // 5 ms loop
-        long limit = 600_000_000_000L;       // 10 simulated minutes, a safety net only
+        long step = 5_000_000L;
+        long limit = 600_000_000_000L;
         ByteBuffer tmp = ByteBuffer.allocate(4);
         int tick = 0;
         while (wire.now < limit) {

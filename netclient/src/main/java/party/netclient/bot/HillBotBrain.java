@@ -10,18 +10,12 @@ import party.common.net.MsgType;
 import party.netclient.ClientModel;
 import party.netclient.hill.DiscPredictor;
 
-/**
- * King of the Hill bot (docs/games/40 §6): heads for the zone, dashes at a nearby rival who is in
- * (or next to) the zone, and turns back from the edge. It drives through the same predictor a
- * human client uses. Each bot gets a personality: where in the zone it likes to sit, how far it
- * will dash from, and a reaction delay.
- */
 public final class HillBotBrain implements BotBrain {
-    private static final double EDGE_MARGIN = 55;     // px from the rim where it turns back
+    private static final double EDGE_MARGIN = 55;
     private static final double ARRIVE_PX = 6;
-    private static final double AXIS_SHARE = 0.38;    // how diagonal a direction must be to press both keys
-    private static final double DASH_TRAVEL = 60;     // px a dash covers
-    private static final double DASH_SAFETY = 30;     // px it keeps from the rim after a dash
+    private static final double AXIS_SHARE = 0.38;
+    private static final double DASH_TRAVEL = 60;
+    private static final double DASH_SAFETY = 30;
     private static final int MAX_DELAY = 5;
 
     private final ByteBuffer out = ByteBuffer.allocate(16);
@@ -33,7 +27,7 @@ public final class HillBotBrain implements BotBrain {
     private int phase = HillCodec.PHASE_COUNTDOWN;
     private int zoneRadius = ArenaSim.zoneRadius(0);
     private int lastTick = Integer.MIN_VALUE;
-    private double sitX, sitY;       // preferred spot, as a fraction of the zone radius
+    private double sitX, sitY;
     private double dashRange;
     private int[] delayLine;
     private int delayPos;
@@ -85,7 +79,6 @@ public final class HillBotBrain implements BotBrain {
         double cx = ArenaSim.ARENA_X, cy = ArenaSim.ARENA_Y;
         double zr = zoneRadius / 65536.0;
         double fromCentre = Math.hypot(mx - cx, my - cy);
-        // near the rim: straight back to the middle, nothing else matters
         if (fromCentre > ArenaSim.ARENA_RADIUS - EDGE_MARGIN) return toward(cx - mx, cy - my, false);
         if (me.dashCooldown == 0) {
             int victim = dashTarget(mx, my, cx, cy, zr);
@@ -96,13 +89,11 @@ public final class HillBotBrain implements BotBrain {
         }
         double tx = cx + sitX * zr, ty = cy + sitY * zr;
         double dist = Math.hypot(tx - mx, ty - my);
-        // friction alone carries a disc speed / FRICTION px: coast in instead of overshooting
         double coast = Math.hypot(me.vx, me.vy) / ArenaSim.FRICTION;
         if (dist < ARRIVE_PX || coast > dist) return 0;
         return toward(tx - mx, ty - my, false);
     }
 
-    /** The nearest rival in dash range who is in or close to the zone, if the dash keeps me on the arena. */
     private int dashTarget(double mx, double my, double cx, double cy, double zr) {
         int best = -1;
         double bestD = dashRange;
@@ -120,7 +111,6 @@ public final class HillBotBrain implements BotBrain {
         return best;
     }
 
-    /** 8-direction keys for a wanted direction. */
     private static int toward(double dx, double dy, boolean dash) {
         double len = Math.hypot(dx, dy);
         if (len < 1e-6) return 0;

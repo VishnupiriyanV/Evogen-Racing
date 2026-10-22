@@ -1,6 +1,5 @@
 package party.common.game;
 
-/** Every minigame the framework knows. code is what goes on the wire. */
 public enum MinigameId {
     ROULETTE(1, "Buckshot Roulette", false),
     GOLD_RUSH(2, "Gold Rush", false),

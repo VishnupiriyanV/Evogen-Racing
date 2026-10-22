@@ -5,15 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import party.common.net.ByteIO;
 
-/**
- * Buckshot Roulette payloads (docs/games/10 §4). Everything here comes after the gameId byte,
- * which the caller writes and reads. Event encoders write their event code; the receiver reads
- * the code itself to dispatch, then calls the matching decoder.
- *
- * The TURN channel is reliable but UNORDERED, so every public EVENT and TURN_PROMPT carries a
- * game-wide {@code step} counter: receivers replay them in step order. COMMIT / NONCE / REVEAL /
- * PEEK are keyed by load number instead and can be handled whenever they arrive.
- */
 public final class RouletteCodec {
     public static final int ACTION_SHOOT = 1;
     public static final int ACTION_ITEM = 2;
@@ -23,37 +14,29 @@ public final class RouletteCodec {
     public static final int EV_SHOT = 3;
     public static final int EV_SKIPPED = 4;
     public static final int EV_GAME_OVER = 5;
-    /** Private: the magnifier's answer, sent only to the player who used it. */
     public static final int EV_PEEK = 8;
-    /** Private: everything a reconnecting player may know. */
     public static final int EV_STATE_SYNC = 9;
 
     public static final int NO_PLAYER = 255;
     public static final int COMMIT_BYTES = 32;
-    /** Steps are u16 on the wire. */
     public static final int STEP_MASK = 0xFFFF;
 
     public record Commit(int loadNo, byte[] commit) {}
     public record Nonce(int loadNo, byte[] nonce) {}
     public record Reveal(int loadNo, byte[] seed, byte[][] nonceBySeat) {}
 
-    /** One seat as everyone sees it. health 0 = out. */
     public record SeatState(int playerId, int health, boolean cuffed, List<Integer> items) {}
 
-    /** The whole public table. liveLeft/blankLeft follow from the announced counts and the shells already seen. */
     public record Table(int loadNo, int shellIndex, int shellCount, int liveLeft, int blankLeft, boolean sawActive,
                         List<SeatState> seats) {}
 
-    /** Self-contained: a client that only ever saw the latest prompt still knows the full public state. */
     public record TurnPrompt(int step, int actorId, int timeoutTicks, boolean cuffsUsed, Table table) {}
 
-    /** C->S. promptStep = the step of the TURN_PROMPT this answers (stale answers are ignored). */
     public record TurnAction(int promptStep, int action, int item, int targetId) {}
 
     public record Dealt(int playerId, List<Integer> items) {}
     public record Load(int step, int loadNo, int live, int blank, List<Dealt> dealt) {}
 
-    /** result: ejector -> 1 live / 0 blank (the ejected shell); medkit -> health after; others 0. */
     public record ItemUsed(int step, int loadNo, int actorId, int item, int targetId, int shellIndex, int result) {}
 
     public record Shot(int step, int loadNo, int shooterId, int targetId, int shellIndex, boolean live, int damage,
@@ -64,17 +47,10 @@ public final class RouletteCodec {
     public record Peek(int loadNo, int shellIndex, boolean live) {}
     public record Shell(int shellIndex, boolean live) {}
 
-    /**
-     * Reconnect: the public table, the current commitment and announced counts, the shells revealed
-     * so far in this load (fired or ejected) and the reconnecting player's own peeks. Nothing else.
-     * liveTotal = blankTotal = 0 while the load is still being committed.
-     */
     public record StateSync(int step, int actorId, int timeoutTicksLeft, boolean cuffsUsed, byte[] commit,
                             int liveTotal, int blankTotal, Table table, List<Shell> revealed, List<Shell> peeks) {}
 
     private RouletteCodec() {}
-
-    // ---- commit-reveal (layouts fixed by docs/03 §5.1) ----
 
     public static void encodeCommit(ByteBuffer b, Commit m) {
         ByteIO.putU8(b, m.loadNo());
@@ -108,8 +84,6 @@ public final class RouletteCodec {
         return new Reveal(load, seed, nonces);
     }
 
-    // ---- turns ----
-
     public static void encodeTurnPrompt(ByteBuffer b, TurnPrompt m) {
         ByteIO.putU16(b, m.step());
         ByteIO.putU8(b, m.actorId());
@@ -136,8 +110,6 @@ public final class RouletteCodec {
     public static TurnAction decodeTurnAction(ByteBuffer b) {
         return new TurnAction(ByteIO.getU16(b), ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b));
     }
-
-    // ---- public events ----
 
     public static void encodeLoad(ByteBuffer b, Load m) {
         ByteIO.putU8(b, EV_LOAD);
@@ -216,8 +188,6 @@ public final class RouletteCodec {
         return new GameOver(ByteIO.getU16(b), ByteIO.getU8(b));
     }
 
-    // ---- private events ----
-
     public static void encodePeek(ByteBuffer b, Peek m) {
         ByteIO.putU8(b, EV_PEEK);
         ByteIO.putU8(b, m.loadNo());
@@ -256,8 +226,6 @@ public final class RouletteCodec {
         List<Shell> peeks = getShells(b);
         return new StateSync(step, actor, timeout, cuffs, commit, live, blank, table, revealed, peeks);
     }
-
-    // ---- shared pieces ----
 
     private static void putTable(ByteBuffer b, Table t) {
         ByteIO.putU8(b, t.loadNo());

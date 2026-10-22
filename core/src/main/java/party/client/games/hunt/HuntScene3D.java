@@ -21,12 +21,6 @@ import party.client.three.Scene3D;
 import party.common.game.hunt.HuntMap;
 import party.common.game.hunt.Visibility;
 
-/**
- * Shadow Hunt in 3D: a walled graveyard maze at night. Walls are stone boxes clad with Kenney
- * graveyard-kit wall tiles, an iron fence rings the map, pines and crypts stand outside, lanterns
- * glow on three walls. Players are Cube Pets; the hunter carries a flashlight whose light on the
- * floor is the exact vision cone (cut by walls). Every model has a procedural fallback.
- */
 final class HuntScene3D implements Disposable {
     private static final float U = Scene3D.UNIT;
     private static final float WALL_H = 1.5f;
@@ -75,20 +69,14 @@ final class HuntScene3D implements Disposable {
         setNight(false);
     }
 
-    /** The hunter's world is darker: only its flashlight shows much. Hiders see by moonlight. */
     void setNight(boolean hunterView) {
         if (hunterView) scene.setMood(new Color(0.09f, 0.09f, 0.15f, 1), new Color(0.13f, 0.14f, 0.24f, 1));
         else scene.setMood(new Color(0.2f, 0.21f, 0.32f, 1), new Color(0.3f, 0.33f, 0.48f, 1));
         scene.setSunDirection(-0.35f, -1f, -0.45f);
     }
 
-    // =====================================================================================
-    // Building
-    // =====================================================================================
-
     private void buildGround() {
         world.add(new ModelInstance(models.custom("hunt-ground", mb -> {
-            // tessellated so the point lights (per-vertex) light the floor smoothly
             var inner = Models.part(mb, "inner", Models.plain(GROUND));
             for (float x = 0; x < MAP_W; x += 1) {
                 for (float z = 0; z < MAP_D; z += 1) {
@@ -119,12 +107,11 @@ final class HuntScene3D implements Disposable {
             world.add(c);
             if (tile == null) continue;
             float x0 = w[0] * U, x1 = (w[0] + w[2]) * U, z0 = -w[1] * U, z1 = -(w[1] + w[3]) * U;
-            cladFace(tile, x0, z0, x1, z0, 0);      // south face (sim y0), outward +z
-            cladFace(tile, x0, z1, x1, z1, 180);    // north face, outward -z
-            cladFace(tile, x1, z0, x1, z1, 90);     // east face, outward +x
-            cladFace(tile, x0, z0, x0, z1, -90);    // west face, outward -x
+            cladFace(tile, x0, z0, x1, z0, 0);
+            cladFace(tile, x0, z1, x1, z1, 180);
+            cladFace(tile, x1, z0, x1, z1, 90);
+            cladFace(tile, x0, z0, x0, z1, -90);
             if (column != null) {
-                // columns at the two ends of the long axis
                 boolean horizontal = w[2] >= w[3];
                 float[][] ends = horizontal ? new float[][] {{x0, cz}, {x1, cz}} : new float[][] {{cx, z0}, {cx, z1}};
                 for (float[] e : ends) {
@@ -136,7 +123,6 @@ final class HuntScene3D implements Disposable {
         }
     }
 
-    /** Wall tiles along one face from (ax, az) to (bx, bz), their fronts on the face, facing yawDeg. */
     private void cladFace(Model tile, float ax, float az, float bx, float bz, float yawDeg) {
         float len = (float) Math.hypot(bx - ax, bz - az);
         int n = Math.max(1, Math.round(len / 1.2f));
@@ -172,12 +158,12 @@ final class HuntScene3D implements Disposable {
     }
 
     private void buildScenery() {
-        Random r = new Random(5); // the same graveyard every time
+        Random r = new Random(5);
         Model pine = models.file(DIR + "pine.obj"), crooked = models.file(DIR + "pine-crooked.obj");
         Model treeFallback = models.cone("hunt-tree", 1.4f, 3f, 1.4f, 7, Models.plain(Color.valueOf("173A2A")));
         for (int i = 0; i < 70; i++) {
             float x = -OUTSIDE + r.nextFloat() * (MAP_W + 2 * OUTSIDE), z = -(-OUTSIDE + r.nextFloat() * (MAP_D + 2 * OUTSIDE));
-            if (x > -1.2f && x < MAP_W + 1.2f && z < 1.2f && z > -MAP_D - 1.2f) continue; // outside the fence only
+            if (x > -1.2f && x < MAP_W + 1.2f && z < 1.2f && z > -MAP_D - 1.2f) continue;
             Model m = pine != null ? (r.nextBoolean() || crooked == null ? pine : crooked) : treeFallback;
             ModelInstance t = new ModelInstance(m);
             float s = pine != null ? 1.6f + r.nextFloat() * 1.2f : 1f;
@@ -193,7 +179,6 @@ final class HuntScene3D implements Disposable {
                 world.add(c);
             }
         }
-        // gravestones in rows along the long walls, out of the way of the paths
         Model[] stones = {models.file(DIR + "gravestone-cross.obj"), models.file(DIR + "gravestone-round.obj"),
                 models.file(DIR + "gravestone-bevel.obj"), models.file(DIR + "gravestone-broken.obj")};
         Model pumpkin = models.file(DIR + "pumpkin-carved.obj");
@@ -235,11 +220,6 @@ final class HuntScene3D implements Disposable {
         scene.addPointLight(LANTERN, simX * U, WALL_H + 0.9f, -simY * U, 9f);
     }
 
-    // =====================================================================================
-    // Per frame
-    // =====================================================================================
-
-    /** A player. alpha fades sight changes in and out; ghosts float, see-through. */
     void placePet(int id, int avatarIdx, int colorIdx, float simX, float simY, float headingRad, float alpha,
                   boolean ghost, boolean hunter, boolean scanned, float time) {
         if (id < 0 || id >= pets.length || alpha <= 0.01f) return;
@@ -287,7 +267,6 @@ final class HuntScene3D implements Disposable {
         }
     }
 
-    /** The hunter's light: the floor fan (cut by walls) and a point light ahead of it. strength 0..1 fades it. */
     void flashlight(float simX, float simY, float headingRad, Color hunterColor, float strength) {
         if (strength <= 0.01f) {
             hideFlashlight();
@@ -314,7 +293,6 @@ final class HuntScene3D implements Disposable {
         flashlight.intensity = 0;
     }
 
-    /** The scan: a gold ring sweeping out from the hunter. progress 0..1, or < 0 for none. */
     void scanPulse(float simX, float simY, float progress) {
         if (progress < 0 || progress > 1) {
             scanLight.intensity = 0;
@@ -328,7 +306,6 @@ final class HuntScene3D implements Disposable {
         scanLight.intensity = 40f * (1 - progress);
     }
 
-    /** Angled overhead camera following a sim point, smoothed. */
     void follow(float simX, float simY, float delta) {
         tmp.set(simX * U, CAM_UP, -simY * U + CAM_BACK);
         tmp2.set(simX * U, 0, -simY * U - 0.5f);

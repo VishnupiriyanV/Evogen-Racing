@@ -15,10 +15,6 @@ import java.util.HashMap;
 import java.util.Map;
 import party.common.util.Log;
 
-/**
- * FreeType fonts generated at twice their virtual size and drawn at half scale, so text stays
- * crisp up to 1080p. A missing TTF falls back to libGDX's built-in font.
- */
 public final class Fonts implements Disposable {
     private static final String EXTRA_CHARS = "·…×–—";
     private static final float BUILTIN_SIZE = 15f;
@@ -26,8 +22,6 @@ public final class Fonts implements Disposable {
     private final Map<FontStyle, BitmapFont> fonts = new EnumMap<>(FontStyle.class);
     private final GlyphLayout layout = new GlyphLayout();
 
-    // When a project font is missing, a system font rendered by FreeType still looks sharp;
-    // the 15 px built-in bitmap font scaled up to 96 px is the last resort.
     private static final String[] SYSTEM_HEAVY = {
             "/usr/share/fonts/noto/NotoSans-Black.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf",
             "/usr/share/fonts/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
@@ -80,14 +74,13 @@ public final class Fonts implements Disposable {
         String[] candidates = projectFile.equals(AssetPaths.FONT_MONO) ? SYSTEM_MONO
                 : projectFile.equals(AssetPaths.FONT_BODY) ? SYSTEM_BODY : SYSTEM_HEAVY;
         for (String path : candidates) {
-            if (path.endsWith(".ttc")) continue; // FreeType collections need a face index; skip them
+            if (path.endsWith(".ttc")) continue;
             FileHandle f = Gdx.files.absolute(path);
             if (f.exists()) return f;
         }
         return null;
     }
 
-    /** The built-in font has no typographic punctuation; reuse plain glyphs so nothing shows a box. */
     private static void borrowGlyphs(BitmapFont.BitmapFontData data) {
         char[][] pairs = {{'\u2014', '-'}, {'\u2013', '-'}, {'\u00b7', '.'}, {'\u2026', '.'}, {'\u00d7', 'x'}, {'\u00b1', '+'}};
         for (char[] p : pairs) {
@@ -115,7 +108,6 @@ public final class Fonts implements Disposable {
         return fonts.get(style);
     }
 
-    /** Draws text with the given alignment (Align.left/center/right) at baseline-top y. */
     public void draw(Batch batch, FontStyle style, CharSequence text, float x, float y, Color color, int align) {
         BitmapFont font = fonts.get(style);
         font.setColor(color);
@@ -124,7 +116,6 @@ public final class Fonts implements Disposable {
         font.draw(batch, layout, x + dx, y);
     }
 
-    /** Draws text vertically centred on y. */
     public void drawCentered(Batch batch, FontStyle style, CharSequence text, float x, float y, Color color) {
         BitmapFont font = fonts.get(style);
         font.setColor(color);

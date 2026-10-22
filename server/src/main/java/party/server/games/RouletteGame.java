@@ -15,31 +15,18 @@ import party.common.game.roulette.ShellRng;
 import party.common.net.Connection;
 import party.common.net.MsgType;
 
-/**
- * Buckshot Roulette (docs/games/10): a shotgun loaded with live and blank shells in a secret order.
- * On your turn you may use items, then shoot yourself or an opponent. The server owns the turn,
- * the shells and every item. Each load is committed (SHA-256 of a secret seed) before players send
- * nonces; the shell count, the order and the items dealt all derive from the outcome, and the seed
- * is revealed when the load is spent so every client can replay it.
- *
- * Hidden information: the order only ever leaves the server one shell at a time, as it is fired or
- * ejected (public) or peeked with the magnifier (PRIVATE_EVENT to that player only).
- */
 public final class RouletteGame implements Minigame {
     public static final int TURN_TIMEOUT_TICKS = 450;
     public static final int DISCONNECTED_TURN_TICKS = 90;
     public static final int NONCE_TIMEOUT_TICKS = 90;
-    /** After LOAD: clients show the shells, shuffle them and load the gun. */
     public static final int LOAD_SHOW_TICKS = 63;
     public static final int AFTER_ITEM_TICKS = 21;
     public static final int AFTER_SHOT_TICKS = 45;
-    /** A blank has no hit to show: the next turn comes sooner. */
     public static final int AFTER_BLANK_TICKS = 36;
     public static final int AFTER_SKIP_TICKS = 24;
     public static final int AFTER_GAME_OVER_TICKS = 105;
     public static final int MAX_DURATION_TICKS = 7200;
 
-    /** With only bots at the table nobody watches the animations: every wait is divided by this. */
     public static final int BOTS_ONLY_SPEEDUP = 2;
 
     private enum Phase { COMMITTING, AWAIT_ACTION, WAIT, COMPLETE }
@@ -57,7 +44,6 @@ public final class RouletteGame implements Minigame {
     private int tick;
     private int step;
 
-    // the current load
     private int loadNo;
     private byte[] seed;
     private byte[] commit;
@@ -68,16 +54,13 @@ public final class RouletteGame implements Minigame {
     private int liveTotal, blankTotal;
     private boolean loaded;
     private final List<RouletteCodec.Shell> revealed = new ArrayList<>();
-    /** [playerId, shellIndex] pairs peeked during this load (for reconnects). */
     private final List<int[]> peeks = new ArrayList<>();
     private boolean sawActive;
 
-    // the turn
     private int actor = RouletteCodec.NO_PLAYER;
     private int turnStart, deadline;
     private boolean cuffsUsed;
     private int promptStep = -1;
-    /** Who acts after a reload: resumeActor itself (SAME) or the next one after it. */
     private int resumeActor = -1;
     private boolean resumeSame;
 
@@ -104,10 +87,6 @@ public final class RouletteGame implements Minigame {
         for (PlayerInfo p : seats) botsOnly &= ctx.isBot(p.id());
         startLoad();
     }
-
-    // =====================================================================================
-    // Loads: commit, collect nonces, derive, deal
-    // =====================================================================================
 
     private void startLoad() {
         loadNo++;
@@ -161,23 +140,17 @@ public final class RouletteGame implements Minigame {
         ctx.log("load " + loadNo + ": " + liveTotal + " live, " + blankTotal + " blank");
         RouletteCodec.Load load = new RouletteCodec.Load(nextStep(), loadNo, liveTotal, blankTotal, dealt);
         broadcast(MsgType.EVENT, b -> RouletteCodec.encodeLoad(b, load));
-        // the start countdown is never shortened, only the animation
         waitRaw(Math.max(paced(LOAD_SHOW_TICKS), firstPromptTick - tick), () -> {
             if (resumeSame) beginTurn(resumeActor);
             else nextTurnAfter(resumeActor);
         });
     }
 
-    /** Publishes the seed (and every nonce) so clients can replay the load. */
     private void reveal() {
         byte[] out = seed.clone();
         if (ctx.config().tamperRoulette()) out[0] ^= 1;
         broadcast(MsgType.REVEAL, b -> RouletteCodec.encodeReveal(b, new RouletteCodec.Reveal(loadNo, out, nonceBySeat)));
     }
-
-    // =====================================================================================
-    // Turns
-    // =====================================================================================
 
     @Override
     public void tick(int t) {
@@ -214,10 +187,6 @@ public final class RouletteGame implements Minigame {
         broadcast(MsgType.TURN_PROMPT, b -> RouletteCodec.encodeTurnPrompt(b, p));
     }
 
-    /**
-     * The turn passes clockwise to the next living player. A handcuffed player is skipped once
-     * (and freed). If everyone else is cuffed it comes back round to p.
-     */
     private void nextTurnAfter(int p) {
         int start = seatOf(p);
         int skips = 0;
@@ -238,7 +207,6 @@ public final class RouletteGame implements Minigame {
         }
     }
 
-    /** Timeout: shoot yourself only if you know the shell is blank, otherwise a random opponent. */
     private void autoAct() {
         int seat = seatOf(actor);
         boolean knownBlank = !shells[shellIndex] && (liveLeft() == 0 || peeked(actor, shellIndex));
@@ -251,10 +219,6 @@ public final class RouletteGame implements Minigame {
         ctx.log("turn timeout: player " + actor + " shoots " + target);
         shoot(actor, target);
     }
-
-    // =====================================================================================
-    // Actions
-    // =====================================================================================
 
     @Override
     public void onMessage(int playerId, int type, ByteBuffer body) {
@@ -284,7 +248,6 @@ public final class RouletteGame implements Minigame {
         else useItem(p, a.item(), a.targetId());
     }
 
-    /** null if the action is allowed right now. */
     private String invalidReason(int p, RouletteCodec.TurnAction a) {
         if (phase != Phase.AWAIT_ACTION) return "not waiting for an action";
         if (p != actor) return "not your turn";
@@ -342,7 +305,6 @@ public final class RouletteGame implements Minigame {
         }
         RouletteCodec.ItemUsed ev = new RouletteCodec.ItemUsed(nextStep(), loadNo, p, item, shownTarget, index, result);
         broadcast(MsgType.EVENT, b -> RouletteCodec.encodeItemUsed(b, ev));
-        // the item animation does not eat into the player's thinking time
         deadline += paced(AFTER_ITEM_TICKS);
         if (emptied) {
             reveal();
@@ -372,7 +334,6 @@ public final class RouletteGame implements Minigame {
             ctx.log("player " + target + " is out (shot by " + shooter + ")");
         }
         actor = RouletteCodec.NO_PLAYER;
-        // a blank at yourself keeps the turn; anything else passes it
         boolean keep = !live && shooter == target;
         int after = live ? AFTER_SHOT_TICKS : AFTER_BLANK_TICKS;
         List<Integer> alive = aliveIds();
@@ -394,7 +355,6 @@ public final class RouletteGame implements Minigame {
         }
     }
 
-    /** Animation gaps; the rules (turn timer, nonce timeout) never change. */
     private void waitThen(int ticks, Runnable next) {
         waitRaw(paced(ticks), next);
     }
@@ -414,10 +374,6 @@ public final class RouletteGame implements Minigame {
         phaseStart = tick;
     }
 
-    // =====================================================================================
-    // Reconnect
-    // =====================================================================================
-
     @Override
     public void onConnectionChanged(int playerId, boolean connected) {
         if (!connected || seatOf(playerId) < 0) return;
@@ -430,16 +386,8 @@ public final class RouletteGame implements Minigame {
         sendPrivate(playerId, b -> RouletteCodec.encodeStateSync(b, sync));
     }
 
-    // =====================================================================================
-    // Results
-    // =====================================================================================
-
     @Override public boolean isComplete() { return phase == Phase.COMPLETE; }
 
-    /**
-     * The living rank by health (ties share: the last one standing is simply 1st); the eliminated
-     * follow, last out first. Also used on a force-end at the time cap.
-     */
     @Override
     public Map<Integer, Integer> placements() {
         Map<Integer, Integer> out = new TreeMap<>();
@@ -457,10 +405,6 @@ public final class RouletteGame implements Minigame {
     }
 
     @Override public int maxDurationTicks() { return MAX_DURATION_TICKS; }
-
-    // =====================================================================================
-    // Helpers
-    // =====================================================================================
 
     private RouletteCodec.Table table() {
         List<RouletteCodec.SeatState> list = new ArrayList<>();
@@ -517,7 +461,6 @@ public final class RouletteGame implements Minigame {
         ctx.sendTo(playerId, Connection.CH_TURN, MsgType.PRIVATE_EVENT, scratch.array(), scratch.position());
     }
 
-    // visible for tests
     int actor() { return actor; }
     int loadNo() { return loadNo; }
     int promptStep() { return promptStep; }

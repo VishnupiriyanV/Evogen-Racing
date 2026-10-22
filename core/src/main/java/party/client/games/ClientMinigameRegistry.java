@@ -7,7 +7,6 @@ import party.client.services.AssetPaths;
 import party.client.services.Palette;
 import party.common.game.MinigameId;
 
-/** Which view plays each game, and its intro card. Unfinished games use StubView. */
 public final class ClientMinigameRegistry {
     private final Map<MinigameId, Function<GameRenderContext, ClientMinigame>> views = new EnumMap<>(MinigameId.class);
     private final Map<MinigameId, IntroCard> cards = new EnumMap<>(MinigameId.class);

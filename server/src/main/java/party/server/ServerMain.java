@@ -14,11 +14,9 @@ import party.server.session.NetOutbox;
 import party.server.session.ServerLoop;
 import party.server.session.Session;
 
-/** Headless server entry point. Also used in-process by the client's Host button. */
 public final class ServerMain {
     private ServerMain() {}
 
-    /** A running server. Ports are the real bound ones (useful when 0 was asked for). */
     public static final class ServerHandle {
         private final int udpPort;
         private final int tcpPort;

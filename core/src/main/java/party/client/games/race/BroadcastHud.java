@@ -11,23 +11,14 @@ import party.client.services.Fonts;
 import party.client.services.Palette;
 import party.common.game.GameConstants;
 
-/**
- * The F1-style TV graphics, in the 960 x 540 virtual screen: start lights, timing tower with lap
- * counter, lower-third banners, DRS indicator, telemetry box and the LIVE bug. Text that changes
- * (gaps, speed) is rebuilt at most four times a second into reused builders.
- */
 final class BroadcastHud {
     private static final float REFRESH = 0.25f;
-    // timing tower
     private static final float TOWER_X = 12, TOWER_TOP = 528, TOWER_W = 196, HEADER_H = 30, ROW_H = 24;
-    // start lights
     private static final int LIGHTS = 5;
     private static final float LIGHT_PITCH = 46, LIGHT_W = 38, LIGHT_H = 84, LIGHT_Y = 404, LIGHT_D = 28;
     private static final float LIGHTS_FADE = 0.8f;
-    // lower third
     private static final float L3_X = 40, L3_Y = 64, L3_H = 44, L3_HOLD = 3.2f, L3_SLIDE = 0.35f;
     private static final int L3_QUEUE = 6;
-    // telemetry and DRS
     private static final float TEL_X = 794, TEL_Y = 14, TEL_W = 154, TEL_H = 74;
     private static final float DRS_Y = TEL_Y + TEL_H + 6, DRS_H = 24;
     static final int DRS_HIDDEN = 0, DRS_OFF = 1, DRS_AVAILABLE = 2, DRS_OPEN = 3;
@@ -47,12 +38,10 @@ final class BroadcastHud {
     private final StringBuilder lapText = new StringBuilder(), speedText = new StringBuilder();
     private float refresh;
     private boolean dirty = true;
-    // lower thirds: a small ring buffer, one shown at a time
     private final String[] l3Title = new String[L3_QUEUE], l3Detail = new String[L3_QUEUE];
     private final Color[] l3Accent = new Color[L3_QUEUE];
     private int l3Head, l3Count;
     private float l3Time;
-    // smoothed pedal bars
     private float throttle, brake;
 
     BroadcastHud(Fonts fonts, TextureFactory tex) {
@@ -61,7 +50,6 @@ final class BroadcastHud {
         for (int i = 0; i < gap.length; i++) gap[i] = new StringBuilder(12);
     }
 
-    /** True when the changing text should be rebuilt (four times a second). */
     boolean tick(float delta) {
         refresh -= delta;
         if (l3Count > 0) {
@@ -88,10 +76,6 @@ final class BroadcastHud {
         l3Count++;
     }
 
-    // =====================================================================================
-    // Text builders (called on refresh only)
-    // =====================================================================================
-
     void setLap(int lap, int laps) {
         lapText.setLength(0);
         lapText.append(lap).append(" / ").append(laps);
@@ -102,7 +86,6 @@ final class BroadcastHud {
         speedText.append(kmh);
     }
 
-    /** row: "LEADER", "FIN", "+1.234" or "+1 LAP". */
     void setGap(int row, boolean leader, boolean finished, float seconds, int lapsDown) {
         StringBuilder s = gap[row];
         s.setLength(0);
@@ -112,7 +95,6 @@ final class BroadcastHud {
         else appendSeconds(s.append('+'), seconds);
     }
 
-    /** s.mmm with three decimals, no allocation. */
     static StringBuilder appendSeconds(StringBuilder s, float seconds) {
         int ms = Math.max(0, Math.round(seconds * 1000));
         s.append(ms / 1000).append('.');
@@ -122,7 +104,6 @@ final class BroadcastHud {
         return s.append(frac);
     }
 
-    /** m:ss.mmm for lap times (allocates; only used when a banner is made). */
     static String lapTime(float seconds) {
         int m = (int) (seconds / 60);
         StringBuilder s = new StringBuilder().append(m).append(':');
@@ -131,16 +112,11 @@ final class BroadcastHud {
         return appendSeconds(s, rest).toString();
     }
 
-    // =====================================================================================
-    // Drawing
-    // =====================================================================================
-
     private void rect(Batch b, float x, float y, float w, float h, Color c, float alpha) {
         b.setColor(tmp.set(c).mul(1, 1, 1, alpha));
         b.draw(tex.white, x, y, w, h);
     }
 
-    /** The lap counter heading the tower. */
     void drawTowerHeader(Batch b) {
         float y = TOWER_TOP - HEADER_H;
         rect(b, TOWER_X, y, TOWER_W, HEADER_H, PANEL, 0.92f);
@@ -149,7 +125,6 @@ final class BroadcastHud {
         fonts.draw(b, FontStyle.RACE_24, lapText, TOWER_X + TOWER_W - 10, y + 25, Palette.TEXT, Align.right);
     }
 
-    /** One tower row: position box, team colour bar, three-letter code, gap. */
     void drawTowerRow(Batch b, int row, String code, Color team, boolean me, boolean finished) {
         float y = TOWER_TOP - HEADER_H - 2 - (row + 1) * ROW_H;
         rect(b, TOWER_X, y, TOWER_W, ROW_H - 1, me ? ROW_ME : ROW, 0.9f);
@@ -160,10 +135,6 @@ final class BroadcastHud {
         fonts.draw(b, FontStyle.MONO_14, gap[row], TOWER_X + TOWER_W - 8, y + 17, finished ? Palette.GOLD : GREY, Align.right);
     }
 
-    /**
-     * Five red lights: one more comes on every step of the countdown, all go out at the start.
-     * lit: how many are on (0..5); fade: 1 shown, 0 gone (they fade after lights out).
-     */
     void drawStartLights(Batch b, int lit, float fade) {
         if (fade <= 0) return;
         float x0 = 480 - LIGHT_PITCH * (LIGHTS - 1) / 2f;
@@ -208,7 +179,6 @@ final class BroadcastHud {
         b.setColor(Color.WHITE);
     }
 
-    /** Speed and pedal bars. throttleOn / brakeOn: the current input; bars ease towards it. */
     void drawTelemetry(Batch b, float delta, boolean throttleOn, boolean brakeOn) {
         float k = 1f - (float) Math.exp(-14f * delta);
         throttle += ((throttleOn ? 1 : 0) - throttle) * k;
@@ -253,7 +223,6 @@ final class BroadcastHud {
         rect(b, x + w - 2, y, 2, h, c, 1f);
     }
 
-    /** The red LIVE bug in the top-right corner, with a slowly pulsing dot. */
     void drawLive(Batch b, float time) {
         float x = 886, y = 508, w = 62, h = 22;
         rect(b, x, y, w, h, LIVE_RED, 0.95f);
@@ -264,7 +233,6 @@ final class BroadcastHud {
         b.setColor(Color.WHITE);
     }
 
-    /** A small camera hint under the tower: which shot is on and the key to change it. */
     void drawCameraHint(Batch b, CharSequence label, int rows) {
         float y = TOWER_TOP - HEADER_H - 2 - rows * ROW_H - 22;
         fonts.draw(b, FontStyle.MONO_14, label, TOWER_X + 2, y + 14, GREY, Align.left);

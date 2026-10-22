@@ -9,10 +9,8 @@ import java.util.Set;
 import java.util.SplittableRandom;
 import party.server.ServerConfig;
 
-/** A GameContext that records what the game sends. */
 final class FakeContext implements GameContext {
     record Sent(int to, int channel, int type, byte[] body) {
-        /** Body after the gameId byte. */
         ByteBuffer payload() {
             ByteBuffer b = ByteBuffer.wrap(body);
             b.get();

@@ -21,14 +21,8 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
-/**
- * The 3D layer every game draws its world with. The simulation stays a 2D plane in pixels (y-up);
- * here that plane is the floor: sim (x, y) -> world (x * UNIT, 0, -y * UNIT). One perspective camera,
- * one sun that casts shadows, optional point lights, and billboards (decals) for player avatars.
- */
-@SuppressWarnings("deprecation") // DirectionalShadowLight is marked experimental, but it is the built-in shadow path
+@SuppressWarnings("deprecation")
 public final class Scene3D implements Disposable {
-    /** World units per simulation pixel: 20 px = 1 unit. */
     public static final float UNIT = 0.05f;
     private static final int SHADOW_MAP = 2048;
 
@@ -46,7 +40,6 @@ public final class Scene3D implements Disposable {
 
     public Scene3D(Viewport viewport) {
         this.viewport = viewport;
-        // no closer than the race chase camera needs: a tiny near plane wastes depth precision
         camera.near = 0.3f;
         camera.far = 400f;
         decals = new DecalBatch(new CameraGroupStrategy(camera));
@@ -54,7 +47,6 @@ public final class Scene3D implements Disposable {
         setMood(new Color(0.35f, 0.33f, 0.42f, 1f), new Color(0.85f, 0.82f, 0.78f, 1f));
     }
 
-    /** Ambient and sun colours, e.g. dark and moody for roulette, bright for the race. */
     public void setMood(Color ambient, Color sunColor) {
         environment.clear();
         environment.set(new ColorAttribute(ColorAttribute.AmbientLight, ambient));
@@ -69,7 +61,6 @@ public final class Scene3D implements Disposable {
         if (shadow != null) shadow.direction.set(sun.direction);
     }
 
-    /** Enables shadows covering a square of the given size (world units) around the camera target. */
     public void enableShadows(float size) {
         shadowSize = size;
         if (shadow != null) shadow.dispose();
@@ -84,15 +75,10 @@ public final class Scene3D implements Disposable {
         environment.shadowMap = null;
     }
 
-    /** The point on the floor (y = 0) under a 960x540 virtual screen position, or false if none. */
     public boolean floorAt(float vx, float vy, Vector3 out) {
         return com.badlogic.gdx.math.Intersector.intersectRayPlane(pickRay(vx, vy), FLOOR, out);
     }
 
-    /**
-     * The camera ray through a 960x540 virtual-screen point (y-up). Camera.getPickRay flips y with
-     * the real window height, so the y passed to it must be pre-flipped the same way.
-     */
     public com.badlogic.gdx.math.collision.Ray pickRay(float vx, float vy) {
         camera.update();
         return camera.getPickRay(vx, Gdx.graphics.getHeight() - 1 - vy, 0, 0, 960, 540);
@@ -112,7 +98,6 @@ public final class Scene3D implements Disposable {
         pointLights.clear();
     }
 
-    /** Draws the models (with shadows when enabled) and any queued decals. Batch must not be begun. */
     public void render(Iterable<? extends RenderableProvider> things, Vector3 shadowCenter) {
         viewport.apply();
         camera.viewportWidth = 960;
@@ -139,15 +124,10 @@ public final class Scene3D implements Disposable {
         decals.add(d);
     }
 
-    /** Simulation pixels -> world position on the floor (plus height in world units). */
     public static Vector3 toWorld(float simX, float simY, float height, Vector3 out) {
         return out.set(simX * UNIT, height, -simY * UNIT);
     }
 
-    /**
-     * World position -> 960x540 virtual screen coordinates (y-up), for HUD labels and 2D particles.
-     * Returns false if the point is behind the camera.
-     */
     public boolean toScreen(Vector3 world, Vector2 out) {
         tmp.set(world);
         camera.project(tmp, 0, 0, 960, 540);

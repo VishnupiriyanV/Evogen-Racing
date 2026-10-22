@@ -13,14 +13,6 @@ import party.netclient.ClientModel;
 import party.netclient.hunt.HuntNav;
 import party.netclient.hunt.HuntPredictor;
 
-/**
- * Shadow Hunt bot. It knows only what its snapshots tell it, exactly like a human client (the
- * server filters per viewer, so a bot cannot cheat either).
- * Hunter: chases the nearest hider it can see, then searches where it last saw one, otherwise
- * patrols the maze and scans when nothing is in its light.
- * Hider: remembers where the hunter was last seen, keeps a wall between itself and that spot, and
- * runs to the best nearby hidden cell the moment the hunter shows up.
- */
 public final class HuntBotBrain implements BotBrain {
     private static final int[][] PATROL = {
             {480, 180}, {260, 200}, {80, 120}, {200, 470}, {480, 470}, {760, 470}, {880, 300},
@@ -50,7 +42,6 @@ public final class HuntBotBrain implements BotBrain {
     private int think;
     private int runningTicks;
     private int patrolIdx = -1;
-    /** Hunter: where a hider was last seen. Hider: where the hunter was last seen. */
     private int seenX, seenY, seenAge = UNKNOWN;
     private int chaseId = -1;
     private int noScanUntil;
@@ -58,7 +49,6 @@ public final class HuntBotBrain implements BotBrain {
 
     @Override
     public void begin(ClientModel model, int myPlayerId, int[] seatPlayerIds, int countdownTicks) {
-        // the hunter always starts at its spawn: hiders flee from there first
         seenX = HuntMap.HUNTER_SPAWN[0];
         seenY = HuntMap.HUNTER_SPAWN[1];
         seenAge = DANGER_TICKS / 2;
@@ -92,7 +82,6 @@ public final class HuntBotBrain implements BotBrain {
             else if (latest.own.ghost) wanted = ghost(act);
             else wanted = hider(act);
         }
-        // decide now, act a few ticks later (reaction time)
         int b = delayLine[delayPos];
         delayLine[delayPos] = wanted;
         delayPos = (delayPos + 1) % delayLine.length;
@@ -106,10 +95,6 @@ public final class HuntBotBrain implements BotBrain {
 
     private int myX() { return predictor.predicted.px(); }
     private int myY() { return predictor.predicted.py(); }
-
-    // =====================================================================================
-    // Hunter
-    // =====================================================================================
 
     private int hunter(BotActions act) {
         int best = -1;
@@ -138,10 +123,6 @@ public final class HuntBotBrain implements BotBrain {
         return b | goTo(PATROL[patrolIdx][0], PATROL[patrolIdx][1]);
     }
 
-    // =====================================================================================
-    // Hider
-    // =====================================================================================
-
     private int hider(BotActions act) {
         boolean sees = false;
         for (int i = 0; i < latest.count; i++) {
@@ -152,7 +133,6 @@ public final class HuntBotBrain implements BotBrain {
             sees = true;
         }
         if (!sees && seenAge < UNKNOWN) seenAge++;
-        // a scan just showed me to the hunter: it is coming to where I am, so move
         if (latest.scanTicks > 0 && seenAge > DANGER_TICKS / 2) seenAge = DANGER_TICKS / 2;
         if (--think <= 0 || (sees && goalCell < 0)) {
             think = sees ? FLEE_THINK_TICKS : THINK_TICKS;
@@ -161,17 +141,13 @@ public final class HuntBotBrain implements BotBrain {
             if (seenAge < DANGER_TICKS || exposed) {
                 goalCell = hidingCell(act);
             } else if (goalCell >= 0 && near(HuntNav.cx(goalCell), HuntNav.cy(goalCell))) {
-                goalCell = -1; // safe: stay put and listen
+                goalCell = -1;
             }
         }
         if (goalCell < 0) return 0;
         return goTo(HuntNav.cx(goalCell), HuntNav.cy(goalCell));
     }
 
-    /**
-     * Where to run: a cell I reach well before the hunter could (by path length through the maze),
-     * preferably out of its line of sight. Avoids dead ends the hunter is already closer to.
-     */
     private int hidingCell(BotActions act) {
         if (mine == null) {
             mine = new int[nav.cellCount()];
@@ -194,17 +170,12 @@ public final class HuntBotBrain implements BotBrain {
         return best;
     }
 
-    /** Tagged: float around the map as a spectator. */
     private int ghost(BotActions act) {
         if (goalCell < 0 || near(HuntNav.cx(goalCell), HuntNav.cy(goalCell))) {
             goalCell = HuntNav.cellOf(20 + act.random().nextInt(HuntMap.WIDTH - 40), 20 + act.random().nextInt(HuntMap.HEIGHT - 40));
         }
         return HuntNav.steer(myX(), myY(), HuntNav.cx(goalCell), HuntNav.cy(goalCell));
     }
-
-    // =====================================================================================
-    // Movement
-    // =====================================================================================
 
     private boolean near(int x, int y) {
         long dx = x - myX(), dy = y - myY();

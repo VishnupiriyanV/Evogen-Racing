@@ -20,7 +20,6 @@ class RacePredictorTest {
         return b;
     }
 
-    /** The server applies each input LAG ticks after the client predicted it. */
     @Test void perfectNetworkNeedsNoCorrection() {
         final int lag = 5;
         RacePredictor p = new RacePredictor(track, 0);
@@ -53,11 +52,9 @@ class RacePredictorTest {
         float worst = 0;
         for (int t = 0; t < 300; t++) {
             int b = randomButtons(r);
-            // make the lost input differ from the one the server will repeat
             if (t == 150) b = (lastButtons & Buttons.LEFT) != 0 ? Buttons.BRAKE | Buttons.RIGHT : Buttons.BRAKE | Buttons.LEFT;
             int seq = p.predict(b, true);
             if (t == 150) {
-                // the input never arrives: the server repeats the previous buttons
                 CarSim.step(server, lastButtons, false, track);
             } else {
                 CarSim.step(server, b, false, track);

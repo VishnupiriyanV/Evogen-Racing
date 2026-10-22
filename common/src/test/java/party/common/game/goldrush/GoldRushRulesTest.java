@@ -19,7 +19,6 @@ class GoldRushRulesTest {
     }
 
     @Test void multisetSumsTo12AndShuffleKeepsIt() {
-        // docs/games/20 §7 says 13, but its own value table 5,3,3,1,1,1,0,0,-2 adds up to 12
         assertEquals(12, Arrays.stream(GoldRushRules.TILE_VALUES).sum());
         int[] shuffled = GoldRushRules.shuffledValues(new SplittableRandom(3));
         int[] a = shuffled.clone(), b = GoldRushRules.TILE_VALUES.clone();

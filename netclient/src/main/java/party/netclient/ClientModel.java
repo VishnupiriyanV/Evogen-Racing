@@ -12,10 +12,6 @@ import party.common.game.SessionCodec;
 import party.common.net.Connection;
 import party.common.net.MsgType;
 
-/**
- * Plain data about the party that screens and bots read. Updated only by apply(), on the thread
- * that drains the session's events.
- */
 public final class ClientModel {
     public enum Phase { CONNECTING, LOBBY, COUNTDOWN, BOARD, INTRO, GAME, RESULTS, FINAL, DISCONNECTED }
 
@@ -31,14 +27,12 @@ public final class ClientModel {
     public int rounds;
     public MinigameId currentGame;
     public MinigameId nextGame;
-    /** Ticks the current phase lasts, as told by the server when it started. */
     public int phaseDurationTicks;
     public int lobbyCountdownTicks;
     public int[] seatPlayerIds = new int[0];
     public List<SessionCodec.EndEntry> lastResults = List.of();
     public List<SessionCodec.FinalEntry> finalStandings = List.of();
     public String lastError;
-    /** Bumped every time the phase changes, so screens can notice a repeat of the same phase. */
     public int phaseSerial;
 
     public void apply(NetEvent e) {
@@ -163,6 +157,5 @@ public final class ClientModel {
         };
     }
 
-    /** Players sorted by seat. */
     public List<PlayerInfo> playerList() { return new ArrayList<>(players.values()); }
 }

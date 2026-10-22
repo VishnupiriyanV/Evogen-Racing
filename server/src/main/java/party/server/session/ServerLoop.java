@@ -5,7 +5,6 @@ import party.common.game.GameConstants;
 import party.common.util.Log;
 import party.server.net.UdpServer;
 
-/** The 30 Hz server loop (docs/02 §4.1). Owns the UDP socket and the Session. */
 public final class ServerLoop implements Runnable {
     private static final long SPIN_NS = 2_000_000L;
     private static final long NS_PER_MS = 1_000_000L;
@@ -33,7 +32,6 @@ public final class ServerLoop implements Runnable {
             while (running) {
                 long now = System.nanoTime();
                 long wait = next - now;
-                // select wakes early on a packet; the last 2 ms are spun because OS timers are coarse
                 if (wait > SPIN_NS) udp.select(Math.max(1, (wait - SPIN_NS) / NS_PER_MS));
                 else while (System.nanoTime() < next && !udp.hasPending()) Thread.onSpinWait();
                 now = System.nanoTime();
@@ -43,7 +41,6 @@ public final class ServerLoop implements Runnable {
                     udp.setNow(now);
                     session.tick(tick++, now);
                     next += GameConstants.TICK_NS;
-                    // never chase a huge backlog (debugger pause, laptop sleep)
                     if (now - next > MAX_BACKLOG_TICKS * GameConstants.TICK_NS) next = now + GameConstants.TICK_NS;
                 }
                 udp.pollAllOutgoing(now);

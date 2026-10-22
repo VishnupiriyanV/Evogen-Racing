@@ -4,19 +4,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TracksTest {
-    /** Segments that do not share a point must be at least a road width plus a margin apart. */
     @Test void noShortcutsBetweenRoadSegments() {
         for (Track t : Tracks.ALL) {
             int n = t.xs.length;
             long minGap = 2L * t.halfWidth + 8;
-            // cumulative length along the loop, to skip pairs that are simply neighbours on a curve
             double[] at = new double[n + 1];
             for (int i = 0; i < n; i++) at[i + 1] = at[i] + Math.hypot(t.xs[(i + 1) % n] - t.xs[i], t.ys[(i + 1) % n] - t.ys[i]);
             double loop = at[n];
             for (int i = 0; i < n; i++) {
                 for (int j = i + 2; j < n; j++) {
                     double along = Math.min(at[j] - at[i + 1], loop - (at[j + 1] - at[i]));
-                    if (along < 4.0 * t.halfWidth) continue; // the same bend, not two parts of the circuit
+                    if (along < 4.0 * t.halfWidth) continue;
                     int i2 = (i + 1) % n, j2 = (j + 1) % n;
                     long d2 = Math.min(Math.min(
                             Track.distSqToSegment(t.xs[i], t.ys[i], t.xs[j], t.ys[j], t.xs[j2], t.ys[j2]),
@@ -39,7 +37,6 @@ class TracksTest {
         }
     }
 
-    /** The CarSimTest autopilot must finish every track within the 150 s race cap. */
     @Test void autopilotFinishesEveryTrack() {
         for (Track t : Tracks.ALL) {
             CarState s = new CarState();
@@ -67,7 +64,6 @@ class TracksTest {
         }
     }
 
-    /** Look ~120 px ahead: the sharper the coming bend, the lower the speed to brake down to. */
     static int pedals(Track t, CarState s, int target, double heading) {
         int far = (target + Math.max(3, 120 * t.xs.length / 2400)) % t.xs.length;
         double fx = t.xs[far] - s.x / 65536.0, fy = t.ys[far] - s.y / 65536.0;
@@ -81,7 +77,6 @@ class TracksTest {
 
     @Test void gripLimitMakesBrakingNecessary() {
         Track t = Tracks.MONACO;
-        // flat out, never braking: the car runs wide in the corners and is much slower or never finishes
         CarState s = new CarState();
         s.reset(t, 0);
         int target = 1, ticks = 0, offTrack = 0;

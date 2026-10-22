@@ -9,10 +9,6 @@ import party.client.services.FontStyle;
 import party.client.services.Fonts;
 import party.client.services.Palette;
 
-/**
- * Big party-show text that slams onto the screen ("READY?", "START!", "FINISH!"): scales down
- * from 3x with a bounce, wobbles a little, then zooms away.
- */
 public final class Banner {
     private static final float IN = 0.45f, OUT = 0.3f;
 
@@ -56,7 +52,6 @@ public final class Banner {
             scale = 1f + t * 1.5f;
             alpha = 1 - t;
         }
-        // a dark slab behind the words so they read on any background
         float slab = Math.min(1f, age / 0.2f) * alpha;
         batch.setColor(tmp.set(Palette.BG_DEEP).mul(1, 1, 1, 0.55f * slab));
         batch.draw(tex.white, 0, cy - 70, 960, 140);

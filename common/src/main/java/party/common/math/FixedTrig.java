@@ -1,17 +1,8 @@
 package party.common.math;
 
-/**
- * Deterministic integer trigonometry. NO float/double anywhere.
- * Angles are "binary angles": an int in 0..65535 is one full turn (counter-clockwise, y-up).
- *   0 = east (+x), 16384 = north (+y), 32768 = west, 49152 = south.
- * Results are Q16.16 fixed point: 65536 == 1.0.
- * Resolution: 1024 steps per turn (about 0.35 degrees). Table generated offline, so it is
- * bit-identical on every JVM. DO NOT regenerate it at runtime with Math.sin.
- */
 public final class FixedTrig {
     private FixedTrig() {}
 
-    /** sin(i * PI/512) * 65536, rounded, for i = 0..256 (one quarter wave). */
     private static final int[] QUARTER = {
         0, 402, 804, 1206, 1608, 2010, 2412, 2814, 3216, 3617, 4019, 4420,
         4821, 5222, 5623, 6023, 6424, 6824, 7224, 7623, 8022, 8421, 8820, 9218,
@@ -37,10 +28,9 @@ public final class FixedTrig {
         65516, 65525, 65531, 65535, 65536
     };
 
-    /** sin of a binary angle, Q16.16. */
     public static int sin(int angle) {
-        int idx = (angle >>> 6) & 1023;      // 0..1023
-        int quadrant = idx >>> 8;           // 0..3
+        int idx = (angle >>> 6) & 1023;
+        int quadrant = idx >>> 8;
         int i = idx & 255;
         switch (quadrant) {
             case 0:  return  QUARTER[i];
@@ -50,12 +40,10 @@ public final class FixedTrig {
         }
     }
 
-    /** cos of a binary angle, Q16.16. */
     public static int cos(int angle) {
         return sin(angle + 16384);
     }
 
-    /** Sum of the table, used by a unit test to detect accidental edits. */
     public static long checksum() {
         long s = 0;
         for (int v : QUARTER) s = s * 31 + v;

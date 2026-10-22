@@ -87,11 +87,6 @@ import party.netclient.metrics.NetSnapshot;
 import party.server.ServerConfig;
 import party.server.ServerMain;
 
-/**
- * The libGDX application: owns the services, the network session, the screens and the overlays.
- * Every frame it drains network events, routes them to the model and the screens, renders the
- * current screen, then the overlays and the fade.
- */
 public final class MiniPartyGame extends Game {
     public static final float W = 960, H = 540;
     private static final float FADE_OUT = 0.3f, FADE_IN = 0.35f;
@@ -152,10 +147,6 @@ public final class MiniPartyGame extends Game {
         this.launchArgs = launchArgs;
     }
 
-    // =====================================================================================
-    // Lifecycle
-    // =====================================================================================
-
     @Override
     public void create() {
         Log.toFile(outputPath("logs/client-" + stamp() + ".log"));
@@ -206,7 +197,6 @@ public final class MiniPartyGame extends Game {
         }
     }
 
-    /** Launcher option --host=IP --name=N --autoconnect, used by the Connect screen. */
     public String launchOption(String key) {
         for (String a : launchArgs) {
             if (a.equals("--" + key)) return "";
@@ -252,7 +242,6 @@ public final class MiniPartyGame extends Game {
     }
 
     private final Vector2 mouse = new Vector2();
-    /** Addresses still to try for the join in progress (see joinAny). */
     private final ArrayDeque<String> fallbackHosts = new ArrayDeque<>();
 
     private void drawHelp() {
@@ -265,7 +254,6 @@ public final class MiniPartyGame extends Game {
                 id != null ? Palette.accent(id) : Palette.CTA);
     }
 
-    /** The game the help page is about: the one being played, or the one coming up next. */
     private MinigameId helpGame() {
         return switch (model.phase) {
             case INTRO, GAME, RESULTS -> model.currentGame;
@@ -303,10 +291,6 @@ public final class MiniPartyGame extends Game {
         if (fade > 0) drawIris(fade);
     }
 
-    /**
-     * Party-show iris wipe: a circle closes on the centre of the screen, the screen changes while
-     * it is shut, and it opens again. closed = 0 fully open, 1 fully shut.
-     */
     private void drawIris(float closed) {
         float maxR = (float) Math.hypot(W / 2, H / 2) + 4;
         float r = maxR * (1 - Interpolation.pow2In.apply(closed));
@@ -324,9 +308,7 @@ public final class MiniPartyGame extends Game {
         batch.setColor(Color.WHITE);
     }
 
-    /** Switches screens with a 0.2 s fade out and 0.25 s fade in. The old screen is disposed. */
     public void setScreenWithFade(Screen next) {
-        // start the crossfade with the picture fade, so the two change together
         audio.music(musicFor(next));
         if (nextScreen != null) nextScreen.dispose();
         nextScreen = next;
@@ -334,7 +316,6 @@ public final class MiniPartyGame extends Game {
         fadingIn = false;
     }
 
-    /** One place decides the music: by screen, and in a game by which game it is. */
     private String musicFor(Screen next) {
         if (next instanceof MenuScreen || next instanceof ConnectScreen || next instanceof SplashScreen) return AssetPaths.MUSIC_MENU;
         if (next instanceof FinalScreen) return AssetPaths.MUSIC_MENU;
@@ -347,7 +328,6 @@ public final class MiniPartyGame extends Game {
         };
     }
 
-    /** The screen that is showing, or about to be once the fade finishes. */
     public Screen targetScreen() {
         return nextScreen != null ? nextScreen : screen;
     }
@@ -364,7 +344,6 @@ public final class MiniPartyGame extends Game {
         for (BotClient b : bots) b.stop();
         if (session != null) session.close();
         if (hosted != null) {
-            // let the goodbye packets leave before the server goes away
             try { Thread.sleep(100); } catch (InterruptedException ignored) { }
             hosted.stop();
         }
@@ -381,15 +360,10 @@ public final class MiniPartyGame extends Game {
         batch.dispose();
     }
 
-    // =====================================================================================
-    // Connecting
-    // =====================================================================================
-
-    /** Starts a server in this process and joins it. Returns an error message, or null. */
-    public String hostGame(String name, int avatarIdx) {
+    public String hostGame(String name, int avatarIdx, String playlistCsv) {
         if (hosted == null) {
             try {
-                hosted = ServerMain.startInBackground(ServerConfig.defaults());
+                hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--playlist=" + playlistCsv}));
             } catch (IOException e) {
                 return "Cannot host: " + e.getMessage() + " (is another server running?)";
             }
@@ -399,10 +373,6 @@ public final class MiniPartyGame extends Game {
         return null;
     }
 
-    /**
-     * Joins the first address that answers: an invite can hold the LAN address and the Tailscale one,
-     * and only one of them is reachable from where this player is.
-     */
     public void joinAny(List<String> hosts, int tcpPort, String name, int avatarIdx) {
         fallbackHosts.clear();
         fallbackHosts.addAll(hosts.subList(1, hosts.size()));
@@ -441,11 +411,6 @@ public final class MiniPartyGame extends Game {
 
     public boolean isHosting() { return hosted != null; }
 
-    /**
-     * What to share so others can join: the host's LAN address and lobby port, plus its Tailscale
-     * address when it has one (friends elsewhere). A player who joined by address can pass the same
-     * invite on. null when there is nothing useful to share.
-     */
     public JoinLink invite() {
         if (hosted != null) {
             String lan = bestLanAddress(), vpn = tailscaleAddress();
@@ -456,7 +421,6 @@ public final class MiniPartyGame extends Game {
         return null;
     }
 
-    /** Home networks first (192.168.x), then 10.x, then 172.16-31.x. */
     private static String bestLanAddress() {
         List<String> ips = lanAddresses();
         for (String prefix : new String[] {"192.168.", "10.", "172."}) {
@@ -482,10 +446,6 @@ public final class MiniPartyGame extends Game {
         toasts.show("Adding " + bot.name());
     }
 
-    // =====================================================================================
-    // Event routing
-    // =====================================================================================
-
     private void drainEvents() {
         if (session == null) return;
         for (NetEvent e; session != null && (e = session.pollEvent()) != null; ) route(e);
@@ -495,7 +455,7 @@ public final class MiniPartyGame extends Game {
         boolean wasInSession = model.isInSession();
         if (reconnecting && (e instanceof NetEvent.ConnectFailed || e instanceof NetEvent.Rejected)) {
             Log.info("reconnect attempt failed: %s", e);
-            return; // keep trying, the model stays as it was
+            return;
         }
         if (e instanceof NetEvent.Disconnected d && wasInSession) {
             startReconnect(d.reason());
@@ -590,16 +550,11 @@ public final class MiniPartyGame extends Game {
         }
     }
 
-    // =====================================================================================
-    // Keys: F2 screenshot, F5 preset, F7 CSV
-    // =====================================================================================
-
     public void requestScreenshot() { screenshotRequested = true; }
 
     private void screenshot() {
         int w = Gdx.graphics.getBackBufferWidth(), h = Gdx.graphics.getBackBufferHeight();
         byte[] pixels = ScreenUtils.getFrameBufferPixels(0, 0, w, h, true);
-        // make it opaque, the frame buffer alpha is meaningless here
         for (int i = 3; i < pixels.length; i += 4) pixels[i] = (byte) 255;
         Pixmap pm = new Pixmap(w, h, Pixmap.Format.RGBA8888);
         BufferUtils.copy(pixels, 0, pm.getPixels(), pixels.length);
@@ -617,7 +572,6 @@ public final class MiniPartyGame extends Game {
         toasts.show("Network: " + preset.label(), Palette.DIAGNOSTIC);
     }
 
-    /** F6: UDP <-> TCP tunnelling, the head-of-line blocking demo. */
     public void toggleTransport() {
         if (session == null || !session.isJoined()) {
             toasts.show("Connect first");
@@ -655,7 +609,6 @@ public final class MiniPartyGame extends Game {
 
     private void writeCsvRow(NetSnapshot s) {
         Object[] extra = targetScreen() instanceof GameScreen gs ? gs.csvExtras() : null;
-        // extras: predErrPx, maxCorrPx, pendingInputs, snapBuffer, extrapolating, snapshotBytes, undecodable, interpDelayMs
         Object ex = null;
         csv.row((System.nanoTime() - csvStartNs) / 1_000_000L, csvTick++,
                 model.currentGame != null && model.phase == ClientModel.Phase.GAME ? model.currentGame.name() : "",
@@ -674,11 +627,6 @@ public final class MiniPartyGame extends Game {
         return Math.round(v * 10) / 10f;
     }
 
-    // =====================================================================================
-    // Helpers
-    // =====================================================================================
-
-    /** This machine's Tailscale address (100.64.0.0/10), or null without Tailscale. */
     public static String tailscaleAddress() {
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -693,7 +641,6 @@ public final class MiniPartyGame extends Game {
         return null;
     }
 
-    /** Site-local IPv4 addresses, for "Others join: ..." in the lobby. */
     public static List<String> lanAddresses() {
         List<String> out = new ArrayList<>();
         try {
@@ -713,14 +660,9 @@ public final class MiniPartyGame extends Game {
         return host.equals("127.0.0.1") || host.equalsIgnoreCase("localhost");
     }
 
-    /**
-     * Logs and reports go to the project root even though the desktop run task starts in assets/,
-     * or to ~/MiniParty when the working folder is read-only.
-     */
     public static Path outputPath(String relative) {
         File cwd = new File("").getAbsoluteFile();
         File root = cwd.getName().equals("assets") && cwd.getParentFile() != null ? cwd.getParentFile() : cwd;
-        // a packaged app can start in a folder it may not write to (macOS starts apps in "/")
         if (!root.canWrite()) root = new File(System.getProperty("user.home"), "MiniParty");
         return root.toPath().resolve(relative);
     }

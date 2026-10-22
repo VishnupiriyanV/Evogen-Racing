@@ -16,13 +16,6 @@ import party.client.three.Models;
 import party.client.three.Scene3D;
 import party.common.game.race.Track;
 
-/**
- * Neon Race in 3D, dressed as an F1 night race: grass, asphalt with edge lines, kerbs, gravel traps,
- * LED-lined barriers and floodlight towers (TrackDressing), Kenney racing-kit scenery, and race cars
- * repainted in the seat colour with brake lights and a DRS flap. Three camera shots: the chase cam,
- * fixed trackside TV cameras with hard cuts, and an overhead start-grid shot. The simulation is
- * untouched: sim pixels map to the floor plane through Scene3D.UNIT.
- */
 public final class RaceScene3D implements Disposable {
     private static final float U = Scene3D.UNIT;
     private static final Color CHECKPOINT = Palette.VIOLET;
@@ -32,13 +25,11 @@ public final class RaceScene3D implements Disposable {
     private static final float CHASE_FOV = 50f;
     private static final int TREES = 60;
     private static final float LAMP_OFF = 2.4f;
-    // floodlight towers and TV cameras along the lap
     private static final int TOWERS = 9;
     private static final float TOWER_H = 8f, TOWER_PAST_WALL = 2.6f, POOL_R = 7f;
     private static final float TV_SPACING = 14f, TV_PAST_WALL = 3.2f, TV_H = 4f, TV_SWITCH = 1.3f;
     private static final float TV_LOOK_RATE = 9f, TV_FOV_MIN = 9f, TV_FOV_MAX = 36f, TV_FRAME = 4.2f;
     private static final float GRID_UP = 14f, GRID_DROP = 4f, GRID_BACK = 7f, GRID_FOV = 42f, GRID_LOOK = 0.5f;
-    // car lights, in the car model's own coordinates (it faces -z, rear at +z)
     private static final float BRAKE_Y = 0.16f, BRAKE_Z = 0.67f, WING_LIGHT_Y = 0.32f, WING_Z = 0.69f;
     private static final float DRS_Y = 0.405f, DRS_Z = 0.66f;
     private static final Color BRAKE_ON = new Color(1f, 0.08f, 0.06f, 1f), BRAKE_OFF = Color.valueOf("3A0B0B");
@@ -60,7 +51,6 @@ public final class RaceScene3D implements Disposable {
     private final ModelInstance[] halo = new ModelInstance[4], drsFlap = new ModelInstance[4];
     private ModelInstance ghost;
     private ModelInstance checkpointRing;
-    /** TV camera positions (x, y, z per camera). */
     private float[] tvCams = new float[0];
     private int tvCount, tvCurrent = -1;
     private final Vector3 camPos = new Vector3(), camLook = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3();
@@ -76,10 +66,6 @@ public final class RaceScene3D implements Disposable {
         this.textures = new RaceTextures();
         build();
     }
-
-    // =====================================================================================
-    // Building the circuit
-    // =====================================================================================
 
     private void build() {
         float hw = geo.hw;
@@ -98,10 +84,6 @@ public final class RaceScene3D implements Disposable {
         buildCarLights();
     }
 
-    /**
-     * Floodlight towers spread evenly along the lap, on the outside of the bend where possible, a
-     * little past the barrier. Returns (x, z, facingVertex) triples.
-     */
     private float[] placeTowers(TrackDressing d) {
         float[] out = new float[TOWERS * 3];
         int count = 0;
@@ -122,7 +104,6 @@ public final class RaceScene3D implements Disposable {
         return java.util.Arrays.copyOf(out, count * 3);
     }
 
-    /** Where each tower's light lands: the road in front of it. */
     private float[] pools(float[] towers) {
         float[] out = new float[towers.length];
         for (int k = 0; k < towers.length; k += 3) {
@@ -155,7 +136,6 @@ public final class RaceScene3D implements Disposable {
         }
     }
 
-    /** TV cameras every TV_SPACING along the lap, outside the wall, away from the towers. */
     private void placeTvCameras(TrackDressing d, float[] towers) {
         int max = (int) (geo.length / TV_SPACING) + 1;
         tvCams = new float[max * 3];
@@ -185,7 +165,6 @@ public final class RaceScene3D implements Disposable {
         return x > 1 && x < track.worldW * U - 1 && z < -1 && z > -track.worldH * U + 1;
     }
 
-    /** Points as (x, z, extra) triples. */
     private static boolean nearAny(float[] pts, float x, float z, float r) {
         for (int k = 0; k + 2 < pts.length; k += 3) {
             if (Math.hypot(pts[k] - x, pts[k + 1] - z) < r) return true;
@@ -198,7 +177,6 @@ public final class RaceScene3D implements Disposable {
         return false;
     }
 
-    /** Direction (degrees, 3D) of the road segment nearest to a sim point. */
     private float roadDegAt(int px, int py) {
         int best = track.nearestSegment(px, py), j = (best + 1) % track.xs.length;
         return MathUtils.atan2(track.ys[j] - track.ys[best], track.xs[j] - track.xs[best]) * MathUtils.radiansToDegrees;
@@ -220,7 +198,6 @@ public final class RaceScene3D implements Disposable {
                 world.add(m);
             }
         }
-        // a lit gantry over the line
         Model gantry = models.file("models/race/overheadLights.obj");
         if (gantry != null) {
             ModelInstance g = new ModelInstance(gantry);
@@ -234,7 +211,7 @@ public final class RaceScene3D implements Disposable {
         for (int c = 1; c < track.checkpointCount(); c++) {
             float deg = roadDegAt(track.cpX[c], track.cpY[c]);
             float cx = track.cpX[c] * U, cz = -track.cpY[c] * U;
-            float vx = MathUtils.sinDeg(deg), vz = MathUtils.cosDeg(deg); // across the road
+            float vx = MathUtils.sinDeg(deg), vz = MathUtils.cosDeg(deg);
             for (int side = -1; side <= 1; side += 2) {
                 ModelInstance p = new ModelInstance(pillar);
                 p.transform.setToTranslation(cx + vx * side * (hw + 0.4f), 0.8f, cz + vz * side * (hw + 0.4f));
@@ -243,9 +220,8 @@ public final class RaceScene3D implements Disposable {
         }
     }
 
-    /** Grandstands and lights along the start straight, trees anywhere the road is not. */
     private void buildScenery(float hw, float[] towers) {
-        Random r = new Random(track.name.hashCode()); // the same layout every time for this track
+        Random r = new Random(track.name.hashCode());
         float deg = roadDegAt(track.cpX[0], track.cpY[0]);
         float ux = MathUtils.cosDeg(deg), uz = -MathUtils.sinDeg(deg), vx = -uz, vz = ux;
         float cx = track.cpX[0] * U, cz = -track.cpY[0] * U;
@@ -268,7 +244,6 @@ public final class RaceScene3D implements Disposable {
                 float ax = track.xs[i] * U, az = -track.ys[i] * U, bx = track.xs[j] * U, bz = -track.ys[j] * U;
                 float len = (float) Math.hypot(bx - ax, bz - az);
                 float nx = -(bz - az) / len, nz = (bx - ax) / len;
-                // just outside the barrier, and never between a TV camera and the road
                 float lx = (ax + bx) / 2 + nx * (hw + LAMP_OFF), lz = (az + bz) / 2 + nz * (hw + LAMP_OFF);
                 if (!geo.clearOfRoad(lx, lz, hw + LAMP_OFF - 0.3f) || nearCamera(lx, lz, 5f) || nearAny(towers, lx, lz, 2f)) continue;
                 ModelInstance l = new ModelInstance(lamp);
@@ -290,7 +265,6 @@ public final class RaceScene3D implements Disposable {
         }
     }
 
-    /** The grandstand model spans x -1..0, z 0..1: every corner of it must be off the road. */
     private boolean footprintClear(ModelInstance inst, float margin) {
         float[][] corners = {{-1, 0}, {0, 0}, {-1, 1}, {0, 1}, {-0.5f, 0.5f}};
         for (float[] c : corners) {
@@ -317,10 +291,6 @@ public final class RaceScene3D implements Disposable {
         }
     }
 
-    // =====================================================================================
-    // Cars
-    // =====================================================================================
-
     private ModelInstance car(int id, int colorIdx) {
         if (cars[id] != null) return cars[id];
         Model m = models.file(CAR);
@@ -328,7 +298,6 @@ public final class RaceScene3D implements Disposable {
         if (m != null) {
             inst = new ModelInstance(m);
             for (Material mat : inst.materials) {
-                // the white car's body paint is the "grey" material: repaint it in the seat colour
                 if (mat.id.equals("grey")) mat.set(ColorAttribute.createDiffuse(Palette.player(colorIdx)));
             }
         } else {
@@ -338,13 +307,8 @@ public final class RaceScene3D implements Disposable {
         return inst;
     }
 
-    /**
-     * Places a car: sim pixels and heading in radians (0 = east, counter-clockwise). braking lights
-     * the rear red; drsOpen shows the open flap as a green bar on the rear wing.
-     */
     public void placeCar(int id, int colorIdx, float simX, float simY, float headingRad, boolean braking, boolean drsOpen) {
         ModelInstance c = car(id, colorIdx);
-        // the kit's cars face -z; sim heading 0 points along +x
         c.transform.setToTranslation(simX * U, 0, -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
                 .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
         frame.add(c);
@@ -359,7 +323,6 @@ public final class RaceScene3D implements Disposable {
         frame.add(part);
     }
 
-    /** F4: where the server last put my car, as a see-through pink car. */
     public void placeGhost(float simX, float simY, float headingRad) {
         if (ghost == null) {
             Model m = models.file(CAR);
@@ -385,19 +348,13 @@ public final class RaceScene3D implements Disposable {
         frame.add(checkpointRing);
     }
 
-    // =====================================================================================
-    // Cameras
-    // =====================================================================================
-
     public Shot shot() { return shot; }
 
-    /** A change of shot is a hard cut: no glide from the old camera to the new one. */
     private void cutTo(Shot s) {
         if (shot != s) camPlaced = false;
         shot = s;
     }
 
-    /** Chase camera behind the followed car (sim pixels), smoothed. */
     public void follow(float simX, float simY, float headingRad, float delta) {
         cutTo(Shot.CHASE);
         fov = CHASE_FOV;
@@ -407,10 +364,6 @@ public final class RaceScene3D implements Disposable {
         glide(delta, CAM_RATE);
     }
 
-    /**
-     * Broadcast camera: the trackside camera nearest the car, fixed in place, panning and zooming to
-     * keep the car framed. A new camera is only taken when it is clearly nearer (no flicker).
-     */
     public void tv(float simX, float simY, float headingRad, float delta) {
         if (tvCount == 0) {
             follow(simX, simY, headingRad, delta);
@@ -431,7 +384,7 @@ public final class RaceScene3D implements Disposable {
             float cur = (float) Math.hypot(tvCams[tvCurrent * 3] - cx, tvCams[tvCurrent * 3 + 2] - cz);
             if (cur < bestD * TV_SWITCH) best = tvCurrent;
         }
-        if (best != tvCurrent) camPlaced = false; // hard cut to the new camera
+        if (best != tvCurrent) camPlaced = false;
         tvCurrent = best;
         float lead = 0.8f;
         tmp.set(tvCams[best * 3], tvCams[best * 3 + 1], tvCams[best * 3 + 2]);
@@ -448,7 +401,6 @@ public final class RaceScene3D implements Disposable {
         }
     }
 
-    /** High over the start grid looking down the straight, slowly craning down; t = 0..1 of the shot. */
     public void gridShot(float t) {
         cutTo(Shot.GRID);
         fov = GRID_FOV;
@@ -467,7 +419,6 @@ public final class RaceScene3D implements Disposable {
         camPlaced = true;
     }
 
-    /** No car to follow: look down on the whole circuit at an angle. */
     public void overview() {
         cutTo(Shot.GRID);
         fov = CHASE_FOV;
@@ -500,7 +451,6 @@ public final class RaceScene3D implements Disposable {
         frame.clear();
     }
 
-    /** The shared camera goes back to its default lens for the next game. */
     @Override
     public void dispose() {
         scene.camera.fieldOfView = CHASE_FOV;

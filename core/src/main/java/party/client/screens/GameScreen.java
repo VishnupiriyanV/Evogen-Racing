@@ -19,7 +19,6 @@ import party.client.services.Palette;
 import party.common.game.GameConstants;
 import party.common.game.MinigameId;
 
-/** Hosts the running minigame view: fixed 30 Hz tick, draw layers, pause overlay (docs/05 §8.6). */
 public final class GameScreen extends BaseScreen {
     private static final float TICK = 1f / GameConstants.TICK_HZ;
 
@@ -103,7 +102,6 @@ public final class GameScreen extends BaseScreen {
         }));
     }
 
-    /** A game-channel message (TURN/EVENT/SNAPSHOT...); ignored unless it is for this game. */
     public void onGameMessage(int type, ByteBuffer body) {
         if (!body.hasRemaining() || (body.get() & 0xFF) != view.id().code) return;
         view.onMessage(type, body);
@@ -139,14 +137,12 @@ public final class GameScreen extends BaseScreen {
         Camera cam = game.viewport.getCamera();
         Batch b = game.batch;
         if (!drawsBackground()) {
-            // the 3D world first; 2D layers (particles, labels, HUD) are composed on top
             view.render3D(ctx, alpha);
         }
         game.shake.apply(cam);
         b.setProjectionMatrix(cam.combined);
         b.begin();
         if (drawsBackground()) game.background.draw(b);
-        // a view may move the camera (follow cam, zoom); particles live in the same world space
         view.drawWorld(ctx, alpha);
         b.setProjectionMatrix(cam.combined);
         game.particles.draw(b);

@@ -30,7 +30,6 @@ class JoinLinkTest {
         assertEquals("miniparty://192.168.1.23,100.101.102.103:47001", l.link());
         assertEquals(l, JoinLink.parse(l.link(), 1));
         assertEquals(java.util.List.of("192.168.1.23", "100.101.102.103"), l.hosts());
-        // old ten-character codes still read the same
         assertEquals(new JoinLink("192.168.1.23", 47001), JoinLink.parse(new JoinLink("192.168.1.23", 47001).code(), 1));
     }
 

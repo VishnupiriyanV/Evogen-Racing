@@ -33,7 +33,6 @@ class VisibilityTest {
     }
 
     @Test void realMapBlocksSomething() {
-        // hunter spawn looking north, a hider behind the central wall
         assertFalse(Visibility.hunterSees(480, 40, NORTH, 480, 290, HuntMap.WALLS));
     }
 }

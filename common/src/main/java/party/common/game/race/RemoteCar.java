@@ -1,9 +1,5 @@
 package party.common.game.race;
 
-/**
- * Quantised view of another player's car, as sent in snapshots (docs/games/30 §4).
- * Mutable so the server's history ring and the client's buffers allocate nothing per tick.
- */
 public final class RemoteCar {
     public static final int F_X = 1, F_Y = 1 << 1, F_HEADING = 1 << 2, F_SPEED = 1 << 3;
     public static final int F_LAP = 1 << 4, F_NEXT_CP = 1 << 5, F_FLAGS = 1 << 6;
@@ -14,11 +10,9 @@ public final class RemoteCar {
     public int qx, qy, qh, qs, lap, nextCp, flags;
     public boolean present;
 
-    /** 1/8 px: an i16 then covers 4095 px, enough for the 1920x1080 F1 worlds. */
     public static final int POS_SHIFT = 13;
     public static final int POS_SCALE = 1 << (16 - POS_SHIFT);
 
-    /** qx = x >> 13 (1/8 px), qh = heading >> 8 (1/256 turn), qs = speed >> 8 (1/256 px/tick). */
     public RemoteCar set(CarState s) {
         qx = s.x >> POS_SHIFT;
         qy = s.y >> POS_SHIFT;
@@ -37,7 +31,6 @@ public final class RemoteCar {
         return this;
     }
 
-    /** Bits of the fields that differ from base. */
     public int diff(RemoteCar base) {
         int m = 0;
         if (qx != base.qx) m |= F_X;

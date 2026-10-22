@@ -21,20 +21,12 @@ import party.client.three.Avatars3D;
 import party.client.three.Models;
 import party.client.three.Scene3D;
 
-/**
- * The Buckshot room in 3D: a round table under one hanging lamp, the players as Cube Pets around
- * it, their items in front of them, and the shotgun in the middle. The camera sits at my seat
- * (seats are rotated so I am always nearest). Knows nothing about the protocol: the view tells it
- * what happened and it animates.
- */
 final class RouletteScene {
     private static final float SEAT_R = 3.75f, ITEM_R = 2.3f, STRIP_R = 2.98f, RETICLE_R = 2.55f;
     private static final float ITEM_GAP = 0.42f;
     private static final float PET_Y = -0.75f, PET_SCALE = 1.2f, CHEST_Y = 0.5f, HEAD_Y = 1.25f, PICK_R = 1.05f;
     private static final float GUN_REST_Y = 0.14f, GUN_AIM_Y = 0.95f, GUN_RATE = 7f;
-    /** Shot timeline (seconds from the start of the shot animation). */
     static final float SHOT_AIM = 0.45f, SHOT_FIRE = 0.85f, SHOT_END = 1.4f;
-    /** Load show timeline. */
     static final float LOAD_SHOW = 0.9f, LOAD_HIDE = 1.2f, LOAD_SHUFFLE = 1.55f, LOAD_END = 2.0f;
     private static final float FLY_TIME = 0.7f, EJECT_TIME = 0.6f;
     private static final float CAM_X = 0, CAM_Y = 3.4f, CAM_Z = 6.7f, LOOK_Y = 0.2f, LOOK_Z = -0.9f;
@@ -105,7 +97,6 @@ final class RouletteScene {
         reticle = new ModelInstance(props.reticle());
     }
 
-    /** Dark room, one warm lamp, and a second light that only flashes when the gun fires. */
     void lights() {
         scene.disableShadows();
         scene.clearPointLights();
@@ -113,7 +104,6 @@ final class RouletteScene {
         scene.setSunDirection(0.15f, -1f, 0.25f);
         lamp = scene.addPointLight(RouletteProps.LAMP, 0, 2.8f, 0, LAMP_INTENSITY);
         flashLight = scene.addPointLight(Color.valueOf("FFB060"), 0, 1, 0, 0);
-        // no sun shadows: the only "sun" is straight above the lamp shade, which would black out the table
     }
 
     void releaseLights() {
@@ -121,7 +111,6 @@ final class RouletteScene {
         scene.disableShadows();
     }
 
-    /** seatColors / avatars indexed by seat; mySeat is drawn as the camera. */
     void setup(int seats, int mySeat, int[] avatarIdx, int[] colorIdx) {
         seatCount = seats;
         this.mySeat = mySeat;
@@ -159,14 +148,9 @@ final class RouletteScene {
         }
     }
 
-    /** Degrees: turns +z (and the item rows) to face the table centre from seat s. */
     private float yawOf(int s) {
         return MathUtils.atan2(-dirX[s], -dirZ[s]) * MathUtils.radiansToDegrees;
     }
-
-    // =====================================================================================
-    // What the view tells us
-    // =====================================================================================
 
     void setItems(int seat, List<Integer> kinds) {
         if (seat < 0 || seat >= seatCount || itemKinds.get(seat).equals(kinds)) return;
@@ -201,7 +185,6 @@ final class RouletteScene {
 
     void setReticle(int seat) { reticleSeat = seat; }
 
-    /** Between shots: the gun rests in the middle, pointing at aimSeat (my turn) or away from the actor. */
     void idle(int actorSeat, int aimSeat) {
         idleActor = actorSeat;
         idleAim = aimSeat;
@@ -211,19 +194,17 @@ final class RouletteScene {
         return shot != null || (load != null && time - load.start < LOAD_END);
     }
 
-    /** The shot animation; onFire runs at the moment the trigger is pulled. */
     void shoot(int shooter, int target, boolean live, Runnable onFire) {
         shot = new Shot(shooter, target, live, time, onFire, new boolean[1]);
     }
 
-    /** Shows the announced shells sorted, hides their colours, shuffles and loads them. */
     void showLoad(int live, int blank) {
         int n = live + blank;
         boolean[] l = new boolean[n];
         for (int i = 0; i < live; i++) l[i] = true;
         int[] slot = new int[n];
         for (int i = 0; i < n; i++) slot[i] = i;
-        for (int i = n - 1; i > 0; i--) { // purely cosmetic: the real order is secret
+        for (int i = n - 1; i > 0; i--) {
             int j = MathUtils.random(i);
             int t = slot[i];
             slot[i] = slot[j];
@@ -234,7 +215,6 @@ final class RouletteScene {
         spent.clear();
     }
 
-    /** A shell comes out of the gun and lands on the table near seat, showing what it was. */
     void eject(int seat, boolean live) {
         RouletteProps.Rig r = props.shell(live ? RouletteProps.LIVE : RouletteProps.BLANK);
         float side = MathUtils.random(-0.9f, 0.9f);
@@ -244,17 +224,12 @@ final class RouletteScene {
         while (spent.size() > MAX_SPENT) spent.remove(0);
     }
 
-    /** An item leaves its owner's row and flies to a destination (the gun, a player). */
     void flyItem(int fromSeat, int slot, int kind, int toSeat) {
         Vector3 from = itemPos(fromSeat, slot, new Vector3());
         Vector3 to = toSeat < 0 ? new Vector3(0, 0.6f, 0) : chest(toSeat, new Vector3());
         if (toSeat == mySeat) to.set(0, 1.2f, 3.2f);
         flying.add(new Fly(props.item(kind), from, to, yawOf(Math.max(0, fromSeat)), time));
     }
-
-    // =====================================================================================
-    // Positions, picking
-    // =====================================================================================
 
     Vector3 petPos(int seat, Vector3 out) {
         return out.set(dirX[seat] * SEAT_R, PET_Y, dirZ[seat] * SEAT_R);
@@ -270,7 +245,6 @@ final class RouletteScene {
         return out.set(dirX[seat] * ITEM_R + dirZ[seat] * off, 0.02f, dirZ[seat] * ITEM_R - dirX[seat] * off);
     }
 
-    /** Screen position above a player's head (or of an item), 960x540 y-up. */
     boolean headOnScreen(int seat, Vector2 out) {
         v.set(dirX[seat] * SEAT_R, HEAD_Y, dirZ[seat] * SEAT_R);
         return scene.toScreen(v, out);
@@ -289,9 +263,7 @@ final class RouletteScene {
         return scene.toScreen(v, out);
     }
 
-    /** The seat whose pet is under a 960x540 point, or -1. */
     int pick(float vx, float vy) {
-        // getPickRay flips y with the real window height, so feed it (height - 1 - vy)
         Ray r = scene.camera.getPickRay(vx, Gdx.graphics.getHeight() - 1 - vy, 0, 0, 960, 540);
         ray.set(r);
         int best = -1;
@@ -310,10 +282,6 @@ final class RouletteScene {
         return best;
     }
 
-    // =====================================================================================
-    // Animation
-    // =====================================================================================
-
     void update(float delta) {
         time += delta;
         updateGun(delta);
@@ -326,7 +294,6 @@ final class RouletteScene {
             flashLight.position.set(v);
         }
         if (lamp != null) {
-            // a faint flicker, and a sway as if the cord was touched by the blast
             float flicker = MathUtils.random() < 0.01f ? 0.6f : 1f;
             lamp.intensity = LAMP_INTENSITY * flicker * (1f + 0.4f * flashAmt);
             lamp.position.set(MathUtils.sin(time * 0.7f) * 0.12f, 2.8f, MathUtils.cos(time * 0.5f) * 0.08f);
@@ -350,7 +317,6 @@ final class RouletteScene {
             if (t < SHOT_FIRE + 0.3f) {
                 gunPos.lerp(v2, k);
                 if (t > SHOT_AIM && t < SHOT_FIRE) {
-                    // the hands shake while the trigger is squeezed
                     gunPos.add(MathUtils.random(-0.008f, 0.008f), MathUtils.random(-0.008f, 0.008f), 0);
                 }
             } else {
@@ -371,10 +337,9 @@ final class RouletteScene {
                 chest(idleAim, v);
                 targetYaw = MathUtils.atan2(-v.z, v.x) * MathUtils.radiansToDegrees;
             } else if (idleActor >= 0) {
-                // the stock towards whoever holds the turn, the muzzle away from them
                 targetYaw = MathUtils.atan2(dirZ[idleActor], -dirX[idleActor]) * MathUtils.radiansToDegrees;
             } else {
-                targetYaw = gunYaw + delta * 8f; // a slow idle drift while nobody acts
+                targetYaw = gunYaw + delta * 8f;
             }
         }
         float diff = ((targetYaw - gunYaw) % 360 + 540) % 360 - 180;
@@ -436,7 +401,6 @@ final class RouletteScene {
         float yaw = yawOf(s);
         float hitAge = time - hitAt[s];
         if (hitAge >= 0 && hitAge < 0.6f) {
-            // knocked back from the table, then settles
             float push = Interpolation.pow2Out.apply(1 - hitAge / 0.6f) * 0.5f;
             v.add(dirX[s] * push, 0, dirZ[s] * push);
         }
@@ -445,7 +409,6 @@ final class RouletteScene {
         pets[s].transform.setToTranslation(v.x, v.y, v.z).rotate(Vector3.Y, yaw);
         float outAge = time - outAt[s];
         if (outAt[s] >= 0) {
-            // falls back off the chair
             float tip = Interpolation.bounceOut.apply(Math.min(1f, outAge / 0.7f)) * 70f;
             pets[s].transform.rotate(Vector3.X, -tip);
         }

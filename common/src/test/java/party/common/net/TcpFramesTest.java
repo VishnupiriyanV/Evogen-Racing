@@ -12,7 +12,7 @@ class TcpFramesTest {
     @Test void framesRoundTrip() throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(bytes);
-        TcpFrames.write(out, MsgType.SET_READY, new byte[] {1, 99}, 1); // only len bytes are sent
+        TcpFrames.write(out, MsgType.SET_READY, new byte[] {1, 99}, 1);
         TcpFrames.write(out, MsgType.BYE, new byte[0], 0);
         byte[] big = new byte[TcpFrames.MAX_FRAME - 1];
         big[big.length - 1] = 7;
@@ -38,8 +38,8 @@ class TcpFramesTest {
 
     @Test void rejectsBadLengthOnRead() {
         assertThrows(IOException.class, () -> TcpFrames.read(stream(0x00, 0x00, 0x50)));
-        assertThrows(IOException.class, () -> TcpFrames.read(stream(0x10, 0x01, 0x50)));  // 4097
-        assertThrows(IOException.class, () -> TcpFrames.read(stream(0x00, 0x05, 0x50, 1))); // truncated
+        assertThrows(IOException.class, () -> TcpFrames.read(stream(0x10, 0x01, 0x50)));
+        assertThrows(IOException.class, () -> TcpFrames.read(stream(0x00, 0x05, 0x50, 1)));
     }
 
     private static DataInputStream stream(int... values) {

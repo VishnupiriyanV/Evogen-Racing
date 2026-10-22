@@ -21,7 +21,6 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import party.client.fx.TextureFactory;
 
-/** The Scene2D skin, built in code (docs/05 §6), plus a button helper with hover/press feel. */
 public final class UiSkin implements Disposable {
     public final Skin skin = new Skin();
     private final Audio audio;
@@ -61,6 +60,11 @@ public final class UiSkin implements Disposable {
         small.over = pad(patch(10, Palette.STROKE), 10, 6);
         small.down = pad(patch(10, darker(Palette.PANEL_LIGHT)), 10, 6);
         skin.add("small", small);
+
+        TextButton.TextButtonStyle toggle = new TextButton.TextButtonStyle(small);
+        toggle.checked = pad(patch(10, Palette.CTA), 10, 6);
+        toggle.checkedOver = pad(patch(10, Palette.CTA_HOVER), 10, 6);
+        skin.add("toggle", toggle);
 
         skin.add("default", new Label.LabelStyle(fonts.get(FontStyle.BODY_20), Palette.TEXT));
         skin.add("muted", new Label.LabelStyle(fonts.get(FontStyle.BODY_16), Palette.TEXT_MUTED));
@@ -102,7 +106,6 @@ public final class UiSkin implements Disposable {
         skin.add("default-horizontal", bar);
     }
 
-    /** A button with the hover/press feel from docs/05 §6. */
     public TextButton button(String text, String style, Runnable onClick) {
         TextButton b = new TextButton(text, skin, style);
         b.setTransform(true);

@@ -1,9 +1,5 @@
 package party.netclient.metrics;
 
-/**
- * What the netgraph shows, frozen at one sample. Published by the net thread through a volatile
- * field, so it must stay immutable: the history arrays are private copies, oldest first.
- */
 public record NetSnapshot(
         float rttMs, float rttVarMs, float jitterMs,
         float lossInPct, float lossOutPct,

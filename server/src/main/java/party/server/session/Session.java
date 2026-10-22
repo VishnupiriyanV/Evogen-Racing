@@ -25,11 +25,6 @@ import party.server.games.MinigameRegistry;
 import party.server.net.LobbyEvent;
 import party.server.net.UdpServer;
 
-/**
- * The party flow (docs/02 §5): lobby, countdown, then board / intro / minigame / results for
- * each round, and a final podium. Runs entirely on the server loop thread; TCP threads only
- * queue LobbyEvents and the UDP server calls the Handler methods from the same loop.
- */
 public final class Session implements UdpServer.Handler {
     public enum State { LOBBY, COUNTDOWN, BOARD, INTRO, MINIGAME, RESULTS, FINAL }
 
@@ -54,7 +49,7 @@ public final class Session implements UdpServer.Handler {
     private final Context ctx = new Context();
 
     private State state = State.LOBBY;
-    private int tick = -1; // last tick processed; events before the first tick count from here
+    private int tick = -1;
     private int stateStartTick;
     private int round;
     private Minigame game;
@@ -90,10 +85,6 @@ public final class Session implements UdpServer.Handler {
         return tick - stateStartTick;
     }
 
-    // =====================================================================================
-    // Tick
-    // =====================================================================================
-
     public void tick(int tick, long nowNs) {
         this.tick = tick;
         switch (state) {
@@ -111,10 +102,6 @@ public final class Session implements UdpServer.Handler {
         state = s;
         stateStartTick = tick;
     }
-
-    // =====================================================================================
-    // Lobby (TCP)
-    // =====================================================================================
 
     public void drainLobbyEvents(long nowNs) {
         for (LobbyEvent e; (e = lobbyEvents.poll()) != null; ) onLobbyEvent(e);
@@ -268,10 +255,6 @@ public final class Session implements UdpServer.Handler {
         s.clear();
     }
 
-    // =====================================================================================
-    // UDP (UdpServer.Handler)
-    // =====================================================================================
-
     @Override
     public boolean acceptsToken(long token, int playerId) {
         return playerId >= 0 && playerId < slots.length && slots[playerId].occupied && slots[playerId].token == token;
@@ -384,10 +367,6 @@ public final class Session implements UdpServer.Handler {
         broadcastSession(MsgType.PLAYER_STATUS);
     }
 
-    // =====================================================================================
-    // Session flow
-    // =====================================================================================
-
     private void startSession() {
         round = 0;
         humansAtStart = false;
@@ -402,7 +381,7 @@ public final class Session implements UdpServer.Handler {
         SessionCodec.encodeSessionStart(scratch, sessionStart());
         broadcastSession(MsgType.SESSION_START);
         enterBoard();
-        broadcastLobbyState(); // now says "in session"
+        broadcastLobbyState();
     }
 
     private SessionCodec.SessionStart sessionStart() {
@@ -522,7 +501,6 @@ public final class Session implements UdpServer.Handler {
         broadcastSession(MsgType.MINIGAME_END);
     }
 
-    /** The game's placements, with any missing seat put last. Never throws. */
     private Map<Integer, Integer> safePlacements() {
         Map<Integer, Integer> fromGame = Map.of();
         try {
@@ -580,10 +558,6 @@ public final class Session implements UdpServer.Handler {
         broadcastLobbyState();
     }
 
-    // =====================================================================================
-    // Reconnection catch-up (docs/04 §6)
-    // =====================================================================================
-
     private void sendCatchUp(PlayerSlot s) {
         scratch.clear();
         SessionCodec.encodeSessionStart(scratch, sessionStart());
@@ -626,10 +600,6 @@ public final class Session implements UdpServer.Handler {
         }
     }
 
-    // =====================================================================================
-    // Sending helpers (scratch holds the encoded body)
-    // =====================================================================================
-
     private void broadcastSession(int type) {
         for (PlayerSlot s : slots) {
             if (s.inSession && s.udpConnected) sendSession(s.id, type);
@@ -640,7 +610,6 @@ public final class Session implements UdpServer.Handler {
         out.reliable(playerId, Connection.CH_SESSION, type, scratch.array(), scratch.position());
     }
 
-    /** The GameContext handed to minigames. */
     private final class Context implements GameContext {
         @Override public int tick() { return tick; }
 

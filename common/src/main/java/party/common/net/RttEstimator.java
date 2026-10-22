@@ -1,23 +1,16 @@
 package party.common.net;
 
-/**
- * Smoothed RTT and retransmission timeout per RFC 6298 (Jacobson/Karels), integer microseconds.
- *   first sample:  SRTT = R, RTTVAR = R/2
- *   later:         RTTVAR = 3/4 RTTVAR + 1/4 |SRTT - R| ;  SRTT = 7/8 SRTT + 1/8 R
- *   RTO = SRTT + max(1 ms, 4 * RTTVAR), clamped to [50 ms, 1000 ms]
- * Karn's rule is applied by the caller: never feed a sample from a retransmitted packet.
- */
 public final class RttEstimator {
     public static final long MIN_RTO_US = 50_000L;
     public static final long MAX_RTO_US = 1_000_000L;
 
     private boolean hasSample;
-    private long srttUs = 100_000L;    // assumed until the first sample
+    private long srttUs = 100_000L;
     private long rttvarUs = 50_000L;
     private long lastSampleUs;
 
     public void addSample(long sampleUs) {
-        if (sampleUs < 0) return;      // a negative sample means someone used currentTimeMillis()
+        if (sampleUs < 0) return;
         lastSampleUs = sampleUs;
         if (!hasSample) {
             srttUs = sampleUs;

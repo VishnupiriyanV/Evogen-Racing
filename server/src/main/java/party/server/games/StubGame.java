@@ -9,7 +9,6 @@ import java.util.TreeMap;
 import party.common.game.MinigameId;
 import party.common.game.PlayerInfo;
 
-/** Placeholder for games that aren't built yet: waits 5 s and hands out random placements. */
 public final class StubGame implements Minigame {
     public static final int DURATION_TICKS = 150;
 
@@ -32,7 +31,6 @@ public final class StubGame implements Minigame {
         lastTick = startTick;
         List<Integer> order = new ArrayList<>();
         for (PlayerInfo p : seats) order.add(p.id());
-        // Fisher-Yates with the seeded random so test runs repeat
         for (int i = order.size() - 1; i > 0; i--) Collections.swap(order, i, ctx.random().nextInt(i + 1));
         for (int i = 0; i < order.size(); i++) placements.put(order.get(i), i + 1);
     }

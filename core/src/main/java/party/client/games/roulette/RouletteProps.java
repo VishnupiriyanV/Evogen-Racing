@@ -11,11 +11,6 @@ import com.badlogic.gdx.utils.Array;
 import party.client.three.Models;
 import party.common.game.roulette.RouletteRules;
 
-/**
- * Procedural props for Buckshot Roulette: the shotgun, shells, the five items, table and lamp.
- * Each prop is a {@link Rig}: a few cached primitive models, each with its own local transform,
- * placed together by one world matrix. No model files are needed.
- */
 final class RouletteProps {
     static final Color STEEL = Color.valueOf("2B2E36"), STEEL_HI = Color.valueOf("5A6070");
     static final Color WOOD = Color.valueOf("5C3A22"), WOOD_DARK = Color.valueOf("3A2416");
@@ -26,11 +21,9 @@ final class RouletteProps {
     static final Color FLOOR = Color.valueOf("141010"), WALL = Color.valueOf("1C1512");
     static final Color LAMP = Color.valueOf("FFD9A0");
 
-    /** Muzzle position in gun space for the full and the sawed-off barrel. */
     static final float MUZZLE_X = 1.42f, MUZZLE_X_SAWED = 0.86f, MUZZLE_Y = 0.05f;
     static final float SHELL_H = 0.34f;
 
-    /** A prop made of parts: instance i is drawn at world * local[i]. */
     static final class Rig {
         final Array<ModelInstance> parts = new Array<>();
         final Array<Matrix4> locals = new Array<>();
@@ -53,7 +46,6 @@ final class RouletteProps {
             out.addAll(parts);
         }
 
-        /** Recolours every part's diffuse (the instance owns copies of its materials). */
         void tint(Color c) {
             for (ModelInstance p : parts) Models.tint(p, c);
         }
@@ -67,16 +59,10 @@ final class RouletteProps {
 
     private static Material plain(Color c) { return Models.plain(c); }
 
-    /** A cylinder lying along x. */
     private static Matrix4 alongX(float x, float y, float z) {
         return new Matrix4().setToTranslation(x, y, z).rotate(Vector3.Z, 90);
     }
 
-    // =====================================================================================
-    // Shotgun (barrel along +x, origin at the receiver)
-    // =====================================================================================
-
-    /** Parts 0 and 1 are the barrels, 2 the rib: the saw shortens exactly those. */
     Rig shotgun() {
         Rig r = new Rig();
         Model barrel = models.cylinder("bs-barrel", 0.11f, 1.3f, 0.11f, 16, plain(STEEL));
@@ -94,7 +80,6 @@ final class RouletteProps {
         return r;
     }
 
-    /** Sawed-off: barrels and rib shortened, the bead moved back. */
     static void setSawed(Rig gun, boolean sawed) {
         float len = sawed ? 0.74f : 1.3f, cx = sawed ? 0.47f : 0.75f;
         gun.locals.get(0).setToTranslation(cx, 0.05f, 0.058f).rotate(Vector3.Z, 90).scale(1, len / 1.3f, 1);
@@ -111,11 +96,6 @@ final class RouletteProps {
         return r;
     }
 
-    // =====================================================================================
-    // Shells (standing, origin at the centre)
-    // =====================================================================================
-
-    /** Part 0 is the coloured hull (recoloured per instance). */
     Rig shell(Color hull) {
         Rig r = new Rig();
         r.add(models.cylinder("bs-shell", 0.13f, SHELL_H - 0.07f, 0.13f, 14, plain(Color.WHITE)), 0, 0.035f, 0);
@@ -129,10 +109,6 @@ final class RouletteProps {
         if (d != null) d.color.set(c);
     }
 
-    // =====================================================================================
-    // Items (lying on the table, origin on the table top)
-    // =====================================================================================
-
     Rig item(int item) {
         Rig r = new Rig();
         switch (item) {
@@ -143,14 +119,12 @@ final class RouletteProps {
                         Models.translucent(Color.valueOf("9FE6FF"), 0.55f)), 0.06f, 0.03f, 0);
             }
             case RouletteRules.ITEM_MEDKIT -> {
-                // a little first-aid kit: white case, red cross on the lid, grey handle
                 r.add(models.box("bs-med-case", 0.28f, 0.12f, 0.2f, plain(Color.valueOf("EDEDED"))), 0, 0.06f, 0);
                 r.add(models.box("bs-med-cross-a", 0.16f, 0.005f, 0.05f, plain(Color.valueOf("D62828"))), 0, 0.123f, 0);
                 r.add(models.box("bs-med-cross-b", 0.05f, 0.005f, 0.16f, plain(Color.valueOf("D62828"))), 0, 0.123f, 0);
                 r.add(models.box("bs-med-handle", 0.12f, 0.03f, 0.03f, plain(Color.valueOf("777A80"))), 0, 0.14f, -0.06f);
             }
             case RouletteRules.ITEM_EJECTOR -> {
-                // a shell ejector: brass lever on a steel block, with a spent shell beside it
                 r.add(models.box("bs-ej-block", 0.18f, 0.08f, 0.14f, plain(STEEL_HI)), 0, 0.04f, 0);
                 r.add(models.box("bs-ej-lever", 0.04f, 0.2f, 0.04f, plain(BRASS)),
                         new Matrix4().setToTranslation(0.04f, 0.15f, 0).rotate(Vector3.Z, -25));
@@ -176,13 +150,8 @@ final class RouletteProps {
         return r;
     }
 
-    // =====================================================================================
-    // Room
-    // =====================================================================================
-
     void room(Array<ModelInstance> out) {
         add(out, models.box("bs-floor", 40, 0.2f, 40, plain(FLOOR)), 0, -2.3f, 0);
-        // the room's walls: nothing of the party background may show behind the table
         add(out, models.cylinder("bs-wall", 26, 16, 26, 32, Models.doubleSided(plain(WALL))), 0, 5.5f, 0);
         add(out, models.cylinder("bs-table", 6.3f, 0.26f, 6.3f, 48, plain(TABLE_WOOD)), 0, -0.13f, 0);
         add(out, models.cylinder("bs-felt", 5.8f, 0.02f, 5.8f, 48, plain(FELT)), 0, 0.0f, 0);

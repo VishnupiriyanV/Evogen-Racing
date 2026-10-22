@@ -51,7 +51,6 @@ class RouletteGameTest {
         }
     }
 
-    /** Ticks until the next TURN_PROMPT (or completion); returns it or null. */
     private RouletteCodec.TurnPrompt awaitPrompt() {
         int prompts = ctx.ofType(MsgType.TURN_PROMPT).size();
         for (int i = 0; i < GUARD && !game.isComplete(); i++) {
@@ -113,7 +112,6 @@ class RouletteGameTest {
         assertEquals(1, pl.get(game.alive().get(0)));
         assertEquals(1, ctx.ofType(MsgType.EVENT).stream()
                 .filter(s -> s.payload().get() == RouletteCodec.EV_GAME_OVER).count());
-        // every load was revealed, and every reveal opens its commitment
         List<FakeContext.Sent> commits = ctx.ofType(MsgType.COMMIT), reveals = ctx.ofType(MsgType.REVEAL);
         assertEquals(commits.size(), reveals.size());
         for (int i = 0; i < reveals.size(); i++) {
@@ -142,7 +140,6 @@ class RouletteGameTest {
         }
     }
 
-    /** What the broadcasts tell about the shells is exactly what has been fired or ejected so far. */
     @Test void noBroadcastLeaksTheOrderBeforeTheReveal() {
         start(3);
         game.giveItem(0, RouletteRules.ITEM_MAGNIFIER);
@@ -199,7 +196,7 @@ class RouletteGameTest {
         start(3);
         RouletteCodec.TurnPrompt pr = awaitPrompt();
         int p = pr.actorId();
-        game.items(p).clear(); // the deal may have given one already
+        game.items(p).clear();
         game.giveItem(p, RouletteRules.ITEM_MAGNIFIER);
         int privates = ctx.ofType(MsgType.PRIVATE_EVENT).size();
         use(pr, RouletteRules.ITEM_MAGNIFIER, 255);
@@ -214,7 +211,6 @@ class RouletteGameTest {
         assertEquals(currentLive(), peek.live());
         assertEquals(game.loadNo(), peek.loadNo());
         assertFalse(game.items(p).contains(RouletteRules.ITEM_MAGNIFIER), "the glass is used up");
-        // the same turn continues with a fresh prompt
         RouletteCodec.TurnPrompt again = awaitPrompt();
         assertEquals(p, again.actorId());
     }
@@ -224,16 +220,16 @@ class RouletteGameTest {
         RouletteCodec.TurnPrompt pr = awaitPrompt();
         int p = pr.actorId(), other = firstOpponent(p);
         int sent = ctx.sent.size();
-        act(other, pr.step(), RouletteCodec.ACTION_SHOOT, 0, p);                       // not your turn
-        act(p, pr.step() - 1, RouletteCodec.ACTION_SHOOT, 0, other);                   // stale prompt
-        act(p, pr.step(), RouletteCodec.ACTION_SHOOT, 0, 99);                          // nobody there
-        act(p, pr.step(), 7, 0, other);                                                // unknown action
+        act(other, pr.step(), RouletteCodec.ACTION_SHOOT, 0, p);
+        act(p, pr.step() - 1, RouletteCodec.ACTION_SHOOT, 0, other);
+        act(p, pr.step(), RouletteCodec.ACTION_SHOOT, 0, 99);
+        act(p, pr.step(), 7, 0, other);
         game.items(p).clear();
-        act(p, pr.step(), RouletteCodec.ACTION_ITEM, RouletteRules.ITEM_SAW, 255);     // not held
-        act(p, pr.step(), RouletteCodec.ACTION_ITEM, 42, 255);                         // not an item
+        act(p, pr.step(), RouletteCodec.ACTION_ITEM, RouletteRules.ITEM_SAW, 255);
+        act(p, pr.step(), RouletteCodec.ACTION_ITEM, 42, 255);
         game.giveItem(p, RouletteRules.ITEM_CUFFS);
-        act(p, pr.step(), RouletteCodec.ACTION_ITEM, RouletteRules.ITEM_CUFFS, p);     // cuff yourself
-        game.onMessage(p, MsgType.TURN_ACTION, ByteBuffer.wrap(new byte[] {1}));       // short
+        act(p, pr.step(), RouletteCodec.ACTION_ITEM, RouletteRules.ITEM_CUFFS, p);
+        game.onMessage(p, MsgType.TURN_ACTION, ByteBuffer.wrap(new byte[] {1}));
         assertEquals(sent, ctx.sent.size(), "nothing was sent");
         assertEquals(p, game.actor());
         assertTrue(ctx.log.stream().filter(l -> l.startsWith("invalid action")).count() >= 7);
@@ -315,7 +311,7 @@ class RouletteGameTest {
                 assertEquals(before - 2, shot.healthAfter());
                 return;
             }
-            shoot(pr, p); // a blank at yourself: same player again
+            shoot(pr, p);
         }
         fail("never saw a live shell");
     }
@@ -429,7 +425,6 @@ class RouletteGameTest {
     @Test void forceEndRanksTheLivingByHealth() {
         start(4);
         assertEquals(Map.of(0, 1, 1, 1, 2, 1, 3, 1), game.placements());
-        // damage someone: they drop below the others
         for (int guard = 0; guard < 100; guard++) {
             RouletteCodec.TurnPrompt pr = awaitPrompt();
             int p = pr.actorId(), o = firstOpponent(p);

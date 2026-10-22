@@ -14,19 +14,11 @@ import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import party.client.services.Palette;
 import party.client.three.Models;
 
-/**
- * Builds the night circuit's surfaces as one model: grass, textured asphalt, white edge lines,
- * red/white kerbs where the road bends, gravel traps outside the sharp corners, and a low barrier wall
- * with a cyan LED strip (the neon identity) further out. Corners are found from the render path's
- * curvature, so every track gets dressed without hand-placed data.
- */
 final class TrackDressing {
     private static final long UV_ATTRS = VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal
             | VertexAttributes.Usage.TextureCoordinates;
-    /** World units per texture repeat. */
     private static final float GRASS_TILE = 3f, ASPHALT_TILE = 4f, GRAVEL_TILE = 2f;
     private static final float GROUND_MARGIN = 60f;
-    /** Corners tighter than this (world units) get kerbs; tighter than GRAVEL_RADIUS get a gravel trap. */
     private static final float KERB_RADIUS = 14f, GRAVEL_RADIUS = 9f;
     private static final int KERB_DILATE = 2, GRAVEL_DILATE = 4, BARRIER_SMOOTH = 4;
     private static final float LINE_IN = 0.24f, LINE_OUT = 0.12f;
@@ -46,9 +38,7 @@ final class TrackDressing {
     private final MeshPartBuilder.VertexInfo v00 = new MeshPartBuilder.VertexInfo(), v10 = new MeshPartBuilder.VertexInfo();
     private final MeshPartBuilder.VertexInfo v11 = new MeshPartBuilder.VertexInfo(), v01 = new MeshPartBuilder.VertexInfo();
     final boolean[] kerb;
-    /** Side (+1 / -1) of a gravel trap at each vertex, 0 for none. */
     final int[] gravel;
-    /** Barrier offset from the centreline on each side, and whether that side has a wall there. */
     final float[] barrierPos, barrierNeg;
     final boolean[] wallPos, wallNeg;
     private MeshPartBuilder current;
@@ -68,7 +58,6 @@ final class TrackDressing {
             if (g.absRadius(i) >= GRAVEL_RADIUS) continue;
             for (int k = -GRAVEL_DILATE; k <= GRAVEL_DILATE; k++) if (gravel[wrap(i + k)] == 0) gravel[wrap(i + k)] = g.outsideSide(i);
         }
-        // a trap is only drawn where it does not reach another stretch of road
         for (int i = 0; i < n; i++) {
             int s = gravel[i];
             if (s != 0 && !g.clearOfRoad(g.ox(i, s * (g.hw + KERB_OUT + GRAVEL_W)), g.oz(i, s * (g.hw + KERB_OUT + GRAVEL_W)), g.hw + 0.4f)) gravel[i] = 0;
@@ -83,7 +72,6 @@ final class TrackDressing {
         return Math.floorMod(i, g.n);
     }
 
-    /** Walls sit a fixed gap off the road, or just past a gravel trap, smoothed so they flow. */
     private float[] barrierOffsets(int side) {
         int n = g.n;
         float[] want = new float[n];
@@ -104,7 +92,6 @@ final class TrackDressing {
         return out;
     }
 
-    /** No wall where it would cut across other road, or fold over itself inside a tight bend. */
     private boolean[] wallsOn(int side, float[] off) {
         boolean[] on = new boolean[g.n];
         for (int i = 0; i < g.n; i++) {
@@ -115,15 +102,9 @@ final class TrackDressing {
         return on;
     }
 
-    // =====================================================================================
-    // Building
-    // =====================================================================================
-
-    /** Pools: (x, z, radius) triples of floodlight spots on the ground. */
     Model build(float worldW, float worldH, float[] pools) {
         ModelBuilder mb = new ModelBuilder();
         mb.begin();
-        // ModelBuilder ends a part when the next one starts: write each part completely in turn
         buildGround(mb, worldW, worldH);
         buildRoad(mb);
         buildLines(mb);
@@ -137,7 +118,6 @@ final class TrackDressing {
         return mb.end();
     }
 
-    /** Starts a part, first giving the previous one a primitive if it got none (Neon Loop has no gravel). */
     private MeshPartBuilder part(ModelBuilder mb, String id, int primitive, long attrs, Material m) {
         finishPart();
         current = mb.part(id, primitive, attrs, m);
@@ -147,7 +127,6 @@ final class TrackDressing {
 
     private void finishPart() {
         if (current == null || emitted > 0) return;
-        // an invisible speck below the ground, so no part has an empty mesh
         v00.setPos(0, -5, 0).setNor(0, 1, 0).setUV(0, 0);
         v10.setPos(0.01f, -5, 0).setNor(0, 1, 0).setUV(0, 0);
         v11.setPos(0.01f, -5, -0.01f).setNor(0, 1, 0).setUV(0, 0);
@@ -160,7 +139,6 @@ final class TrackDressing {
         emitted++;
     }
 
-    /** Track paint catches the floodlights: a little self-lit so it still reads at night. */
     private static Material painted(Color c) {
         Material m = Models.plain(c);
         m.set(ColorAttribute.createEmissive(c.r * PAINT_GLOW, c.g * PAINT_GLOW, c.b * PAINT_GLOW, 1f));
@@ -195,7 +173,6 @@ final class TrackDressing {
         }
     }
 
-    /** Alternating blocks by distance along the lap: parity 0 draws the red ones, 1 the white. */
     private void buildKerbs(ModelBuilder mb, Color c, int parity) {
         MeshPartBuilder p = part(mb, "kerb" + parity, GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(painted(c)));
         for (int i = 0; i < g.n; i++) {
@@ -237,7 +214,6 @@ final class TrackDressing {
 
     private void wall(MeshPartBuilder p, int i, int j, int side, float[] off) {
         float ai = side * off[i], aj = side * off[j], bi = side * (off[i] + WALL_T), bj = side * (off[j] + WALL_T);
-        // inner face (towards the road), top, outer face
         vertical(p, i, j, ai, aj, 0, WALL_H, -side);
         quad(p, g.ox(i, ai), WALL_H, g.oz(i, ai), g.ox(i, bi), WALL_H, g.oz(i, bi),
                 g.ox(j, bj), WALL_H, g.oz(j, bj), g.ox(j, aj), WALL_H, g.oz(j, aj), 0, 1, 0);
@@ -270,7 +246,6 @@ final class TrackDressing {
         }
     }
 
-    /** Soft additive discs of floodlight on the ground. */
     private void buildPools(ModelBuilder mb, float[] pools) {
         Material m = new Material(TextureAttribute.createDiffuse(tex.lightPool), ColorAttribute.createDiffuse(Color.WHITE),
                 new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE, POOL_OPACITY), IntAttribute.createCullFace(GL20.GL_NONE));
@@ -285,14 +260,6 @@ final class TrackDressing {
         }
     }
 
-    // =====================================================================================
-    // Quads
-    // =====================================================================================
-
-    /**
-     * A flat band between offsets da..db (across the road), from t0 to t1 of segment i -> i+1.
-     * Heights ya at da and yb at db (kerbs tilt up away from the road). UVs in world units / tile.
-     */
     private void strip(MeshPartBuilder p, int i, float t0, float t1, float da, float db, float ya, float yb, float tile) {
         int j = wrap(i + 1);
         float d0 = g.dist[i], d1 = i + 1 < g.n ? g.dist[i + 1] : g.length;
@@ -308,7 +275,6 @@ final class TrackDressing {
     private float lx(int i, int j, float t, float d) { return g.ox(i, d) + (g.ox(j, d) - g.ox(i, d)) * t; }
     private float lz(int i, int j, float t, float d) { return g.oz(i, d) + (g.oz(j, d) - g.oz(i, d)) * t; }
 
-    /** A vertical face along offsets di (at i) .. dj (at j), facing normal side `face`. */
     private void vertical(MeshPartBuilder p, int i, int j, float di, float dj, float y0, float y1, int face) {
         float fx = g.nx[i] * face, fz = g.nz[i] * face;
         quad(p, g.ox(i, di), y0, g.oz(i, di), g.ox(j, dj), y0, g.oz(j, dj),

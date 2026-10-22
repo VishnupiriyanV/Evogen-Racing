@@ -15,10 +15,6 @@ import party.common.game.goldrush.GoldRushRules;
 import party.common.net.Connection;
 import party.common.net.MsgType;
 
-/**
- * Gold Rush Lite (docs/games/20). The point is per-viewer information: a dig result goes only to
- * the digger, and no tile value or total is broadcast before the showdown.
- */
 public final class GoldRushGame implements Minigame {
     private enum Step { PICKING, DIGGING, SHOWDOWN, DONE }
 
@@ -119,7 +115,6 @@ public final class GoldRushGame implements Minigame {
                 dugByMask[t] |= 1 << p;
                 digs.add(new GoldRushCodec.Dig(p, t));
                 GoldRushCodec.DigResult r = new GoldRushCodec.DigResult(phase, t, values[t], share, n);
-                // the value goes to this digger and nobody else
                 send(p, b -> GoldRushCodec.encodeDigResult(b, r));
             }
         }
@@ -225,7 +220,6 @@ public final class GoldRushGame implements Minigame {
         body.write(scratch);
     }
 
-    // visible for tests
     int[] values() { return values; }
     int total(int playerId) { return totals[playerId]; }
     int phase() { return phase; }

@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 import party.common.game.MinigameId;
 
-/** Which server class plays each minigame. Unbuilt games fall back to StubGame. */
 public final class MinigameRegistry {
     private final Map<MinigameId, Supplier<Minigame>> factories = new EnumMap<>(MinigameId.class);
 

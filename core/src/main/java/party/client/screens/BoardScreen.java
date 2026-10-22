@@ -13,7 +13,6 @@ import party.client.services.FontStyle;
 import party.client.services.Palette;
 import party.common.game.PlayerInfo;
 
-/** Scores so far and the next game (docs/05 §8.4). */
 public final class BoardScreen extends BaseScreen {
     private static final float BAR_SECONDS = 0.8f, BAR_MAX = 300;
     private static final float ROW_H = 70, FIRST_ROW_Y = 380;
@@ -66,7 +65,6 @@ public final class BoardScreen extends BaseScreen {
     private void drawRow(Batch b, Row r, float y, float k) {
         PlayerInfo p = r.player;
         game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), 66, y, 52, p.connected() ? 1f : 0.4f);
-        // name above the avatar's centre line, bar just below it, so the pair sits level with the circle
         game.fonts.draw(b, FontStyle.BODY_20, p.name(), 104, y + 24, Palette.TEXT, Align.left);
         float score = r.oldScore + (r.newScore - r.oldScore) * k;
         float w = Math.max(8, BAR_MAX * score / maxScore);
@@ -101,7 +99,6 @@ public final class BoardScreen extends BaseScreen {
         float t = (time - CARD_DELAY) / CARD_FLIP;
         if (t <= 0) return;
         float sx = Interpolation.swingOut.apply(Math.min(1f, t));
-        // once flipped in, the card idles with a gentle sway
         if (t > 1) {
             float sway = MathUtils.sin(time * 2f) * 4;
             b.getTransformMatrix().translate(0, sway, 0);

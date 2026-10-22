@@ -5,26 +5,16 @@ import java.util.List;
 import party.client.three.Scene3D;
 import party.common.game.race.Track;
 
-/**
- * The circuit's drawn centreline in world units (x, z): a Catmull-Rom render path with a unit normal,
- * the distance along the lap and the signed corner radius at every vertex. Everything trackside
- * (kerbs, gravel, barriers, towers, TV cameras) is placed from this, render-only.
- */
 final class CircuitGeometry {
     private static final float U = Scene3D.UNIT;
-    /** Longest render segment in sim px before the spline subdivides it. */
     private static final float SUBDIVIDE_PX = 30;
-    /** Half the arc used to measure a corner's radius, world units: long enough to ignore jitter. */
     private static final float CURVE_WINDOW = 2.5f;
 
     final Track track;
     final int n;
-    /** Vertex positions (x, z), and the normal (nx, nz) pointing to the "positive offset" side. */
     final float[] x, z, nx, nz;
-    /** Distance along the lap at each vertex, world units; total = lap length. */
     final float[] dist;
     final float length;
-    /** Corner radius (world units) at each vertex; positive when the road bends towards +normal. */
     final float[] radius;
     final float hw;
 
@@ -81,7 +71,6 @@ final class CircuitGeometry {
         return 0.5f * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
     }
 
-    /** Signed radius from the change of direction over a short window around vertex i. */
     private float cornerRadius(int i) {
         int a = i, b = i;
         float back = 0, ahead = 0;
@@ -104,10 +93,6 @@ final class CircuitGeometry {
         return (back + ahead) / turn;
     }
 
-    /**
-     * Which side (+1 = +normal, -1 = -normal) is the outside of the corner at vertex i. With
-     * normal = (-dz, dx), a turn with positive angle in (x, z) bends towards +normal.
-     */
     int outsideSide(int i) {
         return radius[i] > 0 ? -1 : 1;
     }
@@ -116,11 +101,9 @@ final class CircuitGeometry {
         return Math.abs(radius[i]);
     }
 
-    /** World x / z of the point offset from vertex i by d along its normal. */
     float ox(int i, float d) { return x[i] + nx[i] * d; }
     float oz(int i, float d) { return z[i] + nz[i] * d; }
 
-    /** True if no part of the simulated road centreline comes within margin (world units). */
     boolean clearOfRoad(float wx, float wz, float margin) {
         int px = (int) (wx / U), py = (int) (-wz / U);
         long m = (long) (margin / U);
@@ -132,7 +115,6 @@ final class CircuitGeometry {
         return true;
     }
 
-    /** Index of the render vertex nearest to a world point. */
     int nearestVertex(float wx, float wz) {
         int best = 0;
         float bestD = Float.MAX_VALUE;

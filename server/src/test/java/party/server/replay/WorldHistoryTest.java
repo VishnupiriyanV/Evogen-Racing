@@ -28,7 +28,7 @@ class WorldHistoryTest {
 
     @Test void rewindIsRttPlusInterpolationDelayInTicks() {
         assertEquals(3, WorldHistory.rewindTicks(0, 3));
-        assertEquals(4, WorldHistory.rewindTicks(20_000, 3));   // 20 ms rounds up from 0.6 tick
+        assertEquals(4, WorldHistory.rewindTicks(20_000, 3));
         assertEquals(6, WorldHistory.rewindTicks(100_000, 3));
         assertEquals(WorldHistory.MAX_REWIND_TICKS, WorldHistory.rewindTicks(5_000_000, 3));
     }

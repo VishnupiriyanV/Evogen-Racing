@@ -3,7 +3,6 @@ package party.common.game;
 import java.nio.ByteBuffer;
 import party.common.net.ByteIO;
 
-/** Public info about one player: id u8, name str8, avatarIdx u8, colorIdx u8, flags u8. */
 public record PlayerInfo(int id, String name, int avatarIdx, int colorIdx, boolean bot, boolean connected) {
     public static final int MAX_NAME_BYTES = 16;
     public static final int FLAG_BOT = 1;

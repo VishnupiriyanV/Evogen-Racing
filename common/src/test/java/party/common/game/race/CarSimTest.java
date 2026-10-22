@@ -31,7 +31,6 @@ class CarSimTest {
         assertEquals(run(in), run(in));
     }
 
-    /** If this fails on your machine, something in common/ is not deterministic. Do not just update the constant. */
     @Test void matchesKnownHash() {
         assertEquals(EXPECTED_HASH_600, run(inputs(42, 600)));
     }
@@ -41,10 +40,10 @@ class CarSimTest {
         int[] in = inputs(7, 300);
         CarState server = new CarState(); server.reset(Tracks.NEON_LOOP, 1);
         CarState client = new CarState(); client.reset(Tracks.NEON_LOOP, 1);
-        for (int b : in) CarSim.step(client, b, false, Tracks.NEON_LOOP);       // client predicted all 300
-        for (int i = 0; i < 200; i++) CarSim.step(server, in[i], false, Tracks.NEON_LOOP); // server processed 200
-        CarState replay = new CarState(); replay.copyFrom(server);               // snap to authority...
-        for (int i = 200; i < 300; i++) CarSim.step(replay, in[i], false, Tracks.NEON_LOOP); // ...replay pending
+        for (int b : in) CarSim.step(client, b, false, Tracks.NEON_LOOP);
+        for (int i = 0; i < 200; i++) CarSim.step(server, in[i], false, Tracks.NEON_LOOP);
+        CarState replay = new CarState(); replay.copyFrom(server);
+        for (int i = 200; i < 300; i++) CarSim.step(replay, in[i], false, Tracks.NEON_LOOP);
         assertTrue(replay.sameAs(client), "replayed state must equal predicted state exactly");
     }
 
@@ -55,7 +54,6 @@ class CarSimTest {
         assertEquals(h, s.hash());
     }
 
-    /** Simple steering autopilot (test-only; floats are fine in tests) proves the tuning allows a 3-lap finish. */
     @Test void autopilotFinishesThreeLaps() {
         Track t = Tracks.NEON_LOOP;
         CarState s = new CarState(); s.reset(t, 0);

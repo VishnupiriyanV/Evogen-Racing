@@ -30,11 +30,6 @@ import party.common.net.Connection;
 import party.common.net.MsgType;
 import party.netclient.ClientModel;
 
-/**
- * Gold Rush Lite on the client (docs/games/20 §5), drawn in 3D (GoldRushScene3D) with a 2D HUD on
- * top. It knows only what the server told it: the values of the tiles I dug, and who dug where.
- * Everyone else's holes show a floating "?" until the showdown.
- */
 public final class GoldRushView implements ClientMinigame {
     private static final Color SKY_TOP = Color.valueOf("0B0920"), SKY_MID = Color.valueOf("1B1433"), SKY_LOW = Color.valueOf("4A2A2A");
     private static final Color UNKNOWN = Color.valueOf("E8D7A8"), MOON = Color.valueOf("F4EBD0");
@@ -48,7 +43,6 @@ public final class GoldRushView implements ClientMinigame {
     private static final int[] LEGEND_VALUES = {5, 3, 1, 0, -2};
     private static final int[] LEGEND_COUNTS = {1, 2, 3, 2, 1};
     private static final String[] LEGEND_ITEMS = {"gem", "gold coin", "bronze coin", "rocks", "bomb"};
-    // numpad layout: 7 8 9 is the top row
     private static final int[] KEY_TO_TILE = {-1, 6, 7, 8, 3, 4, 5, 0, 1, 2};
     private static final String[] KEY_LABEL = new String[GoldRushRules.TILES];
 
@@ -69,7 +63,6 @@ public final class GoldRushView implements ClientMinigame {
     private float time;
     private boolean lit;
 
-    // what I know
     private int phase = 1;
     private int availableMask = GoldRushRules.ALL_TILES_MASK;
     private float promptAt = -100, pickSeconds;
@@ -131,10 +124,6 @@ public final class GoldRushView implements ClientMinigame {
         }
     }
 
-    // =====================================================================================
-    // Messages
-    // =====================================================================================
-
     @Override
     public void onMessage(int type, ByteBuffer body) {
         if (type == MsgType.TURN_PROMPT) {
@@ -162,7 +151,6 @@ public final class GoldRushView implements ClientMinigame {
                 GoldRushCodec.DigResult r = GoldRushCodec.decodeDigResult(body);
                 learn(r.tile(), r.value(), r.share());
                 myTotal += r.share();
-                // the sound and sparkles wait until the item comes out of the hole (update)
                 fact("DIG_RESULT tile " + (r.tile() + 1) + " = " + r.value() + " (share " + r.share() + ")");
             }
             case GoldRushCodec.EV_PHASE_DUG -> {
@@ -220,7 +208,7 @@ public final class GoldRushView implements ClientMinigame {
         myTotal = 0;
         for (GoldRushCodec.MyResult r : s.myResults()) {
             learn(r.tile(), r.value(), r.share());
-            knownFx[r.tile()] = true; // already dug before I came back: no fanfare
+            knownFx[r.tile()] = true;
             myTotal += r.share();
         }
         picking = s.step() == GoldRushCodec.STEP_PICKING;
@@ -241,10 +229,6 @@ public final class GoldRushView implements ClientMinigame {
         hopAt[playerId] = time;
         hopHeight[playerId] = height;
     }
-
-    // =====================================================================================
-    // Input
-    // =====================================================================================
 
     private void choose(int tile) {
         if (!picking || myPick >= 0 || tile < 0 || (availableMask & (1 << tile)) == 0 || ctx.session() == null) return;
@@ -288,10 +272,6 @@ public final class GoldRushView implements ClientMinigame {
 
     @Override public Actor buildUi(Skin skin) { return null; }
     @Override public void fixedTick() {}
-
-    // =====================================================================================
-    // Animation
-    // =====================================================================================
 
     private boolean canPick(int t) {
         return picking && myPick < 0 && dugBy[t] == 0 && (availableMask & (1 << t)) != 0;
@@ -343,10 +323,9 @@ public final class GoldRushView implements ClientMinigame {
         }
     }
 
-    /** 1 = untouched mound, 0 = dug out. */
     private float moundOf(int t) {
         if (dugBy[t] != 0) {
-            if (dugAt[t] < 0) return 0; // dug before I (re)joined
+            if (dugAt[t] < 0) return 0;
             return 1 - Interpolation.pow2In.apply(MathUtils.clamp((time - dugAt[t]) / COLLAPSE, 0, 1));
         }
         if (showValues != null) return 1 - Interpolation.pow2In.apply(MathUtils.clamp((time - revealAt(t)) / 0.25f, 0, 1));
@@ -359,7 +338,6 @@ public final class GoldRushView implements ClientMinigame {
         ctx.particles.dust(s2.x, s2.y);
     }
 
-    /** Sparkles for gold, a puff for dirt, an explosion for a cave-in. */
     private void resultFx(int t, int value, int share, boolean showdown) {
         boolean on = onScreen(GoldRushScene3D.tileX(t), GoldRushScene3D.itemCentreY(1), GoldRushScene3D.tileZ(t));
         if (value > 0) {
@@ -383,10 +361,6 @@ public final class GoldRushView implements ClientMinigame {
     private boolean onScreen(float x, float y, float z) {
         return scene3d.toScreen(x, y, z, s2);
     }
-
-    // =====================================================================================
-    // Drawing: 3D world, then labels that belong to it
-    // =====================================================================================
 
     @Override
     public void render3D(GameRenderContext r, float alpha) {
@@ -425,7 +399,7 @@ public final class GoldRushView implements ClientMinigame {
         b.setColor(MOON);
         b.draw(ctx.tex.circle, 600 - 17, 470 - 17, 34, 34);
         b.setColor(tmp.set(SKY_TOP).lerp(SKY_MID, 0.3f));
-        b.draw(ctx.tex.circle, 600 - 9, 470 - 13, 30, 30); // crescent bite
+        b.draw(ctx.tex.circle, 600 - 9, 470 - 13, 30, 30);
         b.setColor(Color.WHITE);
     }
 
@@ -444,7 +418,6 @@ public final class GoldRushView implements ClientMinigame {
         if (v != GoldRushScene3D.NONE) {
             float rise = scene3d.rise[t];
             if (v > 0 && onScreen(x, GoldRushScene3D.itemCentreY(rise), z)) {
-                // a soft additive halo makes gold read as gold at night
                 float size = (v == 5 ? 120 : v == 3 ? 90 : 60) * (0.85f + 0.15f * MathUtils.sin(time * 3 + t));
                 b.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
                 b.setColor(tmp.set(Palette.GOLD).mul(1, 1, 1, 0.35f * rise));
@@ -464,7 +437,6 @@ public final class GoldRushView implements ClientMinigame {
             return;
         }
         if (dugBy[t] != 0 && scene3d.mound[t] < 0.3f) {
-            // somebody else's hole: I was never told what is in it
             float bob = MathUtils.sin(time * 2.4f + t) * 0.08f;
             if (onScreen(x, 1.0f + bob, z)) {
                 ctx.fonts.drawCentered(b, FontStyle.TITLE_48, "?", s2.x, s2.y, UNKNOWN);
@@ -498,10 +470,6 @@ public final class GoldRushView implements ClientMinigame {
             if (picking && (pickedMask & (1 << id)) != 0) drawCheck(b, s2.x, s2.y + 24);
         }
     }
-
-    // =====================================================================================
-    // HUD
-    // =====================================================================================
 
     @Override
     public void drawHud(GameRenderContext r) {
@@ -594,7 +562,6 @@ public final class GoldRushView implements ClientMinigame {
         }
     }
 
-    /** Gem / gold coin / bronze coin / rocks / bomb, from the 2D icons if present, else shapes. */
     private void drawLegendIcon(Batch b, int value, float cx, float cy, float size) {
         String path = switch (value) {
             case 5 -> "goldrush/gold_big.png";
@@ -653,7 +620,7 @@ public final class GoldRushView implements ClientMinigame {
         int place = 0, prev = Integer.MIN_VALUE, index = 0;
         for (GoldRushCodec.Total tt : sorted) {
             index++;
-            if (tt.total() != prev) place = index; // ties share a placement
+            if (tt.total() != prev) place = index;
             prev = tt.total();
             PlayerInfo p = model.players.get(tt.playerId());
             if (p == null) continue;

@@ -42,7 +42,6 @@ class HuntSimTest {
     }
 
     @Test void wallStopsMovementFlush() {
-        // wall {360,250,240,24}: walk north into its bottom face from below
         HuntState s = new HuntState().set(400, 200, 16384);
         for (int t = 0; t < 60; t++) HuntSim.step(s, UP, false, false);
         assertEquals((250 - HuntSim.RADIUS) << 16, s.y, "stops flush against the wall");

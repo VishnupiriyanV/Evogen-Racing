@@ -1,6 +1,5 @@
 package party.common.game.hunt;
 
-/** The Shadow Hunt map (docs/games/40 §2): 960 x 500, walls as integer AABBs {x, y, w, h}, y-up. */
 public final class HuntMap {
     public static final int WIDTH = 960, HEIGHT = 500;
 

@@ -10,7 +10,6 @@ import party.common.game.race.Buttons;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DiscPredictorTest {
-    /** Mostly toward the middle, with dashes, so the disc stays on the arena most of the time. */
     private static int randomButtons(SplittableRandom r, DiscState s) {
         int b = 0;
         int dx = ArenaSim.ARENA_X - (s.x >> 16), dy = ArenaSim.ARENA_Y - (s.y >> 16);
@@ -24,7 +23,6 @@ class DiscPredictorTest {
         return b;
     }
 
-    /** The server applies each input LAG ticks after the client predicted it, with no other discs. */
     @Test void sameInputsOnTheServerNeedNoCorrection() {
         final int lag = 5;
         DiscPredictor p = new DiscPredictor(2);
@@ -49,7 +47,6 @@ class DiscPredictorTest {
         assertEquals(lag, p.pendingCount());
     }
 
-    /** A shove the client could not predict shows up as one correction, then prediction agrees again. */
     @Test void unpredictedShoveIsCorrectedOnce() {
         final int lag = 3;
         DiscPredictor p = new DiscPredictor(0);
@@ -67,7 +64,6 @@ class DiscPredictorTest {
             boolean shoved = serverTicks == 40;
             if (shoved) ArenaSim.applyShove(server, server.x - (10 << 16), server.y, server.x, server.y);
             p.reconcile(server, in[0]);
-            // the replayed pending inputs now start from the shoved velocity: one visible correction
             if (shoved) assertTrue(p.lastCorrectionPx > 5, "correction " + p.lastCorrectionPx);
             else assertEquals(0f, p.lastCorrectionPx, 1e-6, "tick " + t);
         }
@@ -96,7 +92,7 @@ class DiscPredictorTest {
         in[3] = new HillCodec.RemoteDisc(800, 1600, -256, 0, 5, HillCodec.FLAG_RESPAWNING);
         var cars = RemoteDiscs.toCars(in);
         assertNull(cars[0]);
-        assertEquals(64, cars[2].qh); // north = a quarter turn
+        assertEquals(64, cars[2].qh);
         assertEquals(512, cars[2].qs);
         assertEquals(HillCodec.FLAG_DASHING, cars[2].flags);
         assertEquals(128, cars[3].qh);

@@ -33,9 +33,7 @@ class ByteIOTest {
     }
 
     @Test void truncatesOnCharacterBoundary() {
-        // "é" is 2 bytes: 5 of them = 10 bytes, a 7-byte limit keeps 3 (6 bytes), not 3.5
         assertEquals("ééé", roundTrip("ééééé", 7));
-        // emoji is 4 bytes, so "ab" + emoji does not fit in 5
         assertEquals("ab", roundTrip("ab😀", 5));
         assertEquals("ab😀", roundTrip("ab😀", 6));
         assertEquals("abcdefghijklmnop", roundTrip("abcdefghijklmnopqrstuvwxyz", 16));
@@ -43,7 +41,7 @@ class ByteIOTest {
 
     @Test void truncatedStringIsValidUtf8OnTheWire() {
         ByteBuffer b = ByteBuffer.allocate(64);
-        ByteIO.putString(b, "日本語テキスト", 8); // 3-byte characters
+        ByteIO.putString(b, "日本語テキスト", 8);
         b.flip();
         int len = ByteIO.getU8(b);
         assertEquals(6, len);

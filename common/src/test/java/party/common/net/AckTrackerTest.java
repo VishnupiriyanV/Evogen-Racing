@@ -8,12 +8,11 @@ class AckTrackerTest {
         AckTracker t = new AckTracker();
         for (int s : new int[]{0, 1, 2, 4, 5, 7}) t.onReceive(s);
         assertEquals(7, t.ack());
-        // received relative to 7: 6? no(bit0) 5 yes(bit1) 4 yes(bit2) 3 no(bit3) 2 yes(bit4) 1 yes(bit5) 0 yes(bit6)
         assertEquals(0b1110110, t.ackBits());
     }
     @Test void decodeRoundTrip() {
         AckTracker t = new AckTracker();
-        int[] got = {100, 98, 97, 90, 69, 67};   // 69 is 31 behind (bit 30, kept); 67 is 33 behind (too old)
+        int[] got = {100, 98, 97, 90, 69, 67};
         for (int s : got) t.onReceive(s);
         int[] out = new int[33];
         int n = AckTracker.decode(t.ack(), t.ackBits(), out);
@@ -36,18 +35,17 @@ class AckTrackerTest {
         t.onReceive(65535);
         t.onReceive(1);
         assertEquals(1, t.ack());
-        // 0 missing (bit0), 65535 yes (bit1), 65534 yes (bit2)
         assertEquals(0b110, t.ackBits());
     }
     @Test void shiftOf32And33() {
         AckTracker t = new AckTracker();
         t.onReceive(0);
         t.onReceive(32);
-        assertEquals(1 << 31, t.ackBits());      // 0 is exactly 32 behind
+        assertEquals(1 << 31, t.ackBits());
         AckTracker u = new AckTracker();
         u.onReceive(0);
         u.onReceive(33);
-        assertEquals(0, u.ackBits());            // 0 fell out of the window
+        assertEquals(0, u.ackBits());
     }
     @Test void ackBeforeAnythingReceivedIsSentinel() {
         AckTracker t = new AckTracker();

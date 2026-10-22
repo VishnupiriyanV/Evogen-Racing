@@ -3,11 +3,6 @@ package party.netclient.race;
 import party.common.game.race.RaceCodec;
 import party.common.game.race.RemoteCar;
 
-/**
- * The last 64 decoded snapshots of the remote cars, by tick (docs/games/30 §7). Used as delta
- * baselines and to draw other cars a little in the past: interpolate between two snapshots,
- * dead-reckon up to 250 ms past the newest one, then freeze.
- */
 public final class SnapshotBuffer implements RaceCodec.Baselines {
     public static final int SIZE = 64;
     public static final float MAX_EXTRAPOLATION_TICKS = 7.5f;
@@ -15,7 +10,6 @@ public final class SnapshotBuffer implements RaceCodec.Baselines {
 
     public enum Mode { INTERPOLATING, EXTRAPOLATING, FROZEN, NONE }
 
-    /** A drawable pose: px, y-up, heading in radians. */
     public static final class Pose {
         public float x, y, heading;
         public Mode mode = Mode.NONE;
@@ -40,7 +34,6 @@ public final class SnapshotBuffer implements RaceCodec.Baselines {
         return ticks[i] == tick ? cars[i] : null;
     }
 
-    /** Pose of playerId at a (fractional) render tick. Returns false if nothing is known. */
     public boolean sample(int playerId, double renderTick, Pose out) {
         int a = Integer.MIN_VALUE, b = Integer.MAX_VALUE, oldest = Integer.MAX_VALUE;
         for (int i = 0; i < SIZE; i++) {
@@ -85,14 +78,12 @@ public final class SnapshotBuffer implements RaceCodec.Baselines {
         return false;
     }
 
-    /** Stored ticks newer than renderTick that include this player (netgraph and F4 bars). */
     public int bufferDepth(int playerId, double renderTick) {
         int n = 0;
         for (int i = 0; i < SIZE; i++) if (ticks[i] != Integer.MIN_VALUE && ticks[i] > renderTick && has(i, playerId)) n++;
         return n;
     }
 
-    /** The newest remote car state for a player, or null. */
     public RemoteCar latest(int playerId) {
         int best = Integer.MIN_VALUE, bi = -1;
         for (int i = 0; i < SIZE; i++) if (ticks[i] > best && has(i, playerId)) { best = ticks[i]; bi = i; }

@@ -8,10 +8,6 @@ import party.client.services.FontStyle;
 import party.client.services.Fonts;
 import party.client.services.Palette;
 
-/**
- * An animal inside a ring of the seat colour (docs/05 §12). Without the image, a filled circle in
- * the seat colour with the animal's initial.
- */
 public final class AvatarRenderer {
     private static final String INITIALS = "DPFPPRMB";
 
@@ -36,9 +32,7 @@ public final class AvatarRenderer {
         if (assets.has(path)) {
             batch.setColor(tmp.set(Palette.PANEL).mul(1, 1, 1, alpha));
             batch.draw(tex.circle, cx - inner / 2, cy - inner / 2, inner, inner);
-            // keep the animal's own proportions (ears stick out of the circle a little, on purpose)
             com.badlogic.gdx.graphics.Texture t = assets.texture(path);
-            // the face is the short side; wide animals spread sideways, tall ones (rabbit) upwards
             float scale = inner * 0.95f / Math.min(t.getWidth(), t.getHeight());
             float w = t.getWidth() * scale, h = t.getHeight() * scale;
             batch.setColor(tmp.set(1, 1, 1, alpha));

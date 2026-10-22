@@ -14,7 +14,6 @@ import party.common.net.MsgType;
 import party.common.net.TcpFrames;
 import party.common.util.Log;
 
-/** One TCP lobby socket. Its thread reads frames and queues events; send() may be called from the loop. */
 public final class LobbyHandler implements Runnable {
     private final Socket socket;
     private final int connId;
@@ -49,7 +48,6 @@ public final class LobbyHandler implements Runnable {
         }
     }
 
-    /** Returns false when the client said BYE. */
     private boolean handle(TcpFrames.Frame f) {
         ByteBuffer b = ByteBuffer.wrap(f.payload());
         try {
@@ -83,7 +81,6 @@ public final class LobbyHandler implements Runnable {
         try {
             socket.close();
         } catch (IOException ignored) {
-            // already gone
         }
     }
 }

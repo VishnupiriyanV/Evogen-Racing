@@ -12,10 +12,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Procedural textures (docs/05 §5), all white so they can be tinted. Generated once on the render
- * thread and disposed on exit.
- */
 public final class TextureFactory implements Disposable {
     private static final int GLOW_SIZE = 128;
     private static final int CIRCLE_SIZE = 128;
@@ -31,7 +27,6 @@ public final class TextureFactory implements Disposable {
     public final Texture ring;
     public final Texture vignette;
     public final Texture burst;
-    /** Opaque outside a centred circle, clear inside: the iris-wipe transition. */
     public final Texture iris;
     public final Texture[] badges = new Texture[4];
 
@@ -49,14 +44,12 @@ public final class TextureFactory implements Disposable {
         vignette = own(vignettePixmap());
         burst = own(burstPixmap(128, 10));
         iris = own(shapePixmap(256, (x, y) -> x * x + y * y > 0.98f));
-        // seat badges: triangle, square, circle, diamond (docs/05 §2)
         badges[0] = own(shapePixmap(BADGE_SIZE, (x, y) -> y >= -0.8f && y <= 0.9f - 0 && Math.abs(x) <= (0.9f - y) * 0.58f));
         badges[1] = own(shapePixmap(BADGE_SIZE, (x, y) -> Math.abs(x) <= 0.8f && Math.abs(y) <= 0.8f));
         badges[2] = own(shapePixmap(BADGE_SIZE, (x, y) -> x * x + y * y <= 0.85f));
         badges[3] = own(shapePixmap(BADGE_SIZE, (x, y) -> Math.abs(x) + Math.abs(y) <= 0.95f));
     }
 
-    /** 9-patch of a rounded rectangle with the given corner radius, for tinting. */
     public NinePatch roundedPatch(int radius) {
         return patches.computeIfAbsent(radius, r -> {
             int size = 2 * r + 2;
@@ -65,7 +58,6 @@ public final class TextureFactory implements Disposable {
         });
     }
 
-    /** Outline-only rounded rectangle with dashes, for empty seats. */
     public NinePatch dashedPatch(int radius) {
         return dashed.computeIfAbsent(radius, r -> {
             int size = 2 * r + 34;
@@ -90,7 +82,7 @@ public final class TextureFactory implements Disposable {
                 float px = x + 0.5f, py = y + 0.5f;
                 float qx = Math.max(Math.abs(px - w / 2f) - (w / 2f - radius), 0);
                 float qy = Math.max(Math.abs(py - h / 2f) - (h / 2f - radius), 0);
-                float d = (float) Math.sqrt(qx * qx + qy * qy) - radius; // signed distance to the edge
+                float d = (float) Math.sqrt(qx * qx + qy * qy) - radius;
                 float a = MathUtils.clamp(0.5f - d, 0f, 1f);
                 pm.drawPixel(x, y, Color.rgba8888(1, 1, 1, a));
             }
@@ -146,7 +138,6 @@ public final class TextureFactory implements Disposable {
 
     private interface Inside { boolean test(float x, float y); }
 
-    /** A shape in [-1,1]², anti-aliased by supersampling. */
     private static Pixmap shapePixmap(int size, Inside inside) {
         Pixmap pm = new Pixmap(size, size, Pixmap.Format.RGBA8888);
         pm.setBlending(Pixmap.Blending.None);
@@ -156,7 +147,7 @@ public final class TextureFactory implements Disposable {
                 for (int sy = 0; sy < SUPERSAMPLE; sy++) {
                     for (int sx = 0; sx < SUPERSAMPLE; sx++) {
                         float fx = (x + (sx + 0.5f) / SUPERSAMPLE) / size * 2 - 1;
-                        float fy = 1 - (y + (sy + 0.5f) / SUPERSAMPLE) / size * 2; // pixmap y grows down
+                        float fy = 1 - (y + (sy + 0.5f) / SUPERSAMPLE) / size * 2;
                         if (inside.test(fx, fy)) hits++;
                     }
                 }

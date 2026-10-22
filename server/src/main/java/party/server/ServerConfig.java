@@ -6,7 +6,6 @@ import party.common.net.ConditionerProfile;
 import party.common.net.Ports;
 import party.common.util.Log;
 
-/** Every server command-line option (docs/02 §6), as --key=value. */
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> playlist, int rounds, int laps, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed,
                            boolean tamperRoulette, String logDir, String track, boolean huntNoFilter) {

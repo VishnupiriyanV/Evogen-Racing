@@ -70,7 +70,6 @@ class HuntGameTest {
         return out.position();
     }
 
-    /** Hunter in the south room looking north at hider[0]; the long central wall may be between. */
     private void stage(int hiderY) {
         place(hunter, 420, 200, NORTH);
         place(hiders[0], 420, hiderY, 0);
@@ -81,7 +80,7 @@ class HuntGameTest {
     @Test void hunterDoesNotReceiveAHiderBehindAWall() {
         start(4);
         toRunning();
-        stage(300); // {360,250,240,24} is between
+        stage(300);
         HuntSnapshot s = snapshotFor(hunter);
         assertEquals(HuntCodec.ROLE_HUNTER, s.role);
         assertEquals(-1, s.indexOf(hiders[0]), "behind the wall: not on the wire at all");
@@ -92,7 +91,7 @@ class HuntGameTest {
     @Test void hunterReceivesAVisibleHider() {
         start(4);
         toRunning();
-        stage(240); // same room, 40 px ahead
+        stage(240);
         HuntSnapshot s = snapshotFor(hunter);
         assertEquals(1, s.count);
         int i = s.indexOf(hiders[0]);
@@ -100,7 +99,6 @@ class HuntGameTest {
         assertEquals(420 * 8, s.qx[i]);
         assertEquals(240 * 8, s.qy[i]);
         assertEquals(0, s.flags[i] & HuntCodec.F_HUNTER);
-        // turn around: out of the cone
         place(hunter, 420, 200, SOUTH);
         assertEquals(-1, snapshotFor(hunter).indexOf(hiders[0]));
     }
@@ -121,7 +119,7 @@ class HuntGameTest {
         assertEquals(HuntGame.SCAN_COOLDOWN, s.scanCooldown);
         assertEquals(HuntGame.SCAN_TICKS, s.scanTicks);
         tick(HuntGame.SCAN_TICKS);
-        place(hunter, 420, 200, NORTH); // the held ACTION button moved nobody, but be sure
+        place(hunter, 420, 200, NORTH);
         assertEquals(0, snapshotFor(hunter).count, "scan over");
         send(hunter, Buttons.ACTION);
         tick(1);
@@ -151,7 +149,7 @@ class HuntGameTest {
         start(4);
         toRunning();
         stage(300);
-        place(hiders[1], 440, 200, 0); // 20 px away
+        place(hiders[1], 440, 200, 0);
         tick(1);
         assertTrue(game.isTagged(hiders[1]));
         assertTrue(game.player(hiders[1]).ghost);

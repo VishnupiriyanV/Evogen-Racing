@@ -4,7 +4,6 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Remembers everything Session sends, for assertions. */
 final class RecordingOutbox implements ServerOutbox {
     record Sent(String kind, int target, int channel, int type, byte[] body) {
         ByteBuffer buf() { return ByteBuffer.wrap(body); }

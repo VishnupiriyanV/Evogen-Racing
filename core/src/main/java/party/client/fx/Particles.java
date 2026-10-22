@@ -10,7 +10,6 @@ import party.client.services.AssetPaths;
 import party.client.services.Assets;
 import party.client.services.Palette;
 
-/** A fixed pool of simple particles (docs/05 §9). No allocation after construction. */
 public final class Particles {
     public static final int MAX = 600;
 
@@ -44,7 +43,6 @@ public final class Particles {
         return p;
     }
 
-    /** The particle image if it was downloaded, else the generated shape. */
     private Texture image(String path, Texture fallback) {
         return assets.has(path) ? assets.texture(path) : fallback;
     }

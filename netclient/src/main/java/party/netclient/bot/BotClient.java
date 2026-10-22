@@ -16,10 +16,6 @@ import party.netclient.ClientModel;
 import party.netclient.ClientSession;
 import party.netclient.NetEvent;
 
-/**
- * A headless player: one ClientSession plus a 30 Hz thread that readies up in the lobby and hands
- * game messages to the brain for the running game. Uses the same protocol code as the real client.
- */
 public final class BotClient {
     private static final long READY_MIN_NS = 500_000_000L;
     private static final long READY_MAX_NS = 1_500_000_000L;
@@ -74,10 +70,6 @@ public final class BotClient {
     public ClientModel.Phase phase() { return phase; }
     public String name() { return name; }
 
-    /**
-     * Pretend the network died: drop both sockets without a goodbye, wait, then come back with
-     * the old token (the server should give us the same seat).
-     */
     public void dropAndReconnect(long afterNs) {
         Log.info("%s: dropping connection for %d ms", name, afterNs / 1_000_000);
         session.abort();
@@ -111,7 +103,6 @@ public final class BotClient {
     private void step(long now) {
         for (NetEvent e; (e = session.pollEvent()) != null; ) {
             model.apply(e);
-            // start the brain right away: the game's first messages can arrive in this same batch
             if (model.phase == ClientModel.Phase.GAME && lastPhase != ClientModel.Phase.GAME) onPhase(now);
             if (e instanceof NetEvent.Message m) routeToBrain(m);
             if (e instanceof NetEvent.Rejected r) Log.warn("%s rejected: %s", name, r.reason());
@@ -143,7 +134,7 @@ public final class BotClient {
         if (readyAtNs < 0) readyAtNs = now + random.nextLong(READY_MIN_NS, READY_MAX_NS);
         else if (now >= readyAtNs) {
             session.setReady(true);
-            readyAtNs = Long.MAX_VALUE; // wait for the lobby state to confirm
+            readyAtNs = Long.MAX_VALUE;
         }
     }
 

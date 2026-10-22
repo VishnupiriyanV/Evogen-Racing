@@ -1,19 +1,13 @@
 package party.common.game.race;
 
-/**
- * Car-to-car contact, resolved by the server after every car has stepped. Cars are circles; when
- * two overlap they are pushed apart equally along the line between them and both lose a quarter of
- * their speed lose 1/16 per touching tick. Integer-only and in a fixed order, so it is deterministic.
- */
 public final class CarCollisions {
-    public static final int RADIUS = 11;                 // px
+    public static final int RADIUS = 11;
     private static final long MIN_DIST = (2L * RADIUS) << 16;
     // a contact usually lasts a few ticks, so the per-tick loss must be small: 1/16
     private static final int SPEED_KEEP_NUM = 15, SPEED_KEEP_DEN = 16;
 
     private CarCollisions() {}
 
-    /** cars may contain nulls (empty or finished seats). Returns a bitmask of the cars that touched. */
     public static int resolve(CarState[] cars, Track t) {
         int touched = 0;
         for (int i = 0; i < cars.length; i++) {
@@ -54,7 +48,6 @@ public final class CarCollisions {
         s.y = Math.max(CarSim.MIN_Y, Math.min((t.worldH - 8) << 16, s.y));
     }
 
-    /** floor(sqrt(v)) for v >= 0, integer Newton iteration. */
     static long isqrt(long v) {
         if (v < 2) return v;
         long x = 1L << ((64 - Long.numberOfLeadingZeros(v)) / 2 + 1);

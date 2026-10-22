@@ -25,14 +25,7 @@ import party.client.three.Scene3D;
 import party.common.game.GameConstants;
 import party.common.game.goldrush.GoldRushRules;
 
-/**
- * Gold Rush in 3D: a wooden claim platform in a desert canyon at night, nine dirt mounds, lanterns,
- * a mine entrance, and the players as Cube Pets standing at the back of the claim. This class only
- * draws; GoldRushView owns what the client knows and sets the per-tile look fields every frame.
- * Kenney models (platformer and graveyard kits) are used when present, procedural shapes otherwise.
- */
 final class GoldRushScene3D {
-    /** World units between tile centres; tile 0 is the far-left mound, tile 8 the near-right one. */
     static final float STEP = 1.6f;
     private static final float TILE = 1.42f, MOUND_D = 1.25f, MOUND_H = 0.5f;
     private static final float DECK_Y = 0f, GROUND_Y = -0.62f, EDGE_Z = -12.5f, MINE_Z = -8.6f;
@@ -74,19 +67,13 @@ final class GoldRushScene3D {
     private final ModelInstance[] bases = new ModelInstance[GameConstants.MAX_PLAYERS];
     private final float[] petX = new float[GameConstants.MAX_PLAYERS];
 
-    // ---- per-frame look, set by the view ----
-    /** Mound height factor 1 (untouched) .. 0 (dug out). */
     final float[] mound = new float[GoldRushRules.TILES];
-    /** 0..1 hover highlight. */
     final float[] hover = new float[GoldRushRules.TILES];
-    /** Item rise 0 (in the hole) .. 1 (floating); value NONE = no item. */
     final float[] rise = new float[GoldRushRules.TILES];
     final int[] value = new int[GoldRushRules.TILES];
     final int[] diggers = new int[GoldRushRules.TILES];
-    /** My locked tile (-1 none), my seat colour, and the pulse 0..1. */
     int locked = -1, myColor;
     float lockPulse;
-    /** Pet hop height (world units) and facing per player id. */
     final float[] hop = new float[GameConstants.MAX_PLAYERS];
     final float[] petYaw = new float[GameConstants.MAX_PLAYERS];
 
@@ -110,7 +97,6 @@ final class GoldRushScene3D {
     static float tileX(int t) { return (t % 3 - 1) * STEP; }
     static float tileZ(int t) { return (t / 3 - 1) * STEP; }
 
-    /** Night mood: dim violet ambient, a cold moon, warm lanterns, and fog towards the far mesas. */
     void applyLighting() {
         scene.disableShadows();
         scene.clearPointLights();
@@ -127,7 +113,6 @@ final class GoldRushScene3D {
         scene.addPointLight(Color.valueOf("FF9A40"), 0, 0.8f, MINE_Z + 1.2f, 8f);
     }
 
-    /** Leaves the shared scene as the next screen expects it. */
     void restore() {
         scene.clearPointLights();
         scene.disableShadows();
@@ -135,10 +120,6 @@ final class GoldRushScene3D {
         scene.camera.far = DEFAULT_FAR;
         scene.camera.fieldOfView = DEFAULT_FOV;
     }
-
-    // =====================================================================================
-    // Building
-    // =====================================================================================
 
     private void build() {
         world.add(new ModelInstance(models.custom("gr-ground", this::buildGround)));
@@ -149,10 +130,6 @@ final class GoldRushScene3D {
         buildTiles();
     }
 
-    /**
-     * The plateau the claim stands on, subdivided because the default shader lights per vertex (the
-     * lantern pools need vertices). It ends at a rim behind the mine: beyond it is only sky.
-     */
     private void buildGround(ModelBuilder mb) {
         Color[] shades = {SAND_A, SAND_B, SAND_C};
         float cell = 1f, half = 40f;
@@ -167,12 +144,10 @@ final class GoldRushScene3D {
                 }
             }
         }
-        // the cliff face below the rim, in case the camera ever sees over it
         MeshPartBuilder face = Models.part(mb, "face", Models.plain(ROCK_C));
         BoxShapeBuilder.build(face, 0, GROUND_Y - 20, EDGE_Z - 0.5f, half * 2, 40, 1);
     }
 
-    /** Planks running left-right, two shades, on beams and posts. */
     private void buildDeck(ModelBuilder mb) {
         float plank = 0.38f, gap = 0.03f, thick = 0.12f;
         int count = (int) ((DECK_FRONT - DECK_BACK) / (plank + gap));
@@ -186,7 +161,6 @@ final class GoldRushScene3D {
                     float x0 = -DECK_HALF_X + s * w;
                     p.rect(x0, DECK_Y, z1, x0 + w, DECK_Y, z1, x0 + w, DECK_Y, z0, x0, DECK_Y, z0, 0, 1, 0);
                 }
-                // front face of the plank row edge and its sides
                 BoxShapeBuilder.build(p, 0, DECK_Y - thick / 2 - 0.004f, (z0 + z1) / 2, DECK_HALF_X * 2, thick, plank);
             }
         }
@@ -201,7 +175,6 @@ final class GoldRushScene3D {
                 BoxShapeBuilder.build(beams, x, GROUND_Y + legH / 2, z, 0.3f, legH, 0.3f);
             }
         }
-        // a raised rim around the claim so the board reads as one object
         MeshPartBuilder rim = Models.part(mb, "rim", Models.plain(WOOD_DARK));
         float r = 1.5f * STEP + 0.12f;
         BoxShapeBuilder.build(rim, 0, 0.05f, -r, 2 * r + 0.24f, 0.1f, 0.12f);
@@ -210,25 +183,19 @@ final class GoldRushScene3D {
         BoxShapeBuilder.build(rim, r, 0.05f, 0, 0.12f, 0.1f, 2 * r);
     }
 
-    /**
-     * Eroded sandstone: boulders along the plateau rim, outcrops at the sides, the rock the mine is
-     * cut into, and far mesas rising out of the dark valley below the rim.
-     */
     private void buildCliffs(ModelBuilder mb) {
-        Random r = new Random(1849); // fixed layout
+        Random r = new Random(1849);
         Color[] shades = {ROCK_A, ROCK_B, ROCK_C};
         float[][] blocks = new float[120][];
         int n = 0;
         for (float x = -30; x <= 30; x += 1.4f + r.nextFloat() * 1.6f) {
-            if (Math.abs(x) < 3.4f) continue; // the mine rock sits there
+            if (Math.abs(x) < 3.4f) continue;
             float h = 0.4f + r.nextFloat() * 0.9f + (Math.abs(x) > 8 ? r.nextFloat() * 1.6f : 0);
             blocks[n++] = new float[] {x, h, EDGE_Z + 0.6f + r.nextFloat() * 0.6f, 1.2f + r.nextFloat() * 1.4f, 1f + r.nextFloat()};
         }
-        // the rock the mine is cut into
         blocks[n++] = new float[] {0, 3.0f, MINE_Z - 1.4f, 6.4f, 2.6f};
         blocks[n++] = new float[] {-2.6f, 2.2f, MINE_Z - 0.9f, 2.0f, 1.8f};
         blocks[n++] = new float[] {2.7f, 1.8f, MINE_Z - 0.9f, 2.0f, 1.8f};
-        // side outcrops
         for (int side = -1; side <= 1; side += 2) {
             for (float z = EDGE_Z + 1; z <= 3; z += 2.2f + r.nextFloat() * 1.5f) {
                 float h = 1.2f + r.nextFloat() * 2.6f;
@@ -241,12 +208,10 @@ final class GoldRushScene3D {
                 if (i % shades.length != s) continue;
                 float[] b = blocks[i];
                 float h = b[1];
-                // two tiers: a wide base and a narrower cap, like eroded sandstone
                 BoxShapeBuilder.build(p, b[0], GROUND_Y + h * 0.35f, b[2], b[3], h * 0.7f, b[4]);
                 BoxShapeBuilder.build(p, b[0] + 0.15f, GROUND_Y + h * 0.85f, b[2] - 0.1f, b[3] * 0.75f, h * 0.3f, b[4] * 0.8f);
             }
         }
-        // mesas far out in the valley; their feet are hidden below the rim
         MeshPartBuilder far = Models.part(mb, "mesa", Models.plain(MESA));
         float[][] mesas = {{-38, -9, -52, 22}, {-14, -13, -58, 16}, {9, -8, -64, 26}, {30, -12, -50, 18}, {48, -7, -46, 14}, {-56, -10, -40, 16}};
         for (float[] m : mesas) {
@@ -256,7 +221,6 @@ final class GoldRushScene3D {
         }
     }
 
-    /** A timber-framed mine portal in a rock behind the players, glowing inside, with rails. */
     private void buildMine() {
         float z = MINE_Z;
         Model mine = models.custom("gr-mine", mb -> {
@@ -279,7 +243,6 @@ final class GoldRushScene3D {
     }
 
     private void buildProps() {
-        // lanterns on the four deck corners, each with a warm halo
         Model lantern = models.file("models/goldrush/yard/lantern-candle.obj");
         Model halo = models.sphere("gr-halo", 0.55f, 12, Models.translucent(LANTERN, 0.28f));
         Model flame = models.sphere("gr-flame", 0.16f, 8, Models.glow(LANTERN));
@@ -302,7 +265,6 @@ final class GoldRushScene3D {
             h.transform.setToTranslation(c[0], top + 0.22f, c[1]);
             world.add(h);
         }
-        // mining clutter around the claim
         place("models/goldrush/barrel.obj", -4.6f, GROUND_Y, 0.6f, 20, 2.0f);
         place("models/goldrush/barrel.obj", -5.3f, GROUND_Y, 1.4f, 70, 1.8f);
         place("models/goldrush/crate.obj", 4.7f, GROUND_Y, 0.2f, 15, 1.9f);
@@ -319,7 +281,6 @@ final class GoldRushScene3D {
         place("models/goldrush/rocks.obj", 4.0f, GROUND_Y, -6.5f, 60, 2.0f);
         place("models/goldrush/fence-rope.obj", -1.6f, GROUND_Y, 4.1f, 0, 2.6f);
         place("models/goldrush/fence-rope.obj", 1.6f, GROUND_Y, 4.1f, 0, 2.6f);
-        // saguaro cacti (procedural: no desert kit)
         Model cactus = models.custom("gr-cactus", mb -> {
             MeshPartBuilder p = Models.part(mb, "cactus", Models.plain(CACTUS));
             BoxShapeBuilder.build(p, 0, 1.3f, 0, 0.42f, 2.6f, 0.42f);
@@ -338,7 +299,7 @@ final class GoldRushScene3D {
 
     private void place(String path, float x, float y, float z, float yaw, float scale) {
         Model m = models.file(path);
-        if (m == null) return; // pure decoration: nothing stands in for it
+        if (m == null) return;
         ModelInstance i = new ModelInstance(m);
         i.transform.setToTranslation(x, y, z).rotate(Vector3.Y, yaw).scale(scale, scale, scale);
         world.add(i);
@@ -359,7 +320,7 @@ final class GoldRushScene3D {
             holes[t] = new ModelInstance(holeM);
             spoil[t] = new ModelInstance(spoilM);
             pads[t] = new ModelInstance(padM);
-            Random r = new Random(t * 31L + 7); // fixed per tile so the dirt never jumps around
+            Random r = new Random(t * 31L + 7);
             int n = 4 + r.nextInt(3);
             clods[t] = new ModelInstance[n];
             clodPos[t] = new float[n * 3];
@@ -373,11 +334,6 @@ final class GoldRushScene3D {
         }
     }
 
-    // =====================================================================================
-    // Players
-    // =====================================================================================
-
-    /** Seats in order along the back of the claim, facing the camera. */
     void setPlayer(int seat, int seatCount, int playerId, int avatarIdx, int colorIdx) {
         pets[playerId] = avatars.pet(avatarIdx, colorIdx);
         bases[playerId] = avatars.base(colorIdx);
@@ -387,17 +343,12 @@ final class GoldRushScene3D {
         }
     }
 
-    /** World position just above a player's head, for name tags. */
     Vector3 petHead(int playerId, Vector3 out) {
         return out.set(petX[playerId], DECK_Y + Avatars3D.HEIGHT * PET_SCALE + 0.45f + hop[playerId], PET_Z);
     }
 
     float petX(int playerId) { return petX[playerId]; }
     static float petZ() { return PET_Z; }
-
-    // =====================================================================================
-    // Items
-    // =====================================================================================
 
     private ModelInstance itemFor(int t, int v) {
         if (items[t] != null && itemValue[t] == v) return items[t];
@@ -418,7 +369,6 @@ final class GoldRushScene3D {
         if (m != null) {
             ModelInstance i = new ModelInstance(m);
             if (v == 5) {
-                // the kit's jewel is blue: the Mother Lode is a glowing gold gem
                 for (Material mat : i.materials) {
                     mat.remove(TextureAttribute.Diffuse);
                     mat.set(ColorAttribute.createDiffuse(Palette.GOLD), ColorAttribute.createEmissive(0.55f, 0.38f, 0.05f, 1f));
@@ -448,16 +398,10 @@ final class GoldRushScene3D {
         };
     }
 
-    /** Height above the deck where a floating item's middle is, for labels and particles. */
     static float itemCentreY(float rise) {
         return DECK_Y - 0.3f + rise * ITEM_LIFT + 0.3f;
     }
 
-    // =====================================================================================
-    // Picking and projection
-    // =====================================================================================
-
-    /** The undug-or-not tile under a 960x540 virtual screen point, or -1. */
     int pick(float vx, float vy) {
         ray.set(scene.pickRay(vx, vy));
         int best = -1;
@@ -484,10 +428,6 @@ final class GoldRushScene3D {
         shake = Math.max(shake, amount);
     }
 
-    // =====================================================================================
-    // Rendering
-    // =====================================================================================
-
     void render(float time, float delta) {
         shake = Math.max(0, shake - delta * 1.6f);
         float a = MathUtils.sin(time * CAM_SWAY_RATE * MathUtils.PI2) * CAM_SWAY_DEG * MathUtils.degreesToRadians;
@@ -498,7 +438,7 @@ final class GoldRushScene3D {
             float s = shake * shake * 0.35f;
             camPos.add(MathUtils.random(-s, s), MathUtils.random(-s, s), MathUtils.random(-s, s));
         }
-        scene.camera.fieldOfView = FOV; // the menus leave their own FOV behind
+        scene.camera.fieldOfView = FOV;
         scene.camera.position.set(camPos);
         scene.camera.up.set(Vector3.Y);
         scene.camera.lookAt(look);
@@ -519,7 +459,6 @@ final class GoldRushScene3D {
             float open = 1 - m;
             holes[t].transform.setToTranslation(x, DECK_Y + 0.065f, z).scale(0.95f * open + 0.05f, 1, 0.95f * open + 0.05f);
             frame.add(holes[t]);
-            // the dug-out dirt piles up on the tile's back-right corner
             spoil[t].transform.setToTranslation(x + 0.5f, DECK_Y + 0.06f, z - 0.48f).scale(open, 0.45f * open, open);
             frame.add(spoil[t]);
         }
@@ -555,7 +494,6 @@ final class GoldRushScene3D {
         int n = 0;
         for (int id = 0; id < GameConstants.MAX_PLAYERS; id++) {
             if ((diggers[t] & (1 << id)) == 0 || flagPoles[id] == null) continue;
-            // a little pennant in the digger's colour on the front rim of the hole
             ModelInstance f = flags[t][id];
             if (f == null) {
                 f = flags[t][id] = new ModelInstance(flagPoles[id].model);
@@ -603,7 +541,6 @@ final class GoldRushScene3D {
             float idle = MathUtils.sin(time * 2.2f + id * 1.7f) * 0.03f;
             tmp.set(petX[id], DECK_Y + hop[id] + Math.max(0, idle), PET_Z);
             Avatars3D.place(pets[id], bases[id], tmp, petYaw[id], PET_SCALE);
-            // the base ring stays on the deck while the pet jumps
             bases[id].transform.setToTranslation(petX[id], DECK_Y + 0.06f * PET_SCALE, PET_Z).scale(PET_SCALE, PET_SCALE, PET_SCALE);
             frame.add(bases[id]);
             frame.add(pets[id]);

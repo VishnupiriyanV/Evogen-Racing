@@ -2,7 +2,6 @@ package party.netclient;
 
 import party.common.game.GameConstants;
 
-/** Estimates the server's current tick from snapshot ticks and the local clock (docs/games/30 §7). */
 public final class ServerClock {
     private static final double TICK_NS = GameConstants.TICK_NS;
     private static final double RESYNC_TICKS = 10;

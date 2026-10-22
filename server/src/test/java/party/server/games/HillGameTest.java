@@ -72,12 +72,10 @@ class HillGameTest {
         ticks(10);
         assertEquals(10, game.disc(0).score);
         assertEquals(0, game.disc(1).score);
-        // a second player in the zone contests it: nobody scores
         put(1, 480 + 60, 260);
         ticks(10);
         assertEquals(10, game.disc(0).score);
         assertEquals(0, game.disc(1).score);
-        // player 0 leaves: player 1 is alone now
         put(0, 480, 260 + 160);
         ticks(5);
         assertEquals(10, game.disc(0).score);
@@ -90,7 +88,7 @@ class HillGameTest {
         ticks(899);
         assertEquals(ArenaSim.zoneRadius(900), game.zoneRadius());
         assertEquals(85 << 16, game.zoneRadius());
-        put(0, 480 + 100, 260); // inside the starting zone, outside the half-time zone
+        put(0, 480 + 100, 260);
         ticks(1);
         assertEquals(0, game.disc(0).score);
         ticks(ArenaSim.ROUND_TICKS - 900);
@@ -116,18 +114,13 @@ class HillGameTest {
         assertEquals(10 - ArenaSim.FALL_PENALTY, d.score);
     }
 
-    /**
-     * Shover at 400, victim at 440 (40 px apart: no contact). The victim leaves just before the
-     * dash. The dash puts the shover at 410: no contact with where the victim is now, but contact
-     * with where the shover saw it, 3 ticks ago (RTT 0 + 3 ticks of interpolation delay).
-     */
     @Test void shoveIsJudgedAgainstTheRewoundWorld() {
         start(2);
         toRunning();
         put(0, 400, 260);
         put(1, 440, 260);
         ticks(5);
-        put(1, 440, 380); // the victim left after the shover's view was taken
+        put(1, 440, 380);
         int before = ctx.ofType(MsgType.EVENT).size();
         send(0, Buttons.RIGHT | Buttons.ACTION);
         ticks(1);
@@ -140,12 +133,10 @@ class HillGameTest {
         int expectedRewind = WorldHistory.rewindTicks(0, HillGame.INTERP_DELAY_TICKS);
         assertEquals(3, expectedRewind);
         assertEquals(new HillCodec.Shove(0, 1, expectedRewind, 440 << 16, 260 << 16), s);
-        // pushed along +x from the shover's position, though the shover never touched it now
         assertEquals(ArenaSim.SHOVE_SPEED, game.disc(1).vx, 1);
         assertEquals(1, game.shoves);
         assertEquals(3, game.rewindMax);
         assertTrue(ctx.log.stream().anyMatch(l -> l.contains("rewind 3 ticks")));
-        // one shove per victim per dash
         send(0, Buttons.RIGHT | Buttons.ACTION);
         ticks(1);
         assertEquals(1, game.shoves);
@@ -158,7 +149,7 @@ class HillGameTest {
         put(1, 440, 260);
         ticks(5);
         put(1, 440, 380);
-        ticks(4); // more than the 3-tick rewind
+        ticks(4);
         send(0, Buttons.RIGHT | Buttons.ACTION);
         ticks(1);
         assertTrue(game.disc(0).dashing());

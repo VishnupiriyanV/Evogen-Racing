@@ -5,10 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import party.common.net.ByteIO;
 
-/**
- * Payloads of the TCP lobby frames (docs/03 §5.2). The frame type byte is written by TcpFrames,
- * so these only cover what comes after it. BYE has no payload and TUNNEL carries a raw packet.
- */
 public final class LobbyCodec {
     public static final int PROTO_VERSION = 1;
 
@@ -24,7 +20,6 @@ public final class LobbyCodec {
     public static final String REJECT_BAD_VERSION = "Bad protocol version";
     public static final String REJECT_BAD_NAME = "Bad name";
 
-    /** prevToken is 0 for a new player. */
     public record Hello(int protoVersion, long prevToken, String name, int avatarIdx, boolean bot) {}
 
     public record Welcome(int playerId, long token, int udpPort, int tickHz, boolean inSession) {}

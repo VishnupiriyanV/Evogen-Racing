@@ -11,25 +11,30 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import java.util.ArrayList;
+import java.util.List;
 import party.client.MiniPartyGame;
 import party.client.services.FontStyle;
 import party.client.services.Palette;
 import party.client.services.Sfx;
 import party.common.game.GameConstants;
+import party.common.game.MinigameId;
 import party.common.net.Ports;
 import party.netclient.JoinLink;
 import party.netclient.NetEvent;
 
-/** Name, avatar, server address, HOST or JOIN (docs/05 §8.2). */
 public final class ConnectScreen extends BaseScreen {
-    private static final float PANEL_X = 200, PANEL_Y = 95, PANEL_W = 560, PANEL_H = 300;
+    private static final float PANEL_X = 200, PANEL_Y = 82, PANEL_W = 560, PANEL_H = 328;
     private static final int AVATAR_SIZE = 56, AVATAR_GAP = 10;
+    private static final float SPINNER_Y = 60;
+    private static final String[] GAME_LABELS = {"Roulette", "Gold Rush", "Race", "Hill", "Hunt"};
     private static final String HINT = "Check: server running? same network? firewall (docs/08)";
 
     private final TextField nameField;
     private final TextField hostField;
     private final Label status;
     private final TextButton hostButton, joinButton;
+    private final List<TextButton> gameToggles = new ArrayList<>();
     private int avatar;
     private boolean connecting;
 
@@ -59,12 +64,13 @@ public final class ConnectScreen extends BaseScreen {
         panel.add(nameField).width(330).height(40).left().row();
         Table avatars = new Table();
         for (int i = 0; i < GameConstants.AVATAR_COUNT; i++) avatars.add(new AvatarButton(i)).size(AVATAR_SIZE).space(AVATAR_GAP / 2f);
-        panel.add(avatars).colspan(2).height(AVATAR_SIZE + 12).row();
+        panel.add(avatars).colspan(2).height(AVATAR_SIZE + 8).row();
         panel.add(new Label("Address or invite", skin, "muted")).left();
         panel.add(hostField).width(330).height(40).left().row();
+        panel.add(gamePicker(game.settings.hostGames())).colspan(2).height(32).row();
         Table buttons = new Table();
-        buttons.add(hostButton).size(220, 56).padRight(16);
-        buttons.add(joinButton).size(220, 56);
+        buttons.add(hostButton).size(220, 52).padRight(16);
+        buttons.add(joinButton).size(220, 52);
         panel.add(buttons).colspan(2).padTop(6).row();
         panel.add(status).colspan(2).width(PANEL_W - 48).height(24);
         stage.addActor(panel);
@@ -75,6 +81,38 @@ public final class ConnectScreen extends BaseScreen {
         hostField.setMessageText("192.168.1.23 or 7K3MQ-2PAXB");
         if (game.launchOption("autohost") != null) host();
         else if (game.launchOption("autoconnect") != null || launchJoin != null) join();
+    }
+
+    private Table gamePicker(String savedCsv) {
+        List<String> saved = List.of(savedCsv.split(","));
+        Table row = new Table();
+        row.add(new Label("Games (host)", game.ui.skin, "muted")).padRight(10);
+        MinigameId[] ids = MinigameId.values();
+        for (int i = 0; i < ids.length; i++) {
+            String code = String.valueOf(ids[i].code);
+            TextButton[] self = new TextButton[1];
+            self[0] = game.ui.button(GAME_LABELS[i], "toggle", () -> keepOneChecked(self[0]));
+            self[0].setChecked(saved.contains(code));
+            gameToggles.add(self[0]);
+            row.add(self[0]).height(30).padLeft(4);
+        }
+        if (playlistCsv().isEmpty()) gameToggles.forEach(t -> t.setChecked(true));
+        return row;
+    }
+
+    private void keepOneChecked(TextButton clicked) {
+        if (playlistCsv().isEmpty()) clicked.setChecked(true);
+    }
+
+    private String playlistCsv() {
+        StringBuilder csv = new StringBuilder();
+        MinigameId[] ids = MinigameId.values();
+        for (int i = 0; i < gameToggles.size(); i++) {
+            if (!gameToggles.get(i).isChecked()) continue;
+            if (!csv.isEmpty()) csv.append(',');
+            csv.append(ids[i].code);
+        }
+        return csv.toString();
     }
 
     @Override
@@ -104,7 +142,9 @@ public final class ConnectScreen extends BaseScreen {
     private void host() {
         if (connecting || !validName()) return;
         save("127.0.0.1");
-        String err = game.hostGame(nameField.getText().trim(), avatar);
+        String games = playlistCsv();
+        game.settings.setHostGames(games);
+        String err = game.hostGame(nameField.getText().trim(), avatar, games);
         if (err != null) showError(err);
         else setConnecting();
     }
@@ -140,7 +180,6 @@ public final class ConnectScreen extends BaseScreen {
         showError(reason, true);
     }
 
-    /** withHint: add the network checklist (not useful when the server answered with a reject). */
     public void showError(String reason, boolean withHint) {
         connecting = false;
         hostButton.setDisabled(false);
@@ -163,14 +202,13 @@ public final class ConnectScreen extends BaseScreen {
             for (int i = 0; i < 8; i++) {
                 float ang = a - i * 0.5f;
                 b.setColor(tmp().set(Palette.CTA).mul(1, 1, 1, 1 - i / 8f));
-                b.draw(game.tex.circle, 480 + MathUtils.cos(ang) * 14 - 3, 70 + MathUtils.sin(ang) * 14 - 3, 6, 6);
+                b.draw(game.tex.circle, 480 + MathUtils.cos(ang) * 14 - 3, SPINNER_Y + MathUtils.sin(ang) * 14 - 3, 6, 6);
             }
             b.setColor(Color.WHITE);
         }
         game.fonts.draw(b, FontStyle.BODY_16, "? or F1: how to play · F11 fullscreen", 480, 26, Palette.TEXT_MUTED, Align.center);
     }
 
-    /** One selectable animal. */
     private final class AvatarButton extends Actor {
         private final int idx;
         private float wiggle = -1;
@@ -212,7 +250,6 @@ public final class ConnectScreen extends BaseScreen {
             }
             float rot = wiggle >= 0 ? MathUtils.sin(wiggle / 0.3f * MathUtils.PI2) * 6 : 0;
             if (rot != 0) cx += rot * 0.3f;
-            // no seat yet, so borrow a seat colour just to make the row lively
             game.avatars.draw(batch, idx, idx % 4, cx, cy, size, 1f);
         }
     }

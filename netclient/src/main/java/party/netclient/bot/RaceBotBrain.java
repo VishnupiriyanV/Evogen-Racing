@@ -12,13 +12,8 @@ import party.netclient.ClientModel;
 import party.netclient.race.RacePredictor;
 import party.netclient.race.SnapshotBuffer;
 
-/**
- * Drives through the same predictor a human client uses; the driving itself is RaceDriver. Each bot
- * gets a small personality (lane, corner bravery, reaction delay) so they do not drive in one line.
- */
 public final class RaceBotBrain implements BotBrain {
     private static final double MAX_LANE = 0.35, MIN_NERVE = 0.92, MAX_NERVE = 1.04;
-    /** Reaction time 1-2 ticks; longer delays make bang-bang steering weave from side to side. */
     private static final int MAX_DELAY = 2;
 
     private Track track;
@@ -76,7 +71,6 @@ public final class RaceBotBrain implements BotBrain {
     @Override
     public void onTick(BotActions act) {
         if (predictor == null || delayLine == null) return;
-        // decide on what we see now, act a few ticks later (reaction time)
         int wanted = driver.drive(predictor.predicted, others, otherCount);
         int b = delayLine[delayPos];
         delayLine[delayPos] = wanted;

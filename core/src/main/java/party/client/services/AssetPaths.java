@@ -1,6 +1,5 @@
 package party.client.services;
 
-/** Every asset path in one place, so a rename touches one file (docs/06). */
 public final class AssetPaths {
     public static final String FONT_TITLE = "fonts/LilitaOne-Regular.ttf";
     public static final String FONT_BODY = "fonts/Nunito-ExtraBold.ttf";
@@ -13,10 +12,8 @@ public final class AssetPaths {
     public static final String PARTICLE_SMOKE = "particles/smoke.png";
 
     public static final String CROWN = "icons/crown.png";
-    /** The brand mark and the stacked logo (assets/brand/LOGO.md); drawn much smaller than their size. */
     public static final String LOGO_SYMBOL = "brand/png/miniparty-symbol-512.png";
     public static final String LOGO_STACKED = "brand/png/miniparty-stacked-1200.png";
-    /** Looping tracks (assets/CREDITS.md): chiptunes by Juhani Junkala, the roulette drone by congusbongus. */
     public static final String MUSIC_MENU = "music/menu.ogg";
     public static final String MUSIC_LOBBY = "music/lobby.ogg";
     public static final String MUSIC_RACE = "music/race.ogg";
@@ -34,7 +31,6 @@ public final class AssetPaths {
     public static String gameIcon(int code) { return "icons/game_" + code + ".png"; }
     public static String sfx(String name) { return "sfx/" + name + ".ogg"; }
 
-    /** Every texture the game may use, for the splash screen to preload. */
     public static String[] allTextures() {
         java.util.List<String> all = new java.util.ArrayList<>();
         for (int i = 0; i < 8; i++) all.add(avatar(i));

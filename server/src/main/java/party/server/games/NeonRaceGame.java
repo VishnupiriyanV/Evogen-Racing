@@ -21,11 +21,6 @@ import party.common.net.Connection;
 import party.common.net.MsgType;
 import party.common.net.Seq;
 
-/**
- * Neon Race (docs/games/30 §3): the authoritative simulation. Clients send inputs with sequence
- * numbers; the server applies one per car per tick and sends every viewer its own snapshot,
- * delta-encoded against the newest tick that viewer acknowledged.
- */
 public final class NeonRaceGame implements Minigame {
     public static final int FINISHING_TICKS = 600;
     public static final int DONE_TICKS = 60;
@@ -38,7 +33,6 @@ public final class NeonRaceGame implements Minigame {
 
     private enum Mode { NAIVE, QUANT, DELTA }
 
-    /** Pending inputs of one car: up to 32 (seq, buttons), unordered. */
     private static final class InputBuffer {
         final int[] seq = new int[INPUT_CAPACITY];
         final int[] buttons = new int[INPUT_CAPACITY];
@@ -136,7 +130,6 @@ public final class NeonRaceGame implements Minigame {
         sendTrack(-1);
     }
 
-    /** Tells everyone (playerId -1) or one returning player which circuit this is. */
     private void sendTrack(int playerId) {
         scratch.clear();
         scratch.put((byte) id().code);
@@ -144,10 +137,6 @@ public final class NeonRaceGame implements Minigame {
         if (playerId < 0) ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
         else ctx.sendTo(playerId, Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
     }
-
-    // =====================================================================================
-    // Inputs
-    // =====================================================================================
 
     @Override
     public void onMessage(int playerId, int type, ByteBuffer body) {
@@ -168,7 +157,6 @@ public final class NeonRaceGame implements Minigame {
         }
     }
 
-    /** One input per car per tick: the next in sequence, else the oldest buffered, else repeat. */
     private int consume(int id) {
         InputBuffer buf = inputs[id];
         int want = Seq.next(lastProcessed[id]);
@@ -193,14 +181,6 @@ public final class NeonRaceGame implements Minigame {
         return b;
     }
 
-    // =====================================================================================
-    // Simulation
-    // =====================================================================================
-
-    // =====================================================================================
-    // DRS: decided here because it depends on the other cars
-    // =====================================================================================
-
     private final boolean[] drsEligible = new boolean[GameConstants.MAX_PLAYERS];
     private final int[] drsZone = {-1, -1, -1, -1};
     private double[] segStart;
@@ -208,7 +188,6 @@ public final class NeonRaceGame implements Minigame {
     private static final double DRS_GAP_SECONDS = 1.0;
     private static final double PX_PER_SECOND = (CarSim.MAX_SPEED / 65536.0) * GameConstants.TICK_HZ;
 
-    /** In a zone and within a second of the car ahead at the detection point (and past lap 1). */
     private boolean drsAllowed(int id) {
         return drsEligible[id] && drsZone[id] >= 0;
     }
@@ -224,7 +203,6 @@ public final class NeonRaceGame implements Minigame {
         }
     }
 
-    /** Seconds to the nearest car ahead on the road (by distance along the centreline). */
     private double gapToCarAhead(int id) {
         double mine = progress(cars[id]), best = Double.MAX_VALUE;
         for (PlayerInfo p : seats) {
@@ -279,7 +257,6 @@ public final class NeonRaceGame implements Minigame {
         storeHistory(t);
     }
 
-    /** Racing cars bump; finished cars become ghosts so they never block the line. */
     private void collide() {
         for (int id = 0; id < colliding.length; id++) {
             colliding[id] = seated[id] && !cars[id].finished ? cars[id] : null;
@@ -311,10 +288,6 @@ public final class NeonRaceGame implements Minigame {
         historyTick[t & (HISTORY - 1)] = t;
     }
 
-    // =====================================================================================
-    // Snapshots
-    // =====================================================================================
-
     @Override public boolean wantsSnapshots() { return true; }
 
     @Override
@@ -345,27 +318,18 @@ public final class NeonRaceGame implements Minigame {
 
     @Override
     public void onConnectionChanged(int playerId, boolean connected) {
-        // a returning viewer has no stored snapshots: the next one must be full
         if (playerId < baselineTick.length) baselineTick[playerId] = -1;
         if (connected) sendTrack(playerId);
     }
-
-    // =====================================================================================
-    // Results
-    // =====================================================================================
 
     @Override
     public boolean isComplete() {
         return phase == RaceSnapshot.PHASE_DONE && tick - phaseTick >= DONE_TICKS;
     }
 
-    /**
-     * Finished cars by finish tick; the rest by checkpoints passed, then distance to the next one.
-     * Equal keys share a placement.
-     */
     @Override
     public Map<Integer, Integer> placements() {
-        List<long[]> keys = new ArrayList<>(); // {id, rank key (lower is better)}
+        List<long[]> keys = new ArrayList<>();
         for (PlayerInfo p : seats) keys.add(new long[] {p.id(), rankKey(p.id())});
         Map<Integer, Integer> out = new TreeMap<>();
         for (long[] k : keys) {
@@ -383,13 +347,11 @@ public final class NeonRaceGame implements Minigame {
         int passed = c.lap * n + Math.floorMod(c.nextCp - 1, n);
         long dx = (c.x >> 16) - track.cpX[c.nextCp], dy = (c.y >> 16) - track.cpY[c.nextCp];
         long dist = (long) Math.sqrt(dx * dx + dy * dy);
-        // unfinished cars rank after every finisher: more checkpoints first, then nearer the next one
         return (1L << 40) - (long) passed * 100_000L + dist;
     }
 
     @Override public int maxDurationTicks() { return MAX_DURATION_TICKS; }
 
-    // visible for tests
     CarState car(int id) { return cars[id]; }
     int phase() { return phase; }
     int lastProcessed(int id) { return lastProcessed[id]; }

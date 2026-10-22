@@ -19,12 +19,7 @@ import party.common.net.Header;
 import party.common.net.MsgType;
 import party.common.util.Log;
 
-/**
- * The single UDP socket. Maps each client address to a seat and its Connection, and runs every
- * datagram through that peer's conditioners. Loop thread only.
- */
 public final class UdpServer implements AutoCloseable {
-    /** Implemented by Session. */
     public interface Handler {
         boolean acceptsToken(long token, int playerId);
         void onMessage(int playerId, int channel, int type, ByteBuffer body);
@@ -32,11 +27,9 @@ public final class UdpServer implements AutoCloseable {
         void onTimeout(int playerId);
     }
 
-    /** Where packets go in TCP transport mode: a TUNNEL frame on the player's lobby socket. */
     public interface TunnelSink { void send(int connId, byte[] data, int len); }
 
     private static final int RECEIVE_SIZE = 1500;
-    // header + msgId, then token u32 and playerId u8
     private static final int JOIN_TOKEN_OFFSET = Header.SIZE + 2;
     private static final int JOIN_MIN_LENGTH = JOIN_TOKEN_OFFSET + 5;
 
@@ -112,7 +105,6 @@ public final class UdpServer implements AutoCloseable {
         }
     }
 
-    /** Blocks up to ms milliseconds or until a datagram arrives. */
     public void select(long ms) throws IOException {
         selector.select(ms);
         selector.selectedKeys().clear();
@@ -128,7 +120,6 @@ public final class UdpServer implements AutoCloseable {
         selector.wakeup();
     }
 
-    /** Reads every waiting datagram and feeds the due ones to their Connection. */
     public void receiveAll(long nowNs) throws IOException {
         lastNowNs = nowNs;
         while (true) {
@@ -142,17 +133,12 @@ public final class UdpServer implements AutoCloseable {
             if (peer == null) peer = admit((InetSocketAddress) from, len, nowNs);
             if (peer != null) peer.in.submit(inScratch, len, nowNs);
         }
-        // iterate seats, not the map: a handler may drop a peer while we deliver
         for (int i = 0; i < peerBySeat.length; i++) {
             Peer peer = peerBySeat[i];
             if (peer != null) peer.in.pump(nowNs, (data, n) -> peer.connection.onPacket(ByteBuffer.wrap(data, 0, n), nowNs));
         }
     }
 
-    /**
-     * A new address only gets a Connection if its datagram is a JOIN_REQ with a valid token
-     * (docs/03 §4). If the seat already had another address, that mapping is replaced.
-     */
     private Peer admit(InetSocketAddress from, int len, long nowNs) {
         ByteBuffer b = ByteBuffer.wrap(inScratch, 0, len);
         boolean isJoin = len >= JOIN_MIN_LENGTH
@@ -177,7 +163,6 @@ public final class UdpServer implements AutoCloseable {
         return peer;
     }
 
-    /** Lets every Connection send and pushes due packets out of the outbound conditioners. */
     public void pollAllOutgoing(long nowNs) throws IOException {
         lastNowNs = nowNs;
         for (int i = 0; i < peerBySeat.length; i++) {
@@ -225,10 +210,6 @@ public final class UdpServer implements AutoCloseable {
         tunnel = sink;
     }
 
-    /**
-     * TCP mode: the same packets, inside TUNNEL frames, and the conditioners emulate what a lost
-     * segment does to a byte stream (everything behind it waits).
-     */
     public void setTransport(int playerId, int connId, boolean tcp) {
         Peer p = peerBySeat[playerId];
         if (p == null) return;
@@ -258,7 +239,6 @@ public final class UdpServer implements AutoCloseable {
         }
     }
 
-    /** Called with the loop's clock before a Connection may send outside pollAllOutgoing. */
     public void setNow(long nowNs) {
         lastNowNs = nowNs;
     }

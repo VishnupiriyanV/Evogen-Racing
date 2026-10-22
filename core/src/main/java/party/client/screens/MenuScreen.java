@@ -16,7 +16,6 @@ import party.client.input.GlobalKeys;
 import party.client.services.FontStyle;
 import party.client.services.Palette;
 
-/** The title menu: the logo, four pets dancing, and Play / How to play / Settings / Quit. */
 public final class MenuScreen extends BaseScreen {
     private static final float LOGO_BOTTOM = 318, LOGO_WIDTH = 440;
     private static final float BUTTON_W = 300, PLAY_H = 60, BUTTON_H = 48, BUTTON_GAP = 10, BUTTONS_TOP = 284;
@@ -65,7 +64,6 @@ public final class MenuScreen extends BaseScreen {
         stage.addActor(settings);
     }
 
-    /** "Name   [-]  80 %  [+]", saved as soon as it changes. */
     private void volumeRow(String name, Supplier<Float> get, Consumer<Float> set) {
         var skin = game.ui.skin;
         Label value = new Label(percent(get.get()), skin);
@@ -87,7 +85,6 @@ public final class MenuScreen extends BaseScreen {
     }
 
     private static float step(float v, float by) {
-        // round to whole steps so ten presses always land back on 0 % or 100 %
         return MathUtils.clamp(Math.round((v + by) * 10) / 10f, 0f, 1f);
     }
 
@@ -126,7 +123,6 @@ public final class MenuScreen extends BaseScreen {
     protected void drawContent(Batch b, float delta) {
         drawBrandLogo(b, 480, LOGO_BOTTOM, LOGO_WIDTH);
         if (settings.isVisible()) {
-            // the panel is slightly see-through: dim the logo behind it so the text stays readable
             b.setColor(tmp().set(0, 0, 0, SCRIM_ALPHA));
             b.draw(game.tex.white, 0, 0, 960, 540);
             b.setColor(Color.WHITE);
@@ -139,7 +135,6 @@ public final class MenuScreen extends BaseScreen {
     protected void render3D(float delta) {
         pets.begin();
         for (int i = 0; i < PET_X.length; i++) {
-            // each pet hops on its own beat and turns a little towards the middle
             float hop = Math.abs(MathUtils.sin(time * 3.2f + i * 1.3f)) * 0.35f;
             float turn = (PET_X[i] < 480 ? 25 : -25) + PetStage.sway(time, i);
             pets.pet(i, i * 2, i, PET_X[i], PET_Y, PET_SCALE, hop, turn);

@@ -4,17 +4,10 @@ import party.common.game.hill.ArenaSim;
 import party.common.game.hill.DiscState;
 import party.common.net.Seq;
 
-/**
- * Client-side prediction of my own disc: RacePredictor's pattern with ArenaSim.stepPlayer. Every
- * input is stepped immediately; each snapshot rewinds to the server's state and replays the
- * inputs it has not processed yet. Collisions are never predicted, so contact shows up here as a
- * correction (lastCorrectionPx) and in the F4 server ghost.
- */
 public final class DiscPredictor {
     private static final int PENDING = 256;
     private static final int RECENT = 3;
     private static final int NO_INPUT = 0xFFFF;
-    /** Not a real button: remembers that a pending input was stepped frozen. Never sent. */
     private static final int FROZEN_BIT = 1 << 8;
     private static final int BUTTON_BITS = 0xFF;
 
@@ -33,7 +26,6 @@ public final class DiscPredictor {
         lastAuthoritative.copyFrom(predicted);
     }
 
-    /** Once per 30 Hz tick. allowed=false outside the running phase: zeros are sent, the disc is frozen. */
     public int predict(int buttons, boolean allowed) {
         int b = allowed ? buttons & BUTTON_BITS : 0;
         int seq = nextSeq;
@@ -48,7 +40,6 @@ public final class DiscPredictor {
         return seq;
     }
 
-    /** Call on each snapshot newer than the last one applied. */
     public void reconcile(DiscState authoritative, int lastProcessed) {
         lastAuthoritative.copyFrom(authoritative);
         hasAuthoritative = true;
@@ -64,14 +55,11 @@ public final class DiscPredictor {
         }
         float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;
         lastCorrectionPx = (float) Math.sqrt(dx * dx + dy * dy);
-        // a respawn teleport is not a prediction error
         if (!wasRespawning && !predicted.respawning()) maxCorrectionPx = Math.max(maxCorrectionPx, lastCorrectionPx);
-        // shift the render start by the same amount so the correction does not show as a jump
         previous.x += predicted.x - bx;
         previous.y += predicted.y - by;
     }
 
-    /** Newest up to 3 pending (seq, buttons), newest first, for INPUT_CMD. Returns the count. */
     public int recentInputs(int[] seqOut, int[] buttonsOut) {
         int n = Math.min(RECENT, pendCount);
         for (int i = 0; i < n; i++) {

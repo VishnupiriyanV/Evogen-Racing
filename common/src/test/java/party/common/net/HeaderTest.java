@@ -23,7 +23,7 @@ class HeaderTest {
         assertEquals(h.flags, r.flags);
         assertEquals(255, r.type);
         assertEquals(3, r.channel);
-        assertEquals(65535, r.seq);   // masked: never negative
+        assertEquals(65535, r.seq);
         assertEquals(40000, r.ack);
         assertEquals(0xFFFFFFFF, r.ackBits);
     }

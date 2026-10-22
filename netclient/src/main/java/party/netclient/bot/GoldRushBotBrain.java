@@ -8,7 +8,6 @@ import party.common.net.Connection;
 import party.common.net.MsgType;
 import party.netclient.ClientModel;
 
-/** Picks a random open tile after a short "thinking" pause. */
 public final class GoldRushBotBrain implements BotBrain {
     private static final long THINK_MIN_NS = 800_000_000L, THINK_MAX_NS = 2_500_000_000L;
 

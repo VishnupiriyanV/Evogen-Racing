@@ -24,11 +24,6 @@ import party.common.util.Log;
 import party.netclient.metrics.NetMetrics;
 import party.netclient.metrics.NetSnapshot;
 
-/**
- * Client side of the network. Two threads: "client-net" owns the UDP socket, the Connection and
- * the conditioners; "client-tcp" blocks on lobby frames. Every public method is safe to call from
- * the render thread: it only queues work, and results come back through pollEvent().
- */
 public final class ClientSession {
     public static final long CONNECT_TIMEOUT_NS = 5_000_000_000L;
     private static final int CONNECT_TIMEOUT_MS = 5000;
@@ -43,7 +38,6 @@ public final class ClientSession {
     private final Conditioner condIn;
     private final Conditioner condOut;
 
-    // net thread only
     private Selector selector;
     private DatagramChannel udp;
     private Connection connection;
@@ -74,11 +68,6 @@ public final class ClientSession {
         this(System.nanoTime());
     }
 
-    // =====================================================================================
-    // Public API (any thread)
-    // =====================================================================================
-
-    /** Non-blocking: the result arrives as Welcome/Joined or ConnectFailed/Rejected events. */
     public void connect(String host, int tcpPort, String name, int avatarIdx, boolean isBot, long prevToken) {
         if (running) throw new IllegalStateException("already connected");
         this.host = host;
@@ -95,7 +84,6 @@ public final class ClientSession {
         commands.add(() -> { if (connection != null) connection.sendReliable(channel, type, copy); });
     }
 
-    /** INPUT_CMD (or any realtime message) on the unreliable channel. */
     public void sendInput(byte[] body) {
         byte[] copy = body.clone();
         commands.add(() -> {
@@ -122,10 +110,6 @@ public final class ClientSession {
 
     public ConditionerProfile preset() { return condOut.profile(); }
 
-    /**
-     * F6: carry every packet inside TCP TUNNEL frames instead of UDP datagrams. Same packets, same
-     * Connection; only the pipe changes, so the difference you see is head-of-line blocking.
-     */
     public void setTransportTcp(boolean on) {
         commands.add(() -> {
             tcpMode = on;
@@ -146,21 +130,15 @@ public final class ClientSession {
     public boolean isJoined() { return joined; }
     public boolean isRunning() { return running; }
 
-    /** Polite goodbye: BYE on TCP, DISCONNECT on UDP, then up to 200 ms to get it out. */
     public void close() {
         if (!running) return;
         commands.add(this::beginClose);
     }
 
-    /** Drops both sockets immediately without saying goodbye (tests, --reconnect-test). */
     public void abort() {
         running = false;
         if (selector != null) selector.wakeup();
     }
-
-    // =====================================================================================
-    // Net thread
-    // =====================================================================================
 
     private void netThread(String host, int tcpPort, String name, int avatarIdx, boolean isBot, long prevToken) {
         try {
@@ -247,11 +225,9 @@ public final class ClientSession {
         try {
             udp.write(sendBuf);
         } catch (IOException e) {
-            // ICMP port unreachable shows up here while the server is down; the timeout handles it
         }
     }
 
-    /** Runs on the net thread once WELCOME arrived. */
     private void openUdp(LobbyCodec.Welcome w) {
         try {
             udp = DatagramChannel.open();
@@ -318,13 +294,8 @@ public final class ClientSession {
             if (udp != null) udp.close();
             if (selector != null) selector.close();
         } catch (IOException ignored) {
-            // closing anyway
         }
     }
-
-    // =====================================================================================
-    // TCP
-    // =====================================================================================
 
     private interface Encoder { void encode(ByteBuffer b); }
 
@@ -366,7 +337,6 @@ public final class ClientSession {
                 }
             }
         } catch (IOException | BufferUnderflowException e) {
-            // TCP loss during a session is survivable: UDP carries the game and has its own timeout
             if (running && !closing && !joined) {
                 inbox.add(new NetEvent.ConnectFailed("lobby connection lost: " + e.getMessage()));
                 running = false;

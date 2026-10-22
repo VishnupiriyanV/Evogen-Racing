@@ -10,9 +10,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
-/** Small logger. Prints [HH:mm:ss.SSS][thread][LVL] msg, optionally also to a file. */
 public final class Log {
-    // wall clock is fine here, it's only a timestamp for reading logs
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
     private static Writer file;
 
@@ -30,7 +28,6 @@ public final class Log {
         write(System.err, "ERR", fmt, args);
     }
 
-    /** Also write log lines to the given file (appends). */
     public static synchronized void toFile(Path path) {
         try {
             Path parent = path.toAbsolutePath().getParent();
@@ -73,7 +70,6 @@ public final class Log {
         try {
             file.close();
         } catch (IOException ignored) {
-            // ignore, we're replacing it anyway
         }
         file = null;
     }

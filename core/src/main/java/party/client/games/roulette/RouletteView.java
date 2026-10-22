@@ -33,11 +33,6 @@ import party.common.util.Log;
 import party.netclient.ClientModel;
 import party.netclient.roulette.RouletteVerifier;
 
-/**
- * Buckshot Roulette on the client (docs/games/10 §7). It never decides anything: it replays the
- * server's public events in step order (the TURN channel is unordered), animates them in
- * {@link RouletteScene}, sends my intents, and verifies every load with {@link RouletteVerifier}.
- */
 public final class RouletteView implements ClientMinigame {
     private static final float LOAD_BUSY = RouletteScene.LOAD_END - 0.1f, ITEM_BUSY = 0.65f, SKIP_BUSY = 0.7f;
     private static final float SHOT_BUSY = RouletteScene.SHOT_END, BLANK_BUSY = 1.15f;
@@ -64,7 +59,6 @@ public final class RouletteView implements ClientMinigame {
     private int mySeat = -1;
     private float time;
 
-    // the public table as last told by the server
     private int[] health = new int[0];
     private boolean[] cuffed = new boolean[0];
     private final List<List<Integer>> items = new ArrayList<>();
@@ -75,16 +69,14 @@ public final class RouletteView implements ClientMinigame {
     private int promptStep = -1;
     private float turnEndsAt, turnSeconds;
     private boolean awaitingServer;
-    private int target = -1; // seat
+    private int target = -1;
     private int winner = -1;
     private final Map<Long, Boolean> peeks = new HashMap<>();
 
-    // step-ordered replay
     private final TreeMap<Integer, Object> pending = new TreeMap<>();
     private int nextStep = 1;
     private float busyUntil, gapSince = -1;
 
-    // fairness
     private String badge = "";
     private Color badgeColor = Palette.TEXT_MUTED;
     private float verifiedAt = -100;
@@ -92,7 +84,6 @@ public final class RouletteView implements ClientMinigame {
     private RouletteVerifier.Result lastResult;
     private byte[] lastSeed;
 
-    // dealer + floating words + hurt
     private String dealer = "";
     private float dealerAt;
     private int dealerTyped;
@@ -148,10 +139,6 @@ public final class RouletteView implements ClientMinigame {
         return -1;
     }
 
-    // =====================================================================================
-    // Messages
-    // =====================================================================================
-
     @Override
     public void onMessage(int type, ByteBuffer body) {
         switch (type) {
@@ -179,7 +166,7 @@ public final class RouletteView implements ClientMinigame {
 
     private void queue(Object msg) {
         int step = stepOf(msg);
-        if (step >= nextStep) pending.put(step, msg); // older ones were already played (duplicates or pre-sync)
+        if (step >= nextStep) pending.put(step, msg);
     }
 
     private static int stepOf(Object msg) {
@@ -256,15 +243,10 @@ public final class RouletteView implements ClientMinigame {
         Log.info("[roulette] state restored after reconnect: load %d, step %d", loadNo, s.step());
     }
 
-    // =====================================================================================
-    // Replay, in step order
-    // =====================================================================================
-
     private void drain() {
         while (time >= busyUntil && !pending.isEmpty()) {
             Integer first = pending.firstKey();
             if (first != nextStep) {
-                // a missing step is still on its way (it is reliable); only skip it if it never comes
                 if (gapSince < 0) gapSince = time;
                 if (time - gapSince < GAP_SKIP_SECONDS) return;
                 Log.warn("[roulette] step %d never arrived, skipping to %d", nextStep, first);
@@ -414,7 +396,6 @@ public final class RouletteView implements ClientMinigame {
         busyUntil = time + (s.live() ? SHOT_BUSY : BLANK_BUSY);
     }
 
-    /** The trigger moment of a shot, called by the scene. */
     private void fire(RouletteCodec.Shot s, int from, int to) {
         sawActive = false;
         scene.setSawed(false);
@@ -471,10 +452,6 @@ public final class RouletteView implements ClientMinigame {
         RouletteVerifier.Result res = verifier.markEnded(loadNo);
         if (res != null) showVerdict(res);
     }
-
-    // =====================================================================================
-    // Input
-    // =====================================================================================
 
     private boolean canAct() {
         return actor == myId && !awaitingServer && pending.isEmpty() && time >= busyUntil && !scene.busy() && mySeat >= 0;
@@ -588,10 +565,6 @@ public final class RouletteView implements ClientMinigame {
         ctx.session().sendReliable(Connection.CH_TURN, type, bytes);
     }
 
-    // =====================================================================================
-    // Update
-    // =====================================================================================
-
     @Override public void fixedTick() {}
 
     @Override
@@ -619,7 +592,6 @@ public final class RouletteView implements ClientMinigame {
         return best;
     }
 
-    /** What my magnifier told me about the shell in the chamber, or null. */
     private Boolean knownNow() {
         if (liveLeft == 0 && blankLeft > 0) return false;
         if (blankLeft == 0 && liveLeft > 0) return true;
@@ -655,10 +627,6 @@ public final class RouletteView implements ClientMinigame {
         return p == null ? "player " + (id + 1) : p.name();
     }
 
-    // =====================================================================================
-    // Drawing
-    // =====================================================================================
-
     @Override
     public void render3D(GameRenderContext r, float alpha) {
         scene.render();
@@ -693,7 +661,6 @@ public final class RouletteView implements ClientMinigame {
 
     private void drawHeader(GameRenderContext r, Batch b) {
         r.fonts.draw(b, FontStyle.BODY_20, "Load " + Math.max(1, loadNo), 20, 528, Palette.TEXT, Align.left);
-        // the shells left: red live, blue blank (counts are public; the order is not)
         float x = 100;
         for (int i = 0; i < liveLeft + blankLeft; i++) {
             b.setColor(i < liveLeft ? RouletteProps.LIVE : RouletteProps.BLANK);
@@ -708,7 +675,6 @@ public final class RouletteView implements ClientMinigame {
             r.fonts.draw(b, FontStyle.BODY_16, counts, cx, 526, Palette.TEXT_MUTED, Align.left);
             if (sawActive) r.fonts.draw(b, FontStyle.BODY_16, "SAWED-OFF x2", cx + r.fonts.width(FontStyle.BODY_16, counts) + 14, 526, Palette.DANGER, Align.left);
         }
-        // fairness badge
         boolean verifiedFresh = "VERIFIED".equals(badge) && time - verifiedAt < VERIFIED_SHOW;
         if (tampered || !"VERIFIED".equals(badge) || verifiedFresh) {
             FontStyle style = tampered || "VERIFIED".equals(badge) ? FontStyle.BODY_20 : FontStyle.MONO_14;
@@ -756,7 +722,6 @@ public final class RouletteView implements ClientMinigame {
         return sb.toString();
     }
 
-    /** Health as charge cells: filled ones lit, lost ones dark. */
     private void drawCharges(GameRenderContext r, Batch b, float x, float y, int charges) {
         for (int i = 0; i < RouletteRules.MAX_HEALTH; i++) {
             b.setColor(i < charges ? Palette.GOLD : tmp.set(Palette.STROKE).mul(1, 1, 1, 0.8f));
@@ -802,7 +767,6 @@ public final class RouletteView implements ClientMinigame {
         }
     }
 
-    /** The key letter above each of my items on the table. */
     private void drawMyItemKeys(GameRenderContext r, Batch b) {
         if (mySeat < 0) return;
         List<Integer> held = items.get(mySeat);

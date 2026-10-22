@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConditionerTest {
     private static final long MS = 1_000_000L;
 
-    /** Sends n packets one per ms, each carrying its index, and records arrivals. */
     private static List<long[]> run(Conditioner c, int n) {
         List<long[]> got = new ArrayList<>();
         byte[] buf = new byte[4];
@@ -34,7 +33,7 @@ class ConditionerTest {
         assertEquals(1000, got.size());
         for (int i = 0; i < 1000; i++) {
             assertEquals(i, got.get(i)[0]);
-            assertEquals(i * MS, got.get(i)[1]);   // same-time pump, no delay
+            assertEquals(i * MS, got.get(i)[1]);
         }
     }
 
@@ -66,7 +65,6 @@ class ConditionerTest {
             assertTrue(g[0] > prev, "FIFO violated");
             prev = (int) g[0];
             long delay = g[1] - sentAt[(int) g[0]];
-            // 25 ms +- 5 ms; FIFO may only push a release later, and pumping is per ms
             assertTrue(delay >= 20 * MS, "too early: " + delay);
             assertTrue(delay <= 31 * MS, "too late: " + delay);
         }

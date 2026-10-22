@@ -5,10 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import party.common.net.ByteIO;
 
-/**
- * Bodies of the UDP control and session messages (docs/03 §5.1). Encoders write into the
- * caller's buffer at its position; decoders read from a buffer positioned at the body.
- */
 public final class SessionCodec {
     public static final int REASON_QUIT = 0;
     public static final int REASON_TIMEOUT = 1;
@@ -176,7 +172,6 @@ public final class SessionCodec {
         return new PlayerStatus(ByteIO.getU8(b), ByteIO.getU8(b) != 0);
     }
 
-    // u8 count followed by count u8 values
     private static void putU8List(ByteBuffer b, List<Integer> values) {
         ByteIO.putU8(b, values.size());
         for (int v : values) ByteIO.putU8(b, v);

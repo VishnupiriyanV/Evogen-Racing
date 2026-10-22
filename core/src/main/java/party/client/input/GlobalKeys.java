@@ -7,7 +7,6 @@ import com.badlogic.gdx.math.Vector2;
 import party.client.MiniPartyGame;
 import party.client.overlay.HelpOverlay;
 
-/** F-keys that work on every screen; first in every input multiplexer (docs/05 §11). */
 public final class GlobalKeys extends InputAdapter {
     private static final int WINDOW_W = 1280, WINDOW_H = 720;
 
@@ -21,7 +20,7 @@ public final class GlobalKeys extends InputAdapter {
     @Override
     public boolean keyDown(int keycode) {
         if (keycode == Input.Keys.ESCAPE && game.debug.help) {
-            game.debug.help = false;   // Esc closes the help first, it does not also pause the game
+            game.debug.help = false;
             return true;
         }
         switch (keycode) {
@@ -39,7 +38,6 @@ public final class GlobalKeys extends InputAdapter {
         return true;
     }
 
-    /** The "?" button opens the help; any click while it is open closes it (and goes no further). */
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
         if (game.debug.help) {

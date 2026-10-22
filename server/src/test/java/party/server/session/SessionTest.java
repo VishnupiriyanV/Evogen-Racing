@@ -27,12 +27,9 @@ class SessionTest {
 
     private Session newSession(String... args) {
         tick = 0;
-        // an empty registry plays every game as the 5-second stub: this test is about the flow
         return new Session(ServerConfig.parse(args), out, new MinigameRegistry(), 47000,
                 new SecureRandom(), new SplittableRandom(1));
     }
-
-    // ---- helpers ------------------------------------------------------------------------
 
     private void lobby(LobbyEvent e) {
         session.lobbyEvents().add(e);
@@ -67,7 +64,6 @@ class SessionTest {
         assertEquals(s, session.state());
     }
 
-    /** Two joined, ready players; returns their welcomes. */
     private LobbyCodec.Welcome[] twoReady() {
         LobbyCodec.Welcome a = hello(1, "Ana"), b = hello(2, "Ben");
         join(a);
@@ -76,8 +72,6 @@ class SessionTest {
         lobby(new LobbyEvent.SetReady(2, true));
         return new LobbyCodec.Welcome[] {a, b};
     }
-
-    // ---- tests --------------------------------------------------------------------------
 
     @Test void hellosGetWelcomesWithDistinctSeatsAndTokens() {
         LobbyCodec.Welcome a = hello(1, "Ana"), b = hello(2, "Ben");
@@ -230,7 +224,6 @@ class SessionTest {
         tickUntil(Session.State.INTRO);
         ticks(10);
 
-        // Ana's client dies and comes back with her token
         lobby(new LobbyEvent.Closed(1));
         session.onTimeout(0);
         out.sent.clear();

@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import party.common.util.Log;
 
-/** One CSV row per client tick while capturing (F7). Columns from docs/08 §4. */
 public final class CsvLogger {
     public static final String HEADER = "t_ms,tick,game,preset,transport,snapshot_mode,interp_delay_ms,"
             + "rtt_ms,rttvar_ms,jitter_ms,loss_out_pct,loss_in_pct,"
@@ -35,7 +34,6 @@ public final class CsvLogger {
     public synchronized boolean isCapturing() { return out != null; }
     public synchronized Path path() { return path; }
 
-    /** One value per column, in header order. null becomes an empty cell. */
     public synchronized void row(Object... cells) {
         if (out == null) return;
         line.setLength(0);

@@ -2,37 +2,21 @@ package party.common.game.race;
 
 import java.nio.ByteBuffer;
 
-/**
- * Neon Race wire formats (docs/games/30 §4-5): snapshots (full or delta, quantised or "naive"
- * float32) and INPUT_CMD. common must stay float-free, so the naive format's float32 values are
- * built and read with integer bit arithmetic.
- */
 public final class RaceCodec {
     public static final int FORMAT_NAIVE = 0, FORMAT_QUANT = 1;
     public static final int MAX_PLAYERS = 4;
     public static final int MAX_INPUTS = 3;
-    /** 2*pi in Q16.16: radians = heading * 2pi / 65536. */
     private static final long TWO_PI_Q16 = 411775L;
 
-    /** Finds the remote cars of an earlier snapshot, for deltas. null = not stored. */
     public interface Baselines { RemoteCar[] remotesAt(int tick); }
 
     private RaceCodec() {}
 
-    // =====================================================================================
-    // Snapshot
-    // =====================================================================================
-
-    /**
-     * Writes everything after serverTick. base == null writes a full snapshot (baselineTick -1).
-     * remotes/base are indexed by player id; ownId is skipped.
-     */
     public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
                                      int format, CarState own, int ownId, RemoteCar[] remotes, RemoteCar[] base) {
         writeSnapshot(b, baselineTick, phase, ticksLeft, lastProcessed, format, own, ownId, remotes, base, false);
     }
 
-    /** Own car flags: bit0 finished, bit1 DRS eligible (server decides), bit2 DRS open. */
     public static final int OWN_FINISHED = 1, OWN_DRS_ELIGIBLE = 1 << 1, OWN_DRS_OPEN = 1 << 2;
 
     public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
@@ -89,10 +73,6 @@ public final class RaceCodec {
         if ((mask & RemoteCar.F_FLAGS) != 0) b.put((byte) r.flags);
     }
 
-    /**
-     * Reads a snapshot body from serverTick on (the gameId byte is already consumed).
-     * Returns null if it is a delta whose baseline is not stored (count it as undecodable).
-     */
     public static RaceSnapshot read(ByteBuffer b, Baselines baselines) {
         int serverTick = b.getInt();
         int baselineTick = b.getInt();
@@ -153,11 +133,8 @@ public final class RaceCodec {
         if ((mask & RemoteCar.F_FLAGS) != 0) r.flags = b.get() & 0xFF;
     }
 
-    // =====================================================================================
     // Integer-only float32 conversion (value = fixed / 2^fracBits)
-    // =====================================================================================
 
-    /** IEEE-754 single bits of fixed / 2^fracBits, truncating extra mantissa bits. */
     public static int f32FromFixed(int fixed, int fracBits) {
         if (fixed == 0) return 0;
         int sign = fixed < 0 ? 0x80000000 : 0;
@@ -168,7 +145,6 @@ public final class RaceCodec {
         return sign | (exponent << 23) | (int) (mantissa & 0x7FFFFF);
     }
 
-    /** fixed (with fracBits fraction bits) from IEEE-754 single bits, truncating toward zero. */
     public static int fixedFromF32(int bits, int fracBits) {
         int exponent = (bits >>> 23) & 0xFF;
         if (exponent == 0) return 0;
@@ -178,10 +154,6 @@ public final class RaceCodec {
         return (int) (bits < 0 ? -mag : mag);
     }
 
-    // =====================================================================================
-    // EVENT 1 TRACK: which circuit this race uses (sent at start and on reconnect)
-    // =====================================================================================
-
     public static final int EV_TRACK = 1;
 
     public static void writeTrack(ByteBuffer b, int trackId, int laps) {
@@ -190,14 +162,9 @@ public final class RaceCodec {
         b.put((byte) laps);
     }
 
-    /** After the event code: returns {trackId, laps}. */
     public static int[] readTrack(ByteBuffer b) {
         return new int[] {b.get() & 0xFF, b.get() & 0xFF};
     }
-
-    // =====================================================================================
-    // INPUT_CMD: count u8, then {seq u16, buttons u8} newest first
-    // =====================================================================================
 
     public static void writeInput(ByteBuffer b, int[] seqs, int[] buttons, int count) {
         b.put((byte) count);
@@ -207,7 +174,6 @@ public final class RaceCodec {
         }
     }
 
-    /** Fills seqs/buttons (newest first) and returns the count (0 if malformed). */
     public static int readInput(ByteBuffer b, int[] seqs, int[] buttons) {
         int count = b.get() & 0xFF;
         if (count < 1 || count > MAX_INPUTS || b.remaining() < count * 3) return 0;

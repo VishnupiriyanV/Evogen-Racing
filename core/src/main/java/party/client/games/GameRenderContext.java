@@ -22,7 +22,6 @@ import party.netclient.ClientModel;
 import party.netclient.ClientSession;
 import party.netclient.metrics.NetSnapshot;
 
-/** Everything a minigame view may use to draw and send (docs/04 §3). */
 public final class GameRenderContext {
     public final SpriteBatch batch;
     public final ShapeRenderer shapes;
@@ -39,7 +38,6 @@ public final class GameRenderContext {
     public final ClientModel model;
     public final DebugFlags debug;
     public final Banner banner;
-    /** 3D layer and model factory, for games drawn in 3D. */
     public final Scene3D scene;
     public final Models models;
     public final Avatars3D avatars3d;
@@ -70,7 +68,6 @@ public final class GameRenderContext {
         this.session = session;
     }
 
-    /** The current session (it changes after a reconnect). */
     public ClientSession session() { return session.get(); }
 
     public NetSnapshot net() { return session.get() == null ? NetSnapshot.EMPTY : session.get().metrics(); }

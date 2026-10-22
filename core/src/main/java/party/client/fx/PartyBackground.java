@@ -5,7 +5,6 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.MathUtils;
 import party.client.services.Palette;
 
-/** The shared menu backdrop: drifting colour glows, a dot grid and a vignette (docs/05 §7). */
 public final class PartyBackground {
     private static final float W = 960, H = 540;
     private static final int GLOWS = 6;

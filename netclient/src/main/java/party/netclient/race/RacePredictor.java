@@ -5,11 +5,6 @@ import party.common.game.race.CarState;
 import party.common.game.race.Track;
 import party.common.net.Seq;
 
-/**
- * Client-side prediction of my own car (docs/games/30 §6): step the shared simulation immediately
- * for every input, and when an authoritative state arrives, rewind to it and replay the inputs the
- * server has not processed yet.
- */
 public final class RacePredictor {
     private static final int PENDING = 256;
     private static final int RECENT = 3;
@@ -23,7 +18,6 @@ public final class RacePredictor {
     private int nextSeq;
     public float lastCorrectionPx, maxCorrectionPx;
     public boolean hasAuthoritative;
-    /** From the server: may this car use DRS right now (in a zone, close enough behind)? */
     public boolean drsEligible;
 
     public RacePredictor(Track track, int seat) {
@@ -33,7 +27,6 @@ public final class RacePredictor {
         lastAuthoritative.copyFrom(predicted);
     }
 
-    /** Once per 30 Hz tick. allowed=false during the countdown, so zeros are sent. Returns the seq used. */
     public int predict(int buttons, boolean allowed) {
         int b = allowed ? buttons : 0;
         int seq = nextSeq;
@@ -47,7 +40,6 @@ public final class RacePredictor {
         return seq;
     }
 
-    /** Call on each new snapshot (serverTick newer than the last one applied). */
     public void reconcile(CarState authoritative, int lastProcessed) {
         lastAuthoritative.copyFrom(authoritative);
         hasAuthoritative = true;
@@ -62,12 +54,10 @@ public final class RacePredictor {
         float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;
         lastCorrectionPx = (float) Math.sqrt(dx * dx + dy * dy);
         maxCorrectionPx = Math.max(maxCorrectionPx, lastCorrectionPx);
-        // shift the render start by the same amount so the correction does not show as a jump
         previous.x += predicted.x - bx;
         previous.y += predicted.y - by;
     }
 
-    /** The server's eligibility, plus being inside a zone (which the client can see for itself). */
     private boolean drsAllowedHere(CarState s) {
         return drsEligible && track.drsZoneAt(s.x >> 16, s.y >> 16) >= 0;
     }
@@ -77,7 +67,6 @@ public final class RacePredictor {
         pendCount--;
     }
 
-    /** Newest up to 3 pending (seq, buttons), newest first, for INPUT_CMD. Returns the count. */
     public int recentInputs(int[] seqOut, int[] buttonsOut) {
         int n = Math.min(RECENT, pendCount);
         for (int i = 0; i < n; i++) {

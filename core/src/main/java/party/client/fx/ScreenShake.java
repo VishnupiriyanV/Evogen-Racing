@@ -3,7 +3,6 @@ package party.client.fx;
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.math.MathUtils;
 
-/** Camera shake that decays quadratically; apply before drawing the world, restore after. */
 public final class ScreenShake {
     private float amplitude, duration, remaining;
     private float ox, oy;

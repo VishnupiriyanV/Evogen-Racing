@@ -46,13 +46,11 @@ class ShellRngTest {
     }
 
     @Test void everyOrderIsReachableAndRoughlyUniform() {
-        // 2 live in 5 shells: C(5,2) = 10 arrangements
         Map<String, Integer> counts = new HashMap<>();
         int runs = 10_000;
         for (int i = 0; i < runs; i++) counts.merge(key(ShellRng.order(outcome(i), 2, 5)), 1, Integer::sum);
         assertEquals(10, counts.size());
         for (int c : counts.values()) assertTrue(c > runs / 10 * 0.8 && c < runs / 10 * 1.2, "count " + c);
-        // and the first shell is live 2/5 of the time
         int firstLive = 0;
         for (int i = 0; i < runs; i++) if (ShellRng.order(outcome(i), 2, 5)[0]) firstLive++;
         assertTrue(Math.abs(firstLive - runs * 2 / 5) < runs / 20);

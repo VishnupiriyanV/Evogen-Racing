@@ -32,11 +32,6 @@ import party.netclient.ServerClock;
 import party.netclient.hunt.HuntPredictor;
 import party.netclient.hunt.HuntSnapshots;
 
-/**
- * Shadow Hunt on the client (docs/games/50 §5). My own pet is predicted; the others come only from
- * what the server chose to send me, interpolated a little in the past. Someone who leaves my sight
- * is simply missing from the next snapshot: they fade out where I last saw them.
- */
 public final class HuntView implements ClientMinigame {
     private static final int MAX = GameConstants.MAX_PLAYERS;
     private static final int INTERP_DELAY_TICKS = 3;
@@ -99,10 +94,6 @@ public final class HuntView implements ClientMinigame {
         seats = seatPlayerIds;
         ticksLeft = countdownTicks;
     }
-
-    // =====================================================================================
-    // Network
-    // =====================================================================================
 
     @Override
     public void onMessage(int type, ByteBuffer body) {
@@ -187,10 +178,6 @@ public final class HuntView implements ClientMinigame {
         }
     }
 
-    // =====================================================================================
-    // Input (30 Hz)
-    // =====================================================================================
-
     @Override
     public void fixedTick() {
         if (ctx.session() == null) return;
@@ -209,10 +196,6 @@ public final class HuntView implements ClientMinigame {
         System.arraycopy(out.array(), 0, bytes, 0, bytes.length);
         ctx.session().sendInput(bytes);
     }
-
-    // =====================================================================================
-    // Update
-    // =====================================================================================
 
     @Override
     public void update(float delta) {
@@ -260,10 +243,6 @@ public final class HuntView implements ClientMinigame {
         return n;
     }
 
-    // =====================================================================================
-    // 3D
-    // =====================================================================================
-
     @Override
     public void render3D(GameRenderContext r, float a) {
         renderAlpha = a;
@@ -303,7 +282,6 @@ public final class HuntView implements ClientMinigame {
         scene3d.render(0, 0);
     }
 
-    /** My pet between the previous and current predicted states. */
     private float[] ownPose(float a) {
         HuntState p = predictor.previous, c = predictor.predicted;
         ownPoseOut[0] = MathUtils.lerp(p.x, c.x, a) / 65536f;
@@ -315,12 +293,8 @@ public final class HuntView implements ClientMinigame {
 
     @Override
     public void drawWorld(GameRenderContext r, float a) {
-        renderAlpha = a; // the world is 3D (render3D)
+        renderAlpha = a;
     }
-
-    // =====================================================================================
-    // HUD
-    // =====================================================================================
 
     @Override
     public void drawHud(GameRenderContext r) {
@@ -328,7 +302,6 @@ public final class HuntView implements ClientMinigame {
         b.setColor(Color.WHITE);
         b.draw(r.tex.vignette, 0, 0, 960, 540);
         if (role == HuntCodec.ROLE_HUNTER) {
-            // the hunter's night is darker at the edges
             b.setColor(tmp.set(0, 0, 0, 0.35f));
             b.draw(r.tex.vignette, -60, -40, 1080, 620);
         }
@@ -389,7 +362,6 @@ public final class HuntView implements ClientMinigame {
         }
     }
 
-    /** Names over the players I can see. */
     private void drawLabels(Batch b) {
         if (scene3d == null) return;
         for (int id : seats) {
@@ -422,10 +394,6 @@ public final class HuntView implements ClientMinigame {
         ctx.fonts.drawCentered(b, FontStyle.RACE_96, String.valueOf(n), 480, 300, n == 1 ? Palette.SUCCESS : Palette.GOLD);
     }
 
-    // =====================================================================================
-    // Debug (F4): the interest-management numbers
-    // =====================================================================================
-
     @Override
     public void drawDebug(GameRenderContext r) {
         Batch b = r.batch;
@@ -450,7 +418,6 @@ public final class HuntView implements ClientMinigame {
         ctx.fonts.draw(b, FontStyle.MONO_14, "hidden data is never sent", 662, y - 128, Palette.TEXT_MUTED, Align.left);
     }
 
-    /** What the last snapshot would have weighed with --hunt-no-filter: same codec, every other player. */
     private int noFilterBytes() {
         int others = Math.max(0, seats.length - 1);
         return lastBytes + (others - lastCount) * HuntCodec.ENTITY_BYTES;
@@ -476,13 +443,8 @@ public final class HuntView implements ClientMinigame {
                 snapshots.depth(renderTick), 0, lastBytes, undecodable, Math.round(INTERP_DELAY_TICKS * MS_PER_TICK)};
     }
 
-    // =====================================================================================
-    // Helpers
-    // =====================================================================================
-
     private final float[] fxOut = new float[2];
 
-    /** Sim pixels -> screen position in the 3D view (particles are screen-space). */
     private float[] fx(float simX, float simY) {
         Scene3D.toWorld(simX, simY, 0.6f, w3);
         ctx.scene.toScreen(w3, s2);

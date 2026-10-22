@@ -4,11 +4,6 @@ import party.common.game.hunt.HuntSim;
 import party.common.game.hunt.HuntState;
 import party.common.net.Seq;
 
-/**
- * Client-side prediction of my own player in Shadow Hunt: the shared integer step runs at once for
- * every input; each authoritative snapshot rewinds to the server's state and replays the inputs the
- * server has not processed yet (same scheme as RacePredictor).
- */
 public final class HuntPredictor {
     private static final int PENDING = 256;
     private static final int RECENT = 3;
@@ -24,14 +19,12 @@ public final class HuntPredictor {
     public float lastCorrectionPx, maxCorrectionPx;
     public boolean hasAuthoritative;
 
-    /** Until the first snapshot we do not know where (or who) we are: predict nothing. */
     public void setRole(boolean isHunter) {
         hunter = isHunter;
     }
 
     public boolean isHunter() { return hunter; }
 
-    /** Once per 30 Hz tick. allowed=false while frozen (countdown, round over): zeros are sent. */
     public int predict(int buttons, boolean allowed) {
         int b = allowed ? buttons : 0;
         int seq = nextSeq;
@@ -45,7 +38,6 @@ public final class HuntPredictor {
         return seq;
     }
 
-    /** Call on each new snapshot (serverTick newer than the last one applied). */
     public void reconcile(HuntState authoritative, int lastProcessed, boolean running) {
         lastAuthoritative.copyFrom(authoritative);
         boolean first = !hasAuthoritative;
@@ -65,7 +57,6 @@ public final class HuntPredictor {
         float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;
         lastCorrectionPx = (float) Math.sqrt(dx * dx + dy * dy);
         maxCorrectionPx = Math.max(maxCorrectionPx, lastCorrectionPx);
-        // shift the render start by the same amount so the correction does not show as a jump
         previous.x += predicted.x - bx;
         previous.y += predicted.y - by;
     }
@@ -75,7 +66,6 @@ public final class HuntPredictor {
         pendCount--;
     }
 
-    /** Newest up to 3 pending (seq, buttons), newest first, for INPUT_CMD. Returns the count. */
     public int recentInputs(int[] seqOut, int[] buttonsOut) {
         int n = Math.min(RECENT, pendCount);
         for (int i = 0; i < n; i++) {

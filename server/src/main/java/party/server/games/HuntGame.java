@@ -19,27 +19,17 @@ import party.common.net.Connection;
 import party.common.net.MsgType;
 import party.common.net.Seq;
 
-/**
- * Shadow Hunt (docs/games/50-shadow-hunt.md): one hunter, up to three hiders, walls. The point is
- * interest management: every viewer's snapshot holds only the players that viewer may see (the
- * hunter: hiders in the light or during a scan; hiders: teammates, and the hunter when it is near
- * with a clear line). A wallhack has nothing to show because the bytes are never sent.
- * {@code --hunt-no-filter} sends everyone to everyone, for the bandwidth comparison.
- */
 public final class HuntGame implements Minigame {
     public static final int ROUND_TICKS = 90 * GameConstants.TICK_HZ;
     public static final int SCAN_TICKS = 30, SCAN_COOLDOWN = 300;
     public static final int DONE_TICKS = 60;
-    /** Countdown + round + done, with slack; Session force-ends after this. */
     public static final int MAX_DURATION_TICKS = 3000 + ROUND_TICKS;
     private static final int INPUT_CAPACITY = 32;
     private static final int NO_INPUT = 0xFFFF;
     private static final int BUTTON_MASK = 0x1F;
     private static final int MAX = GameConstants.MAX_PLAYERS;
-    /** The hunter starts facing north, into the maze. */
     private static final int NORTH = 16384;
 
-    /** Pending inputs of one player: up to 32 (seq, buttons), unordered. */
     private static final class InputBuffer {
         final int[] seq = new int[INPUT_CAPACITY];
         final int[] buttons = new int[INPUT_CAPACITY];
@@ -81,7 +71,6 @@ public final class HuntGame implements Minigame {
     private final InputBuffer[] inputs = new InputBuffer[MAX];
     private final int[] lastProcessed = new int[MAX];
     private final int[] lastButtons = new int[MAX];
-    /** Tick a hider was tagged, -1 while it is still in the game. */
     private final int[] taggedAt = new int[MAX];
     private final int[] inSeq = new int[RaceCodec.MAX_INPUTS], inButtons = new int[RaceCodec.MAX_INPUTS];
     private final ByteBuffer scratch = ByteBuffer.allocate(16);
@@ -93,7 +82,6 @@ public final class HuntGame implements Minigame {
     private int tick;
     private boolean noFilter;
 
-    /** Counters for tests and the log. */
     long invalidMessages, entitiesSent, snapshotsSent;
 
     @Override public MinigameId id() { return MinigameId.SHADOW_HUNT; }
@@ -125,10 +113,6 @@ public final class HuntGame implements Minigame {
         ctx.log("hunter is player " + hunterId + (noFilter ? " (no-filter mode: everyone sees everyone)" : ""));
     }
 
-    // =====================================================================================
-    // Inputs
-    // =====================================================================================
-
     @Override
     public void onMessage(int playerId, int type, ByteBuffer body) {
         if (type != MsgType.INPUT_CMD || playerId < 0 || playerId >= MAX || !seated[playerId]) {
@@ -154,7 +138,6 @@ public final class HuntGame implements Minigame {
         }
     }
 
-    /** One input per player per tick: the next in sequence, else the oldest buffered, else repeat. */
     private int consume(int id) {
         InputBuffer buf = inputs[id];
         int want = Seq.next(lastProcessed[id]);
@@ -172,14 +155,10 @@ public final class HuntGame implements Minigame {
         } else {
             b = lastButtons[id];
         }
-        if (!ctx.isConnected(id)) b = 0; // a lost seat stands still
+        if (!ctx.isConnected(id)) b = 0;
         lastButtons[id] = b;
         return b;
     }
-
-    // =====================================================================================
-    // Simulation
-    // =====================================================================================
 
     @Override
     public void tick(int t) {
@@ -248,13 +227,8 @@ public final class HuntGame implements Minigame {
         phaseTick = tick;
     }
 
-    // =====================================================================================
-    // Per-viewer snapshots
-    // =====================================================================================
-
     @Override public boolean wantsSnapshots() { return true; }
 
-    /** May viewer know where target is right now? The whole of interest management is this method. */
     boolean visibleTo(int viewer, int target) {
         if (noFilter) return true;
         HuntState v = players[viewer], t = players[target];
@@ -262,7 +236,7 @@ public final class HuntGame implements Minigame {
             if (scanTicks > 0) return true;
             return Visibility.hunterSees(v.px(), v.py(), v.heading, t.px(), t.py(), HuntMap.WALLS);
         }
-        if (target != hunterId) return true; // teammates (and ghosts) always see each other
+        if (target != hunterId) return true;
         return Visibility.hiderSees(v.px(), v.py(), t.px(), t.py(), HuntMap.WALLS);
     }
 
@@ -276,7 +250,6 @@ public final class HuntGame implements Minigame {
         int count = 0;
         for (PlayerInfo p : seats) if (p.id() != viewerId && visibleTo(viewerId, p.id())) count++;
         boolean hunter = viewerId == hunterId;
-        // hiders learn the cooldown too: it is shown on the hunter's light, so it is no secret
         HuntCodec.writeHeader(out, phase, ticksLeft(), lastProcessed[viewerId],
                 hunter ? HuntCodec.ROLE_HUNTER : HuntCodec.ROLE_HIDER, hunterId, scanCooldown, scanTicks, aliveMask(),
                 players[viewerId], count);
@@ -301,8 +274,6 @@ public final class HuntGame implements Minigame {
 
     @Override
     public void onConnectionChanged(int playerId, boolean connected) {
-        // snapshots are always full, so a returning player is caught up by the very next one;
-        // stale inputs from before the drop are discarded so it does not replay old keys
         if (playerId >= 0 && playerId < MAX && seated[playerId]) {
             inputs[playerId].clear();
             lastButtons[playerId] = 0;
@@ -310,19 +281,11 @@ public final class HuntGame implements Minigame {
         }
     }
 
-    // =====================================================================================
-    // Results
-    // =====================================================================================
-
     @Override
     public boolean isComplete() {
         return phase == HuntCodec.PHASE_DONE && tick - phaseTick >= DONE_TICKS;
     }
 
-    /**
-     * All hiders tagged: the hunter is 1st. Otherwise surviving hiders share 1st and the hunter is
-     * next. Tagged hiders follow in reverse tag order (lasting longer is better; same tick ties).
-     */
     @Override
     public Map<Integer, Integer> placements() {
         Map<Integer, Integer> out = new TreeMap<>();
@@ -348,7 +311,6 @@ public final class HuntGame implements Minigame {
 
     @Override public int maxDurationTicks() { return MAX_DURATION_TICKS; }
 
-    // visible for tests
     HuntState player(int id) { return players[id]; }
     int hunterId() { return hunterId; }
     int phase() { return phase; }

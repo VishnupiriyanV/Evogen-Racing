@@ -4,15 +4,6 @@ import java.util.ArrayDeque;
 import java.util.PriorityQueue;
 import java.util.SplittableRandom;
 
-/**
- * Impairs one direction of traffic: drop, duplicate, delay with jitter, optionally reorder.
- * submit() and pump() must be called from one thread; the profile and the TCP flag may be
- * changed from any thread.
- *
- * In TCP emulation nothing is lost. A "dropped" packet and everything after it is held until
- * dropTime + max(200 ms, 2 * SRTT), which is what a kernel retransmit plus in-order delivery
- * looks like from the application (head-of-line blocking, docs/03 §8).
- */
 public final class Conditioner {
     public interface Sink { void deliver(byte[] data, int len); }
 
@@ -29,7 +20,6 @@ public final class Conditioner {
     }
 
     private final SplittableRandom random;
-    // earliest release first; equal release times keep submission order
     private final PriorityQueue<Item> queue = new PriorityQueue<>((a, b) ->
             a.releaseNs != b.releaseNs ? Long.compare(a.releaseNs, b.releaseNs) : Long.compare(a.order, b.order));
     private final ArrayDeque<Item> pool = new ArrayDeque<>();
@@ -54,7 +44,6 @@ public final class Conditioner {
     public boolean tcpEmulation() { return tcpEmulation; }
     public void setRttHintNs(long ns) { rttHintNs = ns; }
 
-    /** Copies the packet; it may be dropped, duplicated or delayed. */
     public void submit(byte[] data, int len, long nowNs) {
         ConditionerProfile p = profile;
         if (tcpEmulation) {
@@ -82,7 +71,6 @@ public final class Conditioner {
             release = tcpHoldUntilNs;
             held++;
         }
-        // a byte stream never reorders
         release = Math.max(release, lastReleaseNs);
         lastReleaseNs = release;
         enqueue(data, len, release);
@@ -114,7 +102,6 @@ public final class Conditioner {
         queue.add(it);
     }
 
-    /** Delivers every packet whose release time has come, in release order. */
     public void pump(long nowNs, Sink sink) {
         while (!queue.isEmpty() && queue.peek().releaseNs <= nowNs) {
             Item it = queue.poll();

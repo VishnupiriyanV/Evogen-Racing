@@ -6,7 +6,6 @@ import party.common.net.MsgType;
 import party.server.net.TcpLobbyServer;
 import party.server.net.UdpServer;
 
-/** The real ServerOutbox: TCP frames go to the lobby server, UDP to the seat's Connection. */
 public final class NetOutbox implements ServerOutbox {
     private final UdpServer udp;
     private TcpLobbyServer tcp;

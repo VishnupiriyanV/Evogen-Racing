@@ -2,10 +2,6 @@ package party.client.overlay;
 
 import party.common.game.MinigameId;
 
-/**
- * The longer "how to play" text behind the help button: one page for the party as a whole, one per
- * game. Lines are kept short by hand because the overlay does not wrap text.
- */
 public record HowToPlay(String title, String teaser, String[] rules, String[][] extras, String extrasTitle,
                         String[][] controls) {
 

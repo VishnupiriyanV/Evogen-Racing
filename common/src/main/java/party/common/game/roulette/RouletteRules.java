@@ -1,9 +1,5 @@
 package party.common.game.roulette;
 
-/**
- * Buckshot Roulette rules shared by the server, the bots and the client (docs/games/10 §2).
- * Pure constants and tiny helpers; no state.
- */
 public final class RouletteRules {
     private RouletteRules() {}
 
@@ -12,7 +8,6 @@ public final class RouletteRules {
     public static final int MIN_SHELLS = 2;
     public static final int MAX_SHELLS = 8;
     public static final int MAX_ITEMS = 6;
-    /** Items dealt to each living player at every load: 1 or 2. */
     public static final int MIN_DEALT = 1, MAX_DEALT = 2;
     public static final int SAW_DAMAGE = 2;
 

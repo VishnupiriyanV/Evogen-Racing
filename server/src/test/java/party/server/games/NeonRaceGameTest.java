@@ -25,7 +25,7 @@ class NeonRaceGameTest {
 
     private void start(int players, String... args) {
         String[] all = java.util.Arrays.copyOf(args, args.length + 1);
-        all[args.length] = "--track=neon"; // the tests drive the reference track
+        all[args.length] = "--track=neon";
         ctx = new FakeContext(all);
         game = new NeonRaceGame();
         List<PlayerInfo> seats = new ArrayList<>();
@@ -41,7 +41,6 @@ class NeonRaceGameTest {
         game.onMessage(p, MsgType.INPUT_CMD, b);
     }
 
-    /** Autopilot from CarSimTest, with a lazier driver for higher ids so they finish in order. */
     private int autopilot(int p) {
         CarState s = game.car(p);
         double px = s.x / 65536.0, py = s.y / 65536.0;
@@ -56,7 +55,7 @@ class NeonRaceGameTest {
         double err = Math.atan2(Math.sin(want - have), Math.cos(want - have));
         int b = 0;
         if (err > 0.06) b |= Buttons.LEFT; else if (err < -0.06) b |= Buttons.RIGHT;
-        boolean lazy = ctx.tick % 10 < p; // player p lifts off the throttle p ticks in ten
+        boolean lazy = ctx.tick % 10 < p;
         if ((Math.abs(err) < 0.9 || s.speed < (3 << 16)) && !lazy) b |= Buttons.THROTTLE;
         else if (Math.abs(err) >= 0.9) b |= Buttons.BRAKE;
         return b;
@@ -107,9 +106,9 @@ class NeonRaceGameTest {
     @Test void lostInputIsSkippedAndStarvationRepeats() {
         start(1);
         seq[0] = 0;
-        send(0, 1);   // seq 0
-        seq[0] = 2;   // seq 1 is lost
-        send(0, 1);   // seq 2
+        send(0, 1);
+        seq[0] = 2;
+        send(0, 1);
         game.tick(++ctx.tick);
         assertEquals(0, game.lastProcessed(0));
         game.tick(++ctx.tick);

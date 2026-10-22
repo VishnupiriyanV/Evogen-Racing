@@ -3,7 +3,6 @@ package party.client.fx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
 
-/** Full-screen white flash with decaying alpha. */
 public final class Flash {
     private float alpha, start, duration;
     private final Color tmp = new Color();

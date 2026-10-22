@@ -5,11 +5,6 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.Disposable;
 import java.util.Random;
 
-/**
- * Procedural surface textures for the night circuit: grass, asphalt, gravel and a soft light pool.
- * Generated from seeded noise so they look the same every run and need no files (assets stay
- * optional). All tile seamlessly and use Repeat wrapping.
- */
 final class RaceTextures implements Disposable {
     private static final int SIZE = 256, SMALL = 128;
     private static final long SEED = 0x5EED_CAFEL;
@@ -38,7 +33,6 @@ final class RaceTextures implements Disposable {
         return t;
     }
 
-    /** Tileable value noise: a lattice of random values, smoothly interpolated, wrapping at the edge. */
     private static float[][] noise(int size, int cells, Random r) {
         float[][] lattice = new float[cells][cells];
         for (float[] row : lattice) for (int i = 0; i < cells; i++) row[i] = r.nextFloat();
@@ -61,7 +55,6 @@ final class RaceTextures implements Disposable {
     private static float smooth(float t) { return t * t * (3 - 2 * t); }
     private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
-    /** Night grass under floodlights: dark green, two mowing stripes per tile, blades as speckle. */
     private static Pixmap grass() {
         Random r = new Random(SEED);
         float[][] big = noise(SIZE, 4, r), mid = noise(SIZE, 16, r);
@@ -78,7 +71,6 @@ final class RaceTextures implements Disposable {
         return p;
     }
 
-    /** Asphalt: blue-grey with fine aggregate speckle and faint darker patches. */
     private static Pixmap asphalt() {
         Random r = new Random(SEED + 1);
         float[][] patches = noise(SIZE, 8, r);
@@ -86,7 +78,7 @@ final class RaceTextures implements Disposable {
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 float v = 0.8f + 0.2f * patches[y][x] + (r.nextFloat() - 0.5f) * 0.3f;
-                if (r.nextInt(40) == 0) v += 0.35f; // a light stone in the mix
+                if (r.nextInt(40) == 0) v += 0.35f;
                 p.setColor(0.17f * v, 0.17f * v, 0.20f * v, 1f);
                 p.drawPixel(x, y);
             }
@@ -94,7 +86,6 @@ final class RaceTextures implements Disposable {
         return p;
     }
 
-    /** Gravel trap: pale stones, coarse speckle. */
     private static Pixmap gravel() {
         Random r = new Random(SEED + 2);
         Pixmap p = new Pixmap(SMALL, SMALL, Pixmap.Format.RGBA8888);
@@ -108,10 +99,9 @@ final class RaceTextures implements Disposable {
         return p;
     }
 
-    /** A round soft spot of light: white with alpha falling off to the edge (drawn additively). */
     private static Pixmap lightPool() {
         Pixmap p = new Pixmap(SMALL, SMALL, Pixmap.Format.RGBA8888);
-        p.setBlending(Pixmap.Blending.None); // store the alpha as written, do not blend onto clear
+        p.setBlending(Pixmap.Blending.None);
         float c = (SMALL - 1) / 2f;
         for (int y = 0; y < SMALL; y++) {
             for (int x = 0; x < SMALL; x++) {

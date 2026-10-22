@@ -8,12 +8,7 @@ import party.client.services.FontStyle;
 import party.client.services.Fonts;
 import party.client.services.Palette;
 
-/**
- * The "?" button in the bottom-left corner of every screen, and the how-to-play panel it opens (also
- * F1): the rules of whatever is on screen, its controls, and the global keys.
- */
 public final class HelpOverlay {
-    /** The button, in virtual 960x540 coordinates. */
     public static final float BUTTON_X = 12, BUTTON_Y = 12, BUTTON_SIZE = 34;
 
     private static final String[][] KEYS = {
@@ -26,7 +21,6 @@ public final class HelpOverlay {
 
     private final Color tmp = new Color();
 
-    /** True if the virtual point (x, y) is on the button. */
     public static boolean hitsButton(float x, float y) {
         return x >= BUTTON_X && x <= BUTTON_X + BUTTON_SIZE && y >= BUTTON_Y && y <= BUTTON_Y + BUTTON_SIZE;
     }

@@ -1,14 +1,11 @@
 package party.common.net;
 
-/** Message type codes from docs/03 §5. Explicit numbers, never ordinal(). */
 public final class MsgType {
-    // UDP, control channel
     public static final int JOIN_REQ = 0x01;
     public static final int JOIN_ACK = 0x02;
     public static final int DISCONNECT = 0x03;
     public static final int PING = 0x04;
 
-    // UDP, session channel
     public static final int SESSION_START = 0x10;
     public static final int BOARD_STATE = 0x11;
     public static final int MINIGAME_INTRO = 0x12;
@@ -17,7 +14,6 @@ public final class MsgType {
     public static final int SESSION_END = 0x15;
     public static final int PLAYER_STATUS = 0x16;
 
-    // UDP, turn channel
     public static final int TURN_PROMPT = 0x20;
     public static final int TURN_ACTION = 0x21;
     public static final int COMMIT = 0x22;
@@ -26,11 +22,9 @@ public final class MsgType {
     public static final int EVENT = 0x25;
     public static final int PRIVATE_EVENT = 0x26;
 
-    // UDP, realtime channel (0x32 is reserved, acks replace SNAPSHOT_ACK)
     public static final int INPUT_CMD = 0x30;
     public static final int SNAPSHOT = 0x31;
 
-    // TCP lobby frames
     public static final int HELLO = 0x50;
     public static final int WELCOME = 0x51;
     public static final int LOBBY_STATE = 0x52;
@@ -43,7 +37,6 @@ public final class MsgType {
 
     private MsgType() {}
 
-    /** Readable name for logs, e.g. "SNAPSHOT" or "0x7f?" for unknown codes. */
     public static String name(int code) {
         return switch (code) {
             case JOIN_REQ -> "JOIN_REQ";

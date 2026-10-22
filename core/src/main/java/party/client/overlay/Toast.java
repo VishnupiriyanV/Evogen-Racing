@@ -11,7 +11,6 @@ import party.client.services.FontStyle;
 import party.client.services.Fonts;
 import party.client.services.Palette;
 
-/** Short messages at the top centre: slide down, stay 2.5 s, fade (max 3 stacked). */
 public final class Toast {
     private static final int MAX = 3;
     private static final float SLIDE = 0.2f, STAY = 2.5f, FADE = 0.3f;

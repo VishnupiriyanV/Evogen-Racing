@@ -3,7 +3,6 @@ package party.client.services;
 import com.badlogic.gdx.graphics.Color;
 import party.common.game.MinigameId;
 
-/** The "Neon Party Night" colours (docs/05 §2). Never modify these instances; copy first. */
 public final class Palette {
     public static final Color BG_DEEP = Color.valueOf("0E0B16");
     public static final Color BG = Color.valueOf("151023");
@@ -20,7 +19,6 @@ public final class Palette {
     public static final Color DANGER = Color.valueOf("FF5A3C");
     public static final Color NEON_CYAN = Color.valueOf("3CF2FF");
     public static final Color VIOLET = Color.valueOf("7B5CFF");
-    /** Network diagnostics only (ghosts, netgraph). Never gameplay. */
     public static final Color DIAGNOSTIC = Color.valueOf("FF6EA8");
 
     public static final Color SILVER = Color.valueOf("C9D1E0");

@@ -6,7 +6,6 @@ import party.client.MiniPartyGame;
 import party.client.services.FontStyle;
 import party.client.services.Palette;
 
-/** Logo, progress bar and tips while textures load (docs/05 §8.1). */
 public final class SplashScreen extends BaseScreen {
     private static final float MIN_SECONDS = 1.2f;
     private static final float TIP_SECONDS = 2.5f;
@@ -31,7 +30,6 @@ public final class SplashScreen extends BaseScreen {
         if (!loaded) loaded = game.assets.update();
         if (loaded && time >= MIN_SECONDS && !leaving) {
             leaving = true;
-            // launch options that connect straight away (tests, --join links) skip the title menu
             boolean direct = false;
             for (String option : DIRECT_OPTIONS) direct |= game.launchOption(option) != null;
             game.setScreenWithFade(direct ? new ConnectScreen(game) : new MenuScreen(game));

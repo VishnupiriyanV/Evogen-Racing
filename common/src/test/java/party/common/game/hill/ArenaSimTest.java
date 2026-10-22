@@ -15,7 +15,6 @@ class ArenaSimTest {
         return d;
     }
 
-    /** Four discs, random buttons (dashes included), collisions every tick. */
     private static long run(long seed, int ticks) {
         DiscState[] discs = new DiscState[4];
         for (int s = 0; s < 4; s++) {
@@ -47,10 +46,8 @@ class ArenaSimTest {
     }
 
     @Test void thrustIsCappedByFriction() {
-        // start at the left edge so 40 ticks (long enough to reach terminal speed) stay on the arena
         DiscState d = at(ArenaSim.ARENA_X - 200, 260);
         for (int i = 0; i < 40; i++) ArenaSim.stepPlayer(d, Buttons.RIGHT, false);
-        // terminal speed of thrust 0.55 with friction 0.12 is about 4.0 px/tick (4.6 before friction)
         assertTrue(d.vx > (3 << 16) && d.vx < ArenaSim.MAX_SPEED, "vx " + d.vx / 65536.0);
         assertEquals(0, d.vy);
     }
@@ -74,20 +71,18 @@ class ArenaSimTest {
             assertTrue(d.dashing());
             assertEquals(0, ArenaSim.stepPlayer(d, Buttons.RIGHT | Buttons.ACTION, false), "no second dash during cooldown");
         }
-        // DASH_TICKS at DASH_SPEED, no friction while dashing
         assertEquals(400 + ArenaSim.DASH_TICKS * (ArenaSim.DASH_SPEED >> 16), d.x >> 16);
         ArenaSim.stepPlayer(d, 0, false);
         assertFalse(d.dashing());
         for (int i = 0; i < ArenaSim.DASH_COOLDOWN_TICKS; i++) ArenaSim.stepPlayer(d, 0, false);
         assertEquals(0, d.dashCooldown);
-        // no direction held: no dash
         assertEquals(0, ArenaSim.stepPlayer(d, Buttons.ACTION, false) & ArenaSim.STEP_DASHED);
     }
 
     @Test void fallingOffRespawnsAfterOneSecond() {
         DiscState d = at(480 + ArenaSim.ARENA_RADIUS - 2, 260);
         d.vx = 5 << 16;
-        d.spawnAngle = 64; // north
+        d.spawnAngle = 64;
         int res = ArenaSim.stepPlayer(d, Buttons.RIGHT, false);
         assertEquals(ArenaSim.STEP_FELL, res & ArenaSim.STEP_FELL);
         assertTrue(d.respawning());
@@ -113,7 +108,6 @@ class ArenaSimTest {
         int touched = ArenaSim.resolveCollisions(discs);
         assertEquals(0b11, touched);
         assertFalse(ArenaSim.overlaps(a.x, a.y, b.x, b.y));
-        // equal push: the midpoint stays put
         assertEquals(480 << 16, (a.x + b.x) / 2, 2);
         assertEquals(0, a.vx, 1);
         assertEquals(3 << 16, b.vx, 1);

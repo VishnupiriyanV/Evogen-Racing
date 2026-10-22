@@ -14,7 +14,6 @@ import party.client.services.Sfx;
 import party.common.game.PlayerInfo;
 import party.common.game.SessionCodec;
 
-/** Placements and points of the game that just ended (docs/05 §8.7). */
 public final class ResultsScreen extends BaseScreen {
     private static final float ROW_Y = 370, ROW_H = 80;
     private static final float ROWS_IN = 0.9f, ROW_SLIDE = 0.45f;

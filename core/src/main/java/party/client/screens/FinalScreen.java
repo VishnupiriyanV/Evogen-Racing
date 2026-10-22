@@ -16,10 +16,9 @@ import party.common.game.GameConstants;
 import party.common.game.PlayerInfo;
 import party.common.game.SessionCodec;
 
-/** The podium (docs/05 §8.8). */
 public final class FinalScreen extends BaseScreen {
     private static final float BLOCK_W = 160, BASE_Y = 70;
-    private static final float[] BLOCK_X = {400, 240, 560};   // 1st, 2nd, 3rd
+    private static final float[] BLOCK_X = {400, 240, 560};
     private static final float[] BLOCK_H = {200, 140, 100};
     private static final float DROP = 0.6f, STAGGER = 0.25f, CONFETTI_SECONDS = 3f;
 
@@ -72,7 +71,6 @@ public final class FinalScreen extends BaseScreen {
             b.setColor(Color.WHITE);
             game.fonts.drawCentered(b, FontStyle.TITLE_48, String.valueOf(place), x + BLOCK_W / 2, BASE_Y + h / 2, Palette.medal(place));
         }
-        // ties share a block; stand them side by side
         int[] onBlock = new int[4];
         for (int i = 0; i < entries.size(); i++) {
             SessionCodec.FinalEntry e = entries.get(i);
@@ -90,7 +88,6 @@ public final class FinalScreen extends BaseScreen {
             float t = MathUtils.clamp((time - 0.3f - (3 - place) * STAGGER) / DROP, 0, 1);
             float y = MathUtils.lerp(600, top, Interpolation.bounceOut.apply(t));
             if (t >= 1) y += Math.abs(MathUtils.sin(time * 4 + i)) * 10;
-            // the pet itself stands on the block in 3D (render3D); remember where for that pass
             standX[i] = cx;
             standY[i] = BASE_Y + BLOCK_H[place - 1];
             standHop[i] = (y - top) / 70f;
@@ -117,7 +114,6 @@ public final class FinalScreen extends BaseScreen {
     @Override
     protected void drawOverlay(Batch b, float delta) {
         if (crownAt >= 0) {
-            // above the winner's pet: its head is about 120 px above the block top
             int winner = -1;
             for (int i = 0; i < entries.size(); i++) if (entries.get(i).finalPlace() == 1 && standSeat[i] >= 0) winner = i;
             if (winner >= 0) drawCrown(b, crownAt, standY[winner] + 120 + Math.max(0, standHop[winner]) * 70);

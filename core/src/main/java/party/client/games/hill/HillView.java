@@ -35,12 +35,6 @@ import party.netclient.hill.DiscPredictor;
 import party.netclient.hill.RemoteDiscs;
 import party.netclient.race.SnapshotBuffer;
 
-/**
- * King of the Hill on the client (docs/games/40 §5). My disc is predicted with ArenaSim.stepPlayer
- * and drawn "now"; the others come from snapshots about 100 ms in the past through Neon Race's
- * SnapshotBuffer. Collisions are the server's alone, so a bump shows as a correction (F4 draws the
- * server ghost), and every SHOVE event carries how far back the server rewound to judge it.
- */
 public final class HillView implements ClientMinigame {
     private static final int MAX = GameConstants.MAX_PLAYERS;
     private static final int DEFAULT_DELAY_TICKS = 3, MAX_DELAY_TICKS = 12;
@@ -65,7 +59,6 @@ public final class HillView implements ClientMinigame {
     private final Vector2 s2 = new Vector2();
     private final StringBuilder sb = new StringBuilder();
 
-    // per player, indexed by id
     private final float[] px = new float[MAX], py = new float[MAX], heading = new float[MAX], speed = new float[MAX];
     private final boolean[] known = new boolean[MAX], dashing = new boolean[MAX], respawning = new boolean[MAX];
     private final float[] fallStart = new float[MAX], dropStart = new float[MAX];
@@ -73,7 +66,6 @@ public final class HillView implements ClientMinigame {
     private final int[] scores = new int[MAX], prevScores = new int[MAX];
     private final SnapshotBuffer.Mode[] modes = new SnapshotBuffer.Mode[MAX];
 
-    // rewind ghosts (F4), one slot per victim
     private final float[] ghostAge = new float[MAX], ghostX = new float[MAX], ghostY = new float[MAX];
     private final int[] ghostRewind = new int[MAX];
 
@@ -148,10 +140,6 @@ public final class HillView implements ClientMinigame {
         return p != null ? p.colorIdx() : Math.max(0, seatOf(id));
     }
 
-    // =====================================================================================
-    // Network
-    // =====================================================================================
-
     @Override
     public void onMessage(int type, ByteBuffer body) {
         if (type == MsgType.EVENT) {
@@ -181,7 +169,6 @@ public final class HillView implements ClientMinigame {
         if (predictor != null) predictor.reconcile(s.own(), s.lastProcessed());
     }
 
-    /** The scores are the server's: whoever gained a point since the last snapshot holds the hill. */
     private void updateKing() {
         if (phase != HillCodec.PHASE_RUNNING) {
             king = -1;
@@ -247,10 +234,6 @@ public final class HillView implements ClientMinigame {
         return best;
     }
 
-    // =====================================================================================
-    // Input (30 Hz)
-    // =====================================================================================
-
     @Override
     public void fixedTick() {
         if (predictor == null || ctx.session() == null) return;
@@ -282,10 +265,6 @@ public final class HillView implements ClientMinigame {
         ctx.toasts.show("Interpolation delay " + Math.round(interpDelay * MS_PER_TICK) + " ms", Palette.DIAGNOSTIC);
         return true;
     }
-
-    // =====================================================================================
-    // Update
-    // =====================================================================================
 
     private double renderTick() {
         return clock.isSynced() ? clock.estimateTick(System.nanoTime()) - interpDelay : 0;
@@ -356,7 +335,6 @@ public final class HillView implements ClientMinigame {
         known[myId] = true;
     }
 
-    /** Edges of the respawning flag start the fall and the drop-in animations. */
     private void setRespawning(int id, boolean now) {
         if (now == respawning[id]) return;
         respawning[id] = now;
@@ -375,7 +353,6 @@ public final class HillView implements ClientMinigame {
         }
     }
 
-    /** Sparks when my disc touches another: the server pushes us apart a moment later. */
     private void contactSparks(float delta) {
         sparkCooldown -= delta;
         if (sparkCooldown > 0 || predictor == null || respawning[myId]) return;
@@ -394,7 +371,6 @@ public final class HillView implements ClientMinigame {
 
     private final float[] fxOut = new float[2];
 
-    /** Sim pixels -> where that spot is on screen in the 3D view (particles are screen-space). */
     private float[] fx(float simX, float simY) {
         Scene3D.toWorld(simX, simY, 0.4f, w3);
         ctx.scene.toScreen(w3, s2);
@@ -402,10 +378,6 @@ public final class HillView implements ClientMinigame {
         fxOut[1] = s2.y;
         return fxOut;
     }
-
-    // =====================================================================================
-    // Drawing
-    // =====================================================================================
 
     @Override
     public void render3D(GameRenderContext r, float alpha) {
@@ -456,7 +428,6 @@ public final class HillView implements ClientMinigame {
 
     @Override
     public void drawWorld(GameRenderContext r, float alpha) {
-        // the world is 3D (render3D); nothing 2D under the HUD
     }
 
     @Override
@@ -475,7 +446,6 @@ public final class HillView implements ClientMinigame {
         }
     }
 
-    /** Name and score floating over every pet: the scores "around the arena". */
     private void drawNameTags(Batch b) {
         for (int id : seats) {
             if (id < 0 || id >= MAX || !known[id] || respawning[id]) continue;
@@ -632,10 +602,6 @@ public final class HillView implements ClientMinigame {
     private static String oneDecimal(float v) {
         return String.valueOf(Math.round(v * 10) / 10f);
     }
-
-    // =====================================================================================
-    // Diagnostics hooks
-    // =====================================================================================
 
     private int extrapolatingCount() {
         int n = 0;

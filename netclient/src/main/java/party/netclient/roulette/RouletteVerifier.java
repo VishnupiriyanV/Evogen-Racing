@@ -10,15 +10,6 @@ import party.common.game.roulette.RouletteCodec;
 import party.common.game.roulette.RouletteRng;
 import party.common.game.roulette.ShellRng;
 
-/**
- * Checks every shotgun load after its REVEAL (docs/games/10 §6): the seed must open the
- * commitment, my nonce must be the one I sent, the announced counts and dealt items must follow
- * from the outcome, and every shell that was fired, ejected or peeked must match the derived order.
- *
- * The TURN channel is unordered, so the REVEAL can overtake the last shot of its load. Each load
- * is recorded separately and verified once both its reveal has arrived and the client has played
- * the event that ended it ({@link #markEnded}).
- */
 public final class RouletteVerifier {
     public static final int FIRED = 0, EJECTED = 1, PEEKED = 2;
     private static final int KEEP_LOADS = 4;
@@ -58,7 +49,6 @@ public final class RouletteVerifier {
         rec(loadNo).myNonce = nonce.clone();
     }
 
-    /** The LOAD event: announced counts and what each seat was dealt (by seat index). */
     public void onLoad(int loadNo, int live, int blank, Map<Integer, List<Integer>> dealtBySeat) {
         LoadRecord r = rec(loadNo);
         r.live = live;
@@ -66,12 +56,10 @@ public final class RouletteVerifier {
         r.dealtBySeat = dealtBySeat;
     }
 
-    /** A shell I saw: fired (SHOT), ejected (beer) or peeked (my magnifier, private). */
     public void onShell(int loadNo, int shellIndex, boolean live, int kind) {
         rec(loadNo).shells.add(new int[] {shellIndex, live ? 1 : 0, kind});
     }
 
-    /** After a reconnect: I never sent a nonce for this load and did not see its LOAD event. */
     public void loadSync(int loadNo, byte[] commit, int live, int blank, List<RouletteCodec.Shell> revealed,
                          List<RouletteCodec.Shell> myPeeks) {
         loads.remove(loadNo);
@@ -85,7 +73,6 @@ public final class RouletteVerifier {
         for (RouletteCodec.Shell s : myPeeks) r.shells.add(new int[] {s.shellIndex(), s.live() ? 1 : 0, PEEKED});
     }
 
-    /** The REVEAL arrived. Returns the verdict if the load has also ended, else null (it comes from markEnded). */
     public Result onReveal(int loadNo, byte[] seed, byte[][] nonceBySeat, int mySeat) {
         LoadRecord r = loads.get(loadNo);
         if (r == null || r.commit == null) {
@@ -98,7 +85,6 @@ public final class RouletteVerifier {
         return r.ended ? verify(loadNo, r) : null;
     }
 
-    /** The client played the event that spent the load (or ended the game). Returns the verdict if revealed. */
     public Result markEnded(int loadNo) {
         LoadRecord r = rec(loadNo);
         r.ended = true;
@@ -181,7 +167,6 @@ public final class RouletteVerifier {
         return b == null ? "-" : HEX.formatHex(b);
     }
 
-    /** "3fa9…c2e1" */
     public static String shortHex(byte[] b) {
         String h = hex(b);
         return h.length() <= 8 ? h : h.substring(0, 4) + "…" + h.substring(h.length() - 4);

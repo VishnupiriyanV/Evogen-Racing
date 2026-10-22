@@ -2,47 +2,29 @@ package party.common.game.hill;
 
 import java.nio.ByteBuffer;
 
-/**
- * King of the Hill payloads (docs/games/40 §4). INPUT_CMD is Neon Race's format
- * ({@code RaceCodec.writeInput/readInput}). Snapshots are full and quantised every tick
- * (baselineTick always -1): about 88 bytes on the wire with four players.
- */
 public final class HillCodec {
     public static final int EV_SHOVE = 1;
     public static final int PHASE_COUNTDOWN = 0, PHASE_RUNNING = 1, PHASE_DONE = 2;
-    /** Disc flags (own and remote). */
     public static final int FLAG_DASHING = 1, FLAG_RESPAWNING = 1 << 1;
     public static final int MAX_PLAYERS = 4;
-    /** Positions: 1/8 px in an i16. Velocities: 1/256 px/tick in an i16. Zone radius: 1/8 px u16. */
     public static final int POS_SHIFT = 13, VEL_SHIFT = 8, ZONE_SHIFT = 13;
 
     private HillCodec() {}
 
-    /** One remote disc as decoded: quantised position/velocity, score, flags. */
     public record RemoteDisc(int qx, int qy, int qvx, int qvy, int score, int flags) {
         public boolean dashing() { return (flags & FLAG_DASHING) != 0; }
         public boolean respawning() { return (flags & FLAG_RESPAWNING) != 0; }
     }
 
-    /** A decoded snapshot. remotes is indexed by player id (null = not in the snapshot). */
     public record Snapshot(int serverTick, int phase, int ticksLeft, int lastProcessed, int zoneRadius,
                            DiscState own, RemoteDisc[] remotes) {}
 
-    /** A decoded SHOVE event: histX/histY are where the server judged the victim (Q16.16). */
     public record Shove(int shoverId, int victimId, int rewindTicks, int histX, int histY) {}
 
     public static int flagsOf(DiscState d) {
         return (d.dashing() ? FLAG_DASHING : 0) | (d.respawning() ? FLAG_RESPAWNING : 0);
     }
 
-    // =====================================================================================
-    // Snapshot: baselineTick i32 (-1), phase u8, ticksLeft u16, lastProcessed u16, zoneRadius u16,
-    // own {x i32, y i32, vx i32, vy i32, dashCooldown u8, dashTicksLeft u8, respawnTicks u8,
-    //      spawnAngle u8, score i16, flags u8},
-    // count u8, {id u8, qx i16, qy i16, qvx i16, qvy i16, score i16, flags u8}[count]
-    // =====================================================================================
-
-    /** Writes everything after serverTick. discs is indexed by player id (null = empty seat). */
     public static void writeSnapshot(ByteBuffer b, int phase, int ticksLeft, int lastProcessed, int zoneRadius,
                                      DiscState own, int ownId, DiscState[] discs) {
         b.putInt(-1);
@@ -80,10 +62,9 @@ public final class HillCodec {
         return Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, s));
     }
 
-    /** Reads a snapshot body from serverTick on (gameId already consumed). */
     public static Snapshot read(ByteBuffer b) {
         int serverTick = b.getInt();
-        b.getInt(); // baselineTick: always -1 (full snapshots)
+        b.getInt();
         int phase = b.get() & 0xFF;
         int ticksLeft = b.getShort() & 0xFFFF;
         int lastProcessed = b.getShort() & 0xFFFF;
@@ -98,7 +79,7 @@ public final class HillCodec {
         own.respawnTicks = b.get() & 0xFF;
         own.spawnAngle = b.get() & 0xFF;
         own.score = b.getShort();
-        b.get(); // own flags: derivable from the fields above
+        b.get();
         RemoteDisc[] remotes = new RemoteDisc[MAX_PLAYERS];
         int count = b.get() & 0xFF;
         for (int i = 0; i < count; i++) {
@@ -109,9 +90,7 @@ public final class HillCodec {
         return new Snapshot(serverTick, phase, ticksLeft, lastProcessed, zone, own, remotes);
     }
 
-    // =====================================================================================
     // EVENT 1 SHOVE: shoverId u8, victimId u8, rewindTicks u8, histX i16, histY i16 (1/8 px)
-    // =====================================================================================
 
     public static void writeShove(ByteBuffer b, int shoverId, int victimId, int rewindTicks, int histX, int histY) {
         b.put((byte) EV_SHOVE);
@@ -122,7 +101,6 @@ public final class HillCodec {
         b.putShort((short) (histY >> POS_SHIFT));
     }
 
-    /** After the event code. */
     public static Shove readShove(ByteBuffer b) {
         int s = b.get() & 0xFF, v = b.get() & 0xFF, r = b.get() & 0xFF;
         int hx = b.getShort() << POS_SHIFT, hy = b.getShort() << POS_SHIFT;

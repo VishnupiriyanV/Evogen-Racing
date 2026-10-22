@@ -12,17 +12,12 @@ import party.client.services.Fonts;
 import party.client.services.Palette;
 import party.netclient.metrics.NetSnapshot;
 
-/**
- * F3: RTT, loss and bandwidth sparklines plus counters (docs/05 §11). Pink border: this is a
- * diagnostic, not part of the game. Text is refreshed 4 times a second.
- */
 public final class NetGraphOverlay {
     private static final float X = 10, Y = 10, W = 300, H = 196, ROW = 40;
     private static final float GRAPH_X = X + 150, GRAPH_W = 140;
     private static final float TEXT_REFRESH = 0.25f;
     private static final float RTT_MAX = 400f, LOSS_MAX = 30f;
 
-    /** Extra lines a game can add (prediction, buffer...). */
     public interface Extra { boolean append(StringBuilder line1, StringBuilder line2); }
 
     private final StringBuilder rtt = new StringBuilder(), loss = new StringBuilder(), bw = new StringBuilder();

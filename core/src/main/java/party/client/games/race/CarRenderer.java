@@ -8,7 +8,6 @@ import com.badlogic.gdx.math.MathUtils;
 import party.client.fx.TextureFactory;
 import party.client.services.Palette;
 
-/** A glowing neon car seen from above (docs/games/30 §8). Batch only, no allocation. */
 public final class CarRenderer {
     public static final float LENGTH = 28, WIDTH = 15;
 
@@ -25,7 +24,6 @@ public final class CarRenderer {
         glow = new TextureRegion(tex.glow);
     }
 
-    /** headingRad: 0 = east, counter-clockwise. glowScale: 1 normal, bigger for my own car. */
     public void draw(Batch b, float x, float y, float headingRad, int colorIdx, float alpha, float glowScale, boolean braking) {
         Color c = Palette.player(colorIdx);
         float deg = headingRad * MathUtils.radiansToDegrees;
@@ -37,7 +35,6 @@ public final class CarRenderer {
 
         b.setColor(tmp.set(c).mul(1, 1, 1, alpha));
         b.draw(tex.white, x - LENGTH / 2, y - WIDTH / 2, LENGTH / 2, WIDTH / 2, LENGTH, WIDTH, 1, 1, deg);
-        // rounded corners: four small circles at the body corners
         float cos = MathUtils.cosDeg(deg), sin = MathUtils.sinDeg(deg);
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sy = -1; sy <= 1; sy += 2) {
@@ -45,11 +42,9 @@ public final class CarRenderer {
                 b.draw(tex.circle, x + lx * cos - ly * sin - 3, y + lx * sin + ly * cos - 3, 6, 6);
             }
         }
-        // windshield in the front third
         b.setColor(tmp.set(c).lerp(Color.BLACK, 0.55f).mul(1, 1, 1, alpha));
         float wx = LENGTH * 0.18f;
         b.draw(tex.white, x + wx * cos - 3.5f, y + wx * sin - 5.5f, 3.5f, 5.5f, 7, 11, 1, 1, deg);
-        // headlights and brake lights
         b.setColor(tmp.set(1, 1, 1, alpha));
         for (int s = -1; s <= 1; s += 2) {
             float hx = LENGTH / 2 - 1, hy = s * (WIDTH / 2 - 3);
@@ -62,7 +57,6 @@ public final class CarRenderer {
                 b.draw(tex.circle, x + hx * cos - hy * sin - 2.5f, y + hx * sin + hy * cos - 2.5f, 5, 5);
             }
         }
-        // seat badge on the roof, dark so it reads on the colour
         b.setColor(tmp.set(Palette.BG_DEEP).mul(1, 1, 1, 0.8f * alpha));
         TextureRegion badge = switch (Math.floorMod(colorIdx, 4)) {
             case 0 -> badge0;
@@ -75,7 +69,6 @@ public final class CarRenderer {
         b.setColor(Color.WHITE);
     }
 
-    /** Dashed outline: the car is being guessed (extrapolated) or frozen. F4 only. */
     public void drawDashed(Batch b, float x, float y, float headingRad, Color color) {
         float deg = headingRad * MathUtils.radiansToDegrees;
         float cos = MathUtils.cosDeg(deg), sin = MathUtils.sinDeg(deg);
@@ -83,7 +76,6 @@ public final class CarRenderer {
         float hl = LENGTH / 2 + 4, hw = WIDTH / 2 + 4;
         for (int i = 0; i < 8; i++) {
             float t = i / 8f;
-            // walk the rectangle perimeter, drawing every other piece
             float[] p = perimeter(t, hl, hw);
             b.draw(tex.white, x + p[0] * cos - p[1] * sin - 2, y + p[0] * sin + p[1] * cos - 2, 4, 4);
         }

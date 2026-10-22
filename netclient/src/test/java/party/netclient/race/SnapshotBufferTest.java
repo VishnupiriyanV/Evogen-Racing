@@ -31,14 +31,13 @@ class SnapshotBufferTest {
         b.add(2, car(2, 0, 0, 6, 0));
         SnapshotBuffer.Pose p = new SnapshotBuffer.Pose();
         b.sample(2, 1, p);
-        // halfway from 250 to 6 through 0 is 256 = 0, not 128
         float turns = p.heading / (float) (Math.PI * 2);
         assertEquals(1.0f, turns, 0.01f);
     }
 
     @Test void extrapolatesThenFreezesAfter7AndAHalfTicks() {
         SnapshotBuffer b = new SnapshotBuffer();
-        b.add(0, car(0, 0, 0, 0, 256)); // heading east, 1 px/tick
+        b.add(0, car(0, 0, 0, 0, 256));
         SnapshotBuffer.Pose p = new SnapshotBuffer.Pose();
         b.sample(0, 5, p);
         assertEquals(SnapshotBuffer.Mode.EXTRAPOLATING, p.mode);

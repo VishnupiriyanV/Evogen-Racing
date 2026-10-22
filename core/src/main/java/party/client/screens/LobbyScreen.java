@@ -18,7 +18,6 @@ import party.netclient.ClientSession;
 import party.netclient.JoinLink;
 import party.netclient.NetEvent;
 
-/** Four seat cards, READY toggle, countdown (docs/05 §8.3). */
 public final class LobbyScreen extends BaseScreen {
     private static final float CARD_W = 200, CARD_H = 270, CARD_Y = 140;
     private static final float STAMP_SECONDS = 0.35f;
@@ -200,7 +199,7 @@ public final class LobbyScreen extends BaseScreen {
             Boolean rf = game.model.ready.get(p.id());
             if (rf != null && rf && (hopT < 0 || hopT >= 1)) hop += Math.abs(MathUtils.sin(time * 5f + i)) * 0.15f;
             float pop = joinAt[i] < 0 ? 1f : Interpolation.swingOut.apply(MathUtils.clamp((time - joinAt[i]) / 0.4f, 0, 1));
-            float slide = -(1 - Interpolation.swingOut.apply(t)) * 420; // same entrance as the cards
+            float slide = -(1 - Interpolation.swingOut.apply(t)) * 420;
             pets.pet(i, p.avatarIdx(), p.colorIdx(), cardX(i) + CARD_W / 2, CARD_Y + 122 + slide, 0.78f * pop, hop, PetStage.sway(time, i));
         }
         pets.render();
@@ -212,7 +211,6 @@ public final class LobbyScreen extends BaseScreen {
         game.toasts.show("Invite copied: " + text, Palette.SUCCESS);
     }
 
-    /** The invite card: a short code to read out, and the link to paste (same network). */
     private void drawInvite(Batch b) {
         b.setColor(tmp().set(Palette.PANEL).mul(1, 1, 1, 0.92f));
         game.tex.roundedPatch(14).draw(b, INVITE_X, INVITE_Y, INVITE_W, INVITE_H);
@@ -223,7 +221,6 @@ public final class LobbyScreen extends BaseScreen {
         if (invite.alt() != null) label += "  ·  WI-FI + TAILSCALE";
         game.fonts.draw(b, FontStyle.BODY_16, label, INVITE_X + 28, INVITE_Y + INVITE_H - 12, Palette.TEXT_MUTED, Align.left);
         String code = invite.code();
-        // the two-address code is 19 characters: one size down so it clears the copy button
         FontStyle style = code != null && code.length() > 11 ? FontStyle.BUTTON_24 : FontStyle.TITLE_32;
         game.fonts.draw(b, style, code != null ? code : invite.host(), INVITE_X + 28, INVITE_Y + 58, Palette.GOLD, Align.left);
         game.fonts.draw(b, FontStyle.MONO_14, invite.link(), INVITE_X + 28, INVITE_Y + 22, Palette.TEXT_MUTED, Align.left);
@@ -238,7 +235,6 @@ public final class LobbyScreen extends BaseScreen {
         b.setColor(tmp().set(seat).mul(1, 1, 1, alpha));
         game.tex.roundedPatch(3).draw(b, x + 14, y + CARD_H - 14, CARD_W - 28, 8);
         BadgeRenderer.draw(b, game.tex, p.colorIdx(), x + CARD_W - 26, y + CARD_H - 34, 18, tmp().set(seat).mul(1, 1, 1, alpha));
-        // the player itself is a 3D pet standing in the card, drawn in render3D
         game.fonts.draw(b, FontStyle.BODY_20, p.name(), x + CARD_W / 2, y + 100, tmp().set(Palette.TEXT).mul(1, 1, 1, alpha), Align.center);
         if (p.id() == game.model.myId) game.fonts.draw(b, FontStyle.BODY_16, "you", x + CARD_W / 2, y + 74, Palette.TEXT_MUTED, Align.center);
 
@@ -278,7 +274,7 @@ public final class LobbyScreen extends BaseScreen {
             lastCountdownNumber = number;
             game.audio.play(Sfx.COUNTDOWN);
         }
-        float frac = number - seconds; // 0 at the start of each second
+        float frac = number - seconds;
         float scale = 1.5f - 0.5f * Interpolation.pow3Out.apply(Math.min(1f, frac * 3));
         b.setColor(tmp().set(0, 0, 0, 0.45f));
         b.draw(game.tex.white, 0, 0, 960, 540);

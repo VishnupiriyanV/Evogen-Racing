@@ -22,7 +22,6 @@ class RouletteVerifierTest {
     private Map<Integer, List<Integer>> dealt;
     private RouletteVerifier v;
 
-    /** An honest load exactly as the server would play it. */
     @BeforeEach void honestLoad() {
         SecureRandom r = new SecureRandom();
         seed = new byte[32];
@@ -44,7 +43,6 @@ class RouletteVerifierTest {
         v.setMyNonce(LOAD, nonces[MY_SEAT]);
     }
 
-    /** Peek at shell 0, eject shell 1 with a beer, fire the rest. */
     private void play(boolean[] seen) {
         v.onLoad(LOAD, live, total - live, dealt);
         v.onShell(LOAD, 0, seen[0], RouletteVerifier.PEEKED);
@@ -93,7 +91,6 @@ class RouletteVerifierTest {
     }
 
     @Test void forgedShotIsDetected() {
-        // every shell fired (no peek or beer), the last one reported with the wrong colour
         v.onLoad(LOAD, live, total - live, dealt);
         for (int i = 0; i < total; i++) v.onShell(LOAD, i, i == total - 1 ? !order[i] : order[i], RouletteVerifier.FIRED);
         RouletteVerifier.Result r = reveal(seed, nonces);
@@ -103,7 +100,7 @@ class RouletteVerifierTest {
 
     @Test void forgedPeekIsDetected() {
         v.onLoad(LOAD, live, total - live, dealt);
-        v.onShell(LOAD, 0, !order[0], RouletteVerifier.PEEKED); // the server lied to my magnifier
+        v.onShell(LOAD, 0, !order[0], RouletteVerifier.PEEKED);
         v.onShell(LOAD, 0, order[0], RouletteVerifier.FIRED);
         RouletteVerifier.Result r = reveal(seed, nonces);
         assertFalse(r.verified());

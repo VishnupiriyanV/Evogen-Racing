@@ -17,14 +17,9 @@ import com.badlogic.gdx.utils.Pool;
 import party.client.three.Scene3D;
 import party.common.game.hunt.HuntMap;
 
-/**
- * The hunter's flashlight on the floor: a fan of rays across the vision cone, each cut short where
- * it hits a wall, rebuilt every frame into one small mesh this class owns. Drawn additively, so it
- * reads as light on the dark ground and shows exactly the area the server's line-of-sight test uses.
- */
 final class LightFan implements RenderableProvider, Disposable {
     static final int RAYS = 48;
-    private static final int FLOATS = 6; // position + normal
+    private static final int FLOATS = 6;
 
     private final Mesh mesh;
     private final float[] verts = new float[(RAYS + 2) * FLOATS];
@@ -55,7 +50,6 @@ final class LightFan implements RenderableProvider, Disposable {
 
     void hide() { visible = false; }
 
-    /** Rebuilds the fan from a sim position (px) and heading (radians), out to rangePx or the first wall. */
     void update(float simX, float simY, float headingRad, float halfConeRad, float rangePx, float height) {
         visible = true;
         put(0, simX, simY, height);
@@ -78,7 +72,6 @@ final class LightFan implements RenderableProvider, Disposable {
         verts[o + 5] = 0;
     }
 
-    /** Distance (px) along a unit ray to the nearest wall or map edge (slab test per rectangle). */
     static float castToWall(float ox, float oy, float dx, float dy) {
         float best = Float.MAX_VALUE;
         for (int[] w : HuntMap.WALLS) {

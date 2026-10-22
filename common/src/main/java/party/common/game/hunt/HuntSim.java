@@ -4,19 +4,10 @@ import party.common.game.race.Buttons;
 import party.common.math.Fixed;
 import party.common.math.FixedTrig;
 
-/**
- * The deterministic movement step shared by the server and client prediction (docs/games/50 §1).
- * W/S/A/D move north/south/west/east (8 directions); the body turns toward the movement direction
- * at a limited rate, so the hunter's light sweeps instead of snapping. Walls are AABBs; players are
- * 20 px squares resolved one axis at a time. Integer only.
- */
 public final class HuntSim {
-    /** 4 px/tick for both: any hunter edge at this speed won every bot round; the scan is its edge. */
     public static final int HUNTER_SPEED = 4 << 16;
     public static final int HIDER_SPEED = 4 << 16;
-    /** Half the player's square, px. */
     public static final int RADIUS = 10;
-    /** Max turn per tick, binary angle (22.5 deg): a half turn takes 8 ticks. */
     public static final int TURN_RATE = 4096;
     public static final int TAG_RANGE = 26;
 
@@ -25,10 +16,6 @@ public final class HuntSim {
 
     private HuntSim() {}
 
-    /**
-     * One tick for one player. frozen = countdown or round over (nothing moves).
-     * Ghosts ignore walls but stay on the map.
-     */
     public static void step(HuntState s, int buttons, boolean hunter, boolean frozen) {
         if (frozen) return;
         int dx = ((buttons & Buttons.RIGHT) != 0 ? 1 : 0) - ((buttons & Buttons.LEFT) != 0 ? 1 : 0);
@@ -45,7 +32,6 @@ public final class HuntSim {
         if (!s.ghost) resolveY(s, vy);
     }
 
-    /** Binary angle of a unit direction (dx, dy in -1..1, not both 0). */
     public static int directionAngle(int dx, int dy) {
         if (dy == 0) return dx > 0 ? 0 : 4 * EIGHTH;
         if (dx == 0) return dy > 0 ? 2 * EIGHTH : 6 * EIGHTH;
@@ -53,7 +39,6 @@ public final class HuntSim {
         return dx > 0 ? 7 * EIGHTH : 5 * EIGHTH;
     }
 
-    /** Rotates heading toward target by at most rate, the short way round. */
     public static int turnToward(int heading, int target, int rate) {
         int diff = (short) (target - heading);
         if (diff > rate) diff = rate;
@@ -80,13 +65,11 @@ public final class HuntSim {
                 && s.y + R > (w[1] << 16) && s.y - R < ((w[1] + w[3]) << 16);
     }
 
-    /** True if the player's square overlaps any wall (never true after a step, for non-ghosts). */
     public static boolean insideWall(HuntState s) {
         for (int[] w : HuntMap.WALLS) if (overlaps(s, w)) return true;
         return false;
     }
 
-    /** Hunter close enough to tag? Squared distance in Q16.16 through long. */
     public static boolean inTagRange(HuntState hunter, HuntState hider) {
         long dx = hunter.x - hider.x, dy = hunter.y - hider.y;
         long r = (long) TAG_RANGE << 16;

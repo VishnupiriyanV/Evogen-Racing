@@ -1,6 +1,5 @@
 package party.client.services;
 
-/** Sound effects and their files (docs/05 §10). */
 public enum Sfx {
     HOVER("hover"), SELECT("select"), BACK("back"),
     READY("ready"), COUNTDOWN("countdown"), GO("go"),

@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import party.common.net.ByteIO;
 
-/** Gold Rush payloads after the gameId byte (docs/games/20 §3). Events carry their code first. */
 public final class GoldRushCodec {
     public static final int EV_PICKED = 1;
     public static final int EV_DIG_RESULT = 2;

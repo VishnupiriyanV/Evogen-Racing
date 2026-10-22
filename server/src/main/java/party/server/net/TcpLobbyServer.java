@@ -10,7 +10,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import party.common.util.Log;
 
-/** Accepts lobby sockets on the TCP port and gives each one a LobbyHandler thread. */
 public final class TcpLobbyServer implements AutoCloseable {
     private final ServerSocket serverSocket;
     private final Queue<LobbyEvent> events;

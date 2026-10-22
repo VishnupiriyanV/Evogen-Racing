@@ -11,7 +11,6 @@ import party.client.services.FontStyle;
 import party.client.services.Palette;
 import party.common.game.GameConstants;
 
-/** Rules card before each game (docs/05 §8.5). */
 public final class IntroScreen extends BaseScreen {
     private static final float SLIDE = 0.5f;
     private static final float[] LINE_Y = {330, 290, 250};
@@ -27,7 +26,6 @@ public final class IntroScreen extends BaseScreen {
         seconds = game.model.phaseDurationTicks / (float) GameConstants.TICK_HZ;
     }
 
-    /** Title letters drop in one by one with a bounce, then keep a little wave going. */
     private void drawTitle(Batch b) {
         String title = card.title();
         float x = 60;
@@ -40,7 +38,6 @@ public final class IntroScreen extends BaseScreen {
         }
     }
 
-    /** Everyone's avatar hops along the bottom, impatient to start. */
     private void drawPlayers(Batch b) {
         int i = 0;
         for (var p : game.model.players.values()) {
@@ -70,7 +67,6 @@ public final class IntroScreen extends BaseScreen {
         for (String[] control : card.controls()) {
             float keyW = Math.max(44, game.fonts.width(FontStyle.BODY_16, control[0]) + 24);
             float pop = Interpolation.swingOut.apply(MathUtils.clamp((time - 1.4f - n++ * 0.2f) / 0.35f, 0, 1));
-            // keycaps get "pressed" now and then, like an attract-mode demo
             float press = MathUtils.sin(time * 3f + n * 1.7f) > 0.92f ? 4 : 0;
             float w = keyW * pop, h = 44 * pop;
             b.setColor(Palette.STROKE);

@@ -14,10 +14,6 @@ import java.util.Map;
 import java.util.Set;
 import party.common.util.Log;
 
-/**
- * Textures by path. Files that exist are loaded with an AssetManager; missing ones get a generated
- * placeholder (logged once). The game must run with an empty assets/ folder.
- */
 public final class Assets implements Disposable {
     private static final int PLACEHOLDER_SIZE = 64;
 
@@ -25,7 +21,6 @@ public final class Assets implements Disposable {
     private final Map<String, Texture> placeholders = new HashMap<>();
     private final Set<String> warned = new HashSet<>();
 
-    /** Queues every known texture that exists on disk. */
     public void queueAll() {
         TextureLoader.TextureParameter linear = new TextureLoader.TextureParameter();
         linear.minFilter = Texture.TextureFilter.Linear;
@@ -36,7 +31,6 @@ public final class Assets implements Disposable {
         }
     }
 
-    // the logo PNGs are 2-4x bigger than they are drawn: without mipmaps their edges shimmer
     private static final String BRAND = "brand/";
 
     private static TextureLoader.TextureParameter mipmapped() {
@@ -47,7 +41,6 @@ public final class Assets implements Disposable {
         return p;
     }
 
-    /** Returns true when loading is done. Call once per frame from the splash screen. */
     public boolean update() { return manager.update(); }
     public float progress() { return manager.getProgress(); }
 
@@ -55,7 +48,6 @@ public final class Assets implements Disposable {
         return Gdx.files.internal(path).exists();
     }
 
-    /** The texture at path, or a placeholder if the file is missing. Never null. */
     public Texture texture(String path) {
         if (manager.isLoaded(path)) return manager.get(path, Texture.class);
         if (exists(path)) {
@@ -71,12 +63,10 @@ public final class Assets implements Disposable {
         return placeholders.computeIfAbsent(path, Assets::placeholder);
     }
 
-    /** True if a real file backs this path (the caller may want to draw its own fallback). */
     public boolean has(String path) {
         return manager.isLoaded(path) || exists(path);
     }
 
-    /** A 3D model file (OBJ with its MTL and textures), or null if missing or unreadable. */
     public com.badlogic.gdx.graphics.g3d.Model model(String path) {
         if (!exists(path)) {
             warnMissing(path);
@@ -84,7 +74,6 @@ public final class Assets implements Disposable {
         }
         try {
             if (!manager.isLoaded(path)) {
-                // Kenney OBJ texture coordinates start at the bottom: flip V for libGDX
                 manager.load(path, com.badlogic.gdx.graphics.g3d.Model.class,
                         new com.badlogic.gdx.graphics.g3d.loader.ObjLoader.ObjLoaderParameters(true));
                 manager.finishLoadingAsset(path);
@@ -104,7 +93,6 @@ public final class Assets implements Disposable {
         if (warned.add(path)) Log.info("[Assets] missing: %s (using fallback)", path);
     }
 
-    // a light grey square with a darker border; never pink, that colour is for diagnostics
     private static Texture placeholder(String path) {
         Pixmap pm = new Pixmap(PLACEHOLDER_SIZE, PLACEHOLDER_SIZE, Pixmap.Format.RGBA8888);
         pm.setColor(new Color(0.55f, 0.52f, 0.6f, 1f));

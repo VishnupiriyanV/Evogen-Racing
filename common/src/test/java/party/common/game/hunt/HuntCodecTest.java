@@ -13,7 +13,7 @@ class HuntCodecTest {
         HuntState a = new HuntState().set(959, 1, 65535), b = new HuntState().set(480, 250, 8192);
         a.x += 1 << 13; // 1/8 px survives quantisation
         ByteBuffer buf = ByteBuffer.allocate(200);
-        buf.putInt(777); // serverTick, written by Session
+        buf.putInt(777);
         HuntCodec.writeHeader(buf, HuntCodec.PHASE_RUNNING, 2699, 65000, HuntCodec.ROLE_HIDER, 3, 299, 30, 0b1011, own, 2);
         HuntCodec.writeEntity(buf, 3, a, HuntCodec.F_HUNTER);
         HuntCodec.writeEntity(buf, 1, b, HuntCodec.F_GHOST | HuntCodec.F_SCANNED);

@@ -15,10 +15,6 @@ import com.badlogic.gdx.utils.Disposable;
 import party.client.services.Palette;
 import party.common.game.race.Track;
 
-/**
- * Draws the Neon Loop once into a FrameBuffer (docs/games/30 §8, layer 1): cyan glow, asphalt,
- * centre dashes, chequered finish line and checkpoint posts. Each frame then costs one quad.
- */
 public final class TrackRenderer implements Disposable {
     private static final int MAX_FBO = 4096;
     private static final Color ASPHALT = Color.valueOf("191628");
@@ -38,9 +34,7 @@ public final class TrackRenderer implements Disposable {
 
     public TextureRegion region() { return region; }
 
-    /** Builds the cached image. Render thread, with no batch or shape renderer begun. */
     public void build(ShapeRenderer shapes) {
-        // twice the world size for crisp edges, as long as the GPU allows it
         float scale = Math.min(2f, MAX_FBO / Math.max(W, H));
         fbo = new FrameBuffer(Pixmap.Format.RGBA8888, (int) (W * scale), (int) (H * scale), false);
         fbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
@@ -99,13 +93,12 @@ public final class TrackRenderer implements Disposable {
         shapes.end();
     }
 
-    /** A chequered strip across the road at checkpoint 0, square to the road direction there. */
     private void finishLine(ShapeRenderer shapes) {
         int cx = track.cpX[0], cy = track.cpY[0];
         float angle = roadAngleAt(cx, cy);
         float hw = track.halfWidth;
-        float ux = MathUtils.cos(angle), uy = MathUtils.sin(angle);   // along the road
-        float vx = -uy, vy = ux;                                       // across the road
+        float ux = MathUtils.cos(angle), uy = MathUtils.sin(angle);
+        float vx = -uy, vy = ux;
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         int squares = (int) (2 * hw / CHECKER);
         for (int row = 0; row < 2; row++) {
@@ -119,7 +112,6 @@ public final class TrackRenderer implements Disposable {
         shapes.end();
     }
 
-    /** Direction (radians) of the centreline segment nearest to a point. */
     private float roadAngleAt(int px, int py) {
         int n = track.xs.length, best = 0;
         long bestD = Long.MAX_VALUE;

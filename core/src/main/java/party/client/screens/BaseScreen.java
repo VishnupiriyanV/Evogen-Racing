@@ -19,10 +19,6 @@ import party.client.services.FontStyle;
 import party.client.services.Palette;
 import party.netclient.NetEvent;
 
-/**
- * Common screen plumbing: a Stage on the shared viewport and batch, the party background, and
- * input routed GlobalKeys first, then the stage, then the screen's own keys.
- */
 public abstract class BaseScreen extends ScreenAdapter {
     protected final MiniPartyGame game;
     protected final Stage stage;
@@ -52,7 +48,6 @@ public abstract class BaseScreen extends ScreenAdapter {
         if (drawsBackground()) game.background.draw(b);
         drawContent(b, delta);
         b.end();
-        // 3D layer (players as Cube Pets) between the 2D content and the overlays
         render3D(delta);
         b.setProjectionMatrix(game.viewport.getCamera().combined);
         b.begin();
@@ -65,29 +60,22 @@ public abstract class BaseScreen extends ScreenAdapter {
 
     protected boolean drawsBackground() { return true; }
     protected void update(float delta) {}
-    /** Inside batch.begin/end, before the stage. */
     protected void drawContent(Batch b, float delta) {}
-    /** 3D pass; batch not begun. */
     protected void render3D(float delta) {}
-    /** On top of the 3D pass, inside batch.begin/end. */
     protected void drawOverlay(Batch b, float delta) {}
-    /** After the stage, batch not begun. */
     protected void drawAfterStage(float delta) {}
     protected boolean onKey(int keycode) { return keycode == Input.Keys.ESCAPE && onBack(); }
     protected boolean onKeyUp(int keycode) { return false; }
     protected boolean onBack() { return false; }
 
-    /** Called after the model applied a network event. */
     public void onNetEvent(NetEvent e) {}
 
     private static final String LOGO = "MINI PARTY";
     private FontStyle logoStyle;
     private final float[] logoOffsets = new float[LOGO.length() + 1];
 
-    /** "MINI PARTY" with each letter in a cycling player colour, bobbing (docs/05 §8.1). */
     protected void drawLogo(Batch b, FontStyle style, float cx, float y) {
         if (style != logoStyle) {
-            // prefix widths keep the font's own spacing between letters
             logoStyle = style;
             for (int i = 0; i <= LOGO.length(); i++) logoOffsets[i] = game.fonts.width(style, LOGO.substring(0, i));
         }
@@ -100,17 +88,11 @@ public abstract class BaseScreen extends ScreenAdapter {
         }
     }
 
-    // the stacked logo PNG is 1200 x 513: the mark sits in the top rows, the wordmark in the bottom ones
     private static final int LOGO_PNG_W = 1200, MARK_TOP = 20, MARK_BOTTOM = 280, WORD_TOP = 315, WORD_BOTTOM = 490;
     private static final int MARK_LEFT = 470, MARK_RIGHT = 730;
     private static final float MARK_SPIN_IN = 0.7f, MARK_WOBBLE_DEG = 6;
     private TextureRegion logoMark, logoWord;
 
-    /**
-     * The brand logo (assets/brand): the four-petal mark spins in and then sways, the wordmark sits
-     * under it. width is the wordmark's width; bottom is the wordmark's baseline. Falls back to the
-     * drawn "MINI PARTY" when the PNG is missing.
-     */
     protected void drawBrandLogo(Batch b, float cx, float bottom, float width) {
         if (!game.assets.has(AssetPaths.LOGO_STACKED)) {
             drawLogo(b, FontStyle.TITLE_64, cx, bottom + width * 0.12f);

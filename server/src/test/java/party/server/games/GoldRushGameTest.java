@@ -80,7 +80,7 @@ class GoldRushGameTest {
         for (FakeContext.Sent s : ctx.sent) {
             if (s.to() != FakeContext.BROADCAST) continue;
             ByteBuffer b = s.payload();
-            if (s.type() == MsgType.TURN_PROMPT) continue; // phase, timeout, mask: no values
+            if (s.type() == MsgType.TURN_PROMPT) continue;
             int code = b.get();
             assertTrue(code == GoldRushCodec.EV_PICKED || code == GoldRushCodec.EV_PHASE_DUG || code == GoldRushCodec.EV_SHOWDOWN,
                     "unexpected broadcast event " + code);
@@ -100,7 +100,6 @@ class GoldRushGameTest {
         int[] expected = new int[2];
         for (int phase = 1; phase <= 3; phase++) {
             untilPrompt(phase);
-            // both dig the same tile: equal shares, so the game must end in a tie
             int tile = phase - 1;
             pick(0, tile);
             pick(1, tile);
@@ -131,13 +130,13 @@ class GoldRushGameTest {
         start(2);
         pick(0, 9);
         pick(0, 3);
-        pick(0, 4); // already picked this phase
+        pick(0, 4);
         assertEquals(1, ctx.ofType(MsgType.EVENT).size());
         tick();
         pick(1, 3);
         tick();
         untilPrompt(2);
-        pick(1, 3); // dug in phase 1
+        pick(1, 3);
         assertTrue(ctx.log.stream().anyMatch(l -> l.startsWith("invalid pick")));
     }
 

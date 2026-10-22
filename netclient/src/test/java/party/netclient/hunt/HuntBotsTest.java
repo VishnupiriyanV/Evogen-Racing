@@ -21,14 +21,8 @@ import party.server.games.GameContext;
 import party.server.games.HuntGame;
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Four bot brains against the real HuntGame, in-process with no network: every tick each bot's
- * input goes to the game and each bot gets its own filtered snapshot. Checks the game finishes,
- * the hunter catches someone in most rounds, and no snapshot ever leaks an invisible player.
- */
 class HuntBotsTest {
     private static final int COUNTDOWN = 90;
-    /** Packet header + gameId byte in front of what writeSnapshotFor and the serverTick produce. */
     private static final int WIRE_OVERHEAD = party.common.net.Header.SIZE + 1;
 
     private static final class Ctx implements GameContext {
@@ -114,10 +108,6 @@ class HuntBotsTest {
         return new Result(game.placements(), ctx.tags, hunter, bytes, snaps, hBytes, hSnaps);
     }
 
-    /**
-     * A hunter's entity outside its cone/LOS is only allowed during a scan (flagged SCANNED). Positions
-     * are 1/8 px on the wire, so qx / 8 is exactly the pixel the server tested.
-     */
     private static void checkNoLeak(HuntSnapshot s, int viewer) {
         for (int k = 0; k < s.count; k++) {
             int x = s.qx[k] / HuntCodec.POS_SCALE, y = s.qy[k] / HuntCodec.POS_SCALE;
@@ -163,7 +153,6 @@ class HuntBotsTest {
     }
 
     @Test void predictionMatchesTheServerWithoutLatency() {
-        // the bots predict through HuntPredictor; with zero latency every reconcile should be exact
         HuntPredictor p = new HuntPredictor();
         party.common.game.hunt.HuntState server = new party.common.game.hunt.HuntState().set(80, 460, 0);
         p.setRole(false);
