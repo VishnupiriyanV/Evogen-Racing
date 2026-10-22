@@ -6,14 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import party.common.game.LobbyCodec;
-import party.common.game.MinigameId;
 import party.common.game.PlayerInfo;
 import party.common.game.SessionCodec;
+import party.common.game.WeekendPart;
 import party.common.net.Connection;
 import party.common.net.MsgType;
 
 public final class ClientModel {
-    public enum Phase { CONNECTING, LOBBY, COUNTDOWN, BOARD, INTRO, GAME, RESULTS, FINAL, DISCONNECTED }
+    public enum Phase { CONNECTING, LOBBY, COUNTDOWN, STANDINGS, ON_TRACK, CLASSIFICATION, FINAL, DISCONNECTED }
 
     public Phase phase = Phase.CONNECTING;
     public int myId = -1;
@@ -22,15 +22,18 @@ public final class ClientModel {
     public final Map<Integer, Boolean> ready = new TreeMap<>();
     public final Map<Integer, Integer> scores = new TreeMap<>();
     public final Map<Integer, Integer> lastDelta = new TreeMap<>();
-    public List<Integer> playlist = List.of();
+    public List<Integer> calendar = List.of();
     public int round;
     public int rounds;
-    public MinigameId currentGame;
-    public MinigameId nextGame;
+    public WeekendPart part;
+    public int trackId = -1;
+    public int nextTrackId = -1;
+    public int laps;
     public int phaseDurationTicks;
+    public int partDurationTicks;
     public int lobbyCountdownTicks;
-    public int[] seatPlayerIds = new int[0];
-    public List<SessionCodec.EndEntry> lastResults = List.of();
+    public int[] grid = new int[0];
+    public SessionCodec.PartEnd lastResults;
     public List<SessionCodec.FinalEntry> finalStandings = List.of();
     public String lastError;
     public int phaseSerial;
@@ -74,47 +77,46 @@ public final class ClientModel {
             case MsgType.SESSION_START -> {
                 SessionCodec.SessionStart s = SessionCodec.decodeSessionStart(b);
                 rounds = s.rounds();
-                playlist = s.gameIds();
+                calendar = s.trackIds();
                 players.clear();
                 for (PlayerInfo p : s.players()) {
                     players.put(p.id(), p);
                     scores.putIfAbsent(p.id(), 0);
                 }
             }
-            case MsgType.BOARD_STATE -> {
-                SessionCodec.BoardState s = SessionCodec.decodeBoardState(b);
+            case MsgType.STANDINGS -> {
+                SessionCodec.Standings s = SessionCodec.decodeStandings(b);
                 round = s.round();
                 rounds = s.rounds();
-                nextGame = gameOrNull(s.nextGameId());
-                for (SessionCodec.BoardEntry en : s.entries()) {
-                    scores.put(en.id(), en.score());
+                nextTrackId = s.nextTrackId();
+                for (SessionCodec.StandingsEntry en : s.entries()) {
+                    scores.put(en.id(), en.points());
                     lastDelta.put(en.id(), en.lastDelta());
                 }
                 phaseDurationTicks = s.durationTicks();
-                setPhase(Phase.BOARD);
+                setPhase(Phase.STANDINGS);
             }
-            case MsgType.MINIGAME_INTRO -> {
-                SessionCodec.MinigameIntro s = SessionCodec.decodeMinigameIntro(b);
-                currentGame = gameOrNull(s.gameId());
-                phaseDurationTicks = s.durationTicks();
-                setPhase(Phase.INTRO);
-            }
-            case MsgType.MINIGAME_START -> {
-                SessionCodec.MinigameStart s = SessionCodec.decodeMinigameStart(b);
-                currentGame = gameOrNull(s.gameId());
-                seatPlayerIds = s.seatPlayerIds().stream().mapToInt(Integer::intValue).toArray();
+            case MsgType.PART_START -> {
+                SessionCodec.PartStart s = SessionCodec.decodePartStart(b);
+                part = partOrNull(s.part());
+                trackId = s.trackId();
+                laps = s.laps();
+                grid = s.grid().stream().mapToInt(Integer::intValue).toArray();
                 phaseDurationTicks = s.countdownTicks();
-                setPhase(Phase.GAME);
+                partDurationTicks = s.durationTicks();
+                setPhase(Phase.ON_TRACK);
             }
-            case MsgType.MINIGAME_END -> {
-                SessionCodec.MinigameEnd s = SessionCodec.decodeMinigameEnd(b);
-                lastResults = s.entries();
-                for (SessionCodec.EndEntry en : s.entries()) {
+            case MsgType.PART_END -> {
+                SessionCodec.PartEnd s = SessionCodec.decodePartEnd(b);
+                lastResults = s;
+                part = partOrNull(s.part());
+                trackId = s.trackId();
+                for (SessionCodec.ResultEntry en : s.entries()) {
                     scores.put(en.id(), en.total());
-                    lastDelta.put(en.id(), en.points());
+                    if (s.part() == WeekendPart.RACE.code) lastDelta.put(en.id(), en.points());
                 }
                 phaseDurationTicks = s.durationTicks();
-                setPhase(Phase.RESULTS);
+                setPhase(Phase.CLASSIFICATION);
             }
             case MsgType.SESSION_END -> {
                 SessionCodec.SessionEnd s = SessionCodec.decodeSessionEnd(b);
@@ -140,9 +142,9 @@ public final class ClientModel {
         phaseSerial++;
     }
 
-    private static MinigameId gameOrNull(int code) {
+    private static WeekendPart partOrNull(int code) {
         try {
-            return MinigameId.fromCode(code);
+            return WeekendPart.fromCode(code);
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -152,7 +154,7 @@ public final class ClientModel {
 
     public boolean isInSession() {
         return switch (phase) {
-            case BOARD, INTRO, GAME, RESULTS, FINAL -> true;
+            case STANDINGS, ON_TRACK, CLASSIFICATION, FINAL -> true;
             default -> false;
         };
     }

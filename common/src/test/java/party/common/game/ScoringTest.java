@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ScoringTest {
     @Test void pointsPerPlacement() {
-        assertEquals(5, Scoring.pointsFor(1));
-        assertEquals(3, Scoring.pointsFor(2));
-        assertEquals(1, Scoring.pointsFor(3));
-        assertEquals(0, Scoring.pointsFor(4));
+        assertEquals(25, Scoring.pointsFor(1));
+        assertEquals(18, Scoring.pointsFor(2));
+        assertEquals(15, Scoring.pointsFor(3));
+        assertEquals(12, Scoring.pointsFor(4));
+        assertEquals(1, Scoring.pointsFor(10));
+        assertEquals(0, Scoring.pointsFor(11));
         assertEquals(0, Scoring.pointsFor(0));
     }
 

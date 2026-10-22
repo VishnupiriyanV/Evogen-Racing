@@ -11,33 +11,35 @@ import java.util.SplittableRandom;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import party.common.game.GameConstants;
 import party.common.game.LobbyCodec;
-import party.common.game.MinigameId;
 import party.common.game.PlayerInfo;
 import party.common.game.Scoring;
 import party.common.game.SessionCodec;
+import party.common.game.WeekendPart;
+import party.common.game.race.Tracks;
 import party.common.net.Connection;
 import party.common.net.MsgType;
 import party.common.util.Log;
 import party.server.ServerConfig;
 import party.server.games.GameContext;
-import party.server.games.Minigame;
-import party.server.games.MinigameRegistry;
+import party.server.games.RaceGame;
 import party.server.net.LobbyEvent;
 import party.server.net.UdpServer;
 
+/**
+ * The championship: lobby, countdown, then for every track on the calendar standings, qualifying,
+ * the qualifying classification (the grid), the race and its classification; finally the podium.
+ */
 public final class Session implements UdpServer.Handler {
-    public enum State { LOBBY, COUNTDOWN, BOARD, INTRO, MINIGAME, RESULTS, FINAL }
+    public enum State { LOBBY, COUNTDOWN, STANDINGS, ON_TRACK, CLASSIFICATION, FINAL }
 
     public static final int COUNTDOWN_TICKS = 90;
-    public static final int BOARD_TICKS = 150;
-    public static final int INTRO_TICKS = 180;
-    public static final int RESULTS_TICKS = 150;
-    public static final int FINAL_TICKS = 240;
-    public static final int GAME_COUNTDOWN_TICKS = 90;
+    public static final int STANDINGS_TICKS = 180;
+    public static final int CLASSIFICATION_TICKS = 180;
+    public static final int FINAL_TICKS = 300;
+    public static final int START_COUNTDOWN_TICKS = 90;
 
     private final ServerConfig config;
     private final ServerOutbox out;
-    private final MinigameRegistry registry;
     private final int udpPort;
     private final SecureRandom secureRandom;
     private final SplittableRandom random;
@@ -52,20 +54,20 @@ public final class Session implements UdpServer.Handler {
     private int tick = -1;
     private int stateStartTick;
     private int round;
-    private Minigame game;
-    private MinigameId gameId;
-    private boolean gameFailed;
+    private WeekendPart part = WeekendPart.QUALIFYING;
+    private RaceGame race;
+    private boolean raceFailed;
     private boolean humansAtStart;
-    private List<SessionCodec.EndEntry> lastEnd = List.of();
+    private List<Integer> grid = List.of();
+    private SessionCodec.PartStart lastStart;
+    private SessionCodec.PartEnd lastEnd;
     private List<SessionCodec.FinalEntry> lastFinal = List.of();
 
     public long invalidMessages;
 
-    public Session(ServerConfig config, ServerOutbox out, MinigameRegistry registry, int udpPort,
-                   SecureRandom secureRandom, SplittableRandom random) {
+    public Session(ServerConfig config, ServerOutbox out, int udpPort, SecureRandom secureRandom, SplittableRandom random) {
         this.config = config;
         this.out = out;
-        this.registry = registry;
         this.udpPort = udpPort;
         this.secureRandom = secureRandom;
         this.random = random;
@@ -76,6 +78,8 @@ public final class Session implements UdpServer.Handler {
     public State state() { return state; }
     public PlayerSlot slot(int id) { return slots[id]; }
     public int round() { return round; }
+    public WeekendPart part() { return part; }
+    public List<Integer> grid() { return grid; }
 
     private boolean inSession() {
         return state != State.LOBBY && state != State.COUNTDOWN;
@@ -90,10 +94,9 @@ public final class Session implements UdpServer.Handler {
         switch (state) {
             case LOBBY -> { }
             case COUNTDOWN -> { if (ticksInState() >= COUNTDOWN_TICKS) startSession(); }
-            case BOARD -> { if (ticksInState() >= BOARD_TICKS) enterIntro(); }
-            case INTRO -> { if (ticksInState() >= INTRO_TICKS) enterMinigame(); }
-            case MINIGAME -> tickGame();
-            case RESULTS -> { if (ticksInState() >= RESULTS_TICKS) afterResults(); }
+            case STANDINGS -> { if (ticksInState() >= STANDINGS_TICKS) startWeekend(); }
+            case ON_TRACK -> tickRace();
+            case CLASSIFICATION -> { if (ticksInState() >= CLASSIFICATION_TICKS) afterClassification(); }
             case FINAL -> { if (ticksInState() >= FINAL_TICKS) enterLobby(); }
         }
     }
@@ -303,23 +306,23 @@ public final class Session implements UdpServer.Handler {
     }
 
     private void onGameMessage(int playerId, int type, ByteBuffer body) {
-        if (state != State.MINIGAME || game == null || !slots[playerId].inSession) { invalidMessages++; return; }
-        int id = body.get() & 0xFF;
-        if (id != gameId.code) { invalidMessages++; return; }
+        if (state != State.ON_TRACK || race == null || !slots[playerId].inSession) { invalidMessages++; return; }
+        int code = body.get() & 0xFF;
+        if (code != part.code) { invalidMessages++; return; }
         try {
-            game.onMessage(playerId, type, body);
+            race.onMessage(playerId, type, body);
         } catch (RuntimeException e) {
-            gameCrashed("onMessage", e);
+            raceCrashed("onMessage", e);
         }
     }
 
     @Override
     public void onPacketAcked(int playerId, int tag) {
-        if (tag < 0 || state != State.MINIGAME || game == null || !gameId.realtime) return;
+        if (tag < 0 || state != State.ON_TRACK || race == null) return;
         try {
-            game.onSnapshotAcked(playerId, tag);
+            race.onSnapshotAcked(playerId, tag);
         } catch (RuntimeException e) {
-            gameCrashed("onSnapshotAcked", e);
+            raceCrashed("onSnapshotAcked", e);
         }
     }
 
@@ -338,11 +341,11 @@ public final class Session implements UdpServer.Handler {
             return;
         }
         broadcastPlayerStatus(s);
-        if (game != null) {
+        if (race != null) {
             try {
-                game.onConnectionChanged(s.id, false);
+                race.onConnectionChanged(s.id, false);
             } catch (RuntimeException e) {
-                gameCrashed("onConnectionChanged", e);
+                raceCrashed("onConnectionChanged", e);
             }
         }
         if (nobodyLeft()) {
@@ -376,18 +379,24 @@ public final class Session implements UdpServer.Handler {
             s.lastDelta = 0;
             if (s.occupied && !s.bot) humansAtStart = true;
         }
-        Log.info("session starts: %d rounds, playlist %s", config.rounds(), config.playlist());
+        Log.info("championship starts: %d rounds, calendar %s", rounds(), config.calendar());
         scratch.clear();
         SessionCodec.encodeSessionStart(scratch, sessionStart());
         broadcastSession(MsgType.SESSION_START);
-        enterBoard();
+        enterStandings();
         broadcastLobbyState();
     }
 
+    private int rounds() {
+        return config.calendar().size();
+    }
+
+    private int trackForRound(int r) {
+        return config.calendar().get(r);
+    }
+
     private SessionCodec.SessionStart sessionStart() {
-        List<Integer> games = new ArrayList<>();
-        for (int i = 0; i < config.rounds(); i++) games.add(gameCodeForRound(i));
-        return new SessionCodec.SessionStart(config.rounds(), games, sessionPlayers());
+        return new SessionCodec.SessionStart(rounds(), config.calendar(), sessionPlayers());
     }
 
     private List<PlayerInfo> sessionPlayers() {
@@ -396,131 +405,152 @@ public final class Session implements UdpServer.Handler {
         return players;
     }
 
-    private int gameCodeForRound(int r) {
-        List<Integer> playlist = config.playlist();
-        return playlist.get(r % playlist.size());
-    }
-
-    private void enterBoard() {
-        setState(State.BOARD);
-        Log.info("board: round %d/%d next %s", round + 1, config.rounds(), MinigameId.fromCode(gameCodeForRound(round)));
+    private void enterStandings() {
+        setState(State.STANDINGS);
+        Log.info("standings: round %d/%d next %s", round + 1, rounds(), Tracks.byId(trackForRound(round)).name);
         scratch.clear();
-        SessionCodec.encodeBoardState(scratch, boardState(BOARD_TICKS));
-        broadcastSession(MsgType.BOARD_STATE);
+        SessionCodec.encodeStandings(scratch, standings(STANDINGS_TICKS));
+        broadcastSession(MsgType.STANDINGS);
     }
 
-    private SessionCodec.BoardState boardState(int duration) {
-        List<SessionCodec.BoardEntry> entries = new ArrayList<>();
-        for (PlayerSlot s : slots) if (s.inSession) entries.add(new SessionCodec.BoardEntry(s.id, s.score, s.lastDelta));
-        return new SessionCodec.BoardState(round + 1, config.rounds(), gameCodeForRound(round), duration, entries);
+    private SessionCodec.Standings standings(int duration) {
+        List<SessionCodec.StandingsEntry> entries = new ArrayList<>();
+        for (PlayerSlot s : slots) if (s.inSession) entries.add(new SessionCodec.StandingsEntry(s.id, s.score, s.lastDelta));
+        return new SessionCodec.Standings(round + 1, rounds(), trackForRound(round), duration, entries);
     }
 
-    private void enterIntro() {
-        setState(State.INTRO);
-        gameId = MinigameId.fromCode(gameCodeForRound(round));
-        scratch.clear();
-        SessionCodec.encodeMinigameIntro(scratch, new SessionCodec.MinigameIntro(gameId.code, INTRO_TICKS));
-        broadcastSession(MsgType.MINIGAME_INTRO);
+    private void startWeekend() {
+        grid = seatOrder();
+        startPart(config.qualiSeconds() > 0 ? WeekendPart.QUALIFYING : WeekendPart.RACE);
     }
 
-    private void enterMinigame() {
-        setState(State.MINIGAME);
-        gameFailed = false;
-        game = registry.create(gameId);
-        Log.info("minigame %s starts", gameId.displayName);
-        scratch.clear();
-        SessionCodec.encodeMinigameStart(scratch, minigameStart(GAME_COUNTDOWN_TICKS));
-        broadcastSession(MsgType.MINIGAME_START);
+    private List<Integer> seatOrder() {
+        List<Integer> ids = new ArrayList<>();
+        for (PlayerSlot s : slots) if (s.inSession) ids.add(s.id);
+        return ids;
+    }
+
+    private void startPart(WeekendPart p) {
+        setState(State.ON_TRACK);
+        part = p;
+        raceFailed = false;
+        race = new RaceGame(p, trackForRound(round));
+        int duration = p == WeekendPart.QUALIFYING ? config.qualiSeconds() * GameConstants.TICK_HZ : 0;
+        List<PlayerInfo> gridPlayers = new ArrayList<>();
+        for (int id : grid) gridPlayers.add(slots[id].info());
         try {
-            game.onStart(ctx, sessionPlayers(), GAME_COUNTDOWN_TICKS);
+            race.onStart(ctx, gridPlayers, START_COUNTDOWN_TICKS, duration);
         } catch (RuntimeException e) {
-            gameCrashed("onStart", e);
+            raceCrashed("onStart", e);
         }
+        lastStart = new SessionCodec.PartStart(p.code, race.trackId(), raceFailed ? 0 : race.laps(),
+                START_COUNTDOWN_TICKS, duration, grid);
+        Log.info("%s starts, grid %s", p.displayName, grid);
+        scratch.clear();
+        SessionCodec.encodePartStart(scratch, lastStart);
+        broadcastSession(MsgType.PART_START);
     }
 
-    private SessionCodec.MinigameStart minigameStart(int countdown) {
-        List<Integer> seats = new ArrayList<>();
-        for (PlayerSlot s : slots) if (s.inSession) seats.add(s.id);
-        return new SessionCodec.MinigameStart(gameId.code, countdown, seats);
-    }
-
-    private void tickGame() {
-        if (!gameFailed) {
+    private void tickRace() {
+        if (!raceFailed) {
             try {
-                game.tick(tick);
-                if (game.wantsSnapshots()) sendSnapshots();
+                race.tick(tick);
+                sendSnapshots();
             } catch (RuntimeException e) {
-                gameCrashed("tick", e);
+                raceCrashed("tick", e);
             }
         }
         boolean done;
         try {
-            done = gameFailed || game.isComplete() || ticksInState() >= game.maxDurationTicks();
+            done = raceFailed || race.isComplete() || ticksInState() >= race.maxDurationTicks();
         } catch (RuntimeException e) {
-            gameCrashed("isComplete", e);
+            raceCrashed("isComplete", e);
             done = true;
         }
-        if (done) enterResults();
+        if (done) enterClassification();
     }
 
     private void sendSnapshots() {
         for (PlayerSlot s : slots) {
             if (!s.inSession || !s.udpConnected) continue;
             snapshot.clear();
-            snapshot.put((byte) gameId.code);
+            snapshot.put((byte) part.code);
             snapshot.putInt(tick);
-            game.writeSnapshotFor(s.id, tick, snapshot);
+            race.writeSnapshotFor(s.id, tick, snapshot);
             snapshot.flip();
             out.unreliable(s.id, MsgType.SNAPSHOT, snapshot, tick);
         }
     }
 
-    private void gameCrashed(String where, RuntimeException e) {
-        Log.error("minigame %s crashed in %s: %s", gameId, where, e);
+    private void raceCrashed(String where, RuntimeException e) {
+        Log.error("%s crashed in %s: %s", part, where, e);
         e.printStackTrace();
-        gameFailed = true;
+        raceFailed = true;
     }
 
-    private void enterResults() {
+    private void enterClassification() {
         Map<Integer, Integer> placements = safePlacements();
-        List<SessionCodec.EndEntry> entries = new ArrayList<>();
+        List<SessionCodec.ResultEntry> entries = new ArrayList<>();
+        boolean scores = part == WeekendPart.RACE;
         for (PlayerSlot s : slots) {
             if (!s.inSession) continue;
             int placement = placements.get(s.id);
-            int points = Scoring.pointsFor(placement);
-            s.score += points;
-            s.lastDelta = points;
-            entries.add(new SessionCodec.EndEntry(s.id, placement, points, s.score));
+            int points = scores ? Scoring.pointsFor(placement) : 0;
+            if (scores) {
+                s.score += points;
+                s.lastDelta = points;
+            }
+            entries.add(new SessionCodec.ResultEntry(s.id, placement, points, s.score, safeBestLap(s.id)));
         }
-        lastEnd = entries;
-        game = null;
-        setState(State.RESULTS);
-        Log.info("minigame %s over: %s", gameId.displayName, placements);
+        entries.sort((a, b) -> a.placement() != b.placement() ? Integer.compare(a.placement(), b.placement()) : Integer.compare(a.id(), b.id()));
+        if (part == WeekendPart.QUALIFYING) {
+            List<Integer> order = new ArrayList<>();
+            for (SessionCodec.ResultEntry e : entries) order.add(e.id());
+            grid = List.copyOf(order);
+        }
+        int trackId = race.trackId();
+        race = null;
+        setState(State.CLASSIFICATION);
+        Log.info("%s classification: %s", part.displayName, placements);
+        lastEnd = new SessionCodec.PartEnd(part.code, trackId, CLASSIFICATION_TICKS, entries);
         scratch.clear();
-        SessionCodec.encodeMinigameEnd(scratch, new SessionCodec.MinigameEnd(gameId.code, RESULTS_TICKS, entries));
-        broadcastSession(MsgType.MINIGAME_END);
+        SessionCodec.encodePartEnd(scratch, lastEnd);
+        broadcastSession(MsgType.PART_END);
+    }
+
+    private int safeBestLap(int id) {
+        try {
+            return raceFailed ? SessionCodec.NO_LAP : race.bestLapTicks(id);
+        } catch (RuntimeException e) {
+            return SessionCodec.NO_LAP;
+        }
     }
 
     private Map<Integer, Integer> safePlacements() {
-        Map<Integer, Integer> fromGame = Map.of();
+        Map<Integer, Integer> fromRace = Map.of();
         try {
-            if (game.placements() != null) fromGame = game.placements();
+            if (!raceFailed && race.placements() != null) fromRace = race.placements();
         } catch (RuntimeException e) {
             Log.error("placements() failed: %s", e);
         }
         int seats = sessionPlayers().size();
         Map<Integer, Integer> result = new HashMap<>();
-        for (PlayerSlot s : slots) {
-            if (!s.inSession) continue;
-            Integer p = fromGame.get(s.id);
-            result.put(s.id, p != null && p >= 1 && p <= seats ? p : seats);
+        int fallback = 1;
+        for (int id : grid) {
+            Integer p = fromRace.get(id);
+            result.put(id, p != null && p >= 1 && p <= seats ? p : fromRace.isEmpty() ? fallback : seats);
+            fallback++;
         }
         return result;
     }
 
-    private void afterResults() {
+    private void afterClassification() {
+        if (part == WeekendPart.QUALIFYING) {
+            startPart(WeekendPart.RACE);
+            return;
+        }
         round++;
-        if (round < config.rounds()) enterBoard();
+        if (round < rounds()) enterStandings();
         else enterFinal();
     }
 
@@ -534,14 +564,14 @@ public final class Session implements UdpServer.Handler {
             if (s.inSession) entries.add(new SessionCodec.FinalEntry(s.id, s.score, places.get(s.id)));
         }
         lastFinal = entries;
-        Log.info("final standings: %s", places);
+        Log.info("championship standings: %s", places);
         scratch.clear();
         SessionCodec.encodeSessionEnd(scratch, new SessionCodec.SessionEnd(FINAL_TICKS, entries));
         broadcastSession(MsgType.SESSION_END);
     }
 
     private void enterLobby() {
-        game = null;
+        race = null;
         for (PlayerSlot s : slots) {
             if (!s.occupied) continue;
             if (s.connId < 0) {
@@ -566,30 +596,26 @@ public final class Session implements UdpServer.Handler {
         int remaining;
         scratch.clear();
         switch (state) {
-            case BOARD -> {
-                remaining = Math.max(0, BOARD_TICKS - ticksInState());
-                SessionCodec.encodeBoardState(scratch, boardState(remaining));
-                sendSession(s.id, MsgType.BOARD_STATE);
+            case STANDINGS -> {
+                remaining = Math.max(0, STANDINGS_TICKS - ticksInState());
+                SessionCodec.encodeStandings(scratch, standings(remaining));
+                sendSession(s.id, MsgType.STANDINGS);
             }
-            case INTRO -> {
-                remaining = Math.max(0, INTRO_TICKS - ticksInState());
-                SessionCodec.encodeMinigameIntro(scratch, new SessionCodec.MinigameIntro(gameId.code, remaining));
-                sendSession(s.id, MsgType.MINIGAME_INTRO);
-            }
-            case MINIGAME -> {
-                remaining = Math.max(0, GAME_COUNTDOWN_TICKS - ticksInState());
-                SessionCodec.encodeMinigameStart(scratch, minigameStart(remaining));
-                sendSession(s.id, MsgType.MINIGAME_START);
+            case ON_TRACK -> {
+                remaining = Math.max(0, START_COUNTDOWN_TICKS - ticksInState());
+                SessionCodec.encodePartStart(scratch, new SessionCodec.PartStart(lastStart.part(), lastStart.trackId(),
+                        lastStart.laps(), remaining, lastStart.durationTicks(), lastStart.grid()));
+                sendSession(s.id, MsgType.PART_START);
                 try {
-                    game.onConnectionChanged(s.id, true);
+                    race.onConnectionChanged(s.id, true);
                 } catch (RuntimeException e) {
-                    gameCrashed("onConnectionChanged", e);
+                    raceCrashed("onConnectionChanged", e);
                 }
             }
-            case RESULTS -> {
-                remaining = Math.max(0, RESULTS_TICKS - ticksInState());
-                SessionCodec.encodeMinigameEnd(scratch, new SessionCodec.MinigameEnd(gameId.code, remaining, lastEnd));
-                sendSession(s.id, MsgType.MINIGAME_END);
+            case CLASSIFICATION -> {
+                remaining = Math.max(0, CLASSIFICATION_TICKS - ticksInState());
+                SessionCodec.encodePartEnd(scratch, new SessionCodec.PartEnd(lastEnd.part(), lastEnd.trackId(), remaining, lastEnd.entries()));
+                sendSession(s.id, MsgType.PART_END);
             }
             case FINAL -> {
                 remaining = Math.max(0, FINAL_TICKS - ticksInState());
@@ -630,11 +656,9 @@ public final class Session implements UdpServer.Handler {
             return playerId >= 0 && playerId < slots.length && slots[playerId].udpConnected;
         }
 
-        @Override public boolean isBot(int playerId) { return slots[playerId].bot; }
         @Override public long rttMicros(int playerId) { return out.rttMicros(playerId); }
-        @Override public SecureRandom secureRandom() { return secureRandom; }
         @Override public SplittableRandom random() { return random; }
         @Override public ServerConfig config() { return config; }
-        @Override public void log(String message) { Log.info("[%s] %s", gameId, message); }
+        @Override public void log(String message) { Log.info("[%s] %s", part, message); }
     }
 }

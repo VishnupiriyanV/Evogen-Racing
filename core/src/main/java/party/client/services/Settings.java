@@ -7,7 +7,7 @@ public final class Settings {
     private static final String NAME = "name", HOST = "host", AVATAR = "avatar";
     private static final String MASTER = "masterVolume", MUSIC = "musicVolume", SFX = "sfxVolume";
     private static final String TOKEN = "lastToken", TOKEN_HOST = "lastTokenHost";
-    private static final String GAMES = "hostGames", ALL_GAMES = "1,2,3,4,5";
+    private static final String CALENDAR = "hostCalendar", ALL_TRACKS = "0,1,2,3";
 
     private final Preferences prefs = Gdx.app.getPreferences("miniparty");
 
@@ -22,9 +22,9 @@ public final class Settings {
         prefs.putString(NAME, name).putString(HOST, host).putInteger(AVATAR, avatar).flush();
     }
 
-    public String hostGames() { return prefs.getString(GAMES, ALL_GAMES); }
+    public String hostCalendar() { return prefs.getString(CALENDAR, ALL_TRACKS); }
 
-    public void setHostGames(String csv) { prefs.putString(GAMES, csv).flush(); }
+    public void setHostCalendar(String csv) { prefs.putString(CALENDAR, csv).flush(); }
 
     public void setMasterVolume(float v) { prefs.putFloat(MASTER, v).flush(); }
     public void setMusicVolume(float v) { prefs.putFloat(MUSIC, v).flush(); }

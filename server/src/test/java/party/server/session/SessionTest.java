@@ -8,10 +8,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import party.common.game.LobbyCodec;
 import party.common.game.SessionCodec;
+import party.common.game.WeekendPart;
 import party.common.net.Connection;
 import party.common.net.MsgType;
 import party.server.ServerConfig;
-import party.server.games.MinigameRegistry;
 import party.server.net.LobbyEvent;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,12 +22,12 @@ class SessionTest {
 
     @BeforeEach void setUp() {
         out = new RecordingOutbox();
-        session = newSession("--playlist=1,2,3", "--seed=1");
+        session = newSession("--calendar=neon,monza", "--quali-seconds=2", "--laps=1", "--seed=1");
     }
 
     private Session newSession(String... args) {
         tick = 0;
-        return new Session(ServerConfig.parse(args), out, new MinigameRegistry(), 47000,
+        return new Session(ServerConfig.parse(args), out, 47000,
                 new SecureRandom(), new SplittableRandom(1));
     }
 
@@ -60,7 +60,7 @@ class SessionTest {
     }
 
     private void tickUntil(Session.State s) {
-        for (int i = 0; i < 10_000 && session.state() != s; i++) ticks(1);
+        for (int i = 0; i < 30_000 && session.state() != s; i++) ticks(1);
         assertEquals(s, session.state());
     }
 
@@ -141,35 +141,50 @@ class SessionTest {
         assertFalse(session.slot(1).occupied);
     }
 
-    @Test void fullSessionFlow() {
+    @Test void fullChampionshipFlow() {
         twoReady();
         ticks(Session.COUNTDOWN_TICKS);
-        assertEquals(Session.State.BOARD, session.state());
+        assertEquals(Session.State.STANDINGS, session.state());
         assertEquals(2, out.ofType(MsgType.SESSION_START).size());
         SessionCodec.SessionStart start = SessionCodec.decodeSessionStart(out.last(MsgType.SESSION_START).buf());
-        assertEquals(3, start.rounds());
-        assertEquals(List.of(1, 2, 3), start.gameIds());
+        assertEquals(2, start.rounds());
+        assertEquals(List.of(0, 1), start.trackIds());
         assertEquals(2, start.players().size());
-        SessionCodec.BoardState board = SessionCodec.decodeBoardState(out.last(MsgType.BOARD_STATE).buf());
-        assertEquals(1, board.round());
-        assertEquals(1, board.nextGameId());
+        SessionCodec.Standings st = SessionCodec.decodeStandings(out.last(MsgType.STANDINGS).buf());
+        assertEquals(1, st.round());
+        assertEquals(0, st.nextTrackId());
 
         int[] totals = new int[2];
-        for (int round = 0; round < 3; round++) {
-            tickUntil(Session.State.INTRO);
-            tickUntil(Session.State.MINIGAME);
-            assertEquals(round + 1, out.ofType(MsgType.MINIGAME_START, 0).size());
-            tickUntil(Session.State.RESULTS);
-            SessionCodec.MinigameEnd end = SessionCodec.decodeMinigameEnd(out.last(MsgType.MINIGAME_END).buf());
-            assertEquals(round + 1, end.gameId());
+        for (int round = 0; round < 2; round++) {
+            tickUntil(Session.State.ON_TRACK);
+            assertEquals(WeekendPart.QUALIFYING, session.part());
+            SessionCodec.PartStart quali = SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf());
+            assertEquals(WeekendPart.QUALIFYING.code, quali.part());
+            assertEquals(round, quali.trackId());
+            assertEquals(60, quali.durationTicks());
+            tickUntil(Session.State.CLASSIFICATION);
+            SessionCodec.PartEnd qualiEnd = SessionCodec.decodePartEnd(out.last(MsgType.PART_END).buf());
+            assertEquals(WeekendPart.QUALIFYING.code, qualiEnd.part());
+            for (SessionCodec.ResultEntry e : qualiEnd.entries()) assertEquals(0, e.points(), "qualifying scores nothing");
+            assertEquals(qualiEnd.entries().stream().map(SessionCodec.ResultEntry::id).toList(), session.grid(),
+                    "the qualifying classification is the grid");
+
+            tickUntil(Session.State.ON_TRACK);
+            assertEquals(WeekendPart.RACE, session.part());
+            SessionCodec.PartStart race = SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf());
+            assertEquals(1, race.laps());
+            assertEquals(session.grid(), race.grid());
+            tickUntil(Session.State.CLASSIFICATION);
+            SessionCodec.PartEnd end = SessionCodec.decodePartEnd(out.last(MsgType.PART_END).buf());
+            assertEquals(WeekendPart.RACE.code, end.part());
             int pointSum = 0;
-            for (SessionCodec.EndEntry e : end.entries()) {
-                assertEquals(e.points(), switch (e.placement()) { case 1 -> 5; case 2 -> 3; default -> -1; });
+            for (SessionCodec.ResultEntry e : end.entries()) {
                 totals[e.id()] += e.points();
                 assertEquals(totals[e.id()], e.total());
                 pointSum += e.points();
             }
-            assertEquals(8, pointSum, "stub placements are a permutation: 5 + 3");
+            assertEquals(43, pointSum, "two cars: 25 + 18");
+            if (round == 0) tickUntil(Session.State.STANDINGS);
         }
         tickUntil(Session.State.FINAL);
         SessionCodec.SessionEnd fin = SessionCodec.decodeSessionEnd(out.last(MsgType.SESSION_END).buf());
@@ -179,6 +194,29 @@ class SessionTest {
         assertEquals(Session.State.LOBBY, session.state());
         assertFalse(session.slot(0).ready);
         assertEquals(0, session.slot(0).score);
+    }
+
+    @Test void qualifyingCanBeSkipped() {
+        session = newSession("--calendar=neon", "--quali-seconds=0", "--laps=1", "--seed=1");
+        twoReady();
+        ticks(Session.COUNTDOWN_TICKS);
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.RACE, session.part());
+        assertEquals(List.of(0, 1), session.grid(), "without qualifying the grid is seat order");
+    }
+
+    @Test void lateInputsFromQualifyingAreRejectedDuringTheRace() {
+        twoReady();
+        ticks(Session.COUNTDOWN_TICKS);
+        tickUntil(Session.State.ON_TRACK);
+        tickUntil(Session.State.CLASSIFICATION);
+        tickUntil(Session.State.ON_TRACK);
+        long before = session.invalidMessages;
+        ByteBuffer stale = ByteBuffer.allocate(8);
+        stale.put((byte) WeekendPart.QUALIFYING.code).put((byte) 0);
+        stale.flip();
+        session.onMessage(0, Connection.CH_REALTIME, MsgType.INPUT_CMD, stale);
+        assertEquals(before + 1, session.invalidMessages);
     }
 
     @Test void newPlayerCannotJoinMidSession() {
@@ -195,7 +233,7 @@ class SessionTest {
         twoReady();
         lobby(new LobbyEvent.SetReady(3, true));
         ticks(Session.COUNTDOWN_TICKS + 5);
-        assertEquals(Session.State.BOARD, session.state());
+        assertEquals(Session.State.STANDINGS, session.state());
 
         session.onTimeout(0);
         assertFalse(session.slot(0).udpConnected);
@@ -221,7 +259,7 @@ class SessionTest {
         join(cy);
         lobby(new LobbyEvent.SetReady(3, true));
         ticks(Session.COUNTDOWN_TICKS);
-        tickUntil(Session.State.INTRO);
+        tickUntil(Session.State.STANDINGS);
         ticks(10);
 
         lobby(new LobbyEvent.Closed(1));
@@ -237,9 +275,9 @@ class SessionTest {
                 .filter(s -> s.kind().equals("udp") && s.target() == 0).toList();
         assertEquals(MsgType.JOIN_ACK, toAna.get(0).type());
         assertEquals(MsgType.SESSION_START, toAna.get(1).type());
-        assertEquals(MsgType.MINIGAME_INTRO, toAna.get(2).type());
-        SessionCodec.MinigameIntro intro = SessionCodec.decodeMinigameIntro(toAna.get(2).buf());
-        assertEquals(Session.INTRO_TICKS - 10, intro.durationTicks());
+        assertEquals(MsgType.STANDINGS, toAna.get(2).type());
+        SessionCodec.Standings st = SessionCodec.decodeStandings(toAna.get(2).buf());
+        assertEquals(Session.STANDINGS_TICKS - 10, st.durationTicks());
         assertEquals(new SessionCodec.PlayerStatus(0, true),
                 SessionCodec.decodePlayerStatus(out.last(MsgType.PLAYER_STATUS).buf()));
     }
@@ -257,7 +295,7 @@ class SessionTest {
     @Test void malformedMessagesAreCountedNotThrown() {
         LobbyCodec.Welcome a = hello(1, "Ana");
         session.onMessage(a.playerId(), Connection.CH_CONTROL, MsgType.JOIN_REQ, ByteBuffer.allocate(2));
-        session.onMessage(a.playerId(), Connection.CH_TURN, MsgType.TURN_ACTION, ByteBuffer.allocate(0));
+        session.onMessage(a.playerId(), Connection.CH_TURN, MsgType.EVENT, ByteBuffer.allocate(0));
         assertEquals(2, session.invalidMessages);
     }
 }

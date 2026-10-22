@@ -18,7 +18,7 @@ import party.client.services.FontStyle;
 import party.client.services.Palette;
 import party.client.services.Sfx;
 import party.common.game.GameConstants;
-import party.common.game.MinigameId;
+import party.common.game.race.Tracks;
 import party.common.net.Ports;
 import party.netclient.JoinLink;
 import party.netclient.NetEvent;
@@ -27,14 +27,13 @@ public final class ConnectScreen extends BaseScreen {
     private static final float PANEL_X = 200, PANEL_Y = 82, PANEL_W = 560, PANEL_H = 328;
     private static final int AVATAR_SIZE = 56, AVATAR_GAP = 10;
     private static final float SPINNER_Y = 60;
-    private static final String[] GAME_LABELS = {"Roulette", "Gold Rush", "Race", "Hill", "Hunt"};
     private static final String HINT = "Check: server running? same network? firewall (docs/08)";
 
     private final TextField nameField;
     private final TextField hostField;
     private final Label status;
     private final TextButton hostButton, joinButton;
-    private final List<TextButton> gameToggles = new ArrayList<>();
+    private final List<TextButton> trackToggles = new ArrayList<>();
     private int avatar;
     private boolean connecting;
 
@@ -67,7 +66,7 @@ public final class ConnectScreen extends BaseScreen {
         panel.add(avatars).colspan(2).height(AVATAR_SIZE + 8).row();
         panel.add(new Label("Address or invite", skin, "muted")).left();
         panel.add(hostField).width(330).height(40).left().row();
-        panel.add(gamePicker(game.settings.hostGames())).colspan(2).height(32).row();
+        panel.add(calendarPicker(game.settings.hostCalendar())).colspan(2).height(32).row();
         Table buttons = new Table();
         buttons.add(hostButton).size(220, 52).padRight(16);
         buttons.add(joinButton).size(220, 52);
@@ -83,34 +82,32 @@ public final class ConnectScreen extends BaseScreen {
         else if (game.launchOption("autoconnect") != null || launchJoin != null) join();
     }
 
-    private Table gamePicker(String savedCsv) {
+    private Table calendarPicker(String savedCsv) {
         List<String> saved = List.of(savedCsv.split(","));
         Table row = new Table();
-        row.add(new Label("Games (host)", game.ui.skin, "muted")).padRight(10);
-        MinigameId[] ids = MinigameId.values();
-        for (int i = 0; i < ids.length; i++) {
-            String code = String.valueOf(ids[i].code);
+        row.add(new Label("Calendar (host)", game.ui.skin, "muted")).padRight(10);
+        for (int i = 0; i < Tracks.ALL.length; i++) {
+            String code = String.valueOf(i);
             TextButton[] self = new TextButton[1];
-            self[0] = game.ui.button(GAME_LABELS[i], "toggle", () -> keepOneChecked(self[0]));
+            self[0] = game.ui.button(Tracks.ALL[i].name, "toggle", () -> keepOneChecked(self[0]));
             self[0].setChecked(saved.contains(code));
-            gameToggles.add(self[0]);
+            trackToggles.add(self[0]);
             row.add(self[0]).height(30).padLeft(4);
         }
-        if (playlistCsv().isEmpty()) gameToggles.forEach(t -> t.setChecked(true));
+        if (calendarCsv().isEmpty()) trackToggles.forEach(t -> t.setChecked(true));
         return row;
     }
 
     private void keepOneChecked(TextButton clicked) {
-        if (playlistCsv().isEmpty()) clicked.setChecked(true);
+        if (calendarCsv().isEmpty()) clicked.setChecked(true);
     }
 
-    private String playlistCsv() {
+    private String calendarCsv() {
         StringBuilder csv = new StringBuilder();
-        MinigameId[] ids = MinigameId.values();
-        for (int i = 0; i < gameToggles.size(); i++) {
-            if (!gameToggles.get(i).isChecked()) continue;
+        for (int i = 0; i < trackToggles.size(); i++) {
+            if (!trackToggles.get(i).isChecked()) continue;
             if (!csv.isEmpty()) csv.append(',');
-            csv.append(ids[i].code);
+            csv.append(i);
         }
         return csv.toString();
     }
@@ -142,9 +139,9 @@ public final class ConnectScreen extends BaseScreen {
     private void host() {
         if (connecting || !validName()) return;
         save("127.0.0.1");
-        String games = playlistCsv();
-        game.settings.setHostGames(games);
-        String err = game.hostGame(nameField.getText().trim(), avatar, games);
+        String calendar = calendarCsv();
+        game.settings.setHostCalendar(calendar);
+        String err = game.hostGame(nameField.getText().trim(), avatar, calendar);
         if (err != null) showError(err);
         else setConnecting();
     }

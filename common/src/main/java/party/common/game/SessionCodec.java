@@ -15,19 +15,19 @@ public final class SessionCodec {
 
     public record JoinAck(int playerId, long serverTick, int tickHz) {}
 
-    public record SessionStart(int rounds, List<Integer> gameIds, List<PlayerInfo> players) {}
+    public static final int NO_LAP = 0xFFFF;
 
-    public record BoardEntry(int id, int score, int lastDelta) {}
+    public record SessionStart(int rounds, List<Integer> trackIds, List<PlayerInfo> players) {}
 
-    public record BoardState(int round, int rounds, int nextGameId, int durationTicks, List<BoardEntry> entries) {}
+    public record StandingsEntry(int id, int points, int lastDelta) {}
 
-    public record MinigameIntro(int gameId, int durationTicks) {}
+    public record Standings(int round, int rounds, int nextTrackId, int durationTicks, List<StandingsEntry> entries) {}
 
-    public record MinigameStart(int gameId, int countdownTicks, List<Integer> seatPlayerIds) {}
+    public record PartStart(int part, int trackId, int laps, int countdownTicks, int durationTicks, List<Integer> grid) {}
 
-    public record EndEntry(int id, int placement, int points, int total) {}
+    public record ResultEntry(int id, int placement, int points, int total, int bestLapTicks) {}
 
-    public record MinigameEnd(int gameId, int durationTicks, List<EndEntry> entries) {}
+    public record PartEnd(int part, int trackId, int durationTicks, List<ResultEntry> entries) {}
 
     public record FinalEntry(int id, int total, int finalPlace) {}
 
@@ -61,86 +61,85 @@ public final class SessionCodec {
 
     public static void encodeSessionStart(ByteBuffer b, SessionStart m) {
         ByteIO.putU8(b, m.rounds());
-        putU8List(b, m.gameIds());
+        putU8List(b, m.trackIds());
         ByteIO.putU8(b, m.players().size());
         for (PlayerInfo p : m.players()) p.write(b);
     }
 
     public static SessionStart decodeSessionStart(ByteBuffer b) {
         int rounds = ByteIO.getU8(b);
-        List<Integer> gameIds = getU8List(b);
+        List<Integer> trackIds = getU8List(b);
         int count = ByteIO.getU8(b);
         List<PlayerInfo> players = new ArrayList<>(count);
         for (int i = 0; i < count; i++) players.add(PlayerInfo.read(b));
-        return new SessionStart(rounds, gameIds, players);
+        return new SessionStart(rounds, trackIds, players);
     }
 
-    public static void encodeBoardState(ByteBuffer b, BoardState m) {
+    public static void encodeStandings(ByteBuffer b, Standings m) {
         ByteIO.putU8(b, m.round());
         ByteIO.putU8(b, m.rounds());
-        ByteIO.putU8(b, m.nextGameId());
+        ByteIO.putU8(b, m.nextTrackId());
         ByteIO.putU16(b, m.durationTicks());
         ByteIO.putU8(b, m.entries().size());
-        for (BoardEntry e : m.entries()) {
+        for (StandingsEntry e : m.entries()) {
             ByteIO.putU8(b, e.id());
-            ByteIO.putI16(b, e.score());
+            ByteIO.putI16(b, e.points());
             ByteIO.putI16(b, e.lastDelta());
         }
     }
 
-    public static BoardState decodeBoardState(ByteBuffer b) {
+    public static Standings decodeStandings(ByteBuffer b) {
         int round = ByteIO.getU8(b);
         int rounds = ByteIO.getU8(b);
-        int nextGameId = ByteIO.getU8(b);
+        int nextTrackId = ByteIO.getU8(b);
         int durationTicks = ByteIO.getU16(b);
         int count = ByteIO.getU8(b);
-        List<BoardEntry> entries = new ArrayList<>(count);
+        List<StandingsEntry> entries = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            entries.add(new BoardEntry(ByteIO.getU8(b), ByteIO.getI16(b), ByteIO.getI16(b)));
+            entries.add(new StandingsEntry(ByteIO.getU8(b), ByteIO.getI16(b), ByteIO.getI16(b)));
         }
-        return new BoardState(round, rounds, nextGameId, durationTicks, entries);
+        return new Standings(round, rounds, nextTrackId, durationTicks, entries);
     }
 
-    public static void encodeMinigameIntro(ByteBuffer b, MinigameIntro m) {
-        ByteIO.putU8(b, m.gameId());
-        ByteIO.putU16(b, m.durationTicks());
-    }
-
-    public static MinigameIntro decodeMinigameIntro(ByteBuffer b) {
-        return new MinigameIntro(ByteIO.getU8(b), ByteIO.getU16(b));
-    }
-
-    public static void encodeMinigameStart(ByteBuffer b, MinigameStart m) {
-        ByteIO.putU8(b, m.gameId());
+    public static void encodePartStart(ByteBuffer b, PartStart m) {
+        ByteIO.putU8(b, m.part());
+        ByteIO.putU8(b, m.trackId());
+        ByteIO.putU8(b, m.laps());
         ByteIO.putU16(b, m.countdownTicks());
-        putU8List(b, m.seatPlayerIds());
+        ByteIO.putU16(b, m.durationTicks());
+        putU8List(b, m.grid());
     }
 
-    public static MinigameStart decodeMinigameStart(ByteBuffer b) {
-        return new MinigameStart(ByteIO.getU8(b), ByteIO.getU16(b), getU8List(b));
+    public static PartStart decodePartStart(ByteBuffer b) {
+        return new PartStart(ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU16(b), ByteIO.getU16(b),
+                getU8List(b));
     }
 
-    public static void encodeMinigameEnd(ByteBuffer b, MinigameEnd m) {
-        ByteIO.putU8(b, m.gameId());
+    public static void encodePartEnd(ByteBuffer b, PartEnd m) {
+        ByteIO.putU8(b, m.part());
+        ByteIO.putU8(b, m.trackId());
         ByteIO.putU16(b, m.durationTicks());
         ByteIO.putU8(b, m.entries().size());
-        for (EndEntry e : m.entries()) {
+        for (ResultEntry e : m.entries()) {
             ByteIO.putU8(b, e.id());
             ByteIO.putU8(b, e.placement());
             ByteIO.putI16(b, e.points());
             ByteIO.putI16(b, e.total());
+            ByteIO.putU16(b, e.bestLapTicks());
         }
     }
 
-    public static MinigameEnd decodeMinigameEnd(ByteBuffer b) {
-        int gameId = ByteIO.getU8(b);
+    public static PartEnd decodePartEnd(ByteBuffer b) {
+        int part = ByteIO.getU8(b);
+        int trackId = ByteIO.getU8(b);
         int durationTicks = ByteIO.getU16(b);
         int count = ByteIO.getU8(b);
-        List<EndEntry> entries = new ArrayList<>(count);
+        List<ResultEntry> entries = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            entries.add(new EndEntry(ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getI16(b), ByteIO.getI16(b)));
+            entries.add(new ResultEntry(ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getI16(b), ByteIO.getI16(b),
+                    ByteIO.getU16(b)));
         }
-        return new MinigameEnd(gameId, durationTicks, entries);
+        return new PartEnd(part, trackId, durationTicks, entries);
     }
 
     public static void encodeSessionEnd(ByteBuffer b, SessionEnd m) {

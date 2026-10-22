@@ -30,7 +30,7 @@ public final class BotMain {
         List<BotClient> bots = new ArrayList<>();
         long seed = System.nanoTime();
         for (int i = 0; i < count; i++) {
-            BotClient bot = BotBrains.registerAll(new BotClient(host, tcpPort, "Bot " + (i + 1), seed + i));
+            BotClient bot = new BotClient(host, tcpPort, "Bot " + (i + 1), seed + i);
             bot.start();
             bots.add(bot);
         }
@@ -40,7 +40,7 @@ public final class BotMain {
     }
 
     private static void runReconnectTest(BotClient bot) {
-        while (bot.phase() != ClientModel.Phase.GAME) LockSupport.parkNanos(POLL_NS);
+        while (bot.phase() != ClientModel.Phase.ON_TRACK) LockSupport.parkNanos(POLL_NS);
         bot.dropAndReconnect(RECONNECT_DROP_NS);
     }
 }

@@ -1,7 +1,6 @@
 package party.server.games;
 
 import java.nio.ByteBuffer;
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -25,7 +24,6 @@ final class FakeContext implements GameContext {
     final Set<Integer> disconnected = new HashSet<>();
     final List<String> log = new ArrayList<>();
     final ServerConfig config;
-    final SecureRandom secure = new SecureRandom();
     final SplittableRandom random = new SplittableRandom(1);
 
     FakeContext(String... args) {
@@ -45,9 +43,7 @@ final class FakeContext implements GameContext {
     }
 
     @Override public boolean isConnected(int playerId) { return !disconnected.contains(playerId); }
-    @Override public boolean isBot(int playerId) { return false; }
     @Override public long rttMicros(int playerId) { return 0; }
-    @Override public SecureRandom secureRandom() { return secure; }
     @Override public SplittableRandom random() { return random; }
     @Override public ServerConfig config() { return config; }
     @Override public void log(String message) { log.add(message); }

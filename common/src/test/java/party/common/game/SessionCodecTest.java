@@ -53,38 +53,36 @@ class SessionCodecTest {
         assertDone();
     }
 
-    @Test void boardState() {
-        var m = new SessionCodec.BoardState(255, 255, 255, 65535, List.of(
-                new SessionCodec.BoardEntry(0, 32767, 5),
-                new SessionCodec.BoardEntry(1, -32768, -32768),
-                new SessionCodec.BoardEntry(2, 0, 0),
-                new SessionCodec.BoardEntry(255, -1, 32767)));
-        SessionCodec.encodeBoardState(b, m);
-        assertEquals(m, SessionCodec.decodeBoardState(flipped()));
+    @Test void standings() {
+        var m = new SessionCodec.Standings(255, 255, 255, 65535, List.of(
+                new SessionCodec.StandingsEntry(0, 32767, 25),
+                new SessionCodec.StandingsEntry(1, -32768, -32768),
+                new SessionCodec.StandingsEntry(2, 0, 0),
+                new SessionCodec.StandingsEntry(255, -1, 32767)));
+        SessionCodec.encodeStandings(b, m);
+        assertEquals(m, SessionCodec.decodeStandings(flipped()));
         assertDone();
     }
 
-    @Test void minigameIntro() {
-        var m = new SessionCodec.MinigameIntro(255, 65535);
-        SessionCodec.encodeMinigameIntro(b, m);
-        assertEquals(m, SessionCodec.decodeMinigameIntro(flipped()));
+    @Test void partStart() {
+        var m = new SessionCodec.PartStart(WeekendPart.RACE.code, 255, 255, 65535, 65535, List.of(3, 0, 255, 1));
+        SessionCodec.encodePartStart(b, m);
+        assertEquals(m, SessionCodec.decodePartStart(flipped()));
         assertDone();
     }
 
-    @Test void minigameStart() {
-        var m = new SessionCodec.MinigameStart(MinigameId.NEON_RACE.code, 65535, List.of(3, 0, 255, 1));
-        SessionCodec.encodeMinigameStart(b, m);
-        assertEquals(m, SessionCodec.decodeMinigameStart(flipped()));
-        assertDone();
+    @Test void partStartExactBytes() {
+        SessionCodec.encodePartStart(b, new SessionCodec.PartStart(1, 2, 3, 90, 1800, List.of(1, 0)));
+        assertArrayEquals(new byte[] {1, 2, 3, 0, 90, 0x07, 0x08, 2, 1, 0}, written());
     }
 
-    @Test void minigameEnd() {
-        var m = new SessionCodec.MinigameEnd(255, 65535, List.of(
-                new SessionCodec.EndEntry(0, 1, 5, 32767),
-                new SessionCodec.EndEntry(1, 255, -32768, -32768),
-                new SessionCodec.EndEntry(255, 1, 32767, 0)));
-        SessionCodec.encodeMinigameEnd(b, m);
-        assertEquals(m, SessionCodec.decodeMinigameEnd(flipped()));
+    @Test void partEnd() {
+        var m = new SessionCodec.PartEnd(255, 255, 65535, List.of(
+                new SessionCodec.ResultEntry(0, 1, 25, 32767, 1234),
+                new SessionCodec.ResultEntry(1, 255, -32768, -32768, SessionCodec.NO_LAP),
+                new SessionCodec.ResultEntry(255, 1, 32767, 0, 0)));
+        SessionCodec.encodePartEnd(b, m);
+        assertEquals(m, SessionCodec.decodePartEnd(flipped()));
         assertDone();
     }
 

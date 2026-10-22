@@ -41,7 +41,7 @@ public final class FinalScreen extends BaseScreen {
             if (e.finalPlace() == 1) winners.add(name(e.id()));
             if (e.id() == game.model.myId) game.audio.play(e.finalPlace() == 1 ? Sfx.WIN : Sfx.LOSE);
         }
-        title = winners.size() == 1 ? winners.get(0).toUpperCase() + " WINS!" : "IT'S A TIE!";
+        title = winners.size() == 1 ? winners.get(0).toUpperCase() + " IS CHAMPION!" : "SHARED TITLE!";
         game.particles.clear();
         pets = new PetStage(game);
     }

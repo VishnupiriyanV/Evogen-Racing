@@ -7,7 +7,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.SplittableRandom;
 import party.common.util.Log;
-import party.server.games.MinigameRegistry;
 import party.server.net.TcpLobbyServer;
 import party.server.net.UdpServer;
 import party.server.session.NetOutbox;
@@ -67,10 +66,10 @@ public final class ServerMain {
     }
 
     public static ServerHandle startInBackground(ServerConfig config) throws IOException {
-        Log.info("seed %d, conditioner %s, playlist %s", config.seed(), config.conditioner().name(), config.playlist());
+        Log.info("seed %d, conditioner %s, calendar %s, quali %d s", config.seed(), config.conditioner().name(), config.calendar(), config.qualiSeconds());
         UdpServer udp = new UdpServer(config.udpPort(), config.conditioner(), config.seed());
         NetOutbox outbox = new NetOutbox(udp);
-        Session session = new Session(config, outbox, MinigameRegistry.standard(), udp.port(),
+        Session session = new Session(config, outbox, udp.port(),
                 new SecureRandom(), new SplittableRandom(config.seed()));
         udp.setHandler(session);
         TcpLobbyServer tcp;

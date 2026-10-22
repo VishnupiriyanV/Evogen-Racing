@@ -1,0 +1,21 @@
+package party.common.game;
+
+public enum WeekendPart {
+    QUALIFYING(1, "Qualifying"),
+    RACE(2, "Race");
+
+    public final int code;
+    public final String displayName;
+
+    WeekendPart(int code, String displayName) {
+        this.code = code;
+        this.displayName = displayName;
+    }
+
+    public static WeekendPart fromCode(int code) {
+        for (WeekendPart p : values()) {
+            if (p.code == code) return p;
+        }
+        throw new IllegalArgumentException("unknown weekend part " + code);
+    }
+}

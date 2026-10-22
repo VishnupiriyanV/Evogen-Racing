@@ -36,6 +36,7 @@ final class BroadcastHud {
     private final Color tmp = new Color();
     private final StringBuilder[] gap = new StringBuilder[GameConstants.MAX_PLAYERS];
     private final StringBuilder lapText = new StringBuilder(), speedText = new StringBuilder();
+    private String headerLabel = "LAP";
     private float refresh;
     private boolean dirty = true;
     private final String[] l3Title = new String[L3_QUEUE], l3Detail = new String[L3_QUEUE];
@@ -77,8 +78,24 @@ final class BroadcastHud {
     }
 
     void setLap(int lap, int laps) {
+        headerLabel = "LAP";
         lapText.setLength(0);
         lapText.append(lap).append(" / ").append(laps);
+    }
+
+    void setClock(String label, int seconds) {
+        headerLabel = label;
+        lapText.setLength(0);
+        lapText.append(seconds / 60).append(':');
+        if (seconds % 60 < 10) lapText.append('0');
+        lapText.append(seconds % 60);
+    }
+
+    void setLapTime(int row, float seconds) {
+        StringBuilder s = gap[row];
+        s.setLength(0);
+        if (seconds <= 0) s.append("NO TIME");
+        else s.append(lapTime(seconds));
     }
 
     void setSpeed(int kmh) {
@@ -121,7 +138,7 @@ final class BroadcastHud {
         float y = TOWER_TOP - HEADER_H;
         rect(b, TOWER_X, y, TOWER_W, HEADER_H, PANEL, 0.92f);
         rect(b, TOWER_X, y, 4, HEADER_H, LIVE_RED, 1f);
-        fonts.draw(b, FontStyle.MONO_14, "LAP", TOWER_X + 14, y + 21, GREY, Align.left);
+        fonts.draw(b, FontStyle.MONO_14, headerLabel, TOWER_X + 14, y + 21, GREY, Align.left);
         fonts.draw(b, FontStyle.RACE_24, lapText, TOWER_X + TOWER_W - 10, y + 25, Palette.TEXT, Align.right);
     }
 

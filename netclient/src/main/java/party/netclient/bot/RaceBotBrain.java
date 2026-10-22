@@ -1,18 +1,16 @@
 package party.netclient.bot;
 
 import java.nio.ByteBuffer;
-import party.common.game.MinigameId;
 import party.common.game.race.RaceCodec;
 import party.common.game.race.RaceSnapshot;
 import party.common.game.race.RemoteCar;
 import party.common.game.race.Track;
 import party.common.game.race.Tracks;
 import party.common.net.MsgType;
-import party.netclient.ClientModel;
 import party.netclient.race.RacePredictor;
 import party.netclient.race.SnapshotBuffer;
 
-public final class RaceBotBrain implements BotBrain {
+public final class RaceBotBrain {
     private static final double MAX_LANE = 0.35, MIN_NERVE = 0.92, MAX_NERVE = 1.04;
     private static final int MAX_DELAY = 2;
 
@@ -29,13 +27,17 @@ public final class RaceBotBrain implements BotBrain {
     private int otherCount;
     private int[] delayLine;
     private int delayPos;
+    private final int partCode;
 
-    @Override
-    public void begin(ClientModel model, int myPlayerId, int[] seatPlayerIds, int countdownTicks) {
-        for (int i = 0; i < seatPlayerIds.length; i++) if (seatPlayerIds[i] == myPlayerId) seat = i;
+    public RaceBotBrain(int partCode) {
+        this.partCode = partCode;
     }
 
-    @Override
+    /** grid: player ids in starting order; my index in it is my grid slot. */
+    public void begin(int myPlayerId, int[] grid) {
+        for (int i = 0; i < grid.length; i++) if (grid[i] == myPlayerId) seat = i;
+    }
+
     public void onMessage(int type, ByteBuffer body, BotActions act) {
         if (type == MsgType.EVENT && body.get() == RaceCodec.EV_TRACK) {
             int[] info = RaceCodec.readTrack(body);
@@ -68,7 +70,6 @@ public final class RaceBotBrain implements BotBrain {
         }
     }
 
-    @Override
     public void onTick(BotActions act) {
         if (predictor == null || delayLine == null) return;
         int wanted = driver.drive(predictor.predicted, others, otherCount);
@@ -79,7 +80,7 @@ public final class RaceBotBrain implements BotBrain {
         predictor.predict(b, allowed);
         int n = predictor.recentInputs(seqs, buttons);
         out.clear();
-        out.put((byte) MinigameId.NEON_RACE.code);
+        out.put((byte) partCode);
         RaceCodec.writeInput(out, seqs, buttons, n);
         act.sendInput(out.array(), out.position());
     }

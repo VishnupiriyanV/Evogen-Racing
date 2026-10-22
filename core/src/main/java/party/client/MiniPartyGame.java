@@ -34,12 +34,6 @@ import party.client.fx.Particles;
 import party.client.fx.PartyBackground;
 import party.client.fx.ScreenShake;
 import party.client.fx.TextureFactory;
-import party.client.games.ClientMinigameRegistry;
-import party.client.games.goldrush.GoldRushView;
-import party.client.games.hill.HillView;
-import party.client.games.hunt.HuntView;
-import party.client.games.race.NeonRaceView;
-import party.client.games.roulette.RouletteView;
 import party.client.games.GameRenderContext;
 import party.client.input.GlobalKeys;
 import party.client.three.Models;
@@ -50,15 +44,14 @@ import party.client.overlay.HowToPlay;
 import party.client.overlay.NetGraphOverlay;
 import party.client.overlay.Toast;
 import party.client.screens.BaseScreen;
-import party.client.screens.BoardScreen;
+import party.client.screens.ClassificationScreen;
 import party.client.screens.ConnectScreen;
 import party.client.screens.FinalScreen;
 import party.client.screens.GameScreen;
-import party.client.screens.IntroScreen;
 import party.client.screens.LobbyScreen;
 import party.client.screens.MenuScreen;
-import party.client.screens.ResultsScreen;
 import party.client.screens.SplashScreen;
+import party.client.screens.StandingsScreen;
 import party.client.services.Assets;
 import party.client.services.Audio;
 import party.client.services.AssetPaths;
@@ -68,7 +61,6 @@ import party.client.services.Palette;
 import party.client.services.Settings;
 import party.client.services.UiSkin;
 import party.common.game.GameConstants;
-import party.common.game.MinigameId;
 import party.common.game.PlayerInfo;
 import party.common.game.SessionCodec;
 import party.common.net.ConditionerProfile;
@@ -80,7 +72,6 @@ import party.netclient.ClientModel;
 import party.netclient.ClientSession;
 import party.netclient.JoinLink;
 import party.netclient.NetEvent;
-import party.netclient.bot.BotBrains;
 import party.netclient.bot.BotClient;
 import party.netclient.metrics.CsvLogger;
 import party.netclient.metrics.NetSnapshot;
@@ -115,7 +106,6 @@ public final class MiniPartyGame extends Game {
     public GameRenderContext renderContext;
     public Scene3D scene3D;
     public Models models3D;
-    public final ClientMinigameRegistry minigames = new ClientMinigameRegistry();
     public final ClientModel model = new ClientModel();
 
     private final String[] launchArgs;
@@ -161,11 +151,6 @@ public final class MiniPartyGame extends Game {
         assets = new Assets();
         audio = new Audio(settings);
         ui = new UiSkin(fonts, audio, tex);
-        minigames.register(MinigameId.ROULETTE, c -> new RouletteView(c, ui));
-        minigames.register(MinigameId.GOLD_RUSH, GoldRushView::new);
-        minigames.register(MinigameId.NEON_RACE, NeonRaceView::new);
-        minigames.register(MinigameId.KING_OF_THE_HILL, HillView::new);
-        minigames.register(MinigameId.SHADOW_HUNT, HuntView::new);
         background = new PartyBackground(tex);
         particles = new Particles(tex, assets);
         shake = new ScreenShake();
@@ -249,17 +234,8 @@ public final class MiniPartyGame extends Game {
         viewport.unproject(mouse);
         help.drawButton(batch, fonts, tex, HelpOverlay.hitsButton(mouse.x, mouse.y), debug.help);
         if (!debug.help) return;
-        MinigameId id = helpGame();
-        help.draw(batch, fonts, tex, id != null ? HowToPlay.of(id) : HowToPlay.PARTY,
-                id != null ? Palette.accent(id) : Palette.CTA);
-    }
-
-    private MinigameId helpGame() {
-        return switch (model.phase) {
-            case INTRO, GAME, RESULTS -> model.currentGame;
-            case BOARD -> model.nextGame;
-            default -> null;
-        };
+        boolean onTrack = model.phase == ClientModel.Phase.ON_TRACK && model.part != null;
+        help.draw(batch, fonts, tex, onTrack ? HowToPlay.of(model.part) : HowToPlay.CHAMPIONSHIP, Palette.NEON_CYAN);
     }
 
     private void toastBanner(String text) {
@@ -319,13 +295,7 @@ public final class MiniPartyGame extends Game {
     private String musicFor(Screen next) {
         if (next instanceof MenuScreen || next instanceof ConnectScreen || next instanceof SplashScreen) return AssetPaths.MUSIC_MENU;
         if (next instanceof FinalScreen) return AssetPaths.MUSIC_MENU;
-        if (!(next instanceof GameScreen) || model.currentGame == null) return AssetPaths.MUSIC_LOBBY;
-        return switch (model.currentGame) {
-            case ROULETTE -> AssetPaths.MUSIC_ROULETTE;
-            case GOLD_RUSH, KING_OF_THE_HILL -> AssetPaths.MUSIC_HILL;
-            case NEON_RACE -> AssetPaths.MUSIC_RACE;
-            case SHADOW_HUNT -> AssetPaths.MUSIC_HUNT;
-        };
+        return next instanceof GameScreen ? AssetPaths.MUSIC_RACE : AssetPaths.MUSIC_LOBBY;
     }
 
     public Screen targetScreen() {
@@ -360,10 +330,10 @@ public final class MiniPartyGame extends Game {
         batch.dispose();
     }
 
-    public String hostGame(String name, int avatarIdx, String playlistCsv) {
+    public String hostGame(String name, int avatarIdx, String calendarCsv) {
         if (hosted == null) {
             try {
-                hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--playlist=" + playlistCsv}));
+                hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv}));
             } catch (IOException e) {
                 return "Cannot host: " + e.getMessage() + " (is another server running?)";
             }
@@ -440,7 +410,7 @@ public final class MiniPartyGame extends Game {
             return;
         }
         String botHost = hosted != null ? "127.0.0.1" : host;
-        BotClient bot = BotBrains.registerAll(new BotClient(botHost, tcpPort, "Bot " + (bots.size() + 1), System.nanoTime()));
+        BotClient bot = new BotClient(botHost, tcpPort, "Bot " + (bots.size() + 1), System.nanoTime());
         bot.start();
         bots.add(bot);
         toasts.show("Adding " + bot.name());
@@ -494,10 +464,9 @@ public final class MiniPartyGame extends Game {
     private void routeMessage(NetEvent.Message m) {
         if (m.channel() == Connection.CH_SESSION) {
             switch (m.type()) {
-                case MsgType.BOARD_STATE -> setScreenWithFade(new BoardScreen(this));
-                case MsgType.MINIGAME_INTRO -> setScreenWithFade(new IntroScreen(this));
-                case MsgType.MINIGAME_START -> setScreenWithFade(new GameScreen(this));
-                case MsgType.MINIGAME_END -> setScreenWithFade(new ResultsScreen(this));
+                case MsgType.STANDINGS -> setScreenWithFade(new StandingsScreen(this));
+                case MsgType.PART_START -> setScreenWithFade(new GameScreen(this));
+                case MsgType.PART_END -> setScreenWithFade(new ClassificationScreen(this));
                 case MsgType.SESSION_END -> setScreenWithFade(new FinalScreen(this));
                 case MsgType.PLAYER_STATUS -> playerStatusToast(m.body());
                 default -> { }
@@ -611,7 +580,7 @@ public final class MiniPartyGame extends Game {
         Object[] extra = targetScreen() instanceof GameScreen gs ? gs.csvExtras() : null;
         Object ex = null;
         csv.row((System.nanoTime() - csvStartNs) / 1_000_000L, csvTick++,
-                model.currentGame != null && model.phase == ClientModel.Phase.GAME ? model.currentGame.name() : "",
+                model.part != null && model.phase == ClientModel.Phase.ON_TRACK ? model.part.name() : "",
                 preset.name(), s.tcp() ? "tcp" : "udp", "delta",
                 extra != null ? extra[7] : ex,
                 round1(s.rttMs()), round1(s.rttVarMs()), round1(s.jitterMs()), round1(s.lossOutPct()), round1(s.lossInPct()),

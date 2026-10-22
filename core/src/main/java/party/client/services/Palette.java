@@ -1,7 +1,6 @@
 package party.client.services;
 
 import com.badlogic.gdx.graphics.Color;
-import party.common.game.MinigameId;
 
 public final class Palette {
     public static final Color BG_DEEP = Color.valueOf("0E0B16");
@@ -31,17 +30,6 @@ public final class Palette {
 
     public static Color player(int colorIdx) {
         return PLAYERS[Math.floorMod(colorIdx, PLAYERS.length)];
-    }
-
-    public static Color accent(MinigameId id) {
-        if (id == null) return CTA;
-        return switch (id) {
-            case ROULETTE -> CTA;
-            case GOLD_RUSH -> GOLD;
-            case NEON_RACE -> NEON_CYAN;
-            case KING_OF_THE_HILL -> VIOLET;
-            case SHADOW_HUNT -> Color.valueOf("4FD1C5");
-        };
     }
 
     public static Color medal(int placement) {

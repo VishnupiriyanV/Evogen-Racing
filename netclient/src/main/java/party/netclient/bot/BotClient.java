@@ -2,13 +2,9 @@ package party.netclient.bot;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
-import java.util.EnumMap;
-import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.concurrent.locks.LockSupport;
-import java.util.function.Supplier;
 import party.common.game.GameConstants;
-import party.common.game.MinigameId;
 import party.common.game.PlayerInfo;
 import party.common.net.Connection;
 import party.common.util.Log;
@@ -24,7 +20,6 @@ public final class BotClient {
     private final int tcpPort;
     private final String name;
     private final SplittableRandom random;
-    private final Map<MinigameId, Supplier<BotBrain>> brains = new EnumMap<>(MinigameId.class);
     private final Actions actions = new Actions();
 
     private volatile ClientSession session;
@@ -33,8 +28,8 @@ public final class BotClient {
     private volatile int sessionsCompleted;
     private volatile ClientModel.Phase phase = ClientModel.Phase.CONNECTING;
     private Thread thread;
-    private BotBrain brain;
-    private MinigameId brainGame;
+    private RaceBotBrain brain;
+    private int brainPart = -1;
     private long readyAtNs = -1;
     private boolean avatarChosen;
     private ClientModel.Phase lastPhase = ClientModel.Phase.CONNECTING;
@@ -45,10 +40,6 @@ public final class BotClient {
         this.tcpPort = tcpPort;
         this.name = name;
         this.random = new SplittableRandom(seed);
-    }
-
-    public void registerBrain(MinigameId id, Supplier<BotBrain> factory) {
-        brains.put(id, factory);
     }
 
     public void start() {
@@ -103,21 +94,21 @@ public final class BotClient {
     private void step(long now) {
         for (NetEvent e; (e = session.pollEvent()) != null; ) {
             model.apply(e);
-            if (model.phase == ClientModel.Phase.GAME && lastPhase != ClientModel.Phase.GAME) onPhase(now);
+            if (model.phase == ClientModel.Phase.ON_TRACK && lastPhase != ClientModel.Phase.ON_TRACK) onPhase(now);
             if (e instanceof NetEvent.Message m) routeToBrain(m);
             if (e instanceof NetEvent.Rejected r) Log.warn("%s rejected: %s", name, r.reason());
             if (e instanceof NetEvent.ConnectFailed f) Log.warn("%s: %s", name, f.reason());
         }
         onPhase(now);
-        if (brain != null && model.phase == ClientModel.Phase.GAME) brain.onTick(actions);
+        if (brain != null && model.phase == ClientModel.Phase.ON_TRACK) brain.onTick(actions);
     }
 
     private void onPhase(long now) {
         ClientModel.Phase p = model.phase;
         if (p != lastPhase) {
             if (p == ClientModel.Phase.LOBBY && lastPhase == ClientModel.Phase.FINAL) sessionsCompleted++;
-            if (p == ClientModel.Phase.GAME) startBrain();
-            if (p != ClientModel.Phase.GAME) brain = null;
+            if (p == ClientModel.Phase.ON_TRACK) startBrain();
+            if (p != ClientModel.Phase.ON_TRACK) brain = null;
             lastPhase = p;
             phase = p;
         }
@@ -150,33 +141,26 @@ public final class BotClient {
     }
 
     private void startBrain() {
-        brainGame = model.currentGame;
-        Supplier<BotBrain> f = brainGame == null ? null : brains.get(brainGame);
-        brain = f != null ? f.get() : new StubBotBrain();
-        brain.begin(model, model.myId, model.seatPlayerIds, model.phaseDurationTicks);
+        brainPart = model.part != null ? model.part.code : -1;
+        brain = new RaceBotBrain(brainPart);
+        brain.begin(model.myId, model.grid);
     }
 
     private void routeToBrain(NetEvent.Message m) {
-        if (brain == null || brainGame == null) return;
+        if (brain == null || brainPart < 0) return;
         if (m.channel() != Connection.CH_TURN && m.channel() != Connection.CH_REALTIME) return;
         ByteBuffer b = ByteBuffer.wrap(m.body());
-        if (!b.hasRemaining() || (b.get() & 0xFF) != brainGame.code) return;
+        if (!b.hasRemaining() || (b.get() & 0xFF) != brainPart) return;
         brain.onMessage(m.type(), b, actions);
     }
 
     private final class Actions implements BotActions {
-        @Override
-        public void sendReliable(int channel, int type, byte[] body, int len) {
-            session.sendReliable(channel, type, Arrays.copyOf(body, len));
-        }
-
         @Override
         public void sendInput(byte[] body, int len) {
             session.sendInput(Arrays.copyOf(body, len));
         }
 
         @Override public SplittableRandom random() { return random; }
-        @Override public long nowNanos() { return System.nanoTime(); }
     }
 
 }

@@ -5,7 +5,6 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import party.netclient.bot.BotBrains;
 import party.netclient.bot.BotClient;
 import party.server.ServerConfig;
 import party.server.ServerMain;
@@ -17,16 +16,18 @@ class ClientServerIT {
 
     @Test void twoBotsPlayAFullSessionAndReturnToLobby() throws Exception {
         ServerConfig config = ServerConfig.parse(new String[] {
-                "--udp-port=0", "--tcp-port=0", "--playlist=1", "--rounds=1", "--seed=7", "--log-dir=build/test-logs"});
+                "--udp-port=0", "--tcp-port=0", "--calendar=neon", "--laps=1", "--quali-seconds=15", "--seed=7", "--log-dir=build/test-logs"});
         ServerMain.ServerHandle server = ServerMain.startInBackground(config);
         List<BotClient> bots = List.of(
-                BotBrains.registerAll(new BotClient("127.0.0.1", server.tcpPort(), "Bot A", 1)),
-                BotBrains.registerAll(new BotClient("127.0.0.1", server.tcpPort(), "Bot B", 2)));
+                (new BotClient("127.0.0.1", server.tcpPort(), "Bot A", 1)),
+                (new BotClient("127.0.0.1", server.tcpPort(), "Bot B", 2)));
         try {
             bots.forEach(BotClient::start);
-            assertTrue(waitFor(10, () -> bots.stream().allMatch(b -> b.phase() == ClientModel.Phase.BOARD)),
-                    "both bots should reach the board within 10 s, phases " + phases(bots));
-            assertTrue(waitFor(120, () -> bots.stream().allMatch(b -> b.sessionsCompleted() >= 1)),
+            assertTrue(waitFor(10, () -> bots.stream().allMatch(b -> b.phase() == ClientModel.Phase.STANDINGS)),
+                    "both bots should reach the standings within 10 s, phases " + phases(bots));
+            assertTrue(waitFor(30, () -> bots.stream().allMatch(b -> b.phase() == ClientModel.Phase.ON_TRACK)),
+                    "qualifying should start, phases " + phases(bots));
+            assertTrue(waitFor(150, () -> bots.stream().allMatch(b -> b.sessionsCompleted() >= 1)),
                     "both bots should finish a session and get back to the lobby, phases " + phases(bots));
         } finally {
             bots.forEach(BotClient::stop);
@@ -36,10 +37,10 @@ class ClientServerIT {
 
     @Test void aSessionWorksWithOneBotTunnelledOverTcp() throws Exception {
         ServerConfig config = ServerConfig.parse(new String[] {
-                "--udp-port=0", "--tcp-port=0", "--playlist=4", "--rounds=1", "--seed=9", "--log-dir=build/test-logs"});
+                "--udp-port=0", "--tcp-port=0", "--calendar=neon", "--laps=1", "--quali-seconds=0", "--seed=9", "--log-dir=build/test-logs"});
         ServerMain.ServerHandle server = ServerMain.startInBackground(config);
-        BotClient tcpBot = BotBrains.registerAll(new BotClient("127.0.0.1", server.tcpPort(), "Tcp", 3));
-        BotClient udpBot = BotBrains.registerAll(new BotClient("127.0.0.1", server.tcpPort(), "Udp", 4));
+        BotClient tcpBot = (new BotClient("127.0.0.1", server.tcpPort(), "Tcp", 3));
+        BotClient udpBot = (new BotClient("127.0.0.1", server.tcpPort(), "Udp", 4));
         try {
             tcpBot.start();
             assertTrue(waitFor(10, tcpBot::isJoined));

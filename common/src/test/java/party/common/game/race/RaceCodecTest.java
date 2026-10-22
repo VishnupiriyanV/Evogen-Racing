@@ -104,6 +104,15 @@ class RaceCodecTest {
         }
     }
 
+    @Test void lapEventRoundTripsUnsigned() {
+        ByteBuffer b = ByteBuffer.allocate(16);
+        RaceCodec.writeLap(b, 3, 200, 40000, 0xFFFF);
+        assertEquals(7, b.position());
+        b.flip();
+        assertEquals(RaceCodec.EV_LAP, b.get());
+        assertArrayEquals(new int[] {3, 200, 40000, 0xFFFF}, RaceCodec.readLap(b));
+    }
+
     @Test void inputRoundTripsNewestFirst() {
         ByteBuffer b = ByteBuffer.allocate(16);
         RaceCodec.writeInput(b, new int[] {65535, 65534, 65533}, new int[] {1, 5, 31}, 3);

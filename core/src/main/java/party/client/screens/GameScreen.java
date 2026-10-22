@@ -6,45 +6,34 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.graphics.g2d.Batch;
-import com.badlogic.gdx.math.Vector2;
-import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import java.nio.ByteBuffer;
 import party.client.MiniPartyGame;
-import party.client.games.ClientMinigame;
 import party.client.games.GameRenderContext;
-import party.client.services.Palette;
+import party.client.games.race.RaceView;
 import party.common.game.GameConstants;
-import party.common.game.MinigameId;
 
 public final class GameScreen extends BaseScreen {
     private static final float TICK = 1f / GameConstants.TICK_HZ;
 
-    private final ClientMinigame view;
+    private final RaceView view;
     private final GameRenderContext ctx;
     private final Table pause;
-    private final Vector2 touch = new Vector2();
     private float acc;
-    private final float countdown;
-    private boolean started;
 
     public GameScreen(MiniPartyGame game) {
         super(game);
         ctx = game.renderContext;
-        MinigameId id = game.model.currentGame != null ? game.model.currentGame : MinigameId.ROULETTE;
-        view = game.minigames.create(id, ctx);
-        view.begin(game.model, game.model.myId, game.model.seatPlayerIds, game.model.phaseDurationTicks);
-        Actor ui = view.buildUi(game.ui.skin);
-        if (ui != null) stage.addActor(ui);
+        view = new RaceView(ctx);
+        view.begin(game.model, game.model.myId, game.model.grid, game.model.phaseDurationTicks);
         pause = buildPause();
         stage.addActor(pause);
         game.particles.clear();
-        countdown = game.model.phaseDurationTicks / (float) GameConstants.TICK_HZ;
-        if (countdown > 0.5f && !view.showsOwnCountdown()) game.banner.show("READY?", Palette.TEXT, Math.max(0.2f, countdown - 0.75f));
-        else started = true;
     }
+
+    public RaceView view() { return view; }
 
     private Table buildPause() {
         var skin = game.ui.skin;
@@ -84,26 +73,11 @@ public final class GameScreen extends BaseScreen {
                 return !pause.isVisible() && view.keyDown(keycode);
             }
 
-            @Override public boolean keyUp(int keycode) {
-                return view.keyUp(keycode);
-            }
-
-            @Override public boolean mouseMoved(int screenX, int screenY) {
-                game.viewport.unproject(touch.set(screenX, screenY));
-                view.mouseMoved(touch.x, touch.y);
-                return false;
-            }
-
-            @Override public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-                if (pause.isVisible()) return false;
-                game.viewport.unproject(touch.set(screenX, screenY));
-                return view.click(touch.x, touch.y);
-            }
         }));
     }
 
     public void onGameMessage(int type, ByteBuffer body) {
-        if (!body.hasRemaining() || (body.get() & 0xFF) != view.id().code) return;
+        if (!body.hasRemaining() || (body.get() & 0xFF) != view.partCode()) return;
         view.onMessage(type, body);
     }
 
@@ -112,16 +86,11 @@ public final class GameScreen extends BaseScreen {
     public boolean netGraphLines(StringBuilder line2, StringBuilder line3) { return view.netGraphLines(line2, line3); }
 
     @Override
-    protected boolean drawsBackground() { return !view.drawsOwnBackground(); }
+    protected boolean drawsBackground() { return false; }
 
     @Override
     public void render(float delta) {
         time += delta;
-        if (!started && time >= countdown) {
-            started = true;
-            game.banner.show("START!", Palette.GOLD, 0.5f);
-            game.audio.play(party.client.services.Sfx.GO);
-        }
         acc += delta;
         while (acc >= TICK) {
             view.fixedTick();
@@ -136,14 +105,10 @@ public final class GameScreen extends BaseScreen {
 
         Camera cam = game.viewport.getCamera();
         Batch b = game.batch;
-        if (!drawsBackground()) {
-            view.render3D(ctx, alpha);
-        }
+        view.render3D(ctx, alpha);
         game.shake.apply(cam);
         b.setProjectionMatrix(cam.combined);
         b.begin();
-        if (drawsBackground()) game.background.draw(b);
-        view.drawWorld(ctx, alpha);
         b.setProjectionMatrix(cam.combined);
         game.particles.draw(b);
         b.end();

@@ -7,20 +7,13 @@ public final class MsgType {
     public static final int PING = 0x04;
 
     public static final int SESSION_START = 0x10;
-    public static final int BOARD_STATE = 0x11;
-    public static final int MINIGAME_INTRO = 0x12;
-    public static final int MINIGAME_START = 0x13;
-    public static final int MINIGAME_END = 0x14;
+    public static final int STANDINGS = 0x11;
+    public static final int PART_START = 0x13;
+    public static final int PART_END = 0x14;
     public static final int SESSION_END = 0x15;
     public static final int PLAYER_STATUS = 0x16;
 
-    public static final int TURN_PROMPT = 0x20;
-    public static final int TURN_ACTION = 0x21;
-    public static final int COMMIT = 0x22;
-    public static final int NONCE = 0x23;
-    public static final int REVEAL = 0x24;
     public static final int EVENT = 0x25;
-    public static final int PRIVATE_EVENT = 0x26;
 
     public static final int INPUT_CMD = 0x30;
     public static final int SNAPSHOT = 0x31;
@@ -44,19 +37,12 @@ public final class MsgType {
             case DISCONNECT -> "DISCONNECT";
             case PING -> "PING";
             case SESSION_START -> "SESSION_START";
-            case BOARD_STATE -> "BOARD_STATE";
-            case MINIGAME_INTRO -> "MINIGAME_INTRO";
-            case MINIGAME_START -> "MINIGAME_START";
-            case MINIGAME_END -> "MINIGAME_END";
+            case STANDINGS -> "STANDINGS";
+            case PART_START -> "PART_START";
+            case PART_END -> "PART_END";
             case SESSION_END -> "SESSION_END";
             case PLAYER_STATUS -> "PLAYER_STATUS";
-            case TURN_PROMPT -> "TURN_PROMPT";
-            case TURN_ACTION -> "TURN_ACTION";
-            case COMMIT -> "COMMIT";
-            case NONCE -> "NONCE";
-            case REVEAL -> "REVEAL";
             case EVENT -> "EVENT";
-            case PRIVATE_EVENT -> "PRIVATE_EVENT";
             case INPUT_CMD -> "INPUT_CMD";
             case SNAPSHOT -> "SNAPSHOT";
             case HELLO -> "HELLO";

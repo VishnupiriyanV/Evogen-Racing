@@ -2,28 +2,28 @@ package party.server;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.SplittableRandom;
+import party.common.game.race.Tracks;
 import party.common.net.ConditionerProfile;
 import party.common.net.Ports;
 import party.common.util.Log;
 
-public record ServerConfig(int udpPort, int tcpPort, List<Integer> playlist, int rounds, int laps, int bots,
-                           ConditionerProfile conditioner, String snapshotMode, long seed,
-                           boolean tamperRoulette, String logDir, String track, boolean huntNoFilter) {
+public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
+                           ConditionerProfile conditioner, String snapshotMode, long seed, String logDir) {
 
-    public static final List<Integer> DEFAULT_PLAYLIST = List.of(1, 2, 3, 4, 5);
     public static final int DEFAULT_LAPS = 3;
+    public static final int DEFAULT_QUALI_SECONDS = 60;
 
     public static ServerConfig defaults() {
         return parse(new String[0]);
     }
 
     public static ServerConfig parse(String[] args) {
-        int udpPort = Ports.UDP, tcpPort = Ports.TCP, rounds = 0, laps = DEFAULT_LAPS, bots = 0;
-        List<Integer> playlist = DEFAULT_PLAYLIST;
+        int udpPort = Ports.UDP, tcpPort = Ports.TCP, laps = DEFAULT_LAPS, qualiSeconds = DEFAULT_QUALI_SECONDS, bots = 0;
+        String calendar = "all";
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
-        String snapshotMode = "delta", logDir = "logs", track = "random";
+        String snapshotMode = "delta", logDir = "logs";
         long seed = System.nanoTime();
-        boolean tamper = false, huntNoFilter = false;
 
         for (String arg : args) {
             String key = arg, value = "";
@@ -35,36 +35,48 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> playlist, int
             switch (key) {
                 case "--udp-port" -> udpPort = Integer.parseInt(value);
                 case "--tcp-port" -> tcpPort = Integer.parseInt(value);
-                case "--playlist" -> playlist = parseList(value);
-                case "--rounds" -> rounds = Integer.parseInt(value);
+                case "--calendar", "--track" -> calendar = value;
                 case "--laps" -> laps = Integer.parseInt(value);
+                case "--quali-seconds" -> qualiSeconds = Integer.parseInt(value);
                 case "--bots" -> bots = Integer.parseInt(value);
                 case "--conditioner" -> conditioner = ConditionerProfile.byName(value);
                 case "--snapshot-mode" -> snapshotMode = value;
                 case "--seed" -> seed = Long.parseLong(value);
-                case "--tamper-roulette" -> tamper = value.isEmpty() || Boolean.parseBoolean(value);
                 case "--log-dir" -> logDir = value;
-                case "--track" -> track = value;
-                case "--hunt-no-filter" -> huntNoFilter = value.isEmpty() || Boolean.parseBoolean(value);
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
-        if (rounds <= 0) rounds = playlist.size();
-        return new ServerConfig(udpPort, tcpPort, playlist, rounds, laps, bots, conditioner,
-                snapshotMode, seed, tamper, logDir, track, huntNoFilter);
+        if (laps < 1 || laps > 99) throw new IllegalArgumentException("laps must be 1..99");
+        if (qualiSeconds < 0 || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
+        return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
+                conditioner, snapshotMode, seed, logDir);
     }
 
-    private static List<Integer> parseList(String value) {
+    /** Track names or ids separated by commas; "all" is every track in order, "random" one random track. */
+    static List<Integer> parseCalendar(String value, long seed) {
+        if (value.equalsIgnoreCase("all")) {
+            List<Integer> all = new ArrayList<>();
+            for (int i = 0; i < Tracks.ALL.length; i++) all.add(i);
+            return List.copyOf(all);
+        }
         List<Integer> out = new ArrayList<>();
         for (String part : value.split(",")) {
-            if (!part.isBlank()) out.add(Integer.parseInt(part.trim()));
+            String p = part.trim();
+            if (p.isEmpty()) continue;
+            if (p.equalsIgnoreCase("random")) out.add(new SplittableRandom(seed).nextInt(Tracks.ALL.length));
+            else if (p.chars().allMatch(Character::isDigit)) out.add(checkedId(Integer.parseInt(p)));
+            else out.add(Tracks.idOf(p));
         }
-        if (out.isEmpty()) throw new IllegalArgumentException("empty playlist");
+        if (out.isEmpty()) throw new IllegalArgumentException("empty calendar");
         return List.copyOf(out);
     }
 
+    private static int checkedId(int id) {
+        if (id < 0 || id >= Tracks.ALL.length) throw new IllegalArgumentException("unknown track id " + id);
+        return id;
+    }
+
     public ServerConfig withPorts(int udp, int tcp) {
-        return new ServerConfig(udp, tcp, playlist, rounds, laps, bots, conditioner, snapshotMode, seed,
-                tamperRoulette, logDir, track, huntNoFilter);
+        return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir);
     }
 }

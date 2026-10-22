@@ -3,8 +3,7 @@ package party.client.services;
 public enum Sfx {
     HOVER("hover"), SELECT("select"), BACK("back"),
     READY("ready"), COUNTDOWN("countdown"), GO("go"),
-    TURN("turn"), CLICK("click"), SPIN("spin"), BANG("bang"), VERIFY("verify"),
-    TICK("tick"), DIG("dig"), COIN("coin"), THUD("thud"), BOOM("boom"),
+    COIN("coin"), THUD("thud"),
     FINISH("finish"), CHECKPOINT("checkpoint"),
     WIN("win_jingle"), LOSE("lose_jingle");
 

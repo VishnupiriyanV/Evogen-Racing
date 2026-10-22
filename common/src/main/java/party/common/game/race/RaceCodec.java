@@ -166,6 +166,20 @@ public final class RaceCodec {
         return new int[] {b.get() & 0xFF, b.get() & 0xFF};
     }
 
+    public static final int EV_LAP = 2;
+
+    public static void writeLap(ByteBuffer b, int playerId, int lap, int lapTicks, int bestTicks) {
+        b.put((byte) EV_LAP);
+        b.put((byte) playerId);
+        b.put((byte) lap);
+        b.putShort((short) lapTicks);
+        b.putShort((short) bestTicks);
+    }
+
+    public static int[] readLap(ByteBuffer b) {
+        return new int[] {b.get() & 0xFF, b.get() & 0xFF, b.getShort() & 0xFFFF, b.getShort() & 0xFFFF};
+    }
+
     public static void writeInput(ByteBuffer b, int[] seqs, int[] buttons, int count) {
         b.put((byte) count);
         for (int i = 0; i < count; i++) {

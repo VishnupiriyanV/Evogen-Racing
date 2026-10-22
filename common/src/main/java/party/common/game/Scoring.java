@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 public final class Scoring {
-    private static final int[] POINTS_BY_PLACEMENT = {5, 3, 1};
+    private static final int[] POINTS_BY_PLACEMENT = {25, 18, 15, 12, 10, 8, 6, 4, 2, 1};
 
     private Scoring() {}
 
