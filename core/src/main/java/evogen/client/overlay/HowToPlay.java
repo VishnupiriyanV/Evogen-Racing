@@ -19,9 +19,9 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                     "Press this button (or F1) on track for the rules."},
             new String[][] {
                     {"Neon Loop", "short and twisty"},
-                    {"Monza", "flat-out straights"},
-                    {"Monaco", "narrow streets"},
-                    {"Silverstone", "fast sweepers"}},
+                    {"Monza", "the real Temple of Speed"},
+                    {"Spa", "Eau Rouge and the Kemmel straight"},
+                    {"Silverstone", "fast real-world sweepers"}},
             "THE CALENDAR",
             new String[][] {{"Mouse", "menus and buttons"}, {"F8", "add a bot (lobby)"}, {"Esc", "pause / back"}});
 

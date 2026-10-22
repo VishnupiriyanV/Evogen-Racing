@@ -108,7 +108,7 @@ class RaceGameTest {
         Map<Integer, Integer> pl = game.placements();
         assertEquals(1, pl.get(0), "the car that drove is ahead");
         assertEquals(2, pl.get(1));
-        assertEquals(4500, game.maxDurationTicks());
+        assertEquals(RaceGame.MAX_DURATION_TICKS, game.maxDurationTicks());
     }
 
     @Test void lostInputIsSkippedAndStarvationRepeats() {

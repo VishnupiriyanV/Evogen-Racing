@@ -421,7 +421,22 @@ public final class Session implements UdpServer.Handler {
 
     private void startWeekend() {
         grid = seatOrder();
-        startPart(config.qualiSeconds() > 0 ? WeekendPart.QUALIFYING : WeekendPart.RACE);
+        startPart(config.qualiSeconds() != 0 ? WeekendPart.QUALIFYING : WeekendPart.RACE);
+    }
+
+    static final int QUALI_MIN_S = 60, QUALI_MAX_S = 180;
+    static final double QUALI_PACE_PX_S = 130, QUALI_LAPS_WORTH = 2.2;
+
+    /** --quali-seconds if given, else time for about two flying laps at a typical pace on this track. */
+    private int qualiSeconds(int trackId) {
+        if (config.qualiSeconds() > 0) return config.qualiSeconds();
+        var t = Tracks.byId(trackId);
+        double lap = 0;
+        for (int i = 0; i < t.xs.length; i++) {
+            int j = (i + 1) % t.xs.length;
+            lap += Math.hypot(t.xs[j] - t.xs[i], t.ys[j] - t.ys[i]);
+        }
+        return (int) Math.max(QUALI_MIN_S, Math.min(QUALI_MAX_S, Math.round(lap / QUALI_PACE_PX_S * QUALI_LAPS_WORTH)));
     }
 
     private List<Integer> seatOrder() {
@@ -435,7 +450,7 @@ public final class Session implements UdpServer.Handler {
         part = p;
         raceFailed = false;
         race = new RaceGame(p, trackForRound(round));
-        int duration = p == WeekendPart.QUALIFYING ? config.qualiSeconds() * GameConstants.TICK_HZ : 0;
+        int duration = p == WeekendPart.QUALIFYING ? qualiSeconds(trackForRound(round)) * GameConstants.TICK_HZ : 0;
         List<PlayerInfo> gridPlayers = new ArrayList<>();
         for (int id : grid) gridPlayers.add(slots[id].info());
         try {

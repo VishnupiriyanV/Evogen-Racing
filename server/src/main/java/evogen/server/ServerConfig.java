@@ -11,16 +11,19 @@ import evogen.common.util.Log;
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir) {
 
-    public static final int DEFAULT_LAPS = 3;
-    public static final int DEFAULT_QUALI_SECONDS = 60;
+    /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
+    public static final int TRACK_LAPS = 0;
+    public static final int AUTO_QUALI = -1;
+    /** The real circuits; the short Neon Loop is opt-in (--calendar=neon or the host's chips). */
+    public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
 
     public static ServerConfig defaults() {
         return parse(new String[0]);
     }
 
     public static ServerConfig parse(String[] args) {
-        int udpPort = Ports.UDP, tcpPort = Ports.TCP, laps = DEFAULT_LAPS, qualiSeconds = DEFAULT_QUALI_SECONDS, bots = 0;
-        String calendar = "all";
+        int udpPort = Ports.UDP, tcpPort = Ports.TCP, laps = TRACK_LAPS, qualiSeconds = AUTO_QUALI, bots = 0;
+        String calendar = DEFAULT_CALENDAR;
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
         String snapshotMode = "delta", logDir = "logs";
         long seed = System.nanoTime();
@@ -46,8 +49,8 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
-        if (laps < 1 || laps > 99) throw new IllegalArgumentException("laps must be 1..99");
-        if (qualiSeconds < 0 || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
+        if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
+        if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
                 conditioner, snapshotMode, seed, logDir);
     }

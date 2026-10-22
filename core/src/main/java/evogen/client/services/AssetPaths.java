@@ -18,6 +18,9 @@ public final class AssetPaths {
     public static final String TEX_CONCRETE = "textures/track/concrete.jpg";
     public static final String TEX_SKY_NIGHT = "textures/sky/night.jpg";
     public static final String MODEL_TYRE = "models/track/tyre.obj";
+    public static final String CAR_MODEL = "models/race/f2002/f2002.obj";
+    public static final String CAR_LIVERY = "models/race/f2002/livery.png";
+    public static final String CAR_FALLBACK = "models/race/raceCarWhite.obj";
     public static final String LOGO_SYMBOL = "brand/png/evogen-symbol-512.png";
     public static final String LOGO_STACKED = "brand/png/evogen-stacked-1200.png";
     public static final String MUSIC_MENU = "music/menu.ogg";

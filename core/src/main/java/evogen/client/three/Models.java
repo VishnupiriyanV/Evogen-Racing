@@ -16,7 +16,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import evogen.client.services.AssetPaths;
 import evogen.client.services.Assets;
+import evogen.client.services.Palette;
 
 public final class Models implements Disposable {
     public static final long ATTRS = VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal;
@@ -81,6 +83,68 @@ public final class Models implements Disposable {
         return assets;
     }
 
+    private static final int RED_MIN = 110;
+    private static final float RED_DOMINANCE = 0.5f, PAINT_FULL = 225f;
+    private final Map<Integer, com.badlogic.gdx.graphics.Texture> liveries = new HashMap<>();
+    private com.badlogic.gdx.graphics.Pixmap liveryBase;
+
+    /**
+     * A car in a team's colours: the f2002 model with its red paint recoloured per team, else the Kenney
+     * car with its grey panels tinted, else a coloured box. Material ids stay "livery"/"grey".
+     */
+    public ModelInstance teamCar(int colorIdx) {
+        Model m = file(AssetPaths.CAR_MODEL);
+        if (m != null) {
+            ModelInstance inst = new ModelInstance(m);
+            com.badlogic.gdx.graphics.Texture t = livery(colorIdx);
+            if (t != null) {
+                for (Material mat : inst.materials) {
+                    if (mat.id.equals("livery")) mat.set(com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute.createDiffuse(t));
+                }
+            }
+            return inst;
+        }
+        m = file(AssetPaths.CAR_FALLBACK);
+        if (m != null) {
+            ModelInstance inst = new ModelInstance(m);
+            for (Material mat : inst.materials) {
+                if (mat.id.equals("grey")) mat.set(ColorAttribute.createDiffuse(Palette.player(colorIdx)));
+            }
+            return inst;
+        }
+        return new ModelInstance(box("car-fallback-" + colorIdx, 0.7f, 0.35f, 1.4f, plain(Palette.player(colorIdx))));
+    }
+
+    private com.badlogic.gdx.graphics.Texture livery(int colorIdx) {
+        com.badlogic.gdx.graphics.Texture cached = liveries.get(colorIdx);
+        if (cached != null) return cached;
+        if (liveryBase == null) {
+            if (!assets.exists(AssetPaths.CAR_LIVERY)) return null;
+            liveryBase = new com.badlogic.gdx.graphics.Pixmap(com.badlogic.gdx.Gdx.files.internal(AssetPaths.CAR_LIVERY));
+        }
+        com.badlogic.gdx.graphics.Pixmap p = new com.badlogic.gdx.graphics.Pixmap(liveryBase.getWidth(), liveryBase.getHeight(),
+                com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+        p.setBlending(com.badlogic.gdx.graphics.Pixmap.Blending.None);
+        Color team = Palette.player(colorIdx);
+        for (int y = 0; y < p.getHeight(); y++) {
+            for (int x = 0; x < p.getWidth(); x++) {
+                int c = liveryBase.getPixel(x, y);
+                int r = c >>> 24, g = (c >>> 16) & 0xFF, b = (c >>> 8) & 0xFF, a = c & 0xFF;
+                if (r > RED_MIN && g < r * RED_DOMINANCE && b < r * RED_DOMINANCE) {
+                    float k = Math.min(1.15f, r / PAINT_FULL);
+                    c = (Math.min(255, (int) (team.r * 255 * k)) << 24) | (Math.min(255, (int) (team.g * 255 * k)) << 16)
+                            | (Math.min(255, (int) (team.b * 255 * k)) << 8) | a;
+                }
+                p.drawPixel(x, y, c);
+            }
+        }
+        com.badlogic.gdx.graphics.Texture t = new com.badlogic.gdx.graphics.Texture(p, true);
+        t.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.MipMapLinearLinear, com.badlogic.gdx.graphics.Texture.TextureFilter.Linear);
+        p.dispose();
+        liveries.put(colorIdx, t);
+        return t;
+    }
+
     public Model file(String path) {
         return assets.model(path);
     }
@@ -102,5 +166,7 @@ public final class Models implements Disposable {
     @Override
     public void dispose() {
         owned.forEach(Model::dispose);
+        liveries.values().forEach(com.badlogic.gdx.graphics.Texture::dispose);
+        if (liveryBase != null) liveryBase.dispose();
     }
 }

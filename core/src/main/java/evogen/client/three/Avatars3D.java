@@ -23,13 +23,7 @@ public final class Avatars3D {
 
     /** The Racing Kit car with its grey body panels painted in the player's team colour. */
     public ModelInstance car(int colorIdx) {
-        Model m = models.file("models/race/raceCarWhite.obj");
-        if (m == null) return new ModelInstance(models.box("car-fallback-" + colorIdx, 0.7f, 0.35f, 1.4f, Models.plain(Palette.player(colorIdx))));
-        ModelInstance inst = new ModelInstance(m);
-        for (com.badlogic.gdx.graphics.g3d.Material mat : inst.materials) {
-            if (mat.id.equals("grey")) mat.set(com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createDiffuse(Palette.player(colorIdx)));
-        }
-        return inst;
+        return models.teamCar(colorIdx);
     }
 
     public ModelInstance base(int colorIdx) {

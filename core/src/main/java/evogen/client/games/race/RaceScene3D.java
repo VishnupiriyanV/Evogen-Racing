@@ -25,15 +25,15 @@ public final class RaceScene3D implements Disposable {
     private static final float CHASE_FOV = 50f;
     private static final int TREES = 60;
     private static final float LAMP_OFF = 2.4f;
-    private static final int TOWERS = 9;
+    /** Floodlight towers: one per this many world units of lap, at least nine. */
+    private static final float TOWER_EVERY = 12f;
+    private static final int TOWERS_MIN = 9;
     private static final float TOWER_H = 8f, TOWER_PAST_WALL = 2.6f, POOL_R = 7f;
     private static final float TV_SPACING = 14f, TV_PAST_WALL = 3.2f, TV_H = 4f, TV_SWITCH = 1.3f;
     private static final float TV_LOOK_RATE = 9f, TV_FOV_MIN = 9f, TV_FOV_MAX = 36f, TV_FRAME = 4.2f;
     private static final float GRID_UP = 14f, GRID_DROP = 4f, GRID_BACK = 7f, GRID_FOV = 42f, GRID_LOOK = 0.5f;
     private static final float BRAKE_Y = 0.16f, BRAKE_Z = 0.67f, WING_LIGHT_Y = 0.32f, WING_Z = 0.69f;
-    private static final float DRS_Y = 0.405f, DRS_Z = 0.66f;
     private static final Color BRAKE_ON = new Color(1f, 0.08f, 0.06f, 1f), BRAKE_OFF = Color.valueOf("3A0B0B");
-    private static final Color DRS_GREEN = Color.valueOf("38F07A");
 
     public enum Shot { CHASE, TV, GRID }
 
@@ -49,7 +49,7 @@ public final class RaceScene3D implements Disposable {
     private final ModelInstance[] cars = new ModelInstance[MAX];
     private final ModelInstance[] brakeLight = new ModelInstance[MAX], wingLight = new ModelInstance[MAX];
     private final ModelInstance[] brakeOff = new ModelInstance[MAX], wingOff = new ModelInstance[MAX];
-    private final ModelInstance[] halo = new ModelInstance[MAX], drsFlap = new ModelInstance[MAX];
+    private final ModelInstance[] halo = new ModelInstance[MAX];
     private ModelInstance ghost;
     private ModelInstance checkpointRing;
     private float[] tvCams = new float[0];
@@ -132,10 +132,11 @@ public final class RaceScene3D implements Disposable {
     }
 
     private float[] placeTowers(TrackDressing d) {
-        float[] out = new float[TOWERS * 3];
+        int towers = Math.max(TOWERS_MIN, (int) (geo.length / TOWER_EVERY));
+        float[] out = new float[towers * 3];
         int count = 0;
-        for (int k = 0; k < TOWERS; k++) {
-            int i = vertexAtDistance((k + 0.5f) / TOWERS * geo.length);
+        for (int k = 0; k < towers; k++) {
+            int i = vertexAtDistance((k + 0.5f) / towers * geo.length);
             int first = geo.outsideSide(i);
             for (int s : new int[] {first, -first}) {
                 float off = (s > 0 ? d.barrierPos[i] : d.barrierNeg[i]) + TOWER_PAST_WALL;
@@ -245,11 +246,32 @@ public final class RaceScene3D implements Disposable {
                 world.add(m);
             }
         }
-        Model gantry = models.file("models/race/overheadLights.obj");
-        if (gantry != null) {
-            ModelInstance g = new ModelInstance(gantry);
-            g.transform.setToTranslation(cx + vx * (hw + 0.6f), 0, cz + vz * (hw + 0.6f)).rotate(Vector3.Y, deg + 90).scale(hw * 1.75f, 3.2f, 3.2f);
-            world.add(g);
+        buildGantry(cx, cz, ux, uz, vx, vz, deg, hw);
+    }
+
+    private static final float GANTRY_H = 2.7f, GANTRY_OUT = 0.55f, PILLAR_W = 0.32f, BEAM_H = 0.42f, BEAM_D = 0.36f;
+    private static final float POD_W = 0.34f, POD_GAP = 0.12f;
+    private static final Color STEEL = Color.valueOf("3B3F4A"), BEAM = Color.valueOf("16171D"), POD_RED = Color.valueOf("E0141B");
+
+    /** Start/finish gantry spanning the road on the finish line: two pillars, a beam and five light pods. */
+    private void buildGantry(float cx, float cz, float ux, float uz, float vx, float vz, float deg, float hw) {
+        float half = hw + GANTRY_OUT, span = 2 * half + PILLAR_W;
+        Model pillar = models.box("race-gantry-pillar", PILLAR_W, GANTRY_H, PILLAR_W, Models.plain(STEEL));
+        Model beam = models.box("race-gantry-beam-" + Math.round(span * 100), BEAM_D, BEAM_H, span, Models.plain(BEAM));
+        Model pod = models.box("race-gantry-pod", BEAM_D * 0.8f, 0.3f, POD_W, Models.glow(POD_RED));
+        for (int side = -1; side <= 1; side += 2) {
+            ModelInstance p = new ModelInstance(pillar);
+            p.transform.setToTranslation(cx + vx * side * half, GANTRY_H / 2, cz + vz * side * half).rotate(Vector3.Y, deg);
+            world.add(p);
+        }
+        ModelInstance b = new ModelInstance(beam);
+        b.transform.setToTranslation(cx, GANTRY_H + BEAM_H / 2, cz).rotate(Vector3.Y, deg);
+        world.add(b);
+        for (int k = -2; k <= 2; k++) {
+            float across = k * (POD_W + POD_GAP);
+            ModelInstance l = new ModelInstance(pod);
+            l.transform.setToTranslation(cx + vx * across - ux * 0.05f, GANTRY_H - 0.15f, cz + vz * across - uz * 0.05f).rotate(Vector3.Y, deg);
+            world.add(l);
         }
     }
 
@@ -329,29 +351,18 @@ public final class RaceScene3D implements Disposable {
         Model wingOn = models.box("race-wing-on", 0.5f, 0.025f, 0.02f, Models.glow(BRAKE_ON));
         Model wingDark = models.box("race-wing-off", 0.5f, 0.025f, 0.02f, Models.plain(BRAKE_OFF));
         Model glowBall = models.sphere("race-brake-halo", 0.45f, 10, Models.translucent(BRAKE_ON, 0.28f));
-        Model flap = models.box("race-drs-flap", 0.64f, 0.03f, 0.08f, Models.glow(DRS_GREEN));
         for (int i = 0; i < cars.length; i++) {
             brakeLight[i] = new ModelInstance(on);
             brakeOff[i] = new ModelInstance(off);
             wingLight[i] = new ModelInstance(wingOn);
             wingOff[i] = new ModelInstance(wingDark);
             halo[i] = new ModelInstance(glowBall);
-            drsFlap[i] = new ModelInstance(flap);
         }
     }
 
     private ModelInstance car(int id, int colorIdx) {
         if (cars[id] != null) return cars[id];
-        Model m = models.file(CAR);
-        ModelInstance inst;
-        if (m != null) {
-            inst = new ModelInstance(m);
-            for (Material mat : inst.materials) {
-                if (mat.id.equals("grey")) mat.set(ColorAttribute.createDiffuse(Palette.player(colorIdx)));
-            }
-        } else {
-            inst = new ModelInstance(models.box("race-car-" + colorIdx, 0.7f, 0.35f, 1.4f, Models.plain(Palette.player(colorIdx))));
-        }
+        ModelInstance inst = models.teamCar(colorIdx);
         cars[id] = inst;
         return inst;
     }
@@ -364,7 +375,6 @@ public final class RaceScene3D implements Disposable {
         attach(braking ? brakeLight[id] : brakeOff[id], c, 0, BRAKE_Y, BRAKE_Z);
         attach(braking ? wingLight[id] : wingOff[id], c, 0, WING_LIGHT_Y, WING_Z);
         if (braking) attach(halo[id], c, 0, BRAKE_Y, BRAKE_Z + 0.05f);
-        if (drsOpen) attach(drsFlap[id], c, 0, DRS_Y, DRS_Z);
     }
 
     private void attach(ModelInstance part, ModelInstance car, float x, float y, float z) {
@@ -374,10 +384,12 @@ public final class RaceScene3D implements Disposable {
 
     public void placeGhost(float simX, float simY, float headingRad) {
         if (ghost == null) {
-            Model m = models.file(CAR);
+            Model m = models.file(evogen.client.services.AssetPaths.CAR_MODEL);
+            if (m == null) m = models.file(CAR);
             if (m != null) {
                 ghost = new ModelInstance(m);
                 for (Material mat : ghost.materials) {
+                    mat.remove(com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute.Diffuse);
                     mat.set(ColorAttribute.createDiffuse(Palette.DIAGNOSTIC), ColorAttribute.createEmissive(Palette.DIAGNOSTIC),
                             new BlendingAttribute(0.3f));
                 }

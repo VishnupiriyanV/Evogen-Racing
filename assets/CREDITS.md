@@ -40,3 +40,11 @@
 - Juhani Junkala, "5 Chiptunes (Action)" / Retro Game Music Pack (opengameart.org/content/5-chiptunes-action),
   converted to Ogg Vorbis: menu.ogg (Title Screen; menu and podium), lobby.ogg (Ending; lobby, standings and
   classifications), race.ogg (Level 1; on track)
+
+## Car (CC0 1.0)
+- som_natalino, "f2002" (som-natalino.itch.io/low): models/race/f2002/ — scaled to game size, turned 180°,
+  unbranded livery ("no branding.png") resized to 1024 px; red paint recoloured per team at runtime
+
+## Circuit layouts (LGPL-3.0)
+- TUMFTM racetrack-database (github.com/TUMFTM/racetrack-database): real centrelines of Monza, Spa and
+  Silverstone, resampled and scaled by tools/import_track.py into Tracks.java (the data keeps its LGPL-3.0 licence)

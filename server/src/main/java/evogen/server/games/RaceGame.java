@@ -25,7 +25,7 @@ import evogen.common.net.Seq;
 public final class RaceGame {
     public static final int FINISHING_TICKS = 600;
     public static final int DONE_TICKS = 60;
-    public static final int MAX_DURATION_TICKS = 4500;
+    public static final int MAX_DURATION_TICKS = 30 * 60 * 5;
     public static final int QUALI_LAPS = 255;
     public static final int HISTORY = 64;
     public static final int DELTA_WINDOW = 32;
@@ -118,7 +118,7 @@ public final class RaceGame {
         this.countdownTicks = countdownTicks;
         this.durationTicks = durationTicks;
         Track base = Tracks.byId(trackId);
-        int laps = qualifying() ? QUALI_LAPS : ctx.config().laps();
+        int laps = qualifying() ? QUALI_LAPS : ctx.config().laps() > 0 ? ctx.config().laps() : base.laps;
         track = laps == base.laps ? base : base.withLaps(laps);
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
         mode = switch (ctx.config().snapshotMode()) {

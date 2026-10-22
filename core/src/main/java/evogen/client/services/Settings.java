@@ -7,7 +7,7 @@ public final class Settings {
     private static final String NAME = "name", HOST = "host", AVATAR = "avatar";
     private static final String MASTER = "masterVolume", MUSIC = "musicVolume", SFX = "sfxVolume";
     private static final String TOKEN = "lastToken", TOKEN_HOST = "lastTokenHost";
-    private static final String CALENDAR = "hostCalendar", ALL_TRACKS = "0,1,2,3";
+    private static final String CALENDAR = "hostCalendar", ALL_TRACKS = "1,2,3";
 
     private final Preferences prefs = Gdx.app.getPreferences("evogen-racing");
 

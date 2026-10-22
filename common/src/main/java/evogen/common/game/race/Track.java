@@ -74,7 +74,10 @@ public final class Track {
     public int drsZoneAt(int px, int py) {
         if (drsFrom.length == 0 || !isOnTrack(px, py)) return -1;
         int seg = nearestSegment(px, py);
-        for (int z = 0; z < drsFrom.length; z++) if (seg >= drsFrom[z] && seg < drsTo[z]) return z;
+        for (int z = 0; z < drsFrom.length; z++) {
+            boolean inside = drsFrom[z] <= drsTo[z] ? seg >= drsFrom[z] && seg < drsTo[z] : seg >= drsFrom[z] || seg < drsTo[z];
+            if (inside) return z;
+        }
         return -1;
     }
 

@@ -1,0 +1,6 @@
+newmtl livery
+Kd 1 1 1
+Ka 0 0 0
+Ks 0.5 0.5 0.5
+Ns 60
+map_Kd livery.png

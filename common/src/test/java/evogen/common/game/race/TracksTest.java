@@ -50,7 +50,7 @@ class TracksTest {
             CarState s = new CarState();
             s.reset(t, 0);
             int target = 1, ticks = 0;
-            while (!s.finished && ticks < 30 * 150) {
+            while (!s.finished && ticks < 30 * 300) {
                 double px = s.x / 65536.0, py = s.y / 65536.0;
                 double tx = t.xs[target], ty = t.ys[target];
                 if (Math.hypot(tx - px, ty - py) < 45) {
@@ -84,11 +84,11 @@ class TracksTest {
     }
 
     @Test void gripLimitMakesBrakingNecessary() {
-        Track t = Tracks.MONACO;
+        Track t = Tracks.MONZA;
         CarState s = new CarState();
         s.reset(t, 0);
         int target = 1, ticks = 0, offTrack = 0;
-        while (!s.finished && ticks < 30 * 150) {
+        while (!s.finished && ticks < 30 * 300) {
             double px = s.x / 65536.0, py = s.y / 65536.0;
             if (Math.hypot(t.xs[target] - px, t.ys[target] - py) < 45) target = (target + 1) % t.xs.length;
             double want = Math.atan2(t.ys[target] - py, t.xs[target] - px);
@@ -121,7 +121,8 @@ class TracksTest {
         for (Track t : Tracks.ALL) {
             assertTrue(t.drsFrom.length > 0, t.name + " has a DRS zone");
             for (int z = 0; z < t.drsFrom.length; z++) {
-                int seg = (t.drsFrom[z] + t.drsTo[z]) / 2;
+                int span = Math.floorMod(t.drsTo[z] - t.drsFrom[z], t.xs.length);
+                int seg = (t.drsFrom[z] + span / 2) % t.xs.length;
                 int x = (t.xs[seg] + t.xs[(seg + 1) % t.xs.length]) / 2, y = (t.ys[seg] + t.ys[(seg + 1) % t.ys.length]) / 2;
                 assertEquals(z, t.drsZoneAt(x, y), t.name + " zone " + z);
             }

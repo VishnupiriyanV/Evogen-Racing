@@ -179,13 +179,11 @@ class SessionTest {
             tickUntil(Session.State.CLASSIFICATION);
             SessionCodec.PartEnd end = SessionCodec.decodePartEnd(out.last(MsgType.PART_END).buf());
             assertEquals(WeekendPart.RACE.code, end.part());
-            int pointSum = 0;
             for (SessionCodec.ResultEntry e : end.entries()) {
+                assertEquals(evogen.common.game.Scoring.pointsFor(e.placement()), e.points(), "points follow the placement (ties share)");
                 totals[e.id()] += e.points();
                 assertEquals(totals[e.id()], e.total());
-                pointSum += e.points();
             }
-            assertEquals(43, pointSum, "two cars: 25 + 18");
             if (round == 0) tickUntil(Session.State.STANDINGS);
         }
         tickUntil(Session.State.FINAL);

@@ -42,7 +42,7 @@ public final class RaceView {
     private static final int MAX = GameConstants.MAX_PLAYERS;
 
     private static final float VIEW_W = 960, VIEW_H = 540;
-    private static final float MAP_W = 200, MAP_X = 748, MAP_TOP = 490;
+    private static final float MAP_BOX = 200, MAP_RIGHT = 948, MAP_TOP = 490;
     private static final float CONTACT_PX = 24f, SPARK_COOLDOWN = 0.25f;
     private static final int LIGHTS = 5;
     private static final float LIGHTS_HOLD = 0.5f;
@@ -618,13 +618,14 @@ public final class RaceView {
     }
 
     private void drawMinimap(Batch b) {
-        float mh = MAP_W * track.worldH / track.worldW;
-        float x0 = MAP_X, y0 = MAP_TOP - mh;
-        float sx = MAP_W / track.worldW, sy = mh / track.worldH;
+        float k = Math.min(MAP_BOX / track.worldW, MAP_BOX / track.worldH);
+        float mw = track.worldW * k, mh = track.worldH * k;
+        float x0 = MAP_RIGHT - mw, y0 = MAP_TOP - mh;
+        float sx = mw / track.worldW, sy = mh / track.worldH;
         b.setColor(tmp.set(Palette.PANEL).mul(1, 1, 1, 0.75f));
-        ctx.tex.roundedPatch(8).draw(b, x0 - 6, y0 - 6, MAP_W + 12, mh + 12);
+        ctx.tex.roundedPatch(8).draw(b, x0 - 6, y0 - 6, mw + 12, mh + 12);
         b.setColor(tmp.set(1, 1, 1, 0.8f));
-        if (trackRenderer.region() != null) b.draw(trackRenderer.region(), x0, y0, MAP_W, mh);
+        if (trackRenderer.region() != null) b.draw(trackRenderer.region(), x0, y0, mw, mh);
         for (int id : seats) {
             float cx, cy;
             if (id == myId && predictor != null) {
