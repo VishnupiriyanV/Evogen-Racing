@@ -12,6 +12,7 @@ import evogen.client.services.FontStyle;
 import evogen.client.services.Palette;
 import evogen.common.game.GameConstants;
 import evogen.common.game.PlayerInfo;
+import evogen.common.game.Scoring;
 import evogen.common.game.race.Track;
 import evogen.common.game.race.Tracks;
 
@@ -26,6 +27,9 @@ public final class StandingsScreen extends BaseScreen {
     private record Row(PlayerInfo player, int oldScore, int newScore, int delta) {}
 
     private final List<Row> rows = new ArrayList<>();
+    /** Constructors' table, best first: {team, points}. Empty unless some team has two drivers. */
+    private final List<int[]> teams = new ArrayList<>();
+    private static final float TEAMS_X = 600, TEAMS_Y = 528, TEAM_CELL_W = 165, TEAM_CELL_H = 26, TEAM_ROW_GAP = 4;
     private final int maxScore;
     private final Track next;
 
@@ -42,6 +46,18 @@ public final class StandingsScreen extends BaseScreen {
         for (Row r : rows) max = Math.max(max, r.newScore);
         maxScore = max;
         next = m.nextTrackId >= 0 ? Tracks.byId(m.nextTrackId) : null;
+        java.util.Map<Integer, Integer> teamOf = new java.util.HashMap<>();
+        int[] drivers = new int[PlayerInfo.TEAMS];
+        for (PlayerInfo p : m.players.values()) {
+            teamOf.put(p.id(), p.team());
+            drivers[p.team() & PlayerInfo.TEAM_MASK]++;
+        }
+        boolean shared = false;
+        for (int d : drivers) shared |= d > 1;
+        if (shared) {
+            Scoring.teamTotals(m.scores, teamOf).forEach((team, pts) -> teams.add(new int[] {team, pts}));
+            teams.sort((a, b) -> a[1] != b[1] ? Integer.compare(b[1], a[1]) : Integer.compare(a[0], b[0]));
+        }
     }
 
     @Override
@@ -70,6 +86,7 @@ public final class StandingsScreen extends BaseScreen {
             b.setTransformMatrix(b.getTransformMatrix());
         }
         drawNextTrack(b);
+        drawConstructors(b);
         int left = (int) Math.ceil(Math.max(0, m.phaseDurationTicks / (float) GameConstants.TICK_HZ - time));
         game.fonts.draw(b, FontStyle.BODY_16, "Qualifying in " + left, CARD_X + CARD_W / 2, 70, Palette.TEXT_MUTED, Align.center);
     }
@@ -98,6 +115,24 @@ public final class StandingsScreen extends BaseScreen {
             game.tex.roundedPatch(compact ? 8 : 11).draw(b, chipX, y + (compact ? 4 : 2), chipW, chipH);
             b.setColor(Color.WHITE);
             game.fonts.drawCentered(b, FontStyle.BODY_16, "+" + r.delta, chipX + chipW / 2, y + (compact ? 13 : 14), tmp().set(Palette.BG_DEEP).mul(1, 1, 1, a));
+        }
+    }
+
+    /** Two-column chips above the next-round card: "1 AMBER 43". */
+    private void drawConstructors(Batch b) {
+        if (teams.isEmpty()) return;
+        game.fonts.draw(b, FontStyle.BODY_16, "CONSTRUCTORS", TEAMS_X, TEAMS_Y, Palette.TEXT_MUTED, Align.left);
+        for (int i = 0; i < teams.size(); i++) {
+            int team = teams.get(i)[0], pts = teams.get(i)[1];
+            float x = TEAMS_X + (i % 2) * TEAM_CELL_W, y = TEAMS_Y - 50 - (i / 2) * (TEAM_CELL_H + TEAM_ROW_GAP);
+            b.setColor(tmp().set(Palette.PANEL).mul(1, 1, 1, 0.9f));
+            game.tex.roundedPatch(8).draw(b, x, y, TEAM_CELL_W - 6, TEAM_CELL_H);
+            b.setColor(Palette.team(team));
+            game.tex.roundedPatch(3).draw(b, x + 4, y + 4, 5, TEAM_CELL_H - 8);
+            b.setColor(Color.WHITE);
+            float ty = y + TEAM_CELL_H / 2 + 7;
+            game.fonts.draw(b, FontStyle.BODY_16, (i + 1) + "  " + Palette.teamName(team), x + 16, ty, i == 0 ? Palette.GOLD : Palette.TEXT, Align.left);
+            game.fonts.draw(b, FontStyle.BODY_16, String.valueOf(pts), x + TEAM_CELL_W - 14, ty, Palette.TEXT, Align.right);
         }
     }
 

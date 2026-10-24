@@ -5,8 +5,9 @@
 #   (or, from a checkout: sudo packaging/server/install-server.sh path/to/EvogenRacingServer-....zip)
 #
 # Unpacks to /opt/evogen-server, runs it as the unprivileged user "evogen", starts it at boot
-# and opens UDP 47000 / TCP 47001 in ufw or firewalld when one of them is active. Run it again with
+# and opens UDP 47000 / TCP 47001 (+ UDP 47002 for LAN discovery) in ufw or firewalld when one of them is active. Run it again with
 # a newer zip to upgrade. To remove: sudo systemctl disable --now evogen-server
+# WITH_RENDEZVOUS=1 sudo ./install-server.sh also runs the optional NAT rendezvous helper (UDP+TCP 47010).
 set -euo pipefail
 
 ZIP="${1:-}"
@@ -45,10 +46,21 @@ install -m 644 "$HERE/evogen-server.service" "/etc/systemd/system/$SERVICE.servi
 systemctl daemon-reload
 systemctl enable --now "$SERVICE"
 
+RV_PORTS=""
+if [[ "${WITH_RENDEZVOUS:-0}" == "1" ]]; then
+    install -m 644 "$HERE/evogen-rendezvous.service" /etc/systemd/system/evogen-rendezvous.service
+    systemctl daemon-reload
+    systemctl enable --now evogen-rendezvous
+    RV_PORTS=1
+fi
+
 if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
-    ufw allow 47000/udp && ufw allow 47001/tcp
+    ufw allow 47000/udp && ufw allow 47001/tcp && ufw allow 47002/udp
+    if [[ -n "$RV_PORTS" ]]; then ufw allow 47010/udp && ufw allow 47010/tcp; fi
 elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
-    firewall-cmd --permanent --add-port=47000/udp --add-port=47001/tcp && firewall-cmd --reload
+    firewall-cmd --permanent --add-port=47000/udp --add-port=47001/tcp --add-port=47002/udp
+    if [[ -n "$RV_PORTS" ]]; then firewall-cmd --permanent --add-port=47010/udp --add-port=47010/tcp; fi
+    firewall-cmd --reload
 fi
 
 sleep 2

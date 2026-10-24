@@ -124,6 +124,8 @@ public final class EvogenGame extends Game {
     private int tcpPort = Ports.TCP;
     private String playerName = "Player";
     private int avatar;
+    /** Joined with WATCH: a spectator (E-GAME-11), also on reconnect. */
+    private boolean spectating;
 
     private Screen nextScreen;
     private float fade;
@@ -353,6 +355,7 @@ public final class EvogenGame extends Game {
     }
 
     public String hostGame(String name, int avatarIdx, String calendarCsv) {
+        spectating = false;
         if (hosted == null) {
             try {
                 hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv,
@@ -366,7 +369,17 @@ public final class EvogenGame extends Game {
         return null;
     }
 
+    /** Like {@link #joinAny} but as a spectator: no seat, TV cameras only. */
+    public void watchAny(List<String> hosts, int tcpPort, String name, int avatarIdx) {
+        connectAny(hosts, tcpPort, name, avatarIdx, true);
+    }
+
     public void joinAny(List<String> hosts, int tcpPort, String name, int avatarIdx) {
+        connectAny(hosts, tcpPort, name, avatarIdx, false);
+    }
+
+    private void connectAny(List<String> hosts, int tcpPort, String name, int avatarIdx, boolean spectator) {
+        spectating = spectator;
         fallbackHosts.clear();
         fallbackHosts.addAll(hosts.subList(1, hosts.size()));
         join(hosts.get(0), tcpPort, name, avatarIdx);
@@ -377,7 +390,7 @@ public final class EvogenGame extends Game {
         this.tcpPort = tcpPort;
         this.playerName = name;
         this.avatar = avatarIdx;
-        long token = hosted != null && isLocal(host) ? 0 : settings.tokenFor(host);
+        long token = spectating || (hosted != null && isLocal(host)) ? 0 : settings.tokenFor(host);
         openSession(token);
     }
 
@@ -385,7 +398,8 @@ public final class EvogenGame extends Game {
         if (session != null) session.abort();
         session = new ClientSession();
         session.setPreset(preset);
-        session.connect(host, tcpPort, playerName, avatar, false, prevToken);
+        if (spectating) session.connectAsSpectator(host, tcpPort, playerName, avatar, prevToken);
+        else session.connect(host, tcpPort, playerName, avatar, false, prevToken);
     }
 
     public void leave() {
@@ -511,7 +525,7 @@ public final class EvogenGame extends Game {
         model.apply(e);
         switch (e) {
             case NetEvent.Welcome w -> {
-                settings.saveToken(host, w.welcome().token());
+                if (!spectating) settings.saveToken(host, w.welcome().token());
                 if (reconnecting) {
                     reconnecting = false;
                     toasts.show("Reconnected", Palette.SUCCESS);

@@ -21,6 +21,15 @@ public final class Connection {
      */
     public static final int MAX_ASSEMBLIES = 128;
 
+    /** E-NET-9 probe sizes (whole datagram, UDP payload): 1472 = 1500 Ethernet − 20 IP − 8 UDP. */
+    public static final int[] PROBE_SIZES = {1200, 1400, 1472};
+    public static final int MAX_PROBE = 1472;
+    /** A probe not acked within this long has failed; after PROBE_ATTEMPTS failures at a size the search stops. */
+    public static final long PROBE_TIMEOUT_NS = 1_000_000_000L;
+    public static final int PROBE_ATTEMPTS = 3;
+    /** Wait between probes, so a search costs a few packets per second at most. */
+    public static final long PROBE_INTERVAL_NS = 250_000_000L;
+
     public static final int CH_CONTROL = 0;
     public static final int CH_SESSION = 1;
     public static final int CH_TURN = 2;
@@ -61,7 +70,7 @@ public final class Connection {
 
     private final PacketSink sink;
     private final Listener listener;
-    private final ByteBuffer out = ByteBuffer.allocateDirect(MAX_PACKET);
+    private final ByteBuffer out = ByteBuffer.allocateDirect(MAX_PROBE);
     private final Header tx = new Header();
     private final Header rx = new Header();
     private final AckTracker acks = new AckTracker();
@@ -77,6 +86,18 @@ public final class Connection {
     private final int[] ringMsgId = new int[RING];
     private final int[] ringTag = new int[RING];
     private final boolean[] ringLost = new boolean[RING];
+    private final int[] ringProbe = new int[RING];
+
+    /** E-NET-9 DPLPMTUD state (RFC 8899, simplified): the largest datagram known to get through. */
+    private boolean pmtuDiscovery = true;
+    private int pmtu = MAX_PACKET;
+    private int probeIndex;
+    private int probeFailures;
+    private int probeSeq = -1;
+    private long probeSentNs;
+    private long lastProbeNs = Long.MIN_VALUE / 2;
+    private boolean pmtuConfirmed;
+    public long probesSent, probesAcked;
     private int nextSeq = 0;
     private boolean anyAcked;
     private int highestAcked;
@@ -188,7 +209,7 @@ public final class Connection {
     }
 
     public int sendUnreliable(int type, ByteBuffer body, int tag, long nowNs) {
-        if (body.remaining() > MAX_PAYLOAD) throw new IllegalArgumentException("unreliable message too large: " + body.remaining());
+        if (body.remaining() > maxUnreliablePayload()) throw new IllegalArgumentException("unreliable message too large: " + body.remaining());
         int seq = beginPacket(0, type, CH_REALTIME);
         out.put(body);
         finishPacket(seq, nowNs, CH_REALTIME, -1, false, tag);
@@ -225,8 +246,55 @@ public final class Connection {
             int seq = beginPacket(0, TYPE_HEARTBEAT, CH_REALTIME);
             finishPacket(seq, nowNs, CH_REALTIME, -1, false, -1);
         }
+        if (pmtuDiscovery) probe(nowNs);
         rate.update(nowNs, acksReceived, packetsLost, rtt.srttUs());
     }
+
+    /**
+     * One probe in flight at a time, only once the peer has acked something: a padded PING of the next
+     * size. Acked → that size is the new pmtu and the next size is tried; PROBE_ATTEMPTS timeouts → the
+     * search stops at the last good size. Probe losses are not counted as congestion (RFC 8899 §4.4).
+     */
+    private void probe(long nowNs) {
+        if (probeIndex >= PROBE_SIZES.length || !anyAcked) return;
+        if (probeSeq >= 0) {
+            if (nowNs - probeSentNs < PROBE_TIMEOUT_NS) return;
+            probeSeq = -1;
+            if (++probeFailures >= PROBE_ATTEMPTS) { probeIndex = PROBE_SIZES.length; return; }
+        }
+        if (nowNs - lastProbeNs < PROBE_INTERVAL_NS) return;
+        int size = PROBE_SIZES[probeIndex];
+        int seq = beginPacket(0, TYPE_HEARTBEAT, CH_REALTIME);
+        int pad = size - Header.SIZE - (auth != null ? PacketAuth.TAG_BYTES : 0);
+        for (int i = 0; i < pad; i++) out.put((byte) 0);
+        probeSeq = seq;
+        probeSentNs = nowNs;
+        lastProbeNs = nowNs;
+        probesSent++;
+        finishPacket(seq, nowNs, CH_REALTIME, -1, false, -1);
+        ringProbe[seq & (RING - 1)] = size;
+    }
+
+    private void onProbeAcked(int seq, int size) {
+        probesAcked++;
+        if (size >= pmtu) {
+            pmtu = size;
+            pmtuConfirmed = true;
+        }
+        if (seq == probeSeq) {
+            probeSeq = -1;
+            probeFailures = 0;
+            probeIndex++;
+        }
+    }
+
+    /** Largest datagram this connection may send: 1200 until a larger probe is acked. */
+    public int pmtu() { return pmtu; }
+    public boolean pmtuConfirmed() { return pmtuConfirmed; }
+    public boolean pmtuSearchDone() { return probeIndex >= PROBE_SIZES.length; }
+    public void setPmtuDiscovery(boolean on) { pmtuDiscovery = on; }
+    /** Largest unreliable body that fits in one datagram at the current pmtu (tag room kept). */
+    public int maxUnreliablePayload() { return pmtu - Header.SIZE - PacketAuth.TAG_BYTES; }
 
     private void transmitReliable(int ch, Pending p, long nowNs) {
         boolean retrans = p.sendCount > 0;
@@ -270,6 +338,7 @@ public final class Connection {
         ringMsgId[idx] = msgId;
         ringTag[idx] = tag;
         ringLost[idx] = false;
+        ringProbe[idx] = 0;
         packetsSent++;
         bytesSent += out.remaining();
         rate.onSent(out.remaining(), nowNs);
@@ -328,6 +397,7 @@ public final class Connection {
                 Pending p = pendingById[ringChannel[idx]][msgId & 1023];
                 if (p != null && p.msgId == msgId) p.acked = true;
             }
+            if (ringProbe[idx] > 0) onProbeAcked(s, ringProbe[idx]);
             listener.onPacketAcked(s, ringTag[idx]);
         }
         if (anyAcked) detectLosses();
@@ -337,7 +407,7 @@ public final class Connection {
         if (Seq.diff(highestAcked, lossScanSeq) > RING) lossScanSeq = (highestAcked - RING) & Seq.MASK;
         while (Seq.diff(highestAcked, lossScanSeq) >= LOSS_REORDER_PACKETS) {
             int idx = lossScanSeq & (RING - 1);
-            if (ringValid[idx] && ringSeq[idx] == lossScanSeq && !ringAcked[idx] && !ringLost[idx]) {
+            if (ringValid[idx] && ringSeq[idx] == lossScanSeq && !ringAcked[idx] && !ringLost[idx] && ringProbe[idx] == 0) {
                 ringLost[idx] = true;
                 packetsLost++;
             }

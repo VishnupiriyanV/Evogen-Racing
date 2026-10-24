@@ -17,10 +17,12 @@ local p  = Proto("evogen", "Evogen Racing protocol")
 local pl = Proto("evogen_lobby", "Evogen Racing lobby (TCP)")
 
 local types = {
-  [0x01]="JOIN_REQ", [0x02]="JOIN_ACK", [0x03]="DISCONNECT", [0x04]="PING",
+  [0x01]="JOIN_REQ", [0x02]="JOIN_ACK", [0x03]="DISCONNECT", [0x04]="PING", [0x05]="CHALLENGE",
   [0x10]="SESSION_START", [0x11]="STANDINGS", [0x13]="PART_START", [0x14]="PART_END",
-  [0x15]="SESSION_END", [0x16]="PLAYER_STATUS",
-  [0x25]="EVENT", [0x30]="INPUT_CMD", [0x31]="SNAPSHOT"
+  [0x15]="SESSION_END", [0x16]="PLAYER_STATUS", [0x18]="SET_TEAM (TCP)",
+  [0x25]="EVENT", [0x30]="INPUT_CMD", [0x31]="SNAPSHOT",
+  [0x5A]="DISCOVER (UDP 47002)", [0x5B]="ANNOUNCE (UDP 47002)",
+  [0x59]="RV_REGISTER", [0x5C]="RV_LOOKUP", [0x5D]="RV_PEER", [0x5E]="RV_RELAY", [0x5F]="RV_PUNCH"
 }
 local lobby_types = {
   [0x50]="HELLO", [0x51]="WELCOME", [0x52]="LOBBY_STATE", [0x53]="SET_READY", [0x54]="SET_AVATAR",

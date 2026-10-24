@@ -20,7 +20,9 @@ import evogen.client.services.Sfx;
 import evogen.common.game.GameConstants;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Ports;
+import evogen.common.game.LobbyCodec;
 import evogen.netclient.JoinLink;
+import evogen.netclient.LanBrowser;
 import evogen.netclient.NetEvent;
 
 public final class ConnectScreen extends BaseScreen {
@@ -34,10 +36,18 @@ public final class ConnectScreen extends BaseScreen {
     private final TextField nameField;
     private final TextField hostField;
     private final Label status;
-    private final TextButton hostButton, joinButton;
+    private final TextButton hostButton, joinButton, watchButton;
+    private static final float BUTTON_W = 150, BUTTON_H = 52, BUTTON_GAP = 16;
     private final List<TextButton> trackToggles = new ArrayList<>();
     private int avatar;
     private boolean connecting;
+
+    // E-NET-13: "Games on this network", right of the panel; the scan runs on LanBrowser's own thread
+    private static final float LAN_X = 772, LAN_W = 176, LAN_ROW_H = 30;
+    private static final int LAN_ROWS = 6;
+    private final LanBrowser lan = new LanBrowser();
+    private final Table lanList = new Table();
+    private List<LanBrowser.Game> lanShown = null;
 
     public ConnectScreen(EvogenGame game) {
         super(game);
@@ -55,6 +65,7 @@ public final class ConnectScreen extends BaseScreen {
         status.setWrap(true);
         hostButton = game.ui.button("HOST GAME", "default", this::host);
         joinButton = game.ui.button("JOIN", "secondary", this::join);
+        watchButton = game.ui.button("WATCH", "secondary", this::watch);
 
         Table panel = new Table();
         panel.setBackground(game.ui.panel());
@@ -70,11 +81,16 @@ public final class ConnectScreen extends BaseScreen {
         panel.add(hostField).width(330).height(40).left().row();
         panel.add(calendarPicker(game.settings.hostCalendar())).colspan(2).height(66).row();
         Table buttons = new Table();
-        buttons.add(hostButton).size(220, 52).padRight(16);
-        buttons.add(joinButton).size(220, 52);
+        buttons.add(hostButton).size(BUTTON_W, BUTTON_H).padRight(BUTTON_GAP);
+        buttons.add(joinButton).size(BUTTON_W, BUTTON_H).padRight(BUTTON_GAP);
+        buttons.add(watchButton).size(BUTTON_W, BUTTON_H);
         panel.add(buttons).colspan(2).padTop(6).row();
         panel.add(status).colspan(2).width(PANEL_W - 48).height(24);
         stage.addActor(panel);
+        lanList.top().left();
+        lanList.setBounds(LAN_X, PANEL_Y, LAN_W, PANEL_H);
+        stage.addActor(lanList);
+        rebuildLanList(List.of());
         TextButton back = game.ui.button("< MENU", "small", this::backToMenu);
         back.setPosition(20, 540 - 20 - back.getPrefHeight());
         stage.addActor(back);
@@ -121,6 +137,36 @@ public final class ConnectScreen extends BaseScreen {
     public void show() {
         super.show();
         stage.setKeyboardFocus(nameField);
+        lan.start();
+    }
+
+    @Override
+    protected void update(float delta) {
+        List<LanBrowser.Game> games = lan.games();
+        if (!games.equals(lanShown)) rebuildLanList(games);
+    }
+
+    private void rebuildLanList(List<LanBrowser.Game> games) {
+        lanShown = games;
+        var skin = game.ui.skin;
+        lanList.clearChildren();
+        lanList.add(new Label("Games on this network", skin, "muted")).left().padBottom(6).row();
+        if (games.isEmpty()) {
+            lanList.add(new Label("searching…", skin, "muted")).left().row();
+            return;
+        }
+        for (int i = 0; i < Math.min(LAN_ROWS, games.size()); i++) {
+            LanBrowser.Game g = games.get(i);
+            String name = g.hostName().length() > 12 ? g.hostName().substring(0, 12) : g.hostName();
+            String label = name + "  " + g.players() + "/" + g.maxPlayers() + (g.phase() == LobbyCodec.PHASE_IN_SESSION ? " ·racing" : "");
+            lanList.add(game.ui.button(label, "small", () -> hostField.setText(g.target()))).width(LAN_W).height(LAN_ROW_H).left().padBottom(4).row();
+        }
+    }
+
+    @Override
+    public void dispose() {
+        lan.close();
+        super.dispose();
     }
 
     private void backToMenu() {
@@ -152,6 +198,15 @@ public final class ConnectScreen extends BaseScreen {
     }
 
     private void join() {
+        joinOrWatch(false);
+    }
+
+    /** E-GAME-11: join the address as a spectator. */
+    private void watch() {
+        joinOrWatch(true);
+    }
+
+    private void joinOrWatch(boolean spectator) {
         if (connecting || !validName()) return;
         String text = hostField.getText().trim();
         JoinLink target;
@@ -162,7 +217,8 @@ public final class ConnectScreen extends BaseScreen {
             return;
         }
         save(text);
-        game.joinAny(target.hosts(), target.port(), nameField.getText().trim(), avatar);
+        if (spectator) game.watchAny(target.hosts(), target.port(), nameField.getText().trim(), avatar);
+        else game.joinAny(target.hosts(), target.port(), nameField.getText().trim(), avatar);
         setConnecting();
     }
 
@@ -174,6 +230,7 @@ public final class ConnectScreen extends BaseScreen {
         connecting = true;
         hostButton.setDisabled(true);
         joinButton.setDisabled(true);
+        watchButton.setDisabled(true);
         status.setStyle(game.ui.skin.get("muted", Label.LabelStyle.class));
         status.setText("Connecting…");
     }
@@ -186,6 +243,7 @@ public final class ConnectScreen extends BaseScreen {
         connecting = false;
         hostButton.setDisabled(false);
         joinButton.setDisabled(false);
+        watchButton.setDisabled(false);
         status.setStyle(game.ui.skin.get("danger", Label.LabelStyle.class));
         status.setText(reason + "  ·  " + HINT);
         game.audio.play(Sfx.BACK);

@@ -55,6 +55,25 @@ class ClientServerIT {
         }
     }
 
+    /** E-NET-11: the server binds :: dual-stack, so bots can join over the IPv6 loopback. */
+    @Test void botsJoinOverIpv6Loopback() throws Exception {
+        ServerConfig config = ServerConfig.parse(new String[] {
+                "--udp-port=0", "--tcp-port=0", "--calendar=neon", "--laps=1", "--quali-seconds=0", "--seed=11", "--log-dir=build/test-logs"});
+        ServerMain.ServerHandle server = ServerMain.startInBackground(config);
+        List<BotClient> bots = List.of(
+                new BotClient("::1", server.tcpPort(), "Six A", 5),
+                new BotClient("::1", server.tcpPort(), "Six B", 6));
+        try {
+            bots.forEach(BotClient::start);
+            assertTrue(waitFor(10, () -> bots.stream().allMatch(BotClient::isJoined)), "UDP join over ::1, phases " + phases(bots));
+            assertTrue(waitFor(40, () -> bots.stream().allMatch(b -> b.phase() == ClientModel.Phase.ON_TRACK)),
+                    "the race starts over IPv6, phases " + phases(bots));
+        } finally {
+            bots.forEach(BotClient::stop);
+            server.stop();
+        }
+    }
+
     private static boolean waitFor(int seconds, BooleanSupplier condition) {
         long deadline = System.nanoTime() + seconds * 1_000_000_000L;
         while (System.nanoTime() < deadline) {

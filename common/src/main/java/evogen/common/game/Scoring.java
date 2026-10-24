@@ -59,6 +59,15 @@ public final class Scoring {
         return who >= 0 && bestPlace <= FASTEST_LAP_MAX_PLACE ? who : -1;
     }
 
+    /** Constructors' championship: the sum of every driver's points per team (teams without drivers are absent). */
+    public static Map<Integer, Integer> teamTotals(Map<Integer, Integer> scoreById, Map<Integer, Integer> teamById) {
+        Map<Integer, Integer> totals = new TreeMap<>();
+        for (Map.Entry<Integer, Integer> e : teamById.entrySet()) {
+            totals.merge(e.getValue(), scoreById.getOrDefault(e.getKey(), 0), Integer::sum);
+        }
+        return totals;
+    }
+
     public static Map<Integer, Integer> placementsFromScores(Map<Integer, Integer> scoreById) {
         Map<Integer, Integer> placements = new TreeMap<>();
         for (Map.Entry<Integer, Integer> e : scoreById.entrySet()) {
