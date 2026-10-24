@@ -3,10 +3,12 @@
 ## Done
 
 - [x] E-NET-7 Congestion control
+- [x] E-NET-8 HMAC packet authentication and challenge handshake
 
 ## Log
 
 - 2026-10-24 E-NET-7 — `RateController` (common, integer-only AIMD on a bytes/s budget: +5 %/RTT under 2 % loss, ×0.7 at ≥ 5 % loss or SRTT ≥ 1.5× min and ≥ +20 ms; token bucket of 100 ms; floor one snapshot every 3 ticks; growth capped at 2× offered). `Connection` declares a packet lost when one sent ≥ 3 SEQs later is acked (spurious losses taken back), exposes `packetsLost`, `lossPermille()`, `rate()`; every sent packet drains the bucket. `Session.sendSnapshots` skips a snapshot when `ServerOutbox.allowSnapshot` says no (reliable never skipped); `ServerOutbox.snapshotBudget(id)` = rate/30 bytes per tick for E-NET-2. `ConditionerProfile.limitKbps` + bottleneck (drop-tail, 1 s queue) in `Conditioner`; `--conditioner=lan@48` syntax. Tests: 10 % loss 60.3 kB/s → 20.7 kB/s in 3 RTTs (100 ms); floor → 30 kB/s in 6.9 s; 48 kbps bottleneck queueing delay 1052 ms (off) vs 93 ms (on).
+- 2026-10-24 E-NET-8 — `PacketAuth` (javax.crypto HmacSHA256 truncated to 8 B, preallocated Mac/output, constant-time compare; `Cookies` for the stateless challenge: HMAC(secret, ip ‖ port ‖ token ‖ nanoTime/10 s), valid this window and the last). FLAGS bit5 AUTH; `Connection.setAuth` signs every packet and drops untagged/bad ones (`authFailures`); `MAX_PAYLOAD` 1188 → 1180 to always leave room for the tag. New `0x05 CHALLENGE`; JOIN_REQ + cookie[16]; WELCOME + sessionKey[16]; `PROTO_VERSION` 2. `UdpServer.admit` checks token → tag → cookie, else answers CHALLENGE (28 B, no state). `ClientSession` intercepts CHALLENGE and rejoins on a fresh Connection continuing the SEQ space. Dissector shows AUTH and the tag. Tests: every one of 480 flipped bits fails; tampered/untagged packets dropped; a replayed JOIN_REQ from another address (with zero cookie or with the victim's cookie) creates no Connection and does not move the seat (`UdpServerAuthTest`, real loopback sockets); ClientServerIT (both bots + TCP tunnel) green through the handshake. Cost 0.62 µs sign+verify per 210-byte packet; +8 B = 3.8 % of a 16-car snapshot.
 
 ## Decisions
 
@@ -15,13 +17,19 @@
 - E-NET-7: rate growth stops at 2× the bytes actually offered (RFC 8085 / TFRC idea), so an idle budget does not inflate to the 2 MB/s cap and then take ages to come down.
 - E-NET-7: `Conditioner.java` (not on the card) got the bottleneck model, since `limitKbps` needs an implementation. `ServerOutbox` got two default methods (`allowSnapshot`, `snapshotBudget`) and `NetOutbox` implements them; the test `RecordingOutbox` is unchanged.
 - E-NET-7: control is always on in the server; the on/off comparison is an in-process experiment (`RateControllerTest.bandwidthLimitedLinkQueueingDelayWithAndWithoutControl`, deterministic simulated clock) rather than a live CLI flag.
+- E-NET-8: **protocol version bumped to 2** (`LobbyCodec.PROTO_VERSION`). If another lane also bumps it, the merger keeps one number (3 if both changed HELLO/WELCOME).
+- E-NET-8: the tag is on *every* packet of a game Connection from the client's first JOIN_REQ on (the card says "after JOIN_ACK"); this lets the server verify the first JOIN_REQ against the seat key before it creates anything, and avoids a mode switch mid-stream.
+- E-NET-8: CHALLENGE is a bare 28-byte datagram outside any Connection (SEQ 0, no tag), intercepted by `ClientSession` before its Connection; after a challenge the client builds a new Connection starting at the old one's next SEQ (`Connection.startAtSeq`), so stale zero-cookie JOIN_REQ copies never poison the new connection's ack window.
+- E-NET-8: the session key is generated once per seat (kept across a reconnect with the same token) and carried as two u64 halves in the records so `Welcome`/`JoinReq` stay value-comparable.
+- E-NET-8: files beyond the card: `PlayerSlot` (key fields), `SessionTest` (HELLO uses `PROTO_VERSION`, join buffer size), `LobbyCodecTest`/`SessionCodecTest` (new fields), new `server/src/test/.../net/UdpServerAuthTest.java` (the replay test needs the real `UdpServer`), `UdpServer.address(id)` accessor for it.
 
 ## Measurements
 
 - E-NET-7 synthetic (100 ms RTT, 30 kB/s offered, every 10th packet lost): rate 60 337 B/s → 20 694 B/s after 3 RTTs (×0.34); 2 s of loss → floor 1 kB/s; back to 30 kB/s 6.9 s after loss stops.
 - E-NET-7 loss estimator: 10 % random wire loss → 313 of 3000 packets declared lost (10.4 %), 0 spurious.
 - E-NET-7 bottleneck experiment (262-byte snapshots at 30 Hz = 63 kbps over 48 kbps, 25 ms each way, 1 s drop-tail queue, last 30 s of 60): control **off** — delay avg 1052 ms, p95 1067 ms, 22 snapshots/s delivered, 403 queue drops; control **on** — delay avg 93 ms, p95 232 ms, 14 snapshots/s, 3 queue drops, 985 snapshots skipped at the server, rate settles ≈ 4.5 kB/s. Control trades ⅓ of the snapshots for ten times less latency (the conservative delay trigger leaves some link capacity unused).
+- E-NET-8: HMAC-SHA256/64 sign + verify of a 210-byte packet 0.62 µs (JDK 25, this laptop, 200 000 iterations after warm-up); +8 B per packet = 3.8 % of a 16-car full snapshot (210 B), 6.6 % of the 121-byte average delta.
 
 ## Human checks
 
-- (none for E-NET-7)
+- E-NET-8 🧑 Wireshark: load `tools/evogen.lua`, check the Flags tree shows "Auth tag" and the 8-byte "HMAC-SHA256/64 tag" at the end of each packet, and the 0x05 CHALLENGE before the second JOIN_REQ.

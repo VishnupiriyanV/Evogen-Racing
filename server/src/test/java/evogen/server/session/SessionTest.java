@@ -41,7 +41,7 @@ class SessionTest {
     }
 
     private LobbyCodec.Welcome hello(int connId, String name, long prevToken) {
-        lobby(new LobbyEvent.Hello(connId, new LobbyCodec.Hello(1, prevToken, name, 0, false)));
+        lobby(new LobbyEvent.Hello(connId, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, prevToken, name, 0, false)));
         RecordingOutbox.Sent w = out.last(MsgType.WELCOME);
         assertNotNull(w);
         assertEquals(connId, w.target());
@@ -49,7 +49,7 @@ class SessionTest {
     }
 
     private void join(LobbyCodec.Welcome w) {
-        ByteBuffer b = ByteBuffer.allocate(16);
+        ByteBuffer b = ByteBuffer.allocate(SessionCodec.JOIN_REQ_BYTES);
         SessionCodec.encodeJoinReq(b, new SessionCodec.JoinReq(w.token(), w.playerId()));
         b.flip();
         session.onMessage(w.playerId(), Connection.CH_CONTROL, MsgType.JOIN_REQ, b);
@@ -106,7 +106,7 @@ class SessionTest {
         int seats = evogen.common.game.GameConstants.MAX_PLAYERS;
         for (int i = 1; i <= seats; i++) assertEquals(i - 1, hello(i, "P" + i).playerId());
         int late = seats + 1;
-        lobby(new LobbyEvent.Hello(late, new LobbyCodec.Hello(1, 0, "Late", 0, false)));
+        lobby(new LobbyEvent.Hello(late, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Late", 0, false)));
         RecordingOutbox.Sent r = out.last(MsgType.REJECT);
         assertEquals(late, r.target());
         assertEquals("Game full", LobbyCodec.decodeReject(r.buf()));
@@ -116,7 +116,7 @@ class SessionTest {
     @Test void badVersionAndBadNameAreRejected() {
         lobby(new LobbyEvent.Hello(1, new LobbyCodec.Hello(9, 0, "Ana", 0, false)));
         assertEquals("Bad protocol version", LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()));
-        lobby(new LobbyEvent.Hello(2, new LobbyCodec.Hello(1, 0, "  ", 0, false)));
+        lobby(new LobbyEvent.Hello(2, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "  ", 0, false)));
         assertEquals("Bad name", LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()));
     }
 
@@ -222,7 +222,7 @@ class SessionTest {
     @Test void newPlayerCannotJoinMidSession() {
         twoReady();
         ticks(Session.COUNTDOWN_TICKS);
-        lobby(new LobbyEvent.Hello(3, new LobbyCodec.Hello(1, 0, "Late", 0, false)));
+        lobby(new LobbyEvent.Hello(3, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Late", 0, false)));
         assertEquals("Game in progress", LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()));
     }
 

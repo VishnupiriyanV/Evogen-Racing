@@ -5,7 +5,8 @@ import java.util.ArrayDeque;
 
 public final class Connection {
     public static final int MAX_PACKET = 1200;
-    public static final int MAX_PAYLOAD = MAX_PACKET - Header.SIZE;
+    /** Room is always kept for the E-NET-8 auth trailer, so a message fits whether auth is on or off. */
+    public static final int MAX_PAYLOAD = MAX_PACKET - Header.SIZE - PacketAuth.TAG_BYTES;
     public static final int MAX_RELIABLE_BODY = MAX_PAYLOAD - 2;
 
     public static final int CH_CONTROL = 0;
@@ -68,6 +69,7 @@ public final class Connection {
     private int highestAcked;
     private int lossScanSeq;
     private final RateController rate = new RateController();
+    private PacketAuth auth;
 
     private final int[] nextMsgId = new int[CHANNELS];
     private final ArrayDeque<Pending>[] outQueue;
@@ -87,6 +89,8 @@ public final class Connection {
     public long resends, duplicates, outOfOrder, badPackets, acksReceived;
     /** Packets declared lost (acked later = spurious, subtracted again). Feeds {@link RateController}. */
     public long packetsLost, spuriousLosses;
+    /** Packets dropped because their AUTH tag was missing or wrong (E-NET-8). */
+    public long authFailures;
 
     @SuppressWarnings("unchecked")
     public Connection(PacketSink sink, Listener listener, long nowNs) {
@@ -100,6 +104,18 @@ public final class Connection {
             if (isReliable(ch) && !isOrdered(ch)) seen[ch] = new boolean[65536];
         }
     }
+
+    /** E-NET-8: sign every outgoing packet and drop every incoming one without a valid tag. */
+    public void setAuth(PacketAuth auth) { this.auth = auth; }
+    public PacketAuth auth() { return auth; }
+
+    /** Start this connection's SEQ space at {@code seq} (before the first send), so stale packets of a replaced connection look old. */
+    public void startAtSeq(int seq) {
+        if (packetsSent != 0) throw new IllegalStateException("already sending");
+        nextSeq = seq & Seq.MASK;
+    }
+
+    public int nextSeq() { return nextSeq; }
 
     public void sendReliable(int channel, int type, byte[] body, int off, int len) {
         if (!isReliable(channel)) throw new IllegalArgumentException("channel " + channel + " is not reliable");
@@ -185,6 +201,10 @@ public final class Connection {
     }
 
     private void finishPacket(int seq, long nowNs, int ch, int msgId, boolean retrans, int tag) {
+        if (auth != null) {
+            out.put(1, (byte) (tx.flags | Header.F_AUTH));
+            auth.sign(out);
+        }
         out.flip();
         int idx = seq & (RING - 1);
         ringSeq[idx] = seq;
@@ -206,6 +226,13 @@ public final class Connection {
 
     public void onPacket(ByteBuffer pkt, long nowNs) {
         int len = pkt.remaining();
+        int start = pkt.position();
+        boolean tagged = len > 1 && (pkt.get(start + 1) & Header.F_AUTH) != 0;
+        if (auth != null && (!tagged || !auth.verify(pkt, start, len))) { authFailures++; return; }
+        if (tagged) {
+            if (len < Header.SIZE + PacketAuth.TAG_BYTES) { badPackets++; return; }
+            pkt.limit(start + len - PacketAuth.TAG_BYTES);
+        }
         if (!rx.read(pkt)) { badPackets++; return; }
         int status = acks.onReceive(rx.seq);
         if (status == AckTracker.DUPLICATE) { duplicates++; return; }

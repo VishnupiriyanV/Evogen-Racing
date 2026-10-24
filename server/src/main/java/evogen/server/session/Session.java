@@ -19,6 +19,7 @@ import evogen.common.game.race.Tracks;
 import evogen.common.net.Connection;
 import evogen.common.net.Header;
 import evogen.common.net.MsgType;
+import evogen.common.net.PacketAuth;
 import evogen.common.util.Log;
 import evogen.server.ServerConfig;
 import evogen.server.games.GameContext;
@@ -144,6 +145,8 @@ public final class Session implements UdpServer.Handler {
             s.avatarIdx = h.avatarIdx();
             s.bot = h.bot();
             s.token = newToken();
+            s.keyHi = secureRandom.nextLong();
+            s.keyLo = secureRandom.nextLong();
             s.connId = connId;
             slotByConn.put(connId, s);
             Log.info("%s joined seat %d%s", s.name, s.id, s.bot ? " (bot)" : "");
@@ -151,7 +154,7 @@ public final class Session implements UdpServer.Handler {
         }
         scratch.clear();
         LobbyCodec.encodeWelcome(scratch, new LobbyCodec.Welcome(s.id, s.token, udpPort,
-                GameConstants.TICK_HZ, inSession()));
+                GameConstants.TICK_HZ, inSession(), s.keyHi, s.keyLo));
         out.lobby(connId, MsgType.WELCOME, scratch.array(), scratch.position());
         broadcastLobbyState();
     }
@@ -262,6 +265,12 @@ public final class Session implements UdpServer.Handler {
     @Override
     public boolean acceptsToken(long token, int playerId) {
         return playerId >= 0 && playerId < slots.length && slots[playerId].occupied && slots[playerId].token == token;
+    }
+
+    @Override
+    public byte[] sessionKey(int playerId) {
+        PlayerSlot s = slots[playerId];
+        return s.occupied ? PacketAuth.key(s.keyHi, s.keyLo) : null;
     }
 
     @Override

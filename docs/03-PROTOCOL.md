@@ -10,15 +10,26 @@ Read unsigned values with masks (`& 0xFF`, `& 0xFFFF`). The reference implementa
 ```
 byte  0       1       2       3       4   5   6   7   8   9   10  11
      +-------+-------+-------+-------+-------+-------+---------------+
-     | PROTO | FLAGS | TYPE  | CHAN  |  SEQ  |  ACK  |   ACK_BITS    |   payload ≤ 1188 B
+     | PROTO | FLAGS | TYPE  | CHAN  |  SEQ  |  ACK  |   ACK_BITS    |   payload ≤ 1180 B   [tag 8 B]
      +-------+-------+-------+-------+-------+-------+---------------+
-PROTO = 0xA7. FLAGS: bit0 RELIABLE, bit1 ORDERED, bit2 FRAG, bit3 FRAG_LAST, bit4 DELTA, bits5-7 0.
+PROTO = 0xA7. FLAGS: bit0 RELIABLE, bit1 ORDERED, bit2 FRAG, bit3 FRAG_LAST, bit4 DELTA, bit5 AUTH, bits6-7 0.
 SEQ   = this packet's sequence number (u16, wraps).
 ACK   = newest SEQ received from the peer (0xFFFF before anything was received).
 ACK_BITS bit i = packet (ACK - 1 - i) was also received.  => 33 acks ride on every packet.
 ```
 
-Datagram cap: **1200 bytes** total (1500 MTU − 20 IP − 8 UDP, with tunnel headroom).
+Datagram cap: **1200 bytes** total (1500 MTU − 20 IP − 8 UDP, with tunnel headroom). The payload
+cap is 1180 B (`Connection.MAX_PAYLOAD`) whether or not the AUTH tag is present, so a message fits either way.
+
+**AUTH (E-NET-8).** With FLAGS.AUTH the packet ends with an 8-byte tag: the first 8 bytes of
+HMAC-SHA256(sessionKey, header ‖ payload), header byte 1 already including the AUTH bit. `sessionKey`
+(16 bytes) comes per seat in WELCOME over TCP. Every packet of a game `Connection` carries it, in both
+directions, starting with the client's first JOIN_REQ (stricter than "after JOIN_ACK", and simpler:
+the server can check the very first packet before it creates anything). A packet without the flag or
+with a wrong tag is dropped and counted (`authFailures`) before its acks are read. Cost measured:
+0.62 µs to sign + verify a 210-byte packet; +8 B = 3.8 % of a 16-car full snapshot. The key travels
+in clear over TCP, so this stops off-path spoofing and on-path tampering of UDP, not a sniffer that
+also reads the TCP lobby; there is no encryption.
 One message per packet. If FLAGS.RELIABLE, the payload starts with `msgId u16` (per-channel counter).
 
 ## 2. Channels
@@ -79,14 +90,24 @@ Client                                   Server
   |<-- WELCOME(id, token, udpPort) --------|  or REJECT(reason) + close
   |<-- LOBBY_STATE ... (on every change) --|
   | UDP from an ephemeral port             |
-  |=== JOIN_REQ(token, id)  [ch0] ========>|  unknown address + JOIN_REQ + valid token
+  |=== JOIN_REQ(token, id, cookie=0) =====>|  unknown address, valid token + tag, bad cookie
+  |<-- CHALLENGE(cookie) ------------------|  stateless: cookie = HMAC(secret, ip ‖ port ‖ token ‖ t/10 s)
+  |=== JOIN_REQ(token, id, cookie) =======>|  cookie valid for this address (this or the last window)
   |<== JOIN_ACK(id, serverTick, 30) =======|  -> create Connection for this address, bind to seat
   |<== heartbeats / session messages =====>|
 ```
 
 - The server **creates a `Connection` for an unknown address only** when the datagram is a
   JOIN_REQ on channel 0 whose token matches a seat (peek: skip 12-byte header + 2-byte msgId, read
-  `u32 token`). Any other datagram from an unknown address is dropped and counted.
+  `u32 token, u8 id, cookie[16]`), whose AUTH tag verifies with that seat's key, and whose cookie is
+  the one the server would compute for the sender's address. With a bad or zero cookie it answers
+  CHALLENGE and stores nothing. Any other datagram from an unknown address is dropped and counted.
+  A JOIN_REQ replayed from another address therefore only earns that address a challenge.
+- CHALLENGE is a bare datagram, not part of any `Connection`: header with FLAGS 0, type 0x05,
+  channel 0, SEQ 0, ACK 0xFFFF, ACK_BITS 0, then the cookie; 28 bytes, smaller than the JOIN_REQ that
+  caused it (no amplification), no tag. The client intercepts it before its `Connection`, ignores a
+  cookie it already used, and starts a fresh `Connection` whose SEQs continue after the old one's (so
+  late copies of the first JOIN_REQ look old) to send JOIN_REQ with the cookie.
 - If the seat already has a Connection bound to a different address (client restarted, NAT rebind),
   the old mapping is removed and replaced. Both sides start fresh sequence/msgId counters.
 - **Reconnect:** a client that lost connection reconnects TCP with `HELLO(prevToken)`. If the token
@@ -101,10 +122,11 @@ Client                                   Server
 
 | Code | Name | Ch | Dir | Payload |
 |---|---|---|---|---|
-| 0x01 | JOIN_REQ | 0 | C→S | `token u32, playerId u8` |
+| 0x01 | JOIN_REQ | 0 | C→S | `token u32, playerId u8, cookie bytes[16]` (all zero on the first try) |
 | 0x02 | JOIN_ACK | 0 | S→C | `playerId u8, serverTick u32, tickHz u8` |
 | 0x03 | DISCONNECT | 0 | both | `reason u8` (0 quit, 1 timeout, 2 kicked, 3 shutdown) |
 | 0x04 | PING | 3 | both | empty — heartbeat, consumed inside `Connection` |
+| 0x05 | CHALLENGE | 0 | S→C | `cookie bytes[16]` — bare datagram, see §4 (E-NET-8) |
 | 0x10 | SESSION_START | 1 | S→C | `rounds u8, n u8, trackIds u8[n], count u8, PlayerInfo[count]` — the calendar |
 | 0x11 | STANDINGS | 1 | S→C | `round u8 (1-based), rounds u8, nextTrackId u8, durationTicks u16, count u8, {id u8, points i16, lastDelta i16}[count]` |
 | 0x13 | PART_START | 1 | S→C | `part u8 (1 qualifying, 2 race), trackId u8, laps u8, countdownTicks u16, durationTicks u16 (qualifying length, 0 for a race), n u8, grid u8[n]` (player ids, pole first) |
@@ -133,8 +155,8 @@ Frame: `length u16` (= 1 + payload length, max 4096) + `type u8` + payload.
 
 | Code | Name | Dir | Payload |
 |---|---|---|---|
-| 0x50 | HELLO | C→S | `protoVersion u8 (=1), prevToken u32 (0 = new), name str8, avatarIdx u8, isBot u8` |
-| 0x51 | WELCOME | S→C | `playerId u8, token u32, udpPort u16, tickHz u8, inSession u8` |
+| 0x50 | HELLO | C→S | `protoVersion u8 (=2), prevToken u32 (0 = new), name str8, avatarIdx u8, isBot u8` |
+| 0x51 | WELCOME | S→C | `playerId u8, token u32, udpPort u16, tickHz u8, inSession u8, sessionKey bytes[16]` |
 | 0x52 | LOBBY_STATE | S→C | `phase u8 (0 lobby, 1 countdown, 2 in session), countdownTicks u16, count u8, {PlayerInfo, ready u8}[count]` |
 | 0x53 | SET_READY | C→S | `ready u8` |
 | 0x54 | SET_AVATAR | C→S | `avatarIdx u8` |
@@ -219,6 +241,9 @@ With 16 cars (E-NET-1, 15 remotes per viewer; measured by `RaceGameTest.sixteenC
 | naive | 45 + 15 × 20 = 345 B | ≈ 10.4 kB/s |
 | quant (full) | 45 + 15 × 11 = **210 B** | ≈ 6.3 kB/s |
 | delta | **121 B** average | ≈ 3.6 kB/s |
+
+Since E-NET-8 every packet also carries the 8-byte AUTH tag (+8 B, 3.8 % of the 210-byte full snapshot,
+≈ 0.24 kB/s per viewer at 30 Hz).
 
 Even the naive 16-car snapshot is a third of the 1200-byte datagram, so one packet per tick always
 suffices; E-NET-2 (priority with a byte budget) is about bandwidth per viewer, not packet size.
