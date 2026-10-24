@@ -83,12 +83,12 @@ offline and the car coasts). Repeat during qualifying and during standings.
 t_ms,tick,game,preset,transport,snapshot_mode,interp_delay_ms,
 rtt_ms,rttvar_ms,jitter_ms,loss_out_pct,loss_in_pct,
 bytes_in_s,bytes_out_s,pkts_in_s,pkts_out_s,resends,dupes,ooo,undecodable,
-pred_err_px,max_corr_px,pending_inputs,snap_buffer,extrapolating,snapshot_bytes
+pred_err_px,max_corr_px,pending_inputs,snap_buffer,extrapolating,snapshot_bytes,prediction
 ```
 `game` holds the weekend part on track (`QUALIFYING` / `RACE`), empty elsewhere. `t_ms` from
 `nanoTime` since capture start. Counters are cumulative; rates are the latest 250 ms sample.
 `pred_err_px` = last reconciliation correction; `snapshot_bytes` = size of the newest snapshot
-datagram. Unknown values: empty cell.
+datagram. `prediction` = `on` / `off` (P key, E-POL-1). Unknown values: empty cell.
 
 `tools/plot.py <csv> [<csv> ...] [--label a,b]` draws RTT/jitter, loss, bandwidth and prediction
 correction over time, and a box plot of `pred_err_px` per file, into `reports/figures/`

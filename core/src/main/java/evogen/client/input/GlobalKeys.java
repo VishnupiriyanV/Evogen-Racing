@@ -6,6 +6,8 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.Vector2;
 import evogen.client.EvogenGame;
 import evogen.client.overlay.HelpOverlay;
+import evogen.client.screens.GameScreen;
+import evogen.client.services.Palette;
 
 public final class GlobalKeys extends InputAdapter {
     private static final int WINDOW_W = 1280, WINDOW_H = 720;
@@ -21,6 +23,10 @@ public final class GlobalKeys extends InputAdapter {
     public boolean keyDown(int keycode) {
         if (keycode == Input.Keys.ESCAPE && game.debug.help) {
             game.debug.help = false;
+            return true;
+        }
+        if (keycode == Input.Keys.P && game.targetScreen() instanceof GameScreen) {
+            togglePrediction();
             return true;
         }
         switch (keycode) {
@@ -49,6 +55,12 @@ public final class GlobalKeys extends InputAdapter {
         if (!HelpOverlay.hitsButton(touch.x, touch.y)) return false;
         game.debug.help = true;
         return true;
+    }
+
+    /** Only on track: menus have text fields where P is a letter. */
+    private void togglePrediction() {
+        game.debug.predictionOff = !game.debug.predictionOff;
+        game.toasts.show(game.debug.predictionOff ? "Prediction OFF (showing server car)" : "Prediction ON", Palette.DIAGNOSTIC);
     }
 
     public static void toggleFullscreen() {
