@@ -213,13 +213,26 @@ that direction* are held until `dropTime + max(200 ms, 2·SRTT)` (kernel retrans
 delivery). This is exactly head-of-line blocking. State this emulation in the report and cross-check
 once with `clumsy` on Windows dropping real TCP segments.
 
-## 9. Fragmentation (optional — no shipped message needs it)
+## 9. Fragmentation (E-NET-10)
 
-For a reliable message larger than 1186 bytes: split into chunks of ≤ 1180 bytes, each sent as a
-reliable message on the same channel with FLAGS.FRAG (and FRAG_LAST on the last), body prefix
-`group u16, index u8, count u8`. The receiver reassembles by group; incomplete groups are discarded
-after 2 s. Ordered channels deliver the whole message when complete. Only implement if time allows
-(see task E-NET-6) to satisfy the "4 KB message" check.
+A reliable message larger than `MAX_RELIABLE_BODY` (1178 B) is split by `Connection.sendReliable`
+into `count` (2..255) chunks of ≤ 1174 B (`FRAG_CHUNK`), each a reliable message of the same type on
+the same channel, on consecutive msgIds, with FLAGS.FRAG (and FRAG_LAST on the last). Each chunk body
+starts with `group u16` (the msgId of chunk 0), `index u8`, `count u8`. Largest message 255 × 1174 =
+299 370 B. The receiver reassembles by group and hands the listener the whole message once, after its
+last chunk. On an ordered channel the chunks arrive in order, so the whole message is delivered in
+its place among the others; on the unordered channel the group completes whenever its last missing
+chunk arrives.
+
+Half-built groups are bounded by count, not time: at most 128 per channel (an honest sender cannot
+have more open, since every group uses ≥ 2 msgIds inside the 256-msgId window); past that the stalest
+is evicted (`fragGroupsDropped`). The earlier "discard after 2 s" rule was dropped: under 30 % loss a
+chunk can be retransmitted more than 2 s after its siblings, and discarding the group then loses a
+reliable message for good (measured: 3 of 200 3-KB messages on CH_TURN).
+
+Measured (`ConnectionTest`): 1000 × 4 KB messages interleaved with 1000 small ones on CH_SESSION at
+30 % loss + 5 % duplication, 20–60 ms each way: all intact and in order, 86 s simulated, 4908 resends.
+A 16-player SESSION_START with 16-byte names and a 255-track calendar is 594 B, one packet.
 
 ## 10. Bandwidth (race, 30 Hz)
 

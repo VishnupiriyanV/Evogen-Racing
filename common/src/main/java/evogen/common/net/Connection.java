@@ -2,12 +2,24 @@ package evogen.common.net;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 
 public final class Connection {
     public static final int MAX_PACKET = 1200;
     /** Room is always kept for the E-NET-8 auth trailer, so a message fits whether auth is on or off. */
     public static final int MAX_PAYLOAD = MAX_PACKET - Header.SIZE - PacketAuth.TAG_BYTES;
     public static final int MAX_RELIABLE_BODY = MAX_PAYLOAD - 2;
+    /** E-NET-10: a fragment's body starts with {@code group u16, index u8, count u8}. */
+    public static final int FRAG_PREFIX = 4;
+    public static final int FRAG_CHUNK = MAX_RELIABLE_BODY - FRAG_PREFIX;
+    public static final int MAX_FRAGMENTS = 255;
+    public static final int MAX_MESSAGE = FRAG_CHUNK * MAX_FRAGMENTS;
+    /**
+     * At most this many half-built messages per channel; beyond it the stalest is evicted. An honest
+     * sender cannot exceed it (2+ msgIds per group, all within SPAN = 256), so this bounds memory
+     * without the 2 s timer of docs/03 §9, which loses reliable data under heavy loss (see Decisions).
+     */
+    public static final int MAX_ASSEMBLIES = 128;
 
     public static final int CH_CONTROL = 0;
     public static final int CH_SESSION = 1;
@@ -40,6 +52,7 @@ public final class Connection {
     private static final class Pending {
         int msgId;
         int type;
+        int fragFlags;
         byte[] body;
         long lastSentNs;
         int sendCount;
@@ -80,6 +93,16 @@ public final class Connection {
     private final int[][] oooType = new int[CHANNELS][256];
     private final int[][] oooId = new int[CHANNELS][256];
     private final boolean[][] seen = new boolean[CHANNELS][];
+    private final int[][] oooFlags = new int[CHANNELS][256];
+
+    /** One large message being reassembled; group = msgId of its first fragment. */
+    private static final class Assembly {
+        int group, count, have, type, bytes;
+        byte[][] chunks;
+        long lastNs;
+    }
+
+    private final ArrayList<Assembly>[] assemblies;
 
     private long lastSendNs;
     private long lastReceiveNs;
@@ -91,6 +114,8 @@ public final class Connection {
     public long packetsLost, spuriousLosses;
     /** Packets dropped because their AUTH tag was missing or wrong (E-NET-8). */
     public long authFailures;
+    /** E-NET-10 fragmentation counters. */
+    public long fragmentsReceived, messagesReassembled, fragGroupsDropped;
 
     @SuppressWarnings("unchecked")
     public Connection(PacketSink sink, Listener listener, long nowNs) {
@@ -99,8 +124,10 @@ public final class Connection {
         this.lastReceiveNs = nowNs;
         this.lastSendNs = nowNs - HEARTBEAT_NS;
         this.outQueue = new ArrayDeque[CHANNELS];
+        this.assemblies = new ArrayList[CHANNELS];
         for (int ch = 0; ch < CHANNELS; ch++) {
             outQueue[ch] = new ArrayDeque<>();
+            assemblies[ch] = new ArrayList<>();
             if (isReliable(ch) && !isOrdered(ch)) seen[ch] = new boolean[65536];
         }
     }
@@ -117,15 +144,42 @@ public final class Connection {
 
     public int nextSeq() { return nextSeq; }
 
+    /**
+     * Queue a reliable message. Bodies over {@link #MAX_RELIABLE_BODY} are split into up to 255
+     * fragments of {@link #FRAG_CHUNK} bytes on consecutive msgIds (FLAGS.FRAG, FRAG_LAST on the last);
+     * the receiver hands the listener the whole message once (docs/03 §9).
+     */
     public void sendReliable(int channel, int type, byte[] body, int off, int len) {
         if (!isReliable(channel)) throw new IllegalArgumentException("channel " + channel + " is not reliable");
-        if (len > MAX_RELIABLE_BODY) throw new IllegalArgumentException("message too large: " + len + " (fragmentation not implemented)");
+        if (len > MAX_MESSAGE) throw new IllegalArgumentException("message too large: " + len + " > " + MAX_MESSAGE);
+        if (len <= MAX_RELIABLE_BODY) {
+            queue(channel, type, 0, body, off, len, null);
+            return;
+        }
+        int count = (len + FRAG_CHUNK - 1) / FRAG_CHUNK;
+        int group = nextMsgId[channel];
+        byte[] prefix = new byte[FRAG_PREFIX];
+        for (int i = 0; i < count; i++) {
+            int chunkOff = i * FRAG_CHUNK, chunkLen = Math.min(FRAG_CHUNK, len - chunkOff);
+            prefix[0] = (byte) (group >>> 8);
+            prefix[1] = (byte) group;
+            prefix[2] = (byte) i;
+            prefix[3] = (byte) count;
+            int flags = Header.F_FRAG | (i == count - 1 ? Header.F_FRAG_LAST : 0);
+            queue(channel, type, flags, body, off + chunkOff, chunkLen, prefix);
+        }
+    }
+
+    private void queue(int channel, int type, int fragFlags, byte[] body, int off, int len, byte[] prefix) {
+        int pre = prefix == null ? 0 : prefix.length;
         Pending p = new Pending();
         p.msgId = nextMsgId[channel];
         nextMsgId[channel] = (nextMsgId[channel] + 1) & Seq.MASK;
         p.type = type;
-        p.body = new byte[len];
-        System.arraycopy(body, off, p.body, 0, len);
+        p.fragFlags = fragFlags;
+        p.body = new byte[pre + len];
+        if (pre > 0) System.arraycopy(prefix, 0, p.body, 0, pre);
+        System.arraycopy(body, off, p.body, pre, len);
         outQueue[channel].addLast(p);
     }
 
@@ -176,7 +230,7 @@ public final class Connection {
 
     private void transmitReliable(int ch, Pending p, long nowNs) {
         boolean retrans = p.sendCount > 0;
-        int flags = Header.F_RELIABLE | (isOrdered(ch) ? Header.F_ORDERED : 0);
+        int flags = Header.F_RELIABLE | (isOrdered(ch) ? Header.F_ORDERED : 0) | p.fragFlags;
         int seq = beginPacket(flags, p.type, ch);
         out.putShort((short) p.msgId);
         out.put(p.body);
@@ -249,8 +303,9 @@ public final class Connection {
         if ((rx.flags & Header.F_RELIABLE) != 0) {
             if (!isReliable(ch) || pkt.remaining() < 2) { badPackets++; return; }
             int msgId = pkt.getShort() & Seq.MASK;
-            if (isOrdered(ch)) receiveOrdered(ch, msgId, rx.type, pkt);
-            else receiveUnordered(ch, msgId, rx.type, pkt);
+            int frag = rx.flags & (Header.F_FRAG | Header.F_FRAG_LAST);
+            if (isOrdered(ch)) receiveOrdered(ch, msgId, rx.type, frag, pkt, nowNs);
+            else receiveUnordered(ch, msgId, rx.type, frag, pkt, nowNs);
         } else {
             if (rx.type == TYPE_HEARTBEAT) return;
             listener.onMessage(ch, rx.type, pkt);
@@ -290,19 +345,19 @@ public final class Connection {
         }
     }
 
-    private void receiveOrdered(int ch, int msgId, int type, ByteBuffer body) {
+    private void receiveOrdered(int ch, int msgId, int type, int frag, ByteBuffer body, long nowNs) {
         int d = Seq.diff(msgId, nextExpected[ch]);
         if (d < 0) { duplicates++; return; }
         if (d >= 256) return;
         if (d == 0) {
-            listener.onMessage(ch, type, body);
+            deliver(ch, type, frag, body, nowNs);
             nextExpected[ch] = Seq.next(nextExpected[ch]);
             while (true) {
                 int slot = nextExpected[ch] & 255;
                 byte[] b = oooBody[ch][slot];
                 if (b == null || oooId[ch][slot] != nextExpected[ch]) break;
                 oooBody[ch][slot] = null;
-                listener.onMessage(ch, oooType[ch][slot], ByteBuffer.wrap(b));
+                deliver(ch, oooType[ch][slot], oooFlags[ch][slot], ByteBuffer.wrap(b), nowNs);
                 nextExpected[ch] = Seq.next(nextExpected[ch]);
             }
         } else {
@@ -313,15 +368,62 @@ public final class Connection {
             oooBody[ch][slot] = copy;
             oooId[ch][slot] = msgId;
             oooType[ch][slot] = type;
+            oooFlags[ch][slot] = frag;
         }
     }
 
-    private void receiveUnordered(int ch, int msgId, int type, ByteBuffer body) {
+    private void receiveUnordered(int ch, int msgId, int type, int frag, ByteBuffer body, long nowNs) {
         boolean[] s = seen[ch];
         if (s[msgId]) { duplicates++; return; }
         s[msgId] = true;
         s[(msgId + 32768) & Seq.MASK] = false;
-        listener.onMessage(ch, type, body);
+        deliver(ch, type, frag, body, nowNs);
+    }
+
+    private void deliver(int ch, int type, int frag, ByteBuffer body, long nowNs) {
+        if (frag == 0) listener.onMessage(ch, type, body);
+        else onFragment(ch, type, body, nowNs);
+    }
+
+    private void onFragment(int ch, int type, ByteBuffer body, long nowNs) {
+        if (body.remaining() < FRAG_PREFIX) { badPackets++; return; }
+        int group = body.getShort() & Seq.MASK;
+        int index = body.get() & 0xFF, count = body.get() & 0xFF;
+        if (count < 2 || index >= count) { badPackets++; return; }
+        fragmentsReceived++;
+        ArrayList<Assembly> list = assemblies[ch];
+        Assembly a = null;
+        for (Assembly x : list) if (x.group == group) { a = x; break; }
+        if (a == null) {
+            if (list.size() >= MAX_ASSEMBLIES) evictStalest(list);
+            a = new Assembly();
+            a.group = group;
+            a.count = count;
+            a.type = type;
+            a.chunks = new byte[count][];
+            list.add(a);
+        }
+        if (a.count != count || a.type != type) { badPackets++; return; }
+        a.lastNs = nowNs;
+        if (a.chunks[index] != null) { duplicates++; return; }
+        byte[] chunk = new byte[body.remaining()];
+        body.get(chunk);
+        a.chunks[index] = chunk;
+        a.bytes += chunk.length;
+        if (++a.have < count) return;
+        list.remove(a);
+        byte[] whole = new byte[a.bytes];
+        int pos = 0;
+        for (byte[] c : a.chunks) { System.arraycopy(c, 0, whole, pos, c.length); pos += c.length; }
+        messagesReassembled++;
+        listener.onMessage(ch, a.type, ByteBuffer.wrap(whole));
+    }
+
+    private void evictStalest(ArrayList<Assembly> list) {
+        Assembly oldest = list.get(0);
+        for (Assembly x : list) if (x.lastNs < oldest.lastNs) oldest = x;
+        list.remove(oldest);
+        fragGroupsDropped++;
     }
 
     public RttEstimator rtt() { return rtt; }
