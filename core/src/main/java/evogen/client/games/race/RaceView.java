@@ -360,7 +360,10 @@ public final class RaceView {
         enginePitch += (ENGINE_IDLE_PITCH + ENGINE_PITCH_RANGE * speed - enginePitch) * k;
         boolean steering = (lastButtons & (Buttons.LEFT | Buttons.RIGHT)) != 0;
         boolean offTrack = !track.isOnTrack(p.x >> 16, p.y >> 16);
+        // a slide (sideways velocity, E-GAME-3) squeals at any speed, louder the more the car is sideways
+        float slide = Math.min(1f, Math.abs(p.lat) / (float) CarSim.MAX_SPEED * 3f);
         float wantTyre = !p.finished && speed > TYRE_MIN_SPEED && (steering || offTrack) ? speed : 0;
+        wantTyre = Math.max(wantTyre, p.finished ? 0 : slide);
         tyreLevel += (wantTyre - tyreLevel) * k;
         float engineVolume = ENGINE_IDLE_VOLUME + (ENGINE_VOLUME - ENGINE_IDLE_VOLUME) * Math.min(1f, speed);
         if (p.finished) engineVolume *= 0.4f;

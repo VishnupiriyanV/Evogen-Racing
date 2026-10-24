@@ -45,6 +45,30 @@ public final class RaceCodec {
             }
             writeRemote(b, r, mask, format);
         }
+        writeOwnExtension(b, own);
+    }
+
+    /**
+     * Own-car extension, after the remote cars: sim state the predictor needs that the 17-byte own
+     * block has no room for. Written only when some field is non-zero, so a snapshot of a car that is
+     * not sliding is byte-for-byte the old layout; a reader that finds no bytes left leaves them 0.
+     * Layout: {@code len u8} then, in order, as many fields as fit in {@code len}:
+     * {@code lat i32} (sideways velocity, E-GAME-3).
+     */
+    public static final int OWN_EXT_LEN = 4;
+
+    private static void writeOwnExtension(ByteBuffer b, CarState s) {
+        if (s.lat == 0) return;
+        b.put((byte) OWN_EXT_LEN);
+        b.putInt(s.lat);
+    }
+
+    private static void readOwnExtension(ByteBuffer b, CarState s) {
+        if (!b.hasRemaining()) return;
+        int len = b.get() & 0xFF;
+        int end = Math.min(b.limit(), b.position() + len);
+        if (end - b.position() >= 4) s.lat = b.getInt();
+        b.position(end);
     }
 
     private static void writeOwn(ByteBuffer b, CarState s, boolean drsEligible) {
@@ -110,6 +134,7 @@ public final class RaceCodec {
             r.present = true;
             if (id < remotes.length) remotes[id] = r;
         }
+        readOwnExtension(b, own);
         return new RaceSnapshot(serverTick, baselineTick, phase, ticksLeft, lastProcessed, own, remotes, format,
                 (ownFlags & OWN_DRS_ELIGIBLE) != 0);
     }

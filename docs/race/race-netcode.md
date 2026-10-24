@@ -350,3 +350,26 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
   0.36 px correction on 112 of 146 snapshots (40 px in total); predicting it with dead reckoning costs
   0 px. On track the guess is wrong only when the leader turns, brakes or the wake starts/ends between
   the seen pose and the server's — live numbers in `docs/lanes/sim.md` → Measurements.
+
+## 15. Handling and drift (E-GAME-3)
+
+- **State.** `CarState.lat` = sideways velocity (Q16.16 px/tick, + = to the car's left). `speed`
+  stays the velocity along the nose. Position update:
+  `x += (cos h · speed − sin h · lat) >> 16`, `y += (sin h · speed + cos h · lat) >> 16`.
+- **Grip is a slip limit, not a steering clamp.** The nose always turns at `TURN_RATE` (scaled below
+  `TURN_FULL_SPEED` as before; the old `GRIP_TURN_K` clamp is gone). Turning by Δ rotates the
+  car-frame velocity by −Δ (`CarSim.slide`: `speed' = speed·cos Δ + lat·sin Δ`,
+  `lat' = lat·cos Δ − speed·sin Δ`), then the tyres cancel up to `grip` of `lat` per tick:
+  `GRIP` 0.2 px/tick² on the road, `OFFTRACK_GRIP` 0.15 on the grass, `ARCADE_GRIP` 1.0 on tracks
+  without `gripLimited` (Neon Loop: a full-lock turn asks at most 0.42, so it never slides). Whatever
+  is left is a slide: the car drifts with its nose into the corner and loses `SLIDE_SCRUB`
+  0.03 px/tick per sliding tick. The path's curvature is limited to grip / speed, exactly the old
+  clamp's racing line, so braking points and the bot's corner-speed maths are unchanged.
+  Straightening (or counter-steering) lets grip catch the slide in a few ticks. Hitting the world
+  edge stops the slide.
+- **Determinism.** Integer only (`FixedTrig`), `lat` is in `hash()`/`sameAs()`/`copyFrom()`.
+  `CarSimTest.EXPECTED_HASH_600` changed (every turn now rotates the velocity); a second JVM must
+  produce the same hash on every track (`CarSimTest.sameHashesInASecondJvm`).
+- **Wire.** The predictor needs `lat`, so the own car gains an extension after the remote cars
+  (`03-PROTOCOL.md` §10): `len u8, lat i32`, written only while sliding.
+- **Client.** The tyre loop also squeals in proportion to the slide.

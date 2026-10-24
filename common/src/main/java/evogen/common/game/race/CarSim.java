@@ -22,9 +22,47 @@ public final class CarSim {
     public static final int MIN_X = 8 << 16, MAX_X = 952 << 16;
     public static final int MIN_Y = 8 << 16, MAX_Y = 532 << 16;
 
+    /** Old turn clamp (speed x turn <= K, i.e. 0.2 px/tick^2 sideways); kept for the bot's corner-speed maths. */
     public static final long GRIP_TURN_K = 136_713_000L;
 
+    /**
+     * Sideways grip in px/tick per tick (Q16.16): how much sideways velocity the tyres can cancel each
+     * tick. 0.2 px/tick^2 = the old turn clamp's limit, so the racing line through a corner is the same;
+     * above it the nose still turns and the car slides. The arcade grip of tracks without a grip limit
+     * (Neon Loop) exceeds the most a full-lock turn can ask for (6 px/tick x 0.07 rad = 0.42), so they never slide.
+     */
+    public static final int GRIP = 13107;
+    public static final int OFFTRACK_GRIP = 9830;
+    public static final int ARCADE_GRIP = 1 << 16;
+    /** Speed lost per tick while sliding (tyre scrub). */
+    public static final int SLIDE_SCRUB = 1966;
+
     public static final int DRS_MAX_SPEED = 471859;
+
+    /** Tyre grip available this tick. */
+    public static int gripOf(Track t, boolean onTrack) {
+        if (!t.gripLimited) return ARCADE_GRIP;
+        return onTrack ? GRIP : OFFTRACK_GRIP;
+    }
+
+    /**
+     * Turning swings the nose by {@code turned} but the velocity keeps its direction in the world, so
+     * in the car's frame it rotates the other way: part of it becomes sideways. The tyres cancel up to
+     * {@code grip} of the sideways velocity per tick; the rest stays as a slide (the car drifts with
+     * its nose pointing into the corner) and scrubs speed.
+     */
+    static void slide(CarState s, int turned, int grip) {
+        if (turned != 0) {
+            long c = FixedTrig.cos(turned & 0xFFFF), sn = FixedTrig.sin(turned & 0xFFFF);
+            long along = s.speed, side = s.lat;
+            s.speed = (int) ((along * c + side * sn) >> 16);
+            s.lat = (int) ((side * c - along * sn) >> 16);
+        }
+        if (s.lat == 0) return;
+        boolean sliding = Math.abs(s.lat) > grip;
+        s.lat = Fixed.approachZero(s.lat, grip);
+        if (sliding) s.speed = Fixed.approachZero(s.speed, SLIDE_SCRUB);
+    }
 
     public static void step(CarState s, int buttons, boolean frozen, Track t) {
         step(s, buttons, frozen, t, false);
@@ -60,22 +98,25 @@ public final class CarSim {
         if (s.speed > top) s.speed = top;
         if (s.speed < -REVERSE_MAX) s.speed = -REVERSE_MAX;
 
+        int turned = 0;
         if (steer != 0 && s.speed != 0) {
             int abs = Math.abs(s.speed);
             int turn = (int) ((long) TURN_RATE * Math.min(abs, TURN_FULL_SPEED) / TURN_FULL_SPEED);
-            if (t.gripLimited) turn = (int) Math.min(turn, GRIP_TURN_K / abs);
             if (s.speed < 0) steer = -steer;
-            s.heading = (s.heading + steer * turn) & 0xFFFF;
+            turned = steer * turn;
+            s.heading = (s.heading + turned) & 0xFFFF;
         }
+        slide(s, turned, gripOf(t, onTrack));
 
-        s.x += (int) (((long) FixedTrig.cos(s.heading) * s.speed) >> 16);
-        s.y += (int) (((long) FixedTrig.sin(s.heading) * s.speed) >> 16);
+        s.x += (int) (((long) FixedTrig.cos(s.heading) * s.speed - (long) FixedTrig.sin(s.heading) * s.lat) >> 16);
+        s.y += (int) (((long) FixedTrig.sin(s.heading) * s.speed + (long) FixedTrig.cos(s.heading) * s.lat) >> 16);
 
         int maxX = (t.worldW - 8) << 16, maxY = (t.worldH - 8) << 16;
         if (s.x < MIN_X || s.x > maxX || s.y < MIN_Y || s.y > maxY) {
             s.x = Fixed.clamp(s.x, MIN_X, maxX);
             s.y = Fixed.clamp(s.y, MIN_Y, maxY);
             s.speed = 0;
+            s.lat = 0;
         }
 
         if (!s.finished && t.inCheckpoint(s.nextCp, s.x >> 16, s.y >> 16)) {
