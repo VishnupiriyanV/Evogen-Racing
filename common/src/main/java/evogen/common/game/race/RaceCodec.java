@@ -6,7 +6,9 @@ import java.nio.ByteBuffer;
 public final class RaceCodec {
     public static final int FORMAT_NAIVE = 0, FORMAT_QUANT = 1;
     public static final int MAX_PLAYERS = GameConstants.MAX_PLAYERS;
-    public static final int MAX_INPUTS = 3;
+    /** INPUT_CMD redundancy (E-NET-3): each packet carries the newest 1..MAX_INPUTS inputs; the wire count is u8. */
+    public static final int MAX_INPUTS = 8;
+    public static final int DEFAULT_INPUT_REDUNDANCY = 3;
     private static final long TWO_PI_Q16 = 411775L;
 
     public interface Baselines { RemoteCar[] remotesAt(int tick); }

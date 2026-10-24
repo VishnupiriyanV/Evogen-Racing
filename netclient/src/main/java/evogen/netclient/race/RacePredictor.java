@@ -10,7 +10,6 @@ import evogen.common.net.Seq;
 
 public final class RacePredictor {
     private static final int PENDING = 256;
-    private static final int RECENT = 3;
 
     private final Track track;
     public final CarState predicted = new CarState();
@@ -122,7 +121,13 @@ public final class RacePredictor {
     }
 
     public int recentInputs(int[] seqOut, int[] buttonsOut) {
-        int n = Math.min(RECENT, pendCount);
+        return recentInputs(seqOut, buttonsOut, RaceCodec.DEFAULT_INPUT_REDUNDANCY);
+    }
+
+    /** Newest up to {@code redundancy} (1..RaceCodec.MAX_INPUTS) pending inputs, newest first, for INPUT_CMD. */
+    public int recentInputs(int[] seqOut, int[] buttonsOut, int redundancy) {
+        int r = Math.max(1, Math.min(RaceCodec.MAX_INPUTS, redundancy));
+        int n = Math.min(Math.min(r, pendCount), Math.min(seqOut.length, buttonsOut.length));
         for (int i = 0; i < n; i++) {
             int idx = (pendStart + pendCount - 1 - i) & (PENDING - 1);
             seqOut[i] = pendSeq[idx];

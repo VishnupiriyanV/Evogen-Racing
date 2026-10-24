@@ -27,8 +27,9 @@ public final class RaceBotBrain {
     private final SnapshotBuffer snapshots = new SnapshotBuffer();
     private final SnapshotBuffer.Pose pose = new SnapshotBuffer.Pose();
     private final ServerClock clock = new ServerClock();
-    private final ByteBuffer out = ByteBuffer.allocate(16);
-    private final int[] seqs = new int[3], buttons = new int[3];
+    private final ByteBuffer out = ByteBuffer.allocate(2 + 3 * RaceCodec.MAX_INPUTS);
+    private final int[] seqs = new int[RaceCodec.MAX_INPUTS], buttons = new int[RaceCodec.MAX_INPUTS];
+    private int inputRedundancy = RaceCodec.DEFAULT_INPUT_REDUNDANCY;
     private RacePredictor predictor;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
     private int lastTick = Integer.MIN_VALUE;
@@ -52,6 +53,11 @@ public final class RaceBotBrain {
 
     public RaceBotBrain(int partCode) {
         this.partCode = partCode;
+    }
+
+    /** How many of the newest inputs each INPUT_CMD repeats (E-NET-3), 1..RaceCodec.MAX_INPUTS. */
+    public void setInputRedundancy(int n) {
+        inputRedundancy = Math.max(1, Math.min(RaceCodec.MAX_INPUTS, n));
     }
 
     /** grid: player ids in starting order; my index in it is my grid slot. */
@@ -171,7 +177,7 @@ public final class RaceBotBrain {
         delayPos = (delayPos + 1) % delayLine.length;
         boolean allowed = phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING;
         predictor.predict(b, allowed);
-        int n = predictor.recentInputs(seqs, buttons);
+        int n = predictor.recentInputs(seqs, buttons, inputRedundancy);
         out.clear();
         out.put((byte) partCode);
         RaceCodec.writeInput(out, seqs, buttons, n);

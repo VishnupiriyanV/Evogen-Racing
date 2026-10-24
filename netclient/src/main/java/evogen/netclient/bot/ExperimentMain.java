@@ -26,6 +26,7 @@ public final class ExperimentMain {
     private static final long NS_PER_S = 1_000_000_000L;
     private static final int DEFAULT_BOTS = 4, DEFAULT_LAPS = 1, DEFAULT_TIMEOUT_S = 170;
     private static final String HOST = "127.0.0.1";
+    private static final int LOSS_DELAY_MS = 25, LOSS_JITTER_MS = 5, PERMILLE_PER_PCT = 10;
     /** Seeds differ per repetition (and per bot) so repetitions are independent but reproducible. */
     private static final long SEED_STRIDE = 7919L, BOT_SEED_STRIDE = 1000L;
 
@@ -48,6 +49,7 @@ public final class ExperimentMain {
         } catch (IllegalArgumentException e) {
             System.err.println("ExperimentMain: " + e.getMessage());
             System.err.println("usage: --bots=N --preset=perfect|lan|wifi|bad --snapshot-mode=naive|quant|delta --laps=L"
+                    + " [--loss=PCT instead of --preset]"
                     + " --track=monza --redundancy=3 --rep=K --out=DIR --timeout-s=170 [--tag=name] [--server=--opt=value ...]");
             System.exit(1);
             return;
@@ -63,7 +65,7 @@ public final class ExperimentMain {
     }
 
     public static Options parse(String[] args) {
-        int bots = DEFAULT_BOTS, laps = DEFAULT_LAPS, redundancy = RaceCodec.MAX_INPUTS, rep = 1, timeoutS = DEFAULT_TIMEOUT_S;
+        int bots = DEFAULT_BOTS, laps = DEFAULT_LAPS, redundancy = RaceCodec.DEFAULT_INPUT_REDUNDANCY, rep = 1, timeoutS = DEFAULT_TIMEOUT_S;
         ConditionerProfile preset = ConditionerProfile.PERFECT;
         String mode = "delta", track = "monza", tag = "";
         Path out = Path.of("reports", "experiments", LocalDate.now().toString());
@@ -74,6 +76,7 @@ public final class ExperimentMain {
             switch (key) {
                 case "--bots" -> bots = Integer.parseInt(value);
                 case "--preset" -> preset = ConditionerProfile.byName(value);
+                case "--loss" -> preset = lossProfile(Integer.parseInt(value));
                 case "--snapshot-mode" -> mode = value;
                 case "--laps" -> laps = Integer.parseInt(value);
                 case "--track" -> track = value;
@@ -90,11 +93,18 @@ public final class ExperimentMain {
         if (!mode.equals("naive") && !mode.equals("quant") && !mode.equals("delta")) {
             throw new IllegalArgumentException("snapshot-mode must be naive, quant or delta");
         }
-        if (redundancy != RaceCodec.MAX_INPUTS) {
-            throw new IllegalArgumentException("redundancy must be " + RaceCodec.MAX_INPUTS + " (not a parameter yet)");
+        if (redundancy < 1 || redundancy > RaceCodec.MAX_INPUTS) {
+            throw new IllegalArgumentException("redundancy must be 1.." + RaceCodec.MAX_INPUTS);
         }
         if (laps < 1 || timeoutS < 1) throw new IllegalArgumentException("laps and timeout-s must be positive");
         return new Options(bots, preset, mode, laps, track, redundancy, rep, out, timeoutS, List.copyOf(serverExtra), tag);
+    }
+
+    /** LAN-like delay (25 ms one way, 5 ms jitter) with the given loss in both directions, named loss<pct>. */
+    static ConditionerProfile lossProfile(int pct) {
+        if (pct < 0 || pct > 90) throw new IllegalArgumentException("loss must be 0..90 %");
+        return new ConditionerProfile("loss" + pct, "25 ms / " + pct + " %", LOSS_DELAY_MS, LOSS_JITTER_MS,
+                pct * PERMILLE_PER_PCT, 0, false);
     }
 
     public static int run(Options o) throws IOException {
@@ -114,6 +124,7 @@ public final class ExperimentMain {
                 csvs.add(csv);
                 BotClient bot = new BotClient(HOST, server.tcpPort(), "Bot " + (i + 1), o.rep() * BOT_SEED_STRIDE + i);
                 bot.setPreset(o.preset());
+                bot.setInputRedundancy(o.redundancy());
                 bot.start();
                 bots.add(bot);
             }

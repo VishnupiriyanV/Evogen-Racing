@@ -107,6 +107,10 @@ public final class RaceGame {
     private int tick;
 
     public long skipped, starved;
+    /** Per player (E-NET-3), logged every {@link #STATS_LOG_TICKS} and when the part ends. */
+    private final long[] skippedBy = new long[GameConstants.MAX_PLAYERS], starvedBy = new long[GameConstants.MAX_PLAYERS];
+    public static final int STATS_LOG_TICKS = 10 * GameConstants.TICK_HZ;
+    private int statsTicks;
 
     // Interest management (E-NET-2)
     private final SnapshotPriority priority = new SnapshotPriority(GameConstants.MAX_PLAYERS, GameConstants.MAX_PLAYERS);
@@ -230,9 +234,11 @@ public final class RaceGame {
             lastProcessed[id] = buf.seq[o];
             buf.removeAt(o);
             skipped++;
+            skippedBy[id]++;
         } else {
             b = lastButtons[id];
             starved++;
+            starvedBy[id]++;
         }
         if (!ctx.isConnected(id)) b = 0;
         lastButtons[id] = b;
@@ -310,6 +316,7 @@ public final class RaceGame {
             }
         }
         recorder.tick(recordRow);
+        if (phase != RaceSnapshot.PHASE_DONE && ++statsTicks % STATS_LOG_TICKS == 0) logInputStats();
         if (!frozen && !qualifying()) collide();
         switch (phase) {
             case RaceSnapshot.PHASE_COUNTDOWN -> { if (t - phaseTick >= countdownTicks) startRunning(); }
@@ -399,8 +406,23 @@ public final class RaceGame {
     private void setPhase(int p) {
         phase = p;
         phaseTick = tick;
-        if (p == RaceSnapshot.PHASE_DONE) ctx.log(part.displayName + " done: " + towTicks + " car-ticks in a slipstream");
+        if (p == RaceSnapshot.PHASE_DONE) {
+            ctx.log(part.displayName + " done: " + towTicks + " car-ticks in a slipstream");
+            logInputStats();
+        }
     }
+
+    /** Cumulative for this part: "input stats 40.0 s: id=skipped/starved ...", parsed by experiment scripts. */
+    private void logInputStats() {
+        StringBuilder sb = new StringBuilder("input stats ");
+        sb.append(statsTicks / GameConstants.TICK_HZ).append('.').append(statsTicks % GameConstants.TICK_HZ * 10 / GameConstants.TICK_HZ)
+                .append(" s:");
+        for (PlayerInfo p : seats) sb.append(' ').append(p.id()).append('=').append(skippedBy[p.id()]).append('/').append(starvedBy[p.id()]);
+        ctx.log(sb.toString());
+    }
+
+    long skippedBy(int id) { return skippedBy[id]; }
+    long starvedBy(int id) { return starvedBy[id]; }
 
     private boolean anyFinished() {
         for (PlayerInfo p : seats) if (finishTick[p.id()] >= 0) return true;

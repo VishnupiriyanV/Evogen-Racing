@@ -62,7 +62,7 @@ def series(data, key):
 
 
 PRESET_ORDER = ["perfect", "lan", "wifi", "bad"]
-NAME_RE = re.compile(r"^(?P<preset>[a-z]+)_(?P<mode>[a-z]+)_r(?P<red>\d+)(?P<tags>(?:_[A-Za-z0-9.+-]+?)*)_rep(?P<rep>\d+)_bot(?P<bot>\d+)\.csv$")
+NAME_RE = re.compile(r"^(?P<preset>[a-z0-9]+)_(?P<mode>[a-z]+)_r(?P<red>\d+)(?P<tags>(?:_[A-Za-z0-9.+-]+?)*)_rep(?P<rep>\d+)_bot(?P<bot>\d+)\.csv$")
 # (summary column, figure title, y label, function of one bot's race rows)
 METRICS = [
     ("rtt_ms_median", "RTT (median)", "ms", lambda d: med(nums(d.get("rtt_ms", [])))),
@@ -162,7 +162,10 @@ def directory_mode(folder, out):
 
 
 def order(preset):
-    return PRESET_ORDER.index(preset) if preset in PRESET_ORDER else len(PRESET_ORDER)
+    if preset in PRESET_ORDER:
+        return (PRESET_ORDER.index(preset), 0, "")
+    m = re.match(r"^([a-z]+)(\d+)$", preset)          # loss5, loss10 ... in numeric order
+    return (len(PRESET_ORDER), int(m.group(2)), m.group(1)) if m else (len(PRESET_ORDER) + 1, 0, preset)
 
 
 def main():

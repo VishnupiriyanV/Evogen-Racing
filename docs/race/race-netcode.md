@@ -130,9 +130,12 @@ tick as a baseline). Missing baseline → discard + `undecodable++`.
 
 ## 5. Input message (`RaceCodec.writeInput`)
 
-`INPUT_CMD` body after the part byte (`WeekendPart.code`): `count u8 (1..3)`, then `{inputSeq u16, buttons u8}` newest
-first — the newest three pending inputs. Redundancy recovers a lost packet with zero added latency
-for 6 extra bytes.
+`INPUT_CMD` body after the part byte (`WeekendPart.code`): `count u8 (1..8)`, then `{inputSeq u16, buttons u8}` newest
+first — the newest N pending inputs, N = `--input-redundancy` (default 3, `RaceCodec.DEFAULT_INPUT_REDUNDANCY`;
+the server accepts up to `RaceCodec.MAX_INPUTS` = 8). Redundancy recovers a lost packet with zero added
+latency for 3 bytes per extra input; an input is only skipped when every packet carrying it is lost.
+The server logs `input stats <s> s: id=skipped/starved ...` per player every 10 s and when a part ends
+(E-NET-3; measured table in `docs/STATUS.md` → Measurements).
 
 ## 6. Client prediction (`RacePredictor`, `netclient`)
 
