@@ -21,13 +21,13 @@
 - [ ] E-TOOL-6 Ghost car and time trial
 - [x] E-GAME-1 Fastest-lap bonus point
 - [x] E-GAME-2 Slipstream
-- [ ] E-GAME-11 Spectator mode
+- [x] E-GAME-11 Spectator mode
 - [x] E-NET-10 Fragmentation for large reliable messages
 - [ ] E-NET-9 Path MTU discovery
 - [ ] E-TOOL-4 Live web dashboard for the server
 - [x] E-GAME-10 Reverse-grid sprint option
 - [x] E-GAME-8 Elimination mode
-- [ ] E-GAME-9 Team racing
+- [x] E-GAME-9 Team racing
 - [x] E-GAME-3 Better handling and drift
 - [ ] E-GAME-4 Tyre wear and pit stops
 - [ ] E-GAME-6 Track loader and editor
@@ -156,3 +156,4 @@
 2026-10-24 extra — five more real circuits from TUMFTM centrelines via tools/import_track.py (2 laps each): Spielberg, Hungaroring, Barcelona, Melbourne, Austin (ids 4-8); Tracks.ALL now 9; host calendar chips wrap 5 per row; help page lists all nine with tighter rows. TracksTest green for all (no shortcuts, 16 slots on road, autopilot finishes). Live: headless server --calendar=austin,hungaroring + 3 runBot bots: full weekend, race 2 laps Austin ~126 s, Hungaroring ~145 s, no exceptions. Connect screen and help page still need a visual check by the human.
 2026-10-24 merge — parallel lanes merged into evogen-racing (lane notes in docs/lanes/*.md): E-GAME-1, E-GAME-10, E-GAME-2, E-GAME-3, E-GAME-8, E-NET-10, E-NET-7, E-NET-8, E-PLAT-1, E-POL-1, E-POL-2, E-POL-3, E-TOOL-1, E-TOOL-5, E-TOOL-7. Conflicts resolved in ServerConfig (replay dir + sprint + mode), RaceGame step loop (replay recording + elimination + slipstream tow), dissector (rewrite + AUTH tag), 03-PROTOCOL. Integration fixes: ReplaySim applies slipstream tow (cheat check matched the server again), elimination stops the layered engine. ./gradlew build green.
 2026-10-24 merge — client lane merged: E-PLAT-3 split-screen, E-PLAT-4 browser spectator; E-PLAT-2 Android blocked (no Android SDK on this machine). Also fixes a freeze on long circuits (TrackDressing kerb loop stepped a float by 1e-5 and stalled at ~344 px on Monza; now integer-counted, TrackDressingKerbTest). SpectatorFeedTest updated to the protocol v2 join. ./gradlew build green.
+2026-10-24 merge — rules lane merged: E-GAME-9 team racing, E-GAME-11 spectator mode (protocol 3: team bits in PlayerInfo flags, HELLO flags byte with spectator bit, spectator count in LOBBY_STATE; SET_TEAM 0x18 on the TCP lobby; EV_ELIMINATED 5). Clean merge, ./gradlew build green.
