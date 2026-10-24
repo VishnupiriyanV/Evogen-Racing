@@ -89,6 +89,7 @@ public final class RaceView {
     private int myId;
     private int[] seats = new int[0];
     private RacePredictor predictor;
+    private GhostView ghostView;
     private boolean built;
     private float time;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
@@ -234,6 +235,7 @@ public final class RaceView {
         int seat = seatOf(myId);
         if (seat >= 0) predictor = new RacePredictor(track, seat);
         tvCameras = predictor == null;
+        if (qualifying && seats.length == 1 && predictor != null) ghostView = GhostView.load(track);
         ctx.banner.show(qualifying ? "QUALIFYING" : track.name.toUpperCase(), Palette.NEON_CYAN, 1.0f);
     }
 
@@ -250,6 +252,7 @@ public final class RaceView {
         boolean allowed = phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING;
         lastButtons = allowed && !predictor.predicted.finished ? b : 0;
         predictor.predict(b, allowed);
+        if (ghostView != null) ghostView.tick(predictor.predicted, allowed);
         int n = predictor.recentInputs(seqs, buttons);
         out.clear();
         out.put((byte) partCode);
@@ -450,6 +453,10 @@ public final class RaceView {
             float[] own = ownPose(alpha);
             boolean braking = (lastButtons & Buttons.BRAKE) != 0;
             scene3d.placeCar(myId, colorOf(myId), own[0], own[1], own[2], braking, predictor.predicted.drsOpen);
+            if (ghostView != null && ghostView.visible()) {
+                float[] g = ghostView.pose(alpha);
+                scene3d.placeTimeTrialGhost(g[0], g[1], g[2]);
+            }
             if (!predictor.predicted.finished) scene3d.showCheckpoint(predictor.predicted.nextCp, 0.5f + 0.5f * MathUtils.sin(time * 5));
             if (ctx.debug.debug && predictor.hasAuthoritative) {
                 CarState g = predictor.lastAuthoritative;
@@ -546,6 +553,7 @@ public final class RaceView {
         if (predictor != null) {
             hud.drawTelemetry(b, hudDelta, (lastButtons & Buttons.THROTTLE) != 0, (lastButtons & Buttons.BRAKE) != 0);
             hud.drawDrs(b, drsState());
+            if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());
         }
         if (phase == RaceSnapshot.PHASE_FINISHING && ticksLeft > 0 && (predictor == null || !predictor.predicted.finished)) {
             r.fonts.draw(b, FontStyle.BODY_16, "Finish within " + (ticksLeft / GameConstants.TICK_HZ + 1) + " s!", 480, 500, Palette.GOLD, Align.center);

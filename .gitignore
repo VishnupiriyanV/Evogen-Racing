@@ -18,3 +18,4 @@ CLAUDE.local.md
 # agent worktrees
 .claude/worktrees/
 replays/
+ghosts/

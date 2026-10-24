@@ -69,6 +69,16 @@ public final class ReplayFile {
         return new ReplayFile(trackId, part, laps, countdownTicks, durationTicks, seed, grid, ticks, values, other);
     }
 
+    /**
+     * The first {@code ticks} ticks of grid slot 0 alone, with one result: a ghost file. Only slot 0
+     * can be cut out because a replay rebuilds each car from its grid slot's start position.
+     */
+    public ReplayFile slotZeroOnly(int ticks, Result result) {
+        if (grid.length == 0 || ticks > this.ticks) throw new IllegalArgumentException("no such ticks");
+        return new ReplayFile(trackId, part, laps, countdownTicks, durationTicks, seed, new int[] {grid[0]}, ticks,
+                new byte[][] {Arrays.copyOf(values[0], ticks)}, new Result[] {result});
+    }
+
     public int encodedSize() {
         int n = HEADER_BYTES + grid.length + 4;
         for (int s = 0; s < grid.length; s++) n += 4 + runs(s) * 3;

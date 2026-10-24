@@ -10,7 +10,7 @@ import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
-                           String replayDir) {
+                           String replayDir, String mode, int timeTrialMinutes, String ghostDir) {
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
@@ -19,6 +19,12 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
     /** Replays are off unless a folder is given; ServerMain defaults it to "replays" (tests write nothing). */
     public static final String NO_REPLAYS = "", DEFAULT_REPLAY_DIR = "replays";
+    /** --mode: the championship weekend, or a time trial (one driver, qualifying only, ghost of the best lap). */
+    public static final String MODE_CHAMPIONSHIP = "championship", MODE_TIME_TRIAL = "timetrial";
+    public static final int DEFAULT_TT_MINUTES = 5, MAX_TT_MINUTES = 30;
+    public static final String DEFAULT_GHOST_DIR = "ghosts";
+
+    public boolean timeTrial() { return MODE_TIME_TRIAL.equals(mode); }
 
     public static ServerConfig defaults() {
         return parse(new String[0]);
@@ -29,6 +35,8 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         String calendar = DEFAULT_CALENDAR;
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
         String snapshotMode = "delta", logDir = "logs", replayDir = NO_REPLAYS;
+        String mode = MODE_CHAMPIONSHIP, ghostDir = DEFAULT_GHOST_DIR;
+        int ttMinutes = DEFAULT_TT_MINUTES;
         long seed = System.nanoTime();
 
         for (String arg : args) {
@@ -50,13 +58,20 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--seed" -> seed = Long.parseLong(value);
                 case "--log-dir" -> logDir = value;
                 case "--replay-dir" -> replayDir = value;
+                case "--mode" -> mode = value.toLowerCase().replace("-", "");
+                case "--tt-minutes" -> ttMinutes = Integer.parseInt(value);
+                case "--ghost-dir" -> ghostDir = value;
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
+        if (!mode.equals(MODE_CHAMPIONSHIP) && !mode.equals(MODE_TIME_TRIAL)) {
+            throw new IllegalArgumentException("mode must be championship or timetrial");
+        }
+        if (ttMinutes < 1 || ttMinutes > MAX_TT_MINUTES) throw new IllegalArgumentException("tt-minutes must be 1..30");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, replayDir);
+                conditioner, snapshotMode, seed, logDir, replayDir, mode, ttMinutes, ghostDir);
     }
 
     /** Track names or ids separated by commas; "all" is every track in order, "random" one random track. */
@@ -85,6 +100,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
-                replayDir);
+                replayDir, mode, timeTrialMinutes, ghostDir);
     }
 }
