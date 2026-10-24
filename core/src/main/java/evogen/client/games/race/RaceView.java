@@ -11,6 +11,8 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Align;
 import java.nio.ByteBuffer;
 import evogen.client.games.GameRenderContext;
+import evogen.client.input.DriverInput;
+import evogen.client.input.KeyboardDriver;
 import evogen.client.services.FontStyle;
 import evogen.client.services.Palette;
 import evogen.client.services.Sfx;
@@ -90,6 +92,7 @@ public final class RaceView {
     private int myId;
     private int[] seats = new int[0];
     private RacePredictor predictor;
+    private DriverInput input = KeyboardDriver.ALL;
     private boolean built;
     private float time;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
@@ -133,6 +136,9 @@ public final class RaceView {
     }
 
     public int partCode() { return partCode; }
+
+    /** Keyboard layout and/or gamepad this view drives with (default: whole keyboard). */
+    public void setInput(DriverInput input) { this.input = input; }
     public boolean qualifying() { return qualifying; }
 
     /** grid: player ids in starting order (index = grid slot). */
@@ -241,14 +247,7 @@ public final class RaceView {
 
     public void fixedTick() {
         if (predictor == null || ctx.session() == null) return;
-        int b = 0;
-        if (Gdx.input.isKeyPressed(Input.Keys.W) || Gdx.input.isKeyPressed(Input.Keys.UP)) b |= Buttons.THROTTLE;
-        if (Gdx.input.isKeyPressed(Input.Keys.SPACE) || Gdx.input.isKeyPressed(Input.Keys.S)
-                || Gdx.input.isKeyPressed(Input.Keys.DOWN)) b |= Buttons.BRAKE;
-        if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) b |= Buttons.LEFT;
-        if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) b |= Buttons.RIGHT;
-        if (Gdx.input.isKeyPressed(Input.Keys.E) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
-                || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT)) b |= Buttons.ACTION;
+        int b = input.buttons();
         boolean allowed = phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING;
         lastButtons = allowed && !predictor.predicted.finished ? b : 0;
         predictor.predict(b, allowed);
