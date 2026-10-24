@@ -7,6 +7,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketAddress;
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
@@ -20,6 +21,8 @@ import evogen.common.net.ConditionerProfile;
 import evogen.common.net.Connection;
 import evogen.common.net.Header;
 import evogen.common.net.MsgType;
+import evogen.common.net.NatFilter;
+import evogen.common.net.RendezvousCodec;
 import evogen.common.net.PacketAuth;
 import evogen.common.net.TcpFrames;
 import evogen.common.util.Log;
@@ -163,15 +166,94 @@ public final class ClientSession {
         try {
             selector = Selector.open();
             connectStartNs = System.nanoTime();
-            openTcp(host, tcpPort);
+            if (JoinLink.isOnlineHost(host)) {
+                if (!punch(JoinLink.rendezvousHostOf(host), tcpPort, JoinLink.roomOf(host))) return;
+            } else {
+                openTcp(host, tcpPort);
+            }
             sendLobby(MsgType.HELLO, b -> LobbyCodec.encodeHello(b,
                     new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, prevToken, name, avatarIdx, isBot, spectator)));
             loop();
         } catch (IOException e) {
             inbox.add(new NetEvent.ConnectFailed(describe(e)));
+        } catch (IllegalArgumentException e) {
+            inbox.add(new NetEvent.ConnectFailed(e.getMessage()));   // e.g. a mistyped online room code
         } finally {
             shutdown();
         }
+    }
+
+    // E-NET-12 online join: the game UDP socket is opened first, so the rendezvous sees (and the host
+    // punches towards) the same NAT mapping that JOIN_REQ will use later.
+    private static final long LOOKUP_EVERY_NS = 500_000_000L;
+    private static final long LOOKUP_TIMEOUT_NS = 3_000_000_000L;
+    private static final int RELAY_FRAME = 8;
+    private volatile InetSocketAddress punchedHost;
+    private volatile InetSocketAddress udpTarget;
+    private volatile NatFilter nat;
+
+    /** Test aid: drop datagrams from endpoints this client never sent to, as a home router would. */
+    public void setNatEmulation(NatFilter filter) { nat = filter; }
+
+    private boolean punch(String rvHost, int rvPort, long room) throws IOException {
+        InetSocketAddress rv = new InetSocketAddress(rvHost, rvPort);
+        udp = DatagramChannel.open();
+        udp.configureBlocking(false);
+        udp.bind(null);
+        udp.register(selector, SelectionKey.OP_READ);
+        ByteBuffer b = ByteBuffer.allocate(RendezvousCodec.MAX_DATAGRAM);
+        long start = System.nanoTime(), lastLookup = start - LOOKUP_EVERY_NS;
+        RendezvousCodec.Peer peer = null;
+        while (peer == null && running) {
+            long t = System.nanoTime();
+            if (t - start > LOOKUP_TIMEOUT_NS) {
+                inbox.add(new NetEvent.ConnectFailed("no answer from the rendezvous " + rv + " (UDP blocked?)"));
+                return false;
+            }
+            if (t - lastLookup >= LOOKUP_EVERY_NS) {
+                lastLookup = t;
+                b.clear();
+                RendezvousCodec.encodeLookup(b, new RendezvousCodec.Lookup(room));
+                sendTo(b, rv);
+            }
+            selector.select(SELECT_MS);
+            selector.selectedKeys().clear();
+            for (SocketAddress from; ; ) {
+                b.clear();
+                if ((from = udp.receive(b)) == null) break;
+                b.flip();
+                NatFilter n = nat;
+                if ((n != null && !n.allows(from)) || !from.equals(rv) || RendezvousCodec.readType(b) != MsgType.RV_PEER) continue;
+                try {
+                    RendezvousCodec.Peer p = RendezvousCodec.decodePeer(b);
+                    if (p.role() == RendezvousCodec.ROLE_NOT_FOUND) {
+                        inbox.add(new NetEvent.ConnectFailed("no online game " + RendezvousCodec.roomCode(room) + " (host gone or code mistyped)"));
+                        return false;
+                    }
+                    if (p.role() == RendezvousCodec.ROLE_HOST) peer = p;
+                } catch (BufferUnderflowException | IllegalArgumentException e) {
+                    // malformed: keep waiting
+                }
+            }
+        }
+        if (peer == null) return false;
+        punchedHost = peer.address();
+        Log.info("rendezvous: host is at %s, punching", punchedHost);
+        b.clear();
+        RendezvousCodec.encodePunch(b);
+        for (int i = 0; i < 3; i++) sendTo(b.duplicate(), punchedHost);
+        openTcp(rvHost, rvPort);
+        ByteBuffer relay = ByteBuffer.allocate(RELAY_FRAME);
+        RendezvousCodec.encodeRelay(relay, new RendezvousCodec.Relay(peer.ticket(), RendezvousCodec.ROLE_JOINER));
+        TcpFrames.write(tcpOut, MsgType.RV_RELAY, relay.array(), relay.position());
+        return true;
+    }
+
+    private void sendTo(ByteBuffer b, InetSocketAddress to) throws IOException {
+        b.flip();
+        NatFilter n = nat;
+        if (n != null) n.onSend(to);
+        udp.send(b, to);
     }
 
     private void openTcp(String host, int port) throws IOException {
@@ -218,7 +300,10 @@ public final class ClientSession {
         if (udp == null) return;
         while (true) {
             receiveBuf.clear();
-            if (udp.receive(receiveBuf) == null) break;
+            SocketAddress from = udp.receive(receiveBuf);
+            if (from == null) break;
+            NatFilter n = nat;
+            if (n != null && !n.allows(from)) continue;
             receiveBuf.flip();
             int len = receiveBuf.remaining();
             receiveBuf.get(scratch, 0, len);
@@ -228,6 +313,7 @@ public final class ClientSession {
     }
 
     private void deliver(byte[] data, int n) {
+        if (RendezvousCodec.isPunch(data, n)) return;   // the host opening its NAT towards us
         if (n == Header.SIZE + SessionCodec.CHALLENGE_BYTES && (data[0] & 0xFF) == Header.PROTO
                 && (data[2] & 0xFF) == MsgType.CHALLENGE && (data[3] & 0xFF) == Connection.CH_CONTROL) {
             onChallenge(ByteBuffer.wrap(data, Header.SIZE, SessionCodec.CHALLENGE_BYTES));
@@ -265,6 +351,8 @@ public final class ClientSession {
         if (udp == null) return;
         sendBuf.clear();
         sendBuf.put(data, 0, len).flip();
+        NatFilter n = nat;
+        if (n != null && udpTarget != null) n.onSend(udpTarget);
         try {
             udp.write(sendBuf);
         } catch (IOException e) {
@@ -273,10 +361,15 @@ public final class ClientSession {
 
     private void openUdp(LobbyCodec.Welcome w) {
         try {
-            udp = DatagramChannel.open();
-            udp.configureBlocking(false);
-            udp.connect(new InetSocketAddress(host, w.udpPort()));
-            udp.register(selector, SelectionKey.OP_READ);
+            if (punchedHost != null) {
+                udpTarget = punchedHost;   // the host's public mapping, already punched
+            } else {
+                udp = DatagramChannel.open();
+                udp.configureBlocking(false);
+                udpTarget = new InetSocketAddress(host, w.udpPort());
+                udp.register(selector, SelectionKey.OP_READ);
+            }
+            udp.connect(udpTarget);
             welcome = w;
             startJoin(0);
         } catch (IOException e) {

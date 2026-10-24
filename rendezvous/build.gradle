@@ -1,0 +1,23 @@
+apply plugin: 'application'
+
+tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
+
+dependencies {
+    implementation project(':common')
+    testImplementation platform('org.junit:junit-bom:5.11.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+application { mainClass = 'evogen.rendezvous.RendezvousMain' }
+test { useJUnitPlatform(); testLogging { events 'failed'; exceptionFormat 'full' } }
+
+// fat jar: java -jar rendezvous/build/libs/rendezvous-all.jar [--port=47010]
+tasks.register('rendezvousJar', Jar) {
+    archiveBaseName = 'rendezvous-all'
+    archiveVersion = ''
+    manifest { attributes 'Main-Class': 'evogen.rendezvous.RendezvousMain' }
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}

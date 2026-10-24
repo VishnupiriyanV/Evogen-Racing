@@ -31,6 +31,17 @@ public final class MsgType {
     /** TCP lobby, C→S: pick a team (E-GAME-9). From the lane's assigned 0x18–0x1B block. */
     public static final int SET_TEAM = 0x18;
 
+    /** E-NET-13 LAN discovery, UDP 47002, outside the game Connection (DiscoveryCodec). */
+    public static final int DISCOVER = 0x5A;
+    public static final int ANNOUNCE = 0x5B;
+
+    /** E-NET-12 rendezvous (RendezvousCodec): UDP 47010 datagrams, plus the first frame on its TCP relay. */
+    public static final int RV_REGISTER = 0x59;
+    public static final int RV_LOOKUP = 0x5C;
+    public static final int RV_PEER = 0x5D;
+    public static final int RV_RELAY = 0x5E;
+    public static final int RV_PUNCH = 0x5F;
+
     private MsgType() {}
 
     public static String name(int code) {
@@ -58,6 +69,13 @@ public final class MsgType {
             case BYE -> "BYE";
             case SET_TRANSPORT -> "SET_TRANSPORT";
             case TUNNEL -> "TUNNEL";
+            case DISCOVER -> "DISCOVER";
+            case ANNOUNCE -> "ANNOUNCE";
+            case RV_REGISTER -> "RV_REGISTER";
+            case RV_LOOKUP -> "RV_LOOKUP";
+            case RV_PEER -> "RV_PEER";
+            case RV_RELAY -> "RV_RELAY";
+            case RV_PUNCH -> "RV_PUNCH";
             case SET_TEAM -> "SET_TEAM";
             default -> String.format("0x%02x?", code);
         };
