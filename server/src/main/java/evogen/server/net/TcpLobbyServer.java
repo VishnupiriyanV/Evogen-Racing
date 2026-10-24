@@ -1,7 +1,9 @@
 package evogen.server.net;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Map;
@@ -21,9 +23,18 @@ public final class TcpLobbyServer implements AutoCloseable {
         this.events = events;
         serverSocket = new ServerSocket();
         serverSocket.setReuseAddress(true);
-        serverSocket.bind(new InetSocketAddress(port));
+        serverSocket.bind(dualStack(port));
         acceptThread = new Thread(this::acceptLoop, "tcp-accept");
         acceptThread.setDaemon(true);
+    }
+
+    /** E-NET-11: bind {@code ::} (dual-stack) when the host has IPv6, else 0.0.0.0. */
+    private static InetSocketAddress dualStack(int port) {
+        try {
+            return new InetSocketAddress(InetAddress.getByName("::"), port);
+        } catch (UnknownHostException e) {
+            return new InetSocketAddress(port);
+        }
     }
 
     public void start() {

@@ -68,7 +68,7 @@ One message per packet. If FLAGS.RELIABLE, the payload starts with `msgId u16` (
 11. **Loss estimate (E-NET-7):** a sent packet still un-acked when a packet sent 3 or more SEQs later
     has been acked is declared lost (`Connection.packetsLost`); if its ack turns up later it is
     taken back (`spuriousLosses`). No wire change — it is read from ACK/ACK_BITS.
-13. **Path MTU discovery (E-NET-9, RFC 8899 simplified):** once the peer has acked anything, each side
+12. **Path MTU discovery (E-NET-9, RFC 8899 simplified):** once the peer has acked anything, each side
     probes with a PING padded with zeros to a whole datagram of 1200, then 1400, then 1472 bytes
     (the receiver ignores a PING's body), one probe in flight, 250 ms apart. An acked probe raises the
     connection's `pmtu` (start 1200) and moves to the next size; 3 probes unacked for 1 s each end the
@@ -77,7 +77,7 @@ One message per packet. If FLAGS.RELIABLE, the payload starts with `msgId u16` (
     fragments stay sized for 1200 so a retransmission never depends on the probe result. Java cannot
     set DF portably, so on a real path the kernel decides whether an oversized probe is fragmented
     (Linux sets DF on UDP by default) — on a path that fragments, probes succeed and nothing breaks.
-12. **Congestion control (E-NET-7, `RateController`):** an AIMD send-rate budget per connection,
+13. **Congestion control (E-NET-7, `RateController`):** an AIMD send-rate budget per connection,
     decided once per max(SRTT, 50 ms) with at least 8 acked-or-lost packets: loss < 2 % → +5 %
     (never past 2× the bytes actually offered), loss ≥ 5 % or SRTT ≥ 1.5 × its minimum (and ≥ 20 ms
     above it) → ×0.7, otherwise hold. Start 32 kB/s, minimum 1 kB/s. Every sent packet drains a token
@@ -119,6 +119,10 @@ Client                                   Server
   late copies of the first JOIN_REQ look old) to send JOIN_REQ with the cookie.
 - If the seat already has a Connection bound to a different address (client restarted, NAT rebind),
   the old mapping is removed and replaced. Both sides start fresh sequence/msgId counters.
+- **IPv6 (E-NET-11):** the server binds `::` dual-stack for both UDP 47000 and TCP 47001 (falling
+  back to IPv4 when the host has no IPv6); IPv4 clients keep working unchanged. Links bracket IPv6
+  literals (`evogen://[fd7a::1]:47001`, also `v4,[v6]:port`); invite codes stay IPv4-only. The wire
+  format does not change — cookies hash the 4- or 16-byte address as the socket reports it.
 - **Reconnect:** a client that lost connection reconnects TCP with `HELLO(prevToken)`. If the token
   belongs to a seat, the server answers WELCOME with the same id and `inSession = 1`, then after
   JOIN the session sends the catch-up set (see docs/04 §Reconnection).

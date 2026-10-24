@@ -2,6 +2,7 @@ package evogen.server.net;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.StandardProtocolFamily;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
@@ -99,11 +100,24 @@ public final class UdpServer implements AutoCloseable {
         byte[] secret = new byte[SECRET_BYTES];
         new SecureRandom().nextBytes(secret);
         cookies = new PacketAuth.Cookies(secret);
-        channel = DatagramChannel.open();
+        channel = openDualStack();
         channel.bind(new InetSocketAddress(port));
         channel.configureBlocking(false);
         selector = Selector.open();
         channel.register(selector, SelectionKey.OP_READ);
+    }
+
+    /**
+     * E-NET-11: an INET6 socket bound to the wildcard is dual-stack ({@code ::}, IPv4 arrives as
+     * mapped addresses); a host without IPv6 falls back to plain IPv4.
+     */
+    private static DatagramChannel openDualStack() throws IOException {
+        try {
+            return DatagramChannel.open(StandardProtocolFamily.INET6);
+        } catch (UnsupportedOperationException | IOException e) {
+            Log.warn("no IPv6 (%s), UDP is IPv4 only", e.getMessage());
+            return DatagramChannel.open(StandardProtocolFamily.INET);
+        }
     }
 
     public void setHandler(Handler handler) {

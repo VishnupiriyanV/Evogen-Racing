@@ -17,8 +17,17 @@ public record JoinLink(String host, int port, String alt) {
         return alt == null ? List.of(host) : List.of(host, alt);
     }
 
+    /** IPv6 literals are bracketed, as in URLs: {@code evogen://[fd7a::1]:47001}. */
     public String link() {
-        return SCHEME + host + (alt != null ? "," + alt : "") + ":" + port;
+        return SCHEME + bracket(host) + (alt != null ? "," + bracket(alt) : "") + ":" + port;
+    }
+
+    private static String bracket(String h) {
+        return h.indexOf(':') >= 0 ? "[" + h + "]" : h;
+    }
+
+    public static boolean isIpv6(String h) {
+        return h != null && h.indexOf(':') >= 0;
     }
 
     public String code() {
@@ -67,6 +76,7 @@ public record JoinLink(String host, int port, String alt) {
         if (t.isEmpty()) throw new IllegalArgumentException("Type an address or an invite code");
         if (t.toLowerCase(Locale.ROOT).startsWith(SCHEME)) t = t.substring(SCHEME.length());
         while (t.endsWith("/")) t = t.substring(0, t.length() - 1);
+        if (t.startsWith("[") || (t.indexOf(',') > 0 && t.indexOf('[') > 0)) return parseBracketed(t, defaultPort);
         String compact = t.replace("-", "").replace(" ", "").toUpperCase(Locale.ROOT);
         boolean plain = !t.contains(".") && !t.contains(":");
         if (plain && compact.length() == CODE_CHARS) return decodeCode(compact);
@@ -85,6 +95,37 @@ public record JoinLink(String host, int port, String alt) {
             }
         }
         return withHosts(t, defaultPort);
+    }
+
+    /** {@code [v6]:port}, {@code [v6]}, {@code [v6],other:port}, {@code v4,[v6]:port}. */
+    private static JoinLink parseBracketed(String t, int defaultPort) {
+        int port = defaultPort;
+        String hosts = t;
+        int close = t.lastIndexOf(']');
+        int colon = t.lastIndexOf(':');
+        if (colon > close) {
+            port = parsePort(t.substring(colon + 1));
+            hosts = t.substring(0, colon);
+        }
+        JoinLink l = withHosts(hosts, port);
+        return new JoinLink(unbracket(l.host), l.port, l.alt == null ? null : unbracket(l.alt));
+    }
+
+    private static String unbracket(String h) {
+        String s = h.trim();
+        if (s.startsWith("[") && s.endsWith("]")) s = s.substring(1, s.length() - 1);
+        if (s.isEmpty() || s.indexOf('[') >= 0 || s.indexOf(']') >= 0) throw new IllegalArgumentException("Not an address: " + h);
+        return s;
+    }
+
+    private static int parsePort(String text) {
+        try {
+            int port = Integer.parseInt(text);
+            if (port < 1 || port > 65535) throw new IllegalArgumentException("Port out of range: " + port);
+            return port;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Not a port: " + text);
+        }
     }
 
     private static JoinLink withHosts(String hosts, int port) {

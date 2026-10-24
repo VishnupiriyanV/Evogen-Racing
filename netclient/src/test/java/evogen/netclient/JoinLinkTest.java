@@ -33,6 +33,29 @@ class JoinLinkTest {
         assertEquals(new JoinLink("192.168.1.23", 47001), JoinLink.parse(new JoinLink("192.168.1.23", 47001).code(), 1));
     }
 
+    @Test void ipv6LinksUseBrackets() {
+        JoinLink l = new JoinLink("fd7a::1", 47001);
+        assertEquals("evogen://[fd7a::1]:47001", l.link());
+        assertEquals(l, JoinLink.parse(l.link(), 1));
+        assertEquals(l, JoinLink.parse("[fd7a::1]:47001", 1));
+        assertEquals(new JoinLink("fd7a::1", 5), JoinLink.parse("[fd7a::1]", 5), "no port: the default");
+        assertEquals(new JoinLink("fe80::1%eth0", 5), JoinLink.parse("fe80::1%eth0", 5), "bare IPv6, link-local with zone");
+        assertEquals(new JoinLink("::1", 47001), JoinLink.parse("evogen://[::1]:47001/", 1));
+        assertNull(l.code(), "invite codes are IPv4 only; IPv6 uses the link");
+        assertTrue(JoinLink.isIpv6("fd7a::1"));
+        assertFalse(JoinLink.isIpv6("192.168.1.2"));
+    }
+
+    @Test void ipv4AndIpv6Together() {
+        JoinLink l = new JoinLink("192.168.1.23", 47001, "fd7a:115c:a1e0::1");
+        assertEquals("evogen://192.168.1.23,[fd7a:115c:a1e0::1]:47001", l.link());
+        assertEquals(l, JoinLink.parse(l.link(), 1));
+        JoinLink r = new JoinLink("fd7a::2", 47001, "100.101.102.103");
+        assertEquals(r, JoinLink.parse(r.link(), 1));
+        assertThrows(IllegalArgumentException.class, () -> JoinLink.parse("[fd7a::1]:99999", 1));
+        assertThrows(IllegalArgumentException.class, () -> JoinLink.parse("[]:47001", 1));
+    }
+
     @Test void recognisesTailscaleAddresses() {
         assertTrue(JoinLink.isTailscale("100.64.0.1"));
         assertTrue(JoinLink.isTailscale("100.127.255.254"));

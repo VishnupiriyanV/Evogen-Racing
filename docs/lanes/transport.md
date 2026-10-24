@@ -6,6 +6,7 @@
 - [x] E-NET-8 HMAC packet authentication and challenge handshake
 - [x] E-NET-10 Fragmentation for large reliable messages
 - [x] E-NET-9 Path MTU discovery
+- [x] E-NET-11 IPv6
 
 ## Log
 
@@ -13,6 +14,7 @@
 - 2026-10-24 E-NET-8 — `PacketAuth` (javax.crypto HmacSHA256 truncated to 8 B, preallocated Mac/output, constant-time compare; `Cookies` for the stateless challenge: HMAC(secret, ip ‖ port ‖ token ‖ nanoTime/10 s), valid this window and the last). FLAGS bit5 AUTH; `Connection.setAuth` signs every packet and drops untagged/bad ones (`authFailures`); `MAX_PAYLOAD` 1188 → 1180 to always leave room for the tag. New `0x05 CHALLENGE`; JOIN_REQ + cookie[16]; WELCOME + sessionKey[16]; `PROTO_VERSION` 2. `UdpServer.admit` checks token → tag → cookie, else answers CHALLENGE (28 B, no state). `ClientSession` intercepts CHALLENGE and rejoins on a fresh Connection continuing the SEQ space. Dissector shows AUTH and the tag. Tests: every one of 480 flipped bits fails; tampered/untagged packets dropped; a replayed JOIN_REQ from another address (with zero cookie or with the victim's cookie) creates no Connection and does not move the seat (`UdpServerAuthTest`, real loopback sockets); ClientServerIT (both bots + TCP tunnel) green through the handshake. Cost 0.62 µs sign+verify per 210-byte packet; +8 B = 3.8 % of a 16-car snapshot.
 - 2026-10-24 E-NET-10 — `Connection.sendReliable` splits bodies > 1178 B into ≤ 255 chunks of 1174 B (FRAG/FRAG_LAST, prefix `group u16, index u8, count u8`, consecutive msgIds); receiver reassembles per channel (ordered: delivered in place; unordered: when complete), at most 128 open groups per channel. Tests: 1000 × 4 KB interleaved with 1000 small on CH_SESSION at 30 % loss all intact and in order (86 s simulated, 4908 resends); 200 × ~3 KB on CH_TURN at 30 % loss each delivered once; 16-player SESSION_START (16-byte names, 255 tracks) = 594 B, one packet; > 299 370 B refused.
 - 2026-10-24 E-NET-9 — `Connection` probes PINGs padded to 1200/1400/1472 B (one in flight, 250 ms apart, 1 s timeout, 3 attempts per size), tracks the largest acked probe as per-connection `pmtu` (start 1200), `maxUnreliablePayload()` = pmtu − 20; probe losses excluded from the congestion loss count. `PmtuTest`: a path dropping > 1280 B settles at the acked 1200 probe after 1 + 3 probes, sends nothing over 1200 afterwards, refuses a larger body, 0 congestion losses; a 1472 path reaches 1472 in 3 probes. A 16-car full snapshot (210 B) is one packet at any of these sizes.
+- 2026-10-24 E-NET-11 — `UdpServer` opens an INET6 `DatagramChannel` (fallback INET) bound to the wildcard = `::` dual-stack; `TcpLobbyServer` binds `::` (fallback 0.0.0.0). `JoinLink` parses/prints bracketed IPv6 (`evogen://[fd7a::1]:47001`, `[v6]`, bare `fe80::1%eth0`, mixed `v4,[v6]:port`), `isIpv6()`; codes stay IPv4-only. New `ClientServerIT.botsJoinOverIpv6Loopback`: two bots join over `::1` and reach the race in 10.6 s; the IPv4 ITs on the same dual-stack server still pass.
 
 ## Decisions
 
@@ -29,6 +31,7 @@
 - E-NET-10: **no 2 s discard of incomplete groups** (docs/03 §9 said so): with it, 3 of 200 3-KB messages on the unordered channel were lost for good at 30 % loss, because their missing chunk was resent > 2 s after the others and the already-received chunks are never resent. Memory is bounded instead by at most 128 open groups per channel (stalest evicted), which an honest sender cannot exceed.
 - E-NET-9: `MAX_PACKET` (1200) stays the default and the size for every reliable message and fragment; only unreliable bodies may grow to the discovered pmtu, so a probe result that later turns wrong (route change) can only cost snapshots, never reliable data. No periodic re-probe (RFC 8899 suggests every 10 min); the search runs once per connection.
 - E-NET-9: protocol: no new code; a PING may now carry zero padding (receivers already ignored PING bodies).
+- E-NET-11: the client side needed no change (`ClientSession` resolves the host with `InetSocketAddress`, and the default `DatagramChannel` on a dual-stack JVM connects to either family), so `ClientSession` was not touched for this card.
 
 ## Measurements
 
@@ -43,3 +46,4 @@
 
 - E-NET-8 🧑 Wireshark: load `tools/evogen.lua`, check the Flags tree shows "Auth tag" and the 8-byte "HMAC-SHA256/64 tag" at the end of each packet, and the 0x05 CHALLENGE before the second JOIN_REQ.
 - E-NET-9 🧑 Real LAN: two machines, confirm with Wireshark that the 1400/1472-byte PINGs (0x04, mostly zeros) are acked and no IP fragments appear; then a 16-car race still uses one packet per snapshot.
+- E-NET-11 🧑 Two machines join over IPv6 link-local or Tailscale IPv6 with a link like `evogen://[fd7a:115c:a1e0::1]:47001` (link-local needs the zone: `[fe80::1%wlan0]`).
