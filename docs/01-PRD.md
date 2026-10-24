@@ -39,7 +39,7 @@ the Phase 1 transport, then a Phase 2 of networking features measured with the e
 - Network conditioner (delay, jitter, loss, duplication, reordering) with four presets.
 - Championship flow: Lobby → (Standings → Qualifying → Grid → Race → Classification) × rounds →
   Podium → Lobby.
-- Four tracks: Neon Loop, Monza, Monaco, Silverstone.
+- Nine tracks: Neon Loop, Monza, Spa, Silverstone, Spielberg, Hungaroring, Barcelona, Melbourne, Austin (the last eight are real circuit layouts).
 - On track: prediction, reconciliation, interpolation, delta snapshots, DRS, car contact in races.
 - Diagnostics keys F1–F8 and F11.
 - 3D presentation, broadcast-style HUD, engine and tyre audio, with fallbacks for every asset.

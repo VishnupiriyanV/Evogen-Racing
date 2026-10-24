@@ -267,7 +267,7 @@ Server CLI (`ServerConfig`), `--key=value`:
 | Option | Default | Meaning |
 |---|---|---|
 | `--udp-port` / `--tcp-port` | 47000 / 47001 | ports (0 = any free port, used by tests) |
-| `--calendar` | `all` | tracks in order: names (`neon`, `monza`, `monaco`, `silverstone`) or ids, comma separated; `all`; `random` |
+| `--calendar` | `monza,spa,silverstone` | tracks in order: names (`neon`, `monza`, `spa`, `silverstone`, `spielberg`, `hungaroring`, `barcelona`, `melbourne`, `austin`) or ids 0–8, comma separated; `all`; `random` |
 | `--track` | — | alias of `--calendar` (one track) |
 | `--laps` | 3 | race laps (1–99) |
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |

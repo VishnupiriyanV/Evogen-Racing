@@ -162,7 +162,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 - Brand logo above a 560 × 328 panel at (200, 82):
   - "Your name" + `TextField` (max 16); avatar row of 8 portraits.
   - "Address or invite" + `TextField` (IP, IP:port, `evogen://` link or invite code).
-  - **Calendar (host)**: four toggle chips — Neon Loop, Monza, Monaco, Silverstone. Lit = on the
+  - **Calendar (host)**: nine toggle chips in two rows of five — Neon Loop, Monza, Spa, Silverstone, Spielberg, Hungaroring, Barcelona, Melbourne, Austin. Lit = on the
     calendar; at least one stays lit; saved in `Settings.hostCalendar`. Only used when you host.
   - **HOST GAME** / **JOIN** (220 × 52) and a status line (spinner, or the error + "Check: server
     running? same network? firewall (docs/08)").

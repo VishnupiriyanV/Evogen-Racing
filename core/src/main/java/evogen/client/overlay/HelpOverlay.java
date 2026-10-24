@@ -17,6 +17,8 @@ public final class HelpOverlay {
     private static final float X = 80, Y = 36, W = 800, H = 468;
     private static final float LEFT = X + 32, RIGHT = X + 520;
     private static final float ROW = 22, SMALL_ROW = 18;
+    /** Past this many extras (the nine-track calendar) rows tighten so they clear the close hint. */
+    private static final int LONG_EXTRAS = 6;
     private static final float NAME_GAP = 16, CONTROL_DESC_DX = 112, KEY_DESC_DX = 44;
 
     private final Color tmp = new Color();
@@ -56,10 +58,11 @@ public final class HelpOverlay {
         y = heading(batch, fonts, page.extrasTitle(), LEFT, y - 10, accent);
         float nameW = 0;
         for (String[] e : page.extras()) nameW = Math.max(nameW, fonts.width(FontStyle.BODY_16, e[0]));
+        float extraRow = page.extras().length > LONG_EXTRAS ? SMALL_ROW : ROW;
         for (String[] e : page.extras()) {
             fonts.draw(batch, FontStyle.BODY_16, e[0], LEFT, y, Palette.GOLD, Align.left);
             fonts.draw(batch, FontStyle.BODY_16, e[1], LEFT + nameW + NAME_GAP, y, Palette.TEXT, Align.left);
-            y -= ROW;
+            y -= extraRow;
         }
 
         y = heading(batch, fonts, "CONTROLS", RIGHT, top - 96, accent);

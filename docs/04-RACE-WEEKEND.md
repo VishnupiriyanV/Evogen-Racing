@@ -8,7 +8,7 @@ netcode for the car on track is in `docs/race/race-netcode.md`; the bytes are in
 
 | Word | Meaning |
 |---|---|
-| Calendar | ordered list of track ids, from `--calendar` (default all four: Neon Loop, Monza, Monaco, Silverstone) or the host's track chips |
+| Calendar | ordered list of track ids, from `--calendar` (default `monza,spa,silverstone`; nine tracks in `Tracks.ALL`) or the host's track chips |
 | Round | one track of the calendar (1-based on the wire) |
 | Part | `WeekendPart`: QUALIFYING (code 1) or RACE (code 2) |
 | Grid | player ids in starting order; index = grid slot = start position on the track (`Track.startX/Y[slot]`) |

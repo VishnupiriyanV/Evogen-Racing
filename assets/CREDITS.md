@@ -46,5 +46,5 @@
   unbranded livery ("no branding.png") resized to 1024 px; red paint recoloured per team at runtime
 
 ## Circuit layouts (LGPL-3.0)
-- TUMFTM racetrack-database (github.com/TUMFTM/racetrack-database): real centrelines of Monza, Spa and
-  Silverstone, resampled and scaled by tools/import_track.py into Tracks.java (the data keeps its LGPL-3.0 licence)
+- TUMFTM racetrack-database (github.com/TUMFTM/racetrack-database): real centrelines of Monza, Spa,
+  Silverstone, Spielberg, Budapest (Hungaroring), Catalunya (Barcelona), Melbourne and Austin, resampled and scaled by tools/import_track.py into Tracks.java (the data keeps its LGPL-3.0 licence)

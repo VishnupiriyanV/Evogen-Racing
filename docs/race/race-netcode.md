@@ -266,10 +266,11 @@ target offset of ±10 px and a 0–6 tick reaction delay so bots do not drive in
 
 These extend the spec above; everything else is unchanged.
 
-- **Tracks.** `Tracks.ALL` = Neon Loop (id 0, 960 × 540, the reference track) plus three F1-inspired
-  circuits in a 1920 × 1080 world: Monza (id 1), Monaco (id 2, narrower: half-width 36) and
-  Silverstone (id 3). Which tracks run, in which order, is the championship calendar
-  (`--calendar=neon,monza,…`, default all four; `--track` is an alias).
+- **Tracks.** `Tracks.ALL` = Neon Loop (id 0, 960 × 540, the reference track) plus eight real
+  circuits built by `tools/import_track.py` from TUMFTM centrelines (longest side 3400 px, half-width 36):
+  Monza (1), Spa (2), Silverstone (3), Spielberg (4), Hungaroring (5), Barcelona (6), Melbourne (7),
+  Austin (8). Which tracks run, in which order, is the championship calendar
+  (`--calendar=monza,spa,…`, default `monza,spa,silverstone`; `--track` is an alias).
   `TracksTest` checks every layout (no shortcuts between road segments, start slots and checkpoints on
   the road, autopilot finishes 3 laps under the 150 s cap).
 - **World size.** `Track` carries `worldW/worldH`; `CarSim` clamps to them. For the Neon Loop they are

@@ -21,7 +21,12 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                     {"Neon Loop", "short and twisty"},
                     {"Monza", "the real Temple of Speed"},
                     {"Spa", "Eau Rouge and the Kemmel straight"},
-                    {"Silverstone", "fast real-world sweepers"}},
+                    {"Silverstone", "fast real-world sweepers"},
+                    {"Spielberg", "short, hilly, three big stops"},
+                    {"Hungaroring", "tight and twisty, hard to pass"},
+                    {"Barcelona", "a bit of every kind of corner"},
+                    {"Melbourne", "quick park-land street circuit"},
+                    {"Austin", "the esses, then a long back straight"}},
             "THE CALENDAR",
             new String[][] {{"Mouse", "menus and buttons"}, {"F8", "add a bot (lobby)"}, {"Esc", "pause / back"}});
 

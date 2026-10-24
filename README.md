@@ -41,7 +41,7 @@ From the repo's **Releases** page, download the zip for your system and unzip it
 ./gradlew :lwjgl3:run
 ```
 1. **PLAY** → type a name, pick a driver.
-2. Under **Calendar (host)** tick the tracks you want (Neon Loop, Monza, Monaco, Silverstone), then
+2. Under **Calendar (host)** tick the tracks you want (Neon Loop, Monza, Spa, Silverstone, Spielberg, Hungaroring, Barcelona, Melbourne, Austin), then
    **HOST GAME**.
 3. In the lobby click **Add bot** (or **F8**) up to three times, then **I'M READY**.
 
@@ -71,7 +71,7 @@ Server options (`--key=value`):
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--calendar` | `all` | tracks in order: `neon`, `monza`, `monaco`, `silverstone` or ids 0–3, comma separated; `all`; `random`. `--track` is an alias |
+| `--calendar` | `monza,spa,silverstone` | tracks in order: `neon`, `monza`, `spa`, `silverstone`, `spielberg`, `hungaroring`, `barcelona`, `melbourne`, `austin` or ids 0–8, comma separated; `all`; `random`. `--track` is an alias |
 | `--laps` | 3 | race laps (1–99) |
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
 | `--conditioner` | `perfect` | server-side network preset: `perfect`, `lan`, `wifi`, `bad` |

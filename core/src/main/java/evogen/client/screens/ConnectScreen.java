@@ -27,6 +27,8 @@ public final class ConnectScreen extends BaseScreen {
     private static final float PANEL_X = 200, PANEL_Y = 82, PANEL_W = 560, PANEL_H = 328;
     private static final int AVATAR_SIZE = 56, AVATAR_GAP = 10;
     private static final float SPINNER_Y = 60;
+    /** Nine tracks do not fit across the panel: wrap the calendar chips. */
+    private static final int CHIPS_PER_ROW = 5;
     private static final String HINT = "Check: server running? same network? firewall (docs/08)";
 
     private final TextField nameField;
@@ -66,7 +68,7 @@ public final class ConnectScreen extends BaseScreen {
         panel.add(avatars).colspan(2).height(AVATAR_SIZE + 8).row();
         panel.add(new Label("Address or invite", skin, "muted")).left();
         panel.add(hostField).width(330).height(40).left().row();
-        panel.add(calendarPicker(game.settings.hostCalendar())).colspan(2).height(32).row();
+        panel.add(calendarPicker(game.settings.hostCalendar())).colspan(2).height(66).row();
         Table buttons = new Table();
         buttons.add(hostButton).size(220, 52).padRight(16);
         buttons.add(joinButton).size(220, 52);
@@ -85,14 +87,17 @@ public final class ConnectScreen extends BaseScreen {
     private Table calendarPicker(String savedCsv) {
         List<String> saved = List.of(savedCsv.split(","));
         Table row = new Table();
-        row.add(new Label("Calendar (host)", game.ui.skin, "muted")).padRight(10);
+        row.add(new Label("Calendar (host)", game.ui.skin, "muted")).padRight(10).top().padTop(6);
+        Table chips = new Table();
+        row.add(chips);
         for (int i = 0; i < Tracks.ALL.length; i++) {
+            if (i > 0 && i % CHIPS_PER_ROW == 0) chips.row().padTop(4);
             String code = String.valueOf(i);
             TextButton[] self = new TextButton[1];
             self[0] = game.ui.button(Tracks.ALL[i].name, "toggle", () -> keepOneChecked(self[0]));
             self[0].setChecked(saved.contains(code));
             trackToggles.add(self[0]);
-            row.add(self[0]).height(30).padLeft(4);
+            chips.add(self[0]).height(30).padLeft(4);
         }
         if (calendarCsv().isEmpty()) trackToggles.forEach(t -> t.setChecked(true));
         return row;
