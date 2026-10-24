@@ -153,7 +153,10 @@ public final class ExperimentMain {
         return true;
     }
 
-    /** Same cells, same order, as EvogenGame.writeCsvRow; the snapshot mode column holds the server's mode. */
+    /**
+     * Same cells, same order, as EvogenGame.writeCsvRow (the snapshot mode column holds the server's mode),
+     * plus the two bot-only jump columns at the end.
+     */
     private static void writeRow(CsvLogger csv, BotClient bot, Options o, long tMs, int tick) {
         NetSnapshot s = bot.metrics();
         Object[] x = bot.csvExtras();
@@ -163,7 +166,8 @@ public final class ExperimentMain {
                 Math.round(s.bytesInPerSec()), Math.round(s.bytesOutPerSec()),
                 Math.round(s.pktsInPerSec()), Math.round(s.pktsOutPerSec()),
                 s.resends(), s.dupes(), s.outOfOrder(),
-                cell(x, 6), cell(x, 0), cell(x, 1), cell(x, 2), cell(x, 3), cell(x, 4), cell(x, 5));
+                cell(x, 6), cell(x, 0), cell(x, 1), cell(x, 2), cell(x, 3), cell(x, 4), cell(x, 5),
+                cell(x, 8), cell(x, 9));
     }
 
     private static Object cell(Object[] extras, int i) {

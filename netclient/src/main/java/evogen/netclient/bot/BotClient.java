@@ -17,8 +17,11 @@ import evogen.netclient.metrics.NetSnapshot;
 public final class BotClient {
     private static final long READY_MIN_NS = 500_000_000L;
     private static final long READY_MAX_NS = 1_500_000_000L;
-    /** Channel-2 messages that beat PART_START (another channel) under loss; replayed when the brain starts. */
-    private static final int EARLY_CAPACITY = 32;
+    /**
+     * Channel-2/3 messages that beat PART_START (another channel) under loss; replayed when the brain starts.
+     * Snapshots matter too: the transport acked them, so the server may already use them as delta baselines.
+     */
+    private static final int EARLY_CAPACITY = 128;
 
     private final String host;
     private final int tcpPort;
@@ -179,10 +182,8 @@ public final class BotClient {
     private void routeToBrain(NetEvent.Message m) {
         if (m.channel() != Connection.CH_TURN && m.channel() != Connection.CH_REALTIME) return;
         if (brain == null) {
-            if (m.channel() == Connection.CH_TURN) {
-                if (early.size() == EARLY_CAPACITY) early.poll();
-                early.add(m);
-            }
+            if (early.size() == EARLY_CAPACITY) early.poll();
+            early.add(m);
             return;
         }
         if (brainPart < 0) return;

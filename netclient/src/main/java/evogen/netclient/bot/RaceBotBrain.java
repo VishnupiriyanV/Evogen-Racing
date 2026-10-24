@@ -41,6 +41,12 @@ public final class RaceBotBrain {
     private int interpDelayTicks = DEFAULT_INTERP_DELAY_TICKS;
     private int lastSnapshotBytes;
     private int undecodable;
+    /** Remote cars within this distance of my car count as near for the jump statistics (E-NET-2). */
+    public static final double NEAR_PX = 600;
+    private final float[] beforeX = new float[RaceCodec.MAX_PLAYERS], beforeY = new float[RaceCodec.MAX_PLAYERS];
+    private final boolean[] hadPose = new boolean[RaceCodec.MAX_PLAYERS];
+    private double jumpNearSum, jumpFarSum;
+    private int jumpNearCount, jumpFarCount;
 
     public RaceBotBrain(int partCode) {
         this.partCode = partCode;
@@ -61,7 +67,15 @@ public final class RaceBotBrain {
             predictor = new RacePredictor(track, seat);
             return;
         }
-        if (type != MsgType.SNAPSHOT || predictor == null) return;
+        if (type != MsgType.SNAPSHOT) return;
+        if (predictor == null) {
+            // Not driving yet (EVENT TRACK still in flight), but the transport acked this snapshot, so the server
+            // may use it as a delta baseline: decode and store it like the client view does.
+            RaceSnapshot early = RaceCodec.read(body, snapshots);
+            if (early == null) undecodable++;
+            else snapshots.add(early.serverTick(), early.remotes());
+            return;
+        }
         if (delayLine == null) {
             driver = new RaceDriver(track, act.random().nextDouble(-MAX_LANE, MAX_LANE),
                     act.random().nextDouble(MIN_NERVE, MAX_NERVE));
@@ -73,8 +87,12 @@ public final class RaceBotBrain {
             undecodable++;
             return;
         }
+        long now = System.nanoTime();
+        double renderTick = clock.isSynced() ? clock.estimateTick(now) - interpDelayTicks : Double.NaN;
+        if (!Double.isNaN(renderTick)) poseBefore(s, renderTick);
         snapshots.add(s.serverTick(), s.remotes());
-        clock.onSnapshot(s.serverTick(), System.nanoTime());
+        if (!Double.isNaN(renderTick)) jumpsAfter(s, renderTick);
+        clock.onSnapshot(s.serverTick(), now);
         if (s.serverTick() > lastTick) {
             lastTick = s.serverTick();
             phase = s.phase();
@@ -86,6 +104,37 @@ public final class RaceBotBrain {
                 others[2 * otherCount] = r.qx / (double) RemoteCar.POS_SCALE;
                 others[2 * otherCount + 1] = r.qy / (double) RemoteCar.POS_SCALE;
                 otherCount++;
+            }
+        }
+    }
+
+    /**
+     * Visible jump of a remote car when a new sample for it arrives: where the car was drawn at the current
+     * render time just before and just after adding the sample. 0 while interpolating with enough buffer;
+     * large when a rarely-sent car had to dead-reckon and gets pulled back.
+     */
+    private void poseBefore(RaceSnapshot s, double renderTick) {
+        RemoteCar[] rs = s.remotes();
+        for (int id = 0; id < rs.length; id++) {
+            hadPose[id] = id != myId && rs[id] != null && snapshots.sample(id, renderTick, pose);
+            if (hadPose[id]) {
+                beforeX[id] = pose.x;
+                beforeY[id] = pose.y;
+            }
+        }
+    }
+
+    private void jumpsAfter(RaceSnapshot s, double renderTick) {
+        double mx = predictor.predicted.x / 65536.0, my = predictor.predicted.y / 65536.0;
+        for (int id = 0; id < hadPose.length; id++) {
+            if (!hadPose[id] || !snapshots.sample(id, renderTick, pose)) continue;
+            double jump = Math.hypot(pose.x - beforeX[id], pose.y - beforeY[id]);
+            if (Math.hypot(pose.x - mx, pose.y - my) <= NEAR_PX) {
+                jumpNearSum += jump;
+                jumpNearCount++;
+            } else {
+                jumpFarSum += jump;
+                jumpFarCount++;
             }
         }
     }
@@ -109,6 +158,7 @@ public final class RaceBotBrain {
      * The same numbers, in the same order, as the client's RaceView.csvExtras():
      * pred_err_px, max_corr_px, pending_inputs, snap_buffer, extrapolating, snapshot_bytes, undecodable,
      * interp_delay_ms. The bot does not draw, so remote cars are sampled here the way the view samples them.
+     * Two bot-only cells follow: mean jump_near_px and jump_far_px since the previous call (null if none).
      */
     public Object[] csvExtras() {
         double renderTick = clock.isSynced() ? clock.estimateTick(System.nanoTime()) - interpDelayTicks : 0;
@@ -123,6 +173,21 @@ public final class RaceBotBrain {
                 predictor != null ? predictor.maxCorrectionPx : null,
                 predictor != null ? predictor.pendingCount() : null,
                 minDepth == Integer.MAX_VALUE ? 0 : minDepth, extrapolating, lastSnapshotBytes, undecodable,
-                Math.round(interpDelayTicks * MS_PER_TICK)};
+                Math.round(interpDelayTicks * MS_PER_TICK),
+                takeMean(true), takeMean(false)};
+    }
+
+    private Object takeMean(boolean near) {
+        int n = near ? jumpNearCount : jumpFarCount;
+        if (n == 0) return null;
+        float mean = (float) ((near ? jumpNearSum : jumpFarSum) / n);
+        if (near) {
+            jumpNearSum = 0;
+            jumpNearCount = 0;
+        } else {
+            jumpFarSum = 0;
+            jumpFarCount = 0;
+        }
+        return mean;
     }
 }

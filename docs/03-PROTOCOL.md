@@ -144,6 +144,9 @@ Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol versi
 - **Delta rule:** if V's newest acked tick is within the last **32** ticks and still in the server's
   history ring (64 ticks), encode against it and put that tick in `baselineTick`; otherwise send a
   full snapshot (`baselineTick = −1`). This also gives the "full snapshot fallback" after a blackout.
+- **Priority rule (E-NET-2):** a snapshot may leave cars out. The server records which cars each
+  snapshot carried; a delta encodes a car against the baseline only if the baseline snapshot carried
+  it, otherwise the car's fields are all present.
 - **Client rule:** decode and store *every* received snapshot (ring of 64 by tick), even ones too old
   to render, because the server may use any acked tick as a baseline. If a delta's baseline is not in
   the ring, discard the snapshot and count `undecodable` (should stay 0).
@@ -205,6 +208,11 @@ With 16 cars (E-NET-1, 15 remotes per viewer; measured by `RaceGameTest.sixteenC
 | naive | 45 + 15 × 20 = 345 B | ≈ 10.4 kB/s |
 | quant (full) | 45 + 15 × 11 = **210 B** | ≈ 6.3 kB/s |
 | delta | **121 B** average | ≈ 3.6 kB/s |
+
+With interest management (E-NET-2, `--snapshot-budget`, `--priority`; `docs/race/race-netcode.md` §4)
+a snapshot carries only the remotes chosen for that viewer: the two nearest every tick, every car at
+least once in 10 ticks, the rest by priority inside the byte budget. Measured numbers are in
+`docs/STATUS.md` → Measurements.
 
 Even the naive 16-car snapshot is a third of the 1200-byte datagram, so one packet per tick always
 suffices; E-NET-2 (priority with a byte budget) is about bandwidth per viewer, not packet size.

@@ -76,7 +76,17 @@ EXTRA_SUMMARY = [
     ("bytes_out_s_median", lambda d: med(nums(d.get("bytes_out_s", [])))),
     ("max_corr_px_max", lambda d: max(nums(d.get("max_corr_px", [])) or [float("nan")])),
     ("undecodable_max", lambda d: max(nums(d.get("undecodable", [])) or [float("nan")])),
+    ("jump_near_px_mean", lambda d: mean_or_nan(nums(d.get("jump_near_px", [])))),
+    ("jump_near_px_p95", lambda d: pct(nums(d.get("jump_near_px", [])), 95)),
+    ("jump_far_px_mean", lambda d: mean_or_nan(nums(d.get("jump_far_px", [])))),
+    ("jump_far_px_p95", lambda d: pct(nums(d.get("jump_far_px", [])), 95)),
+    ("pending_inputs_median", lambda d: med(nums(d.get("pending_inputs", [])))),
+    ("interp_delay_ms_mean", lambda d: mean_or_nan(nums(d.get("interp_delay_ms", [])))),
 ]
+
+
+def mean_or_nan(values):
+    return sum(values) / len(values) if values else float("nan")
 
 
 def med(values):
