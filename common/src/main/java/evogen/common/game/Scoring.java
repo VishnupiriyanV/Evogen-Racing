@@ -13,6 +13,28 @@ public final class Scoring {
 
     private Scoring() {}
 
+    private static final int[] SPRINT_POINTS_BY_PLACEMENT = {8, 7, 6, 5, 4, 3, 2, 1};
+
+    public static int sprintPointsFor(int placement) {
+        if (placement < 1 || placement > SPRINT_POINTS_BY_PLACEMENT.length) return 0;
+        return SPRINT_POINTS_BY_PLACEMENT[placement - 1];
+    }
+
+    /** Fewest grid places reversed for a sprint, so two drivers still swap. */
+    public static final int SPRINT_MIN_REVERSED = 2;
+
+    /**
+     * The sprint grid: the qualifying order with its top half (rounded up, at least two) reversed;
+     * everyone behind keeps their place.
+     */
+    public static java.util.List<Integer> reverseTopHalf(java.util.List<Integer> grid) {
+        int n = grid.size();
+        int reversed = Math.min(n, Math.max(SPRINT_MIN_REVERSED, (n + 1) / 2));
+        java.util.List<Integer> out = new java.util.ArrayList<>(grid);
+        java.util.Collections.reverse(out.subList(0, reversed));
+        return java.util.List.copyOf(out);
+    }
+
     public static int pointsFor(int placement) {
         if (placement < 1 || placement > POINTS_BY_PLACEMENT.length) return 0;
         return POINTS_BY_PLACEMENT[placement - 1];

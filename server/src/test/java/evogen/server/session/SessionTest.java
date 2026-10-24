@@ -376,4 +376,54 @@ class SessionTest {
         assertEquals(winner.points(), winner.total());
         assertEquals(evogen.common.game.Scoring.pointsFor(2), still.points());
     }
+
+    @Test void sprintWeekendRunsQualifyingThenReverseGridSprintThenRace() {
+        session = newSession("--calendar=neon", "--quali-seconds=2", "--laps=4", "--sprint=on", "--seed=1");
+        twoReady();
+        ticks(Session.COUNTDOWN_TICKS);
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.QUALIFYING, session.part());
+        tickUntil(Session.State.CLASSIFICATION);
+        List<Integer> qualiOrder = session.grid();
+
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.SPRINT, session.part());
+        SessionCodec.PartStart sprint = SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf());
+        assertEquals(WeekendPart.SPRINT.code, sprint.part());
+        assertEquals(2, sprint.laps(), "sprint = half the race laps");
+        assertEquals(evogen.common.game.Scoring.reverseTopHalf(qualiOrder), sprint.grid());
+        assertEquals(List.of(qualiOrder.get(1), qualiOrder.get(0)), sprint.grid(), "two drivers swap");
+        tickUntil(Session.State.CLASSIFICATION);
+        SessionCodec.PartEnd sprintEnd = SessionCodec.decodePartEnd(out.last(MsgType.PART_END).buf());
+        assertEquals(WeekendPart.SPRINT.code, sprintEnd.part());
+        int[] totals = new int[2];
+        for (SessionCodec.ResultEntry e : sprintEnd.entries()) {
+            assertEquals(evogen.common.game.Scoring.sprintPointsFor(e.placement()), e.points(), "sprint points 8-7-6…");
+            totals[e.id()] = e.total();
+            assertEquals(e.points(), e.total());
+        }
+
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.RACE, session.part());
+        SessionCodec.PartStart race = SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf());
+        assertEquals(4, race.laps());
+        assertEquals(qualiOrder, race.grid(), "the race starts from the qualifying order, not the sprint result");
+        tickUntil(Session.State.CLASSIFICATION);
+        SessionCodec.PartEnd end = SessionCodec.decodePartEnd(out.last(MsgType.PART_END).buf());
+        for (SessionCodec.ResultEntry e : end.entries()) {
+            assertEquals(evogen.common.game.Scoring.pointsFor(e.placement()), e.points());
+            assertEquals(totals[e.id()] + e.points(), e.total());
+        }
+        tickUntil(Session.State.FINAL);
+    }
+
+    @Test void sprintWithoutQualifyingReversesSeatOrder() {
+        session = newSession("--calendar=neon", "--quali-seconds=0", "--laps=1", "--sprint=on", "--seed=1");
+        twoReady();
+        ticks(Session.COUNTDOWN_TICKS);
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.SPRINT, session.part());
+        assertEquals(List.of(1, 0), session.grid());
+        assertEquals(1, SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf()).laps(), "never fewer than one lap");
+    }
 }

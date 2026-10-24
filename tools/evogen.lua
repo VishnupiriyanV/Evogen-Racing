@@ -8,7 +8,7 @@ local types = {
   [0x15]="SESSION_END", [0x16]="PLAYER_STATUS",
   [0x25]="EVENT", [0x30]="INPUT_CMD", [0x31]="SNAPSHOT"
 }
-local parts = { [1]="QUALIFYING", [2]="RACE" }
+local parts = { [1]="QUALIFYING", [2]="RACE", [3]="SPRINT" }
 local chans = { [0]="CONTROL", [1]="SESSION", [2]="TURN", [3]="REALTIME" }
 
 local f_proto   = ProtoField.uint8("evogen.proto", "Proto", base.HEX)

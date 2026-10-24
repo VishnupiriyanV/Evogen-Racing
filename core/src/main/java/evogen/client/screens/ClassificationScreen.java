@@ -44,9 +44,10 @@ public final class ClassificationScreen extends BaseScreen {
         SessionCodec.PartEnd end = game.model.lastResults;
         if (end != null) entries.addAll(end.entries());
         entries.sort((a, b) -> Integer.compare(a.placement(), b.placement()));
-        race = end == null || end.part() == WeekendPart.RACE.code;
+        race = end == null || end.part() != WeekendPart.QUALIFYING.code;
+        boolean sprint = end != null && end.part() == WeekendPart.SPRINT.code;
         String track = end != null ? Tracks.byId(end.trackId()).name.toUpperCase() : "";
-        title = (race ? "RACE · " : "QUALIFYING · ") + track;
+        title = (sprint ? "SPRINT · " : race ? "RACE · " : "QUALIFYING · ") + track;
         subtitle = race ? "CLASSIFICATION" : "STARTING GRID";
         int best = SessionCodec.NO_LAP, who = -1;
         for (SessionCodec.ResultEntry e : entries) {
@@ -62,7 +63,7 @@ public final class ClassificationScreen extends BaseScreen {
             places.put(e.id(), e.placement());
             laps.put(e.id(), e.bestLapTicks());
         }
-        fastestLapPoint = race ? Scoring.fastestLapBonusHolder(places, laps) : -1;
+        fastestLapPoint = race && !sprint ? Scoring.fastestLapBonusHolder(places, laps) : -1;
         rowH = Math.min(ROW_H, LIST_H / Math.max(1, entries.size()));
         scale = rowH / ROW_H;
         compact = scale < 0.7f;

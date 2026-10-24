@@ -119,6 +119,7 @@ public final class RaceGame {
         this.durationTicks = durationTicks;
         Track base = Tracks.byId(trackId);
         int laps = qualifying() ? QUALI_LAPS : ctx.config().laps() > 0 ? ctx.config().laps() : base.laps;
+        if (part == WeekendPart.SPRINT) laps = Math.max(1, laps / 2);
         track = laps == base.laps ? base : base.withLaps(laps);
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
         mode = switch (ctx.config().snapshotMode()) {

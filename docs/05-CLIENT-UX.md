@@ -205,6 +205,7 @@ loop pitched by speed, tyre squeal when cornering hard (see `docs/race/race-netc
   Banner "CHEQUERED FLAG". Footer "Lights out in n".
 - After the race: "RACE · <TRACK>", "CLASSIFICATION", medal circles 1–3, best lap, "+25" flying into
   the points total, win/lose jingle for you. Banner "FINISH!". Footer "Next in n".
+- After a sprint: "SPRINT · <TRACK>", "CLASSIFICATION", laid out like the race (points fly in).
 - The fastest lap of the session is printed in violet. After the race, the driver who scored the
   fastest-lap point (`Scoring.fastestLapBonusHolder` on the entries) gets a violet "+1 FL" chip
   (58 × 22, `roundedPatch(10)`, `BODY_16`; 46 × 16 in compact rows) right of the name.
