@@ -114,6 +114,7 @@ public final class RaceGame {
     private ReplayFile.Recorder recorder;
     private final int[] recordRow = new int[GameConstants.MAX_PLAYERS];
     private int startTick;
+    private final int[] bestLapEnd = new int[GameConstants.MAX_PLAYERS];
 
     public RaceGame(WeekendPart part, int trackId) {
         this.part = part;
@@ -332,7 +333,10 @@ public final class RaceGame {
         int lapTicks = Math.min(SessionCodec.NO_LAP - 1, t - lapStartTick[id]);
         lapStartTick[id] = t;
         lapsDone[id]++;
-        if (lapTicks < bestLap[id]) bestLap[id] = lapTicks;
+        if (lapTicks < bestLap[id]) {
+            bestLap[id] = lapTicks;
+            bestLapEnd[id] = t;
+        }
         scratch.clear();
         scratch.put((byte) part.code);
         RaceCodec.writeLap(scratch, id, Math.min(255, lapsDone[id]), lapTicks, bestLap[id]);
@@ -521,7 +525,8 @@ public final class RaceGame {
             results[s] = new ReplayFile.Result(id, places.get(id), finishTick[id] < 0 ? -1 : finishTick[id] - startTick,
                     bestLap[id], cars[id].hash());
         }
-        return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results);
+        return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results)
+                .withFlags(elimination != null ? ReplayFile.FLAG_ELIMINATION : 0);
     }
 
     /** Writes replays/<date>-<track>-<part>.evr when the config names a replay folder; returns the file or null. */
@@ -540,6 +545,48 @@ public final class RaceGame {
             return file;
         } catch (java.io.IOException | RuntimeException e) {
             ctx.log("replay not saved: " + e);
+            return null;
+        }
+    }
+
+    /**
+     * Time trial (E-TOOL-6): the grid-slot-0 driver from the start to the end of their best lap, as a
+     * one-car replay whose result holds the lap's end tick and length. Null without a timed lap.
+     */
+    public ReplayFile ghostReplay() {
+        if (seats.isEmpty()) return null;
+        int id = seats.get(0).id();
+        if (bestLap[id] == SessionCodec.NO_LAP) return null;
+        int end = bestLapEnd[id] - startTick;
+        ReplayFile all = recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(),
+                new ReplayFile.Result[0]);
+        return all.slotZeroOnly(end, new ReplayFile.Result(id, 1, end, bestLap[id], 0));
+    }
+
+    /** Writes ghosts/<track>.evr when this session's best lap beats the saved one; returns the file or null. */
+    public java.nio.file.Path saveGhost() {
+        String dir = ctx.config().ghostDir();
+        ReplayFile ghost = ghostReplay();
+        if (dir == null || dir.isEmpty() || ghost == null) return null;
+        java.nio.file.Path file = java.nio.file.Path.of(dir).resolve(evogen.common.game.race.GhostLap.fileName(track.name));
+        try {
+            if (java.nio.file.Files.exists(file)) {
+                ReplayFile old = ReplayFile.read(java.nio.ByteBuffer.wrap(java.nio.file.Files.readAllBytes(file)));
+                if (old.results.length == 1 && old.results[0].bestLapTicks() <= ghost.results[0].bestLapTicks()) {
+                    ctx.log("ghost kept: " + old.results[0].bestLapTicks() + " ticks beats " + ghost.results[0].bestLapTicks());
+                    return null;
+                }
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            ctx.log("old ghost unreadable, replacing it: " + e);
+        }
+        try {
+            java.nio.file.Files.createDirectories(file.getParent());
+            java.nio.file.Files.write(file, ghost.toBytes());
+            ctx.log("new ghost " + file + ": best lap " + ghost.results[0].bestLapTicks() + " ticks");
+            return file;
+        } catch (java.io.IOException e) {
+            ctx.log("ghost not saved: " + e);
             return null;
         }
     }

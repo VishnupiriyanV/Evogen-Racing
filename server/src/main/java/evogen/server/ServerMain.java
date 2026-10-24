@@ -32,6 +32,7 @@ public final class ServerMain {
         private final UdpServer udp;
         private final TcpLobbyServer tcp;
         private DiscoveryResponder discovery;
+        private evogen.server.web.Dashboard dashboard;
 
         private Session session;
 
@@ -45,6 +46,9 @@ public final class ServerMain {
         }
 
         public int udpPort() { return udpPort; }
+        /** Diagnostics for tests (loop counters, connections); never touch game state through these. */
+        public ServerLoop loop() { return loop; }
+        public UdpServer udp() { return udp; }
         public int tcpPort() { return tcpPort; }
         /** Test access to the UDP side (NAT emulation, public address). */
         public UdpServer udp() { return udp; }
@@ -79,6 +83,7 @@ public final class ServerMain {
         public void stop() {
             loop.stop();
             if (discovery != null) discovery.close();
+            if (dashboard != null) dashboard.close();
             if (spectators != null) spectators.close();
             try {
                 thread.join(2000);
@@ -109,7 +114,8 @@ public final class ServerMain {
             else if (a.startsWith(ROOM_OPTION)) room = RendezvousCodec.parseRoom(a.substring(ROOM_OPTION.length()));
             else rest.add(a);
         }
-        ServerConfig config = ServerConfig.parse(withDefault(rest.toArray(new String[0]), "--replay-dir=", ServerConfig.DEFAULT_REPLAY_DIR));
+        ServerConfig config = ServerConfig.parse(withDefault(withDefault(rest.toArray(new String[0]), "--replay-dir=", ServerConfig.DEFAULT_REPLAY_DIR),
+                "--dashboard-port=", String.valueOf(ServerConfig.DEFAULT_DASHBOARD_PORT)));
         String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
         Log.toFile(Path.of(config.logDir(), "server-" + stamp + ".log"));
         if (config.bots() > 0) {
@@ -170,10 +176,20 @@ public final class ServerMain {
         tcp.start();
 
         ServerLoop loop = new ServerLoop(udp, session);
+        evogen.server.web.Dashboard dashboard = null;
+        if (config.dashboardPort() > 0) {
+            try {
+                dashboard = new evogen.server.web.Dashboard(config.dashboardPort(), config);
+                loop.setDashboard(dashboard);
+            } catch (IOException e) {
+                Log.warn("dashboard off: cannot bind %d (%s)", config.dashboardPort(), e.getMessage());
+            }
+        }
         Thread thread = new Thread(loop, "server-loop");
         thread.start();
         Log.info("UDP %d / TCP %d listening", udp.port(), tcp.port());
         ServerHandle handle = new ServerHandle(udp.port(), tcp.port(), loop, thread, udp, tcp);
+        handle.dashboard = dashboard;
         handle.session = session;
         if (discoveryPort >= 0) {
             String name = DiscoveryResponder.localName();

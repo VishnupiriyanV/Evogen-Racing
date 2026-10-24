@@ -264,6 +264,24 @@ final class BroadcastHud {
         fonts.draw(b, FontStyle.MONO_14, label, TOWER_X + 2, y + 14, GREY, Align.left);
     }
 
+    private static final float GHOST_X = TEL_X, GHOST_Y = DRS_Y + DRS_H + 6, GHOST_H = 24;
+    private final StringBuilder ghostText = new StringBuilder(16);
+    private int ghostTicksShown = Integer.MIN_VALUE;
+
+    /** Time trial: gap to the ghost at the last checkpoint, green when ahead, red when behind (E-TOOL-6). */
+    void drawGhostDelta(Batch b, int deltaTicks) {
+        if (deltaTicks != ghostTicksShown) {
+            ghostTicksShown = deltaTicks;
+            ghostText.setLength(0);
+            ghostText.append("GHOST ").append(deltaTicks <= 0 ? '-' : '+');
+            appendSeconds(ghostText, Math.abs(deltaTicks) / (float) GameConstants.TICK_HZ);
+        }
+        rect(b, GHOST_X, GHOST_Y, TEL_W, GHOST_H, PANEL, 0.9f);
+        fonts.draw(b, FontStyle.BODY_16, ghostText, GHOST_X + TEL_W / 2, GHOST_Y + 18,
+                deltaTicks <= 0 ? DRS_GREEN : BRAKE, Align.center);
+        b.setColor(Color.WHITE);
+    }
+
     static Color fastestLapColor() { return PURPLE; }
 
     static Color liveRed() { return LIVE_RED; }

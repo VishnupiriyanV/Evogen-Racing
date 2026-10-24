@@ -10,7 +10,22 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
-test { useJUnitPlatform(); testLogging { events 'failed'; exceptionFormat 'full' } }
+// the soak test (E-TOOL-3) never runs in `build`; use :netclient:soakTest
+test { useJUnitPlatform { excludeTags 'soak' }; testLogging { events 'failed'; exceptionFormat 'full' } }
+
+// ./gradlew :netclient:soakTest -Dsoak.minutes=60   (16 bots, bad preset, drops every 2 min; -Dsoak.dropSeconds=N)
+tasks.register('soakTest', Test) {
+    group = 'verification'
+    description = 'One-hour soak: 16 bots on the bad preset (E-TOOL-3)'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'soak' }
+    systemProperty 'soak.minutes', System.getProperty('soak.minutes', '60')
+    systemProperty 'soak.dropSeconds', System.getProperty('soak.dropSeconds', '120')
+    maxHeapSize = '1g'
+    outputs.upToDateWhen { false }
+    testLogging { events 'passed', 'failed'; exceptionFormat 'full'; showStandardStreams = true }
+}
 
 tasks.register('runBot', JavaExec) {
     group = 'application'

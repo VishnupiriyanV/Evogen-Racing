@@ -146,6 +146,11 @@ public final class ClientSession {
     public boolean isTcpMode() { return tcpMode; }
 
     public NetSnapshot metrics() { return metrics.snapshot(); }
+    /** {reliable messages queued, reliable messages delivered} on the current connection, or null (diagnostics). */
+    public long[] reliableCounters() {
+        Connection c = connection;
+        return c == null ? null : new long[] {c.reliableQueued, c.reliableDelivered};
+    }
     public int playerId() { return playerId; }
     public long token() { return token; }
     public String host() { return host; }

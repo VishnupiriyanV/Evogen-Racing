@@ -77,7 +77,7 @@ final class RecordedRace {
                 if (ctx.disconnected.contains(p)) continue;
                 send(p, autopilot(p));
             }
-            if (t == DROP_AT) ctx.disconnected.add(players - 1);  // one driver drops: zero input from here on
+            if (t == DROP_AT && players > 1) ctx.disconnected.add(players - 1);  // one driver drops: zero input from here on
             game.tick(++ctx.tick);
         }
         return t;

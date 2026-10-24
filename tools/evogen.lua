@@ -9,7 +9,7 @@
 --   evogen_lobby.type == 0x52          lobby state        evogen.event.code == 2   lap times
 --   evogen.part == 2 && evogen.chan == 3   race realtime traffic
 -- Non-default ports: Decode As... > UDP port > EVOGEN (or EVOGEN_LOBBY for TCP).
--- Written against docs/03-PROTOCOL.md (protocol version 1). Works on Lua 5.1-5.4 (no bit library).
+-- Written against docs/03-PROTOCOL.md (protocol version 3). Works on Lua 5.1-5.4 (no bit library).
 
 local UDP_PORT, TCP_PORT = 47000, 47001
 
@@ -26,11 +26,11 @@ local types = {
 }
 local lobby_types = {
   [0x50]="HELLO", [0x51]="WELCOME", [0x52]="LOBBY_STATE", [0x53]="SET_READY", [0x54]="SET_AVATAR",
-  [0x55]="REJECT", [0x56]="BYE", [0x57]="SET_TRANSPORT", [0x58]="TUNNEL"
+  [0x55]="REJECT", [0x56]="BYE", [0x57]="SET_TRANSPORT", [0x58]="TUNNEL", [0x18]="SET_TEAM"
 }
 local parts   = { [1]="QUALIFYING", [2]="RACE", [3]="SPRINT" }
 local chans   = { [0]="CONTROL", [1]="SESSION", [2]="EVENTS", [3]="REALTIME" }
-local events  = { [1]="TRACK", [2]="LAP" }
+local events  = { [1]="TRACK", [2]="LAP", [5]="ELIMINATED" }
 local phases  = { [0]="COUNTDOWN", [1]="RUNNING", [2]="FINISHING", [3]="DONE" }
 local formats = { [0]="naive (float32)", [1]="quant (int16)" }
 local reasons = { [0]="quit", [1]="timeout", [2]="kicked", [3]="shutdown" }
@@ -67,6 +67,7 @@ local f = {
   hz      = F("tick_hz", "Tick rate (Hz)", u8, base.DEC),
   reason  = F("reason", "Reason", u8, base.DEC, reasons),
   -- session
+  cookie  = ProtoField.bytes("evogen.cookie", "Challenge cookie"),
   rounds  = F("rounds", "Rounds", u8, base.DEC),
   round   = F("round", "Round", u8, base.DEC),
   track   = F("track", "Track", u8, base.DEC, tracks),
@@ -130,6 +131,10 @@ local fl = {
   bot     = ProtoField.uint8("evogen_lobby.bot", "Bot", base.DEC),
   udp     = ProtoField.uint16("evogen_lobby.udp_port", "UDP port", base.DEC),
   insess  = ProtoField.uint8("evogen_lobby.in_session", "In session", base.DEC),
+  hflags  = ProtoField.uint8("evogen_lobby.hello_flags", "Flags (bit0 bot, bit1 spectator)", base.HEX),
+  key     = ProtoField.bytes("evogen_lobby.session_key", "Session key"),
+  specs   = ProtoField.uint8("evogen_lobby.spectators", "Spectators", base.DEC),
+  team    = ProtoField.uint8("evogen_lobby.team", "Team", base.DEC),
   phase   = ProtoField.uint8("evogen_lobby.phase", "Phase", base.DEC, lphases),
   ready   = ProtoField.uint8("evogen_lobby.ready", "Ready", base.DEC),
   mode    = ProtoField.uint8("evogen_lobby.transport", "Transport", base.DEC, { [0]="UDP", [1]="TCP" }),
@@ -203,7 +208,8 @@ end
 
 local body = {}
 
-body[0x01] = function(buf, r, t) r:u(f.token, 4, t); r:u(f.pid, 1, t) end
+body[0x01] = function(buf, r, t) r:u(f.token, 4, t); r:u(f.pid, 1, t); if r:has(16) then r:add(f.cookie, 16, t) end end
+body[0x05] = function(buf, r, t) r:add(f.cookie, 16, t); return "cookie" end
 body[0x02] = function(buf, r, t) r:u(f.pid, 1, t); r:u(f.stick, 4, t); r:u(f.hz, 1, t) end
 body[0x03] = function(buf, r, t) local v = r:u(f.reason, 1, t); return name_of(reasons, v) end
 
@@ -278,6 +284,9 @@ body[0x25] = function(buf, r, t)
     local id = r:u(f.pid, 1, t); local lap = r:u(f.lap, 1, t)
     local lt = r:u(f.lapt, 2, t); local bt = r:u(f.bestt, 2, t)
     return string.format("LAP driver %d lap %d %.3f s (best %.3f s)", id, lap, lt / 30, bt / 30)
+  elseif code == 5 then
+    local id = r:u(f.pid, 1, t); local lap = r:u(f.lap, 1, t); local pos = r:u(f.place, 1, t)
+    return string.format("ELIMINATED driver %d after lap %d, P%d", id, lap, pos)
   end
   return "code " .. code
 end
@@ -422,11 +431,12 @@ local function dissect_lobby_body(buf, typ, r, t, pinfo, tree)
     if r:has(1) then
       local n = buf(start, 1):uint(); r.off = r.off + 1
       local s = r:add(f.name, n, t)
-      r:u(f.avatar, 1, t); r:u(fl.bot, 1, t)
+      r:u(f.avatar, 1, t); r:u(fl.hflags, 1, t)
       return s and ("'" .. s:string() .. "'") or nil
     end
   elseif typ == 0x51 then
     local id = r:u(f.pid, 1, t); r:u(fl.token, 4, t); r:u(fl.udp, 2, t); r:u(f.hz, 1, t); r:u(fl.insess, 1, t)
+    if r:has(16) then r:add(fl.key, 16, t) end
     return "player " .. id
   elseif typ == 0x52 then
     local ph = r:u(fl.phase, 1, t); r:u(f.cdown, 2, t)
@@ -436,9 +446,11 @@ local function dissect_lobby_body(buf, typ, r, t, pinfo, tree)
       local e = add_player(buf, r, t, "Seat")
       if e then local rd = r:u(fl.ready, 1, e); if rd ~= 0 then e:append_text(" (ready)") end end
     end
+    if r:has(1) then r:u(fl.specs, 1, t) end
     return string.format("%s, %d seats", name_of(lphases, ph), n)
   elseif typ == 0x53 then return r:u(fl.ready, 1, t) ~= 0 and "ready" or "not ready"
   elseif typ == 0x54 then r:u(f.avatar, 1, t)
+  elseif typ == 0x18 then return "team " .. r:u(fl.team, 1, t)
   elseif typ == 0x55 then
     if r:has(1) then
       local n = buf(r.off, 1):uint(); r.off = r.off + 1

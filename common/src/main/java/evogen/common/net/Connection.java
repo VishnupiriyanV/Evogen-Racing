@@ -130,6 +130,8 @@ public final class Connection {
     private int receivedSinceSend;
 
     public long packetsSent, packetsReceived, bytesSent, bytesReceived;
+    /** Whole reliable messages handed to sendReliable / delivered to the listener (E-TOOL-3 soak check). */
+    public long reliableQueued, reliableDelivered;
     public long resends, duplicates, outOfOrder, badPackets, acksReceived;
     /** Packets declared lost (acked later = spurious, subtracted again). Feeds {@link RateController}. */
     public long packetsLost, spuriousLosses;
@@ -173,6 +175,7 @@ public final class Connection {
     public void sendReliable(int channel, int type, byte[] body, int off, int len) {
         if (!isReliable(channel)) throw new IllegalArgumentException("channel " + channel + " is not reliable");
         if (len > MAX_MESSAGE) throw new IllegalArgumentException("message too large: " + len + " > " + MAX_MESSAGE);
+        reliableQueued++;
         if (len <= MAX_RELIABLE_BODY) {
             queue(channel, type, 0, body, off, len, null);
             return;
@@ -451,8 +454,10 @@ public final class Connection {
     }
 
     private void deliver(int ch, int type, int frag, ByteBuffer body, long nowNs) {
-        if (frag == 0) listener.onMessage(ch, type, body);
-        else onFragment(ch, type, body, nowNs);
+        if (frag == 0) {
+            reliableDelivered++;
+            listener.onMessage(ch, type, body);
+        } else onFragment(ch, type, body, nowNs);
     }
 
     private void onFragment(int ch, int type, ByteBuffer body, long nowNs) {
@@ -486,6 +491,7 @@ public final class Connection {
         int pos = 0;
         for (byte[] c : a.chunks) { System.arraycopy(c, 0, whole, pos, c.length); pos += c.length; }
         messagesReassembled++;
+        reliableDelivered++;
         listener.onMessage(ch, a.type, ByteBuffer.wrap(whole));
     }
 

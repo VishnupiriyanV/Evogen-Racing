@@ -10,7 +10,8 @@ import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
-                           String replayDir, boolean sprint, String mode) {
+                           String replayDir, boolean sprint, String mode, int timeTrialMinutes, String ghostDir,
+                           int dashboardPort) {
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
@@ -19,6 +20,14 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
     /** Replays are off unless a folder is given; ServerMain defaults it to "replays" (tests write nothing). */
     public static final String NO_REPLAYS = "", DEFAULT_REPLAY_DIR = "replays";
+    /** --mode=timetrial: one driver, qualifying only, ghost of the best lap (E-TOOL-6). */
+    public static final String MODE_TIME_TRIAL = "timetrial";
+    public static final int DEFAULT_TT_MINUTES = 5, MAX_TT_MINUTES = 30;
+    public static final String DEFAULT_GHOST_DIR = "ghosts";
+    /** Web dashboard: off in parse (tests bind nothing); ServerMain defaults it to 47080. */
+    public static final int NO_DASHBOARD = 0, DEFAULT_DASHBOARD_PORT = 47080;
+
+    public boolean timeTrial() { return MODE_TIME_TRIAL.equals(mode); }
 
     /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
     public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
@@ -35,7 +44,8 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
         String snapshotMode = "delta", logDir = "logs", replayDir = NO_REPLAYS;
         boolean sprint = false;
-        String mode = MODE_RACE;
+        String mode = MODE_RACE, ghostDir = DEFAULT_GHOST_DIR;
+        int ttMinutes = DEFAULT_TT_MINUTES, dashboardPort = NO_DASHBOARD;
         long seed = System.nanoTime();
 
         for (String arg : args) {
@@ -58,16 +68,28 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--log-dir" -> logDir = value;
                 case "--replay-dir" -> replayDir = value;
                 case "--sprint" -> sprint = onOff(key, value);
-                case "--mode" -> mode = value.toLowerCase();
+                case "--mode" -> mode = normaliseMode(value);
+                case "--tt-minutes" -> ttMinutes = Integer.parseInt(value);
+                case "--ghost-dir" -> ghostDir = value;
+                case "--dashboard-port" -> dashboardPort = Integer.parseInt(value);
                 case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
-        if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION)) throw new IllegalArgumentException("mode must be race or elimination");
+        if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION) && !mode.equals(MODE_TIME_TRIAL)) {
+            throw new IllegalArgumentException("mode must be race, elimination or timetrial");
+        }
+        if (ttMinutes < 1 || ttMinutes > MAX_TT_MINUTES) throw new IllegalArgumentException("tt-minutes must be 1..30");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode);
+                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, ttMinutes, ghostDir, dashboardPort);
+    }
+
+    /** "time-trial" and "TimeTrial" mean timetrial; "championship" is the normal race weekend. */
+    private static String normaliseMode(String value) {
+        String m = value.toLowerCase().replace("-", "").replace("_", "");
+        return m.equals("championship") ? MODE_RACE : m;
     }
 
     private static boolean onOff(String key, String value) {
@@ -104,6 +126,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
-                replayDir, sprint, mode);
+                replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort);
     }
 }

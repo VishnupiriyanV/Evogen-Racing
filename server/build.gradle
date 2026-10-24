@@ -26,7 +26,7 @@ tasks.register('serverJar', Jar) {
 
 // ./gradlew :server:zipApp -> build/dist/EvogenRacingServer-<version>-<os>-<arch>.zip (headless, for a cloud VM)
 ext.pkg = [name: 'EvogenRacingServer', jarTask: 'serverJar', jarName: 'server-all.jar', mainClass: 'evogen.server.ServerMain',
-           modules: 'java.base', javaOptions: [], console: true,
+           modules: 'java.base,jdk.httpserver', javaOptions: [], console: true,
            // Linux: unzip, then sudo ./install-server.sh runs it as an always-on systemd service
            extraFiles: ['packaging/server/install-server.sh', 'packaging/server/evogen-server.service',
                          'packaging/server/evogen-rendezvous.service']]

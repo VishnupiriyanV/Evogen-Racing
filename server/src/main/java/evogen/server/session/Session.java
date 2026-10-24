@@ -157,7 +157,7 @@ public final class Session implements UdpServer.Handler {
         } else {
             if (inSession()) { reject(connId, LobbyCodec.REJECT_IN_PROGRESS); return; }
             s = freeSlot();
-            if (s == null) { reject(connId, LobbyCodec.REJECT_FULL); return; }
+            if (s == null || (config.timeTrial() && s.id != 0)) { reject(connId, LobbyCodec.REJECT_FULL); return; }
             s.occupied = true;
             s.name = h.name().trim();
             s.avatarIdx = h.avatarIdx();
@@ -299,7 +299,7 @@ public final class Session implements UdpServer.Handler {
             if (!s.ready) return false;
             n++;
         }
-        return n >= GameConstants.MIN_PLAYERS;
+        return n >= (config.timeTrial() ? 1 : GameConstants.MIN_PLAYERS);
     }
 
     private void broadcastLobbyState() {
@@ -528,7 +528,7 @@ public final class Session implements UdpServer.Handler {
         grid = seatOrder();
         qualiGrid = grid;
         for (PlayerSlot s : slots) s.lastDelta = 0;
-        if (config.qualiSeconds() != 0) startPart(WeekendPart.QUALIFYING);
+        if (config.qualiSeconds() != 0 || config.timeTrial()) startPart(WeekendPart.QUALIFYING);
         else startAfterQualifying();
     }
 
@@ -548,6 +548,7 @@ public final class Session implements UdpServer.Handler {
 
     /** --quali-seconds if given, else time for about two flying laps at a typical pace on this track. */
     private int qualiSeconds(int trackId) {
+        if (config.timeTrial()) return config.timeTrialMinutes() * 60;
         if (config.qualiSeconds() > 0) return config.qualiSeconds();
         var t = Tracks.byId(trackId);
         double lap = 0;
@@ -661,6 +662,7 @@ public final class Session implements UdpServer.Handler {
         }
         int trackId = race.trackId();
         if (!raceFailed) race.saveReplay();
+        if (!raceFailed && config.timeTrial()) race.saveGhost();
         race = null;
         setState(State.CLASSIFICATION);
         Log.info("%s classification: %s", part.displayName, placements);
@@ -697,7 +699,7 @@ public final class Session implements UdpServer.Handler {
     }
 
     private void afterClassification() {
-        if (part == WeekendPart.QUALIFYING) {
+        if (part == WeekendPart.QUALIFYING && !config.timeTrial()) {
             startAfterQualifying();
             return;
         }

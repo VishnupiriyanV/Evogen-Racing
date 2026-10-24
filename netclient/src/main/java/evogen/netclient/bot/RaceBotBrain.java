@@ -48,15 +48,20 @@ public final class RaceBotBrain {
             predictor = new RacePredictor(track, seat);
             return;
         }
-        if (type != MsgType.SNAPSHOT || predictor == null) return;
+        if (type != MsgType.SNAPSHOT) return;
+        // store every snapshot, even before the TRACK event: the server may use any acked tick as a baseline
+        RaceSnapshot s = RaceCodec.read(body, snapshots);
+        if (s == null) {
+            undecodable++;
+            return;
+        }
+        snapshots.add(s.serverTick(), s.remotes());
+        if (predictor == null) return;
         if (delayLine == null) {
             driver = new RaceDriver(track, act.random().nextDouble(-MAX_LANE, MAX_LANE),
                     act.random().nextDouble(MIN_NERVE, MAX_NERVE));
             delayLine = new int[1 + act.random().nextInt(MAX_DELAY)];
         }
-        RaceSnapshot s = RaceCodec.read(body, snapshots);
-        if (s == null) return;
-        snapshots.add(s.serverTick(), s.remotes());
         if (s.serverTick() > lastTick) {
             lastTick = s.serverTick();
             phase = s.phase();
@@ -88,6 +93,9 @@ public final class RaceBotBrain {
     }
 
     /** One line for the bot log when the part ends: prediction corrections and slipstream use. */
+    /** Snapshots whose delta baseline was missing (should stay 0; E-TOOL-3 soak check). */
+    public long undecodable;
+
     public String summary() {
         if (predictor == null) return "no track";
         return String.format("max correction %.2f px, last %.2f px, towed %d ticks",
