@@ -10,7 +10,8 @@ import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
-                           String replayDir, String mode, int timeTrialMinutes, String ghostDir) {
+                           String replayDir, String mode, int timeTrialMinutes, String ghostDir,
+                           int dashboardPort) {
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
@@ -23,6 +24,8 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public static final String MODE_CHAMPIONSHIP = "championship", MODE_TIME_TRIAL = "timetrial";
     public static final int DEFAULT_TT_MINUTES = 5, MAX_TT_MINUTES = 30;
     public static final String DEFAULT_GHOST_DIR = "ghosts";
+    /** Web dashboard: off in parse (tests bind nothing); ServerMain defaults it to 47080. */
+    public static final int NO_DASHBOARD = 0, DEFAULT_DASHBOARD_PORT = 47080;
 
     public boolean timeTrial() { return MODE_TIME_TRIAL.equals(mode); }
 
@@ -36,7 +39,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
         String snapshotMode = "delta", logDir = "logs", replayDir = NO_REPLAYS;
         String mode = MODE_CHAMPIONSHIP, ghostDir = DEFAULT_GHOST_DIR;
-        int ttMinutes = DEFAULT_TT_MINUTES;
+        int ttMinutes = DEFAULT_TT_MINUTES, dashboardPort = NO_DASHBOARD;
         long seed = System.nanoTime();
 
         for (String arg : args) {
@@ -61,6 +64,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--mode" -> mode = value.toLowerCase().replace("-", "");
                 case "--tt-minutes" -> ttMinutes = Integer.parseInt(value);
                 case "--ghost-dir" -> ghostDir = value;
+                case "--dashboard-port" -> dashboardPort = Integer.parseInt(value);
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
@@ -71,7 +75,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, replayDir, mode, ttMinutes, ghostDir);
+                conditioner, snapshotMode, seed, logDir, replayDir, mode, ttMinutes, ghostDir, dashboardPort);
     }
 
     /** Track names or ids separated by commas; "all" is every track in order, "random" one random track. */
@@ -100,6 +104,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
-                replayDir, mode, timeTrialMinutes, ghostDir);
+                replayDir, mode, timeTrialMinutes, ghostDir, dashboardPort);
     }
 }

@@ -23,6 +23,7 @@ public final class ServerMain {
         private final Thread thread;
         private final UdpServer udp;
         private final TcpLobbyServer tcp;
+        private evogen.server.web.Dashboard dashboard;
 
         ServerHandle(int udpPort, int tcpPort, ServerLoop loop, Thread thread, UdpServer udp, TcpLobbyServer tcp) {
             this.udpPort = udpPort;
@@ -42,6 +43,7 @@ public final class ServerMain {
 
         public void stop() {
             loop.stop();
+            if (dashboard != null) dashboard.close();
             try {
                 thread.join(2000);
                 tcp.close();
@@ -54,7 +56,8 @@ public final class ServerMain {
     }
 
     public static void main(String[] args) throws Exception {
-        ServerConfig config = ServerConfig.parse(withDefault(args, "--replay-dir=", ServerConfig.DEFAULT_REPLAY_DIR));
+        ServerConfig config = ServerConfig.parse(withDefault(withDefault(args, "--replay-dir=", ServerConfig.DEFAULT_REPLAY_DIR),
+                "--dashboard-port=", String.valueOf(ServerConfig.DEFAULT_DASHBOARD_PORT)));
         String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
         Log.toFile(Path.of(config.logDir(), "server-" + stamp + ".log"));
         if (config.bots() > 0) {
@@ -91,9 +94,20 @@ public final class ServerMain {
         tcp.start();
 
         ServerLoop loop = new ServerLoop(udp, session);
+        evogen.server.web.Dashboard dashboard = null;
+        if (config.dashboardPort() > 0) {
+            try {
+                dashboard = new evogen.server.web.Dashboard(config.dashboardPort(), config);
+                loop.setDashboard(dashboard);
+            } catch (IOException e) {
+                Log.warn("dashboard off: cannot bind %d (%s)", config.dashboardPort(), e.getMessage());
+            }
+        }
         Thread thread = new Thread(loop, "server-loop");
         thread.start();
         Log.info("UDP %d / TCP %d listening", udp.port(), tcp.port());
-        return new ServerHandle(udp.port(), tcp.port(), loop, thread, udp, tcp);
+        ServerHandle handle = new ServerHandle(udp.port(), tcp.port(), loop, thread, udp, tcp);
+        handle.dashboard = dashboard;
+        return handle;
     }
 }

@@ -13,6 +13,10 @@ public final class ServerLoop implements Runnable {
     private final UdpServer udp;
     private final Session session;
     private volatile boolean running = true;
+    private evogen.server.web.Dashboard dashboard;
+
+    /** Set before the loop starts; sampled on this thread (E-TOOL-4). */
+    public void setDashboard(evogen.server.web.Dashboard d) { dashboard = d; }
 
     public ServerLoop(UdpServer udp, Session session) {
         this.udp = udp;
@@ -40,6 +44,7 @@ public final class ServerLoop implements Runnable {
                 if (now >= next) {
                     udp.setNow(now);
                     session.tick(tick++, now);
+                    if (dashboard != null && tick % evogen.server.web.Dashboard.SAMPLE_EVERY_TICKS == 0) dashboard.sample(session, udp, now);
                     next += GameConstants.TICK_NS;
                     if (now - next > MAX_BACKLOG_TICKS * GameConstants.TICK_NS) next = now + GameConstants.TICK_NS;
                 }
