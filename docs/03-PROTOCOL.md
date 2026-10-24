@@ -178,6 +178,23 @@ Frame: `length u16` (= 1 + payload length, max 4096) + `type u8` + payload.
 | 0x57 | SET_TRANSPORT | C→S | `mode u8` (0 UDP, 1 TCP) — F6 toggle |
 | 0x58 | TUNNEL | both | a complete UDP packet (header + payload), used only in TCP mode |
 
+### 5.3 LAN discovery (UDP 47002, E-NET-13)
+
+A separate tiny socket, not the game `Connection` (`DiscoveryCodec`, `DiscoveryResponder`,
+`LanBrowser`). Datagram = `magic u8 (0xA7), type u8, payload`.
+
+| Code | Name | Dir | Payload |
+|---|---|---|---|
+| 0x5A | DISCOVER | C→broadcast | `proto u8` (= `LobbyCodec.PROTO_VERSION`; servers ignore other versions) |
+| 0x5B | ANNOUNCE | S→C (unicast to the sender) | `tcpPort u16, players u8, maxPlayers u8, phase u8 (LOBBY_STATE phase), hostName str8, trackId u8` (first/next track) |
+
+The client sends DISCOVER to 255.255.255.255, every interface broadcast address and 127.0.0.1
+(servers on this machine), collects ANNOUNCEs for 1 s, de-duplicates by `hostName:tcpPort` and
+repeats every 3 s while the connect screen is open. Servers answer at most 10 DISCOVERs per second
+(ANNOUNCE ≤ 41 B vs DISCOVER 3 B: the cap bounds the amplification a spoofed source could get).
+The server binds 47002 with SO_REUSEADDR so several servers on one machine all answer; servers
+started on port 0 (tests) do not bind it; `--discovery-port=N` overrides (−1 off). IPv4 only.
+
 Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol version"`, `"Bad name"`.
 
 ## 6. Snapshots, deltas and acks (generic rules)

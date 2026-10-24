@@ -5,7 +5,7 @@
 #   (or, from a checkout: sudo packaging/server/install-server.sh path/to/EvogenRacingServer-....zip)
 #
 # Unpacks to /opt/evogen-server, runs it as the unprivileged user "evogen", starts it at boot
-# and opens UDP 47000 / TCP 47001 in ufw or firewalld when one of them is active. Run it again with
+# and opens UDP 47000 / TCP 47001 (+ UDP 47002 for LAN discovery) in ufw or firewalld when one of them is active. Run it again with
 # a newer zip to upgrade. To remove: sudo systemctl disable --now evogen-server
 set -euo pipefail
 
@@ -46,9 +46,9 @@ systemctl daemon-reload
 systemctl enable --now "$SERVICE"
 
 if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
-    ufw allow 47000/udp && ufw allow 47001/tcp
+    ufw allow 47000/udp && ufw allow 47001/tcp && ufw allow 47002/udp
 elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
-    firewall-cmd --permanent --add-port=47000/udp --add-port=47001/tcp && firewall-cmd --reload
+    firewall-cmd --permanent --add-port=47000/udp --add-port=47001/tcp --add-port=47002/udp && firewall-cmd --reload
 fi
 
 sleep 2

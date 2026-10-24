@@ -20,7 +20,9 @@ import evogen.client.services.Sfx;
 import evogen.common.game.GameConstants;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Ports;
+import evogen.common.game.LobbyCodec;
 import evogen.netclient.JoinLink;
+import evogen.netclient.LanBrowser;
 import evogen.netclient.NetEvent;
 
 public final class ConnectScreen extends BaseScreen {
@@ -38,6 +40,13 @@ public final class ConnectScreen extends BaseScreen {
     private final List<TextButton> trackToggles = new ArrayList<>();
     private int avatar;
     private boolean connecting;
+
+    // E-NET-13: "Games on this network", right of the panel; the scan runs on LanBrowser's own thread
+    private static final float LAN_X = 772, LAN_W = 176, LAN_ROW_H = 30;
+    private static final int LAN_ROWS = 6;
+    private final LanBrowser lan = new LanBrowser();
+    private final Table lanList = new Table();
+    private List<LanBrowser.Game> lanShown = null;
 
     public ConnectScreen(EvogenGame game) {
         super(game);
@@ -75,6 +84,10 @@ public final class ConnectScreen extends BaseScreen {
         panel.add(buttons).colspan(2).padTop(6).row();
         panel.add(status).colspan(2).width(PANEL_W - 48).height(24);
         stage.addActor(panel);
+        lanList.top().left();
+        lanList.setBounds(LAN_X, PANEL_Y, LAN_W, PANEL_H);
+        stage.addActor(lanList);
+        rebuildLanList(List.of());
         TextButton back = game.ui.button("< MENU", "small", this::backToMenu);
         back.setPosition(20, 540 - 20 - back.getPrefHeight());
         stage.addActor(back);
@@ -121,6 +134,36 @@ public final class ConnectScreen extends BaseScreen {
     public void show() {
         super.show();
         stage.setKeyboardFocus(nameField);
+        lan.start();
+    }
+
+    @Override
+    protected void update(float delta) {
+        List<LanBrowser.Game> games = lan.games();
+        if (!games.equals(lanShown)) rebuildLanList(games);
+    }
+
+    private void rebuildLanList(List<LanBrowser.Game> games) {
+        lanShown = games;
+        var skin = game.ui.skin;
+        lanList.clearChildren();
+        lanList.add(new Label("Games on this network", skin, "muted")).left().padBottom(6).row();
+        if (games.isEmpty()) {
+            lanList.add(new Label("searching…", skin, "muted")).left().row();
+            return;
+        }
+        for (int i = 0; i < Math.min(LAN_ROWS, games.size()); i++) {
+            LanBrowser.Game g = games.get(i);
+            String name = g.hostName().length() > 12 ? g.hostName().substring(0, 12) : g.hostName();
+            String label = name + "  " + g.players() + "/" + g.maxPlayers() + (g.phase() == LobbyCodec.PHASE_IN_SESSION ? " ·racing" : "");
+            lanList.add(game.ui.button(label, "small", () -> hostField.setText(g.target()))).width(LAN_W).height(LAN_ROW_H).left().padBottom(4).row();
+        }
+    }
+
+    @Override
+    public void dispose() {
+        lan.close();
+        super.dispose();
     }
 
     private void backToMenu() {

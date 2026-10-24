@@ -67,6 +67,10 @@ public final class Session implements UdpServer.Handler {
 
     public long invalidMessages;
 
+    /** E-NET-13: what LAN discovery announces; written by the loop thread, read by the discovery thread. */
+    public record LobbyInfo(int players, int phase, int trackId) {}
+    private volatile LobbyInfo lobbyInfo;
+
     public Session(ServerConfig config, ServerOutbox out, int udpPort, SecureRandom secureRandom, SplittableRandom random) {
         this.config = config;
         this.out = out;
@@ -74,7 +78,10 @@ public final class Session implements UdpServer.Handler {
         this.secureRandom = secureRandom;
         this.random = random;
         for (int i = 0; i < slots.length; i++) slots[i] = new PlayerSlot(i);
+        lobbyInfo = new LobbyInfo(0, LobbyCodec.PHASE_LOBBY, trackForRound(0));
     }
+
+    public LobbyInfo lobbyInfo() { return lobbyInfo; }
 
     public ConcurrentLinkedQueue<LobbyEvent> lobbyEvents() { return lobbyEvents; }
     public State state() { return state; }
@@ -233,6 +240,7 @@ public final class Session implements UdpServer.Handler {
         for (PlayerSlot s : slots) {
             if (s.occupied) seats.add(new LobbyCodec.LobbySeat(s.info(), s.ready));
         }
+        lobbyInfo = new LobbyInfo(seats.size(), phase, trackForRound(Math.min(round, rounds() - 1)));
         scratch.clear();
         LobbyCodec.encodeLobbyState(scratch, new LobbyCodec.LobbyState(phase, countdown, seats));
         for (PlayerSlot s : slots) {

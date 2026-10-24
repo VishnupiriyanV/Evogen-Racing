@@ -29,6 +29,10 @@ public final class MsgType {
     public static final int SET_TRANSPORT = 0x57;
     public static final int TUNNEL = 0x58;
 
+    /** E-NET-13 LAN discovery, UDP 47002, outside the game Connection (DiscoveryCodec). */
+    public static final int DISCOVER = 0x5A;
+    public static final int ANNOUNCE = 0x5B;
+
     private MsgType() {}
 
     public static String name(int code) {
@@ -56,6 +60,8 @@ public final class MsgType {
             case BYE -> "BYE";
             case SET_TRANSPORT -> "SET_TRANSPORT";
             case TUNNEL -> "TUNNEL";
+            case DISCOVER -> "DISCOVER";
+            case ANNOUNCE -> "ANNOUNCE";
             default -> String.format("0x%02x?", code);
         };
     }

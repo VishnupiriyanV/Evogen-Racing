@@ -7,6 +7,7 @@
 - [x] E-NET-10 Fragmentation for large reliable messages
 - [x] E-NET-9 Path MTU discovery
 - [x] E-NET-11 IPv6
+- [x] E-NET-13 LAN discovery
 
 ## Log
 
@@ -15,6 +16,7 @@
 - 2026-10-24 E-NET-10 — `Connection.sendReliable` splits bodies > 1178 B into ≤ 255 chunks of 1174 B (FRAG/FRAG_LAST, prefix `group u16, index u8, count u8`, consecutive msgIds); receiver reassembles per channel (ordered: delivered in place; unordered: when complete), at most 128 open groups per channel. Tests: 1000 × 4 KB interleaved with 1000 small on CH_SESSION at 30 % loss all intact and in order (86 s simulated, 4908 resends); 200 × ~3 KB on CH_TURN at 30 % loss each delivered once; 16-player SESSION_START (16-byte names, 255 tracks) = 594 B, one packet; > 299 370 B refused.
 - 2026-10-24 E-NET-9 — `Connection` probes PINGs padded to 1200/1400/1472 B (one in flight, 250 ms apart, 1 s timeout, 3 attempts per size), tracks the largest acked probe as per-connection `pmtu` (start 1200), `maxUnreliablePayload()` = pmtu − 20; probe losses excluded from the congestion loss count. `PmtuTest`: a path dropping > 1280 B settles at the acked 1200 probe after 1 + 3 probes, sends nothing over 1200 afterwards, refuses a larger body, 0 congestion losses; a 1472 path reaches 1472 in 3 probes. A 16-car full snapshot (210 B) is one packet at any of these sizes.
 - 2026-10-24 E-NET-11 — `UdpServer` opens an INET6 `DatagramChannel` (fallback INET) bound to the wildcard = `::` dual-stack; `TcpLobbyServer` binds `::` (fallback 0.0.0.0). `JoinLink` parses/prints bracketed IPv6 (`evogen://[fd7a::1]:47001`, `[v6]`, bare `fe80::1%eth0`, mixed `v4,[v6]:port`), `isIpv6()`; codes stay IPv4-only. New `ClientServerIT.botsJoinOverIpv6Loopback`: two bots join over `::1` and reach the race in 10.6 s; the IPv4 ITs on the same dual-stack server still pass.
+- 2026-10-24 E-NET-13 — `Ports.DISCOVERY` 47002; `DiscoveryCodec` (magic 0xA7 + `0x5A DISCOVER proto u8` / `0x5B ANNOUNCE tcpPort u16, players, maxPlayers, phase, hostName str8, trackId`); `DiscoveryResponder` (own thread + SO_REUSEADDR socket, ≤ 10 replies/s, only answers our protocol version, reads a volatile `Session.LobbyInfo` the loop thread updates in `broadcastLobbyState`); `LanBrowser` (broadcast to 255.255.255.255 + each interface broadcast + 127.0.0.1, 1 s window, background rescan every 3 s); `ServerMain.startInBackground(config, discoveryPort)` + `--discovery-port`; ConnectScreen "Games on this network" column (right of the panel, up to 6 rows, click fills the address box); install script opens UDP 47002. `DiscoveryCodecTest` round-trips; `LanBrowserIT` finds a server on 127.0.0.1 (1005 ms scan, 0/16 players, lobby, Spa).
 
 ## Decisions
 
@@ -32,6 +34,9 @@
 - E-NET-9: `MAX_PACKET` (1200) stays the default and the size for every reliable message and fragment; only unreliable bodies may grow to the discovered pmtu, so a probe result that later turns wrong (route change) can only cost snapshots, never reliable data. No periodic re-probe (RFC 8899 suggests every 10 min); the search runs once per connection.
 - E-NET-9: protocol: no new code; a PING may now carry zero padding (receivers already ignored PING bodies).
 - E-NET-11: the client side needed no change (`ClientSession` resolves the host with `InetSocketAddress`, and the default `DatagramChannel` on a dual-stack JVM connects to either family), so `ClientSession` was not touched for this card.
+- E-NET-13: discovery port kept **out of `ServerConfig`** (other lanes add fields there): `ServerMain.main` strips `--discovery-port=N`; `startInBackground(config)` binds 47002 unless the config's UDP port is 0 (tests), so test servers never answer real LAN scans; a game hosted from the client does announce.
+- E-NET-13: framing `0xA7, type, payload` (the card gives only the payloads); servers reply only to DISCOVERs with their own `PROTO_VERSION`, so incompatible servers are not listed. De-dup by `hostName:tcpPort` (one server answering on loopback and LAN appears once). IPv4 broadcast only, no multicast/IPv6.
+- E-NET-13: files beyond the card: `Ports`, `MsgType` (names), `Session` (volatile `LobbyInfo`, 6 lines), `ServerMain` (start/stop the responder), `tools/evogen.lua` (names).
 
 ## Measurements
 
@@ -41,9 +46,11 @@
 - E-NET-8: HMAC-SHA256/64 sign + verify of a 210-byte packet 0.62 µs (JDK 25, this laptop, 200 000 iterations after warm-up); +8 B per packet = 3.8 % of a 16-car full snapshot (210 B), 6.6 % of the 121-byte average delta.
 - E-NET-10: 1000 × 4096 B + 1000 small on CH_SESSION, 30 % loss, 5 % dup, 20–60 ms one way: 86.2 s simulated, 4908 resends, 4000 fragments, 1000 reassembled. 16-player SESSION_START 594 B (1 packet).
 - E-NET-9: simulated 1472-byte path: pmtu 1472 after 3 probes (≈ 0.8 s after the first ack), max unreliable body 1452 B; 1280-byte path: pmtu 1200 after 4 probes, the 3 × 1400 probes the only drops. 16-car full snapshot 210 B → 1 packet.
+- E-NET-13: loopback scan 1005 ms (the 1 s collection window), reply received well inside it.
 
 ## Human checks
 
 - E-NET-8 🧑 Wireshark: load `tools/evogen.lua`, check the Flags tree shows "Auth tag" and the 8-byte "HMAC-SHA256/64 tag" at the end of each packet, and the 0x05 CHALLENGE before the second JOIN_REQ.
 - E-NET-9 🧑 Real LAN: two machines, confirm with Wireshark that the 1400/1472-byte PINGs (0x04, mostly zeros) are acked and no IP fragments appear; then a 16-car race still uses one packet per snapshot.
 - E-NET-11 🧑 Two machines join over IPv6 link-local or Tailscale IPv6 with a link like `evogen://[fd7a:115c:a1e0::1]:47001` (link-local needs the zone: `[fe80::1%wlan0]`).
+- E-NET-13 🧑 Second machine on the same Wi-Fi: the connect screen lists the host under "Games on this network" within 3 s (client-isolated / guest networks will not); also look at the column's layout next to the panel.
