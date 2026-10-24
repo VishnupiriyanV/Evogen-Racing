@@ -23,13 +23,13 @@ class SpectatorFeedTest {
     private final SpectatorFeed feed = new SpectatorFeed(session, 1, null);
 
     private LobbyCodec.Welcome hello(int connId, String name) {
-        session.lobbyEvents().add(new LobbyEvent.Hello(connId, new LobbyCodec.Hello(1, 0, name, 0, false)));
+        session.lobbyEvents().add(new LobbyEvent.Hello(connId, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, name, 0, false)));
         session.drainLobbyEvents(0);
         return LobbyCodec.decodeWelcome(out.last(MsgType.WELCOME).buf());
     }
 
     private void join(LobbyCodec.Welcome w) {
-        ByteBuffer b = ByteBuffer.allocate(16);
+        ByteBuffer b = ByteBuffer.allocate(SessionCodec.JOIN_REQ_BYTES);
         SessionCodec.encodeJoinReq(b, new SessionCodec.JoinReq(w.token(), w.playerId()));
         b.flip();
         session.onMessage(w.playerId(), Connection.CH_CONTROL, MsgType.JOIN_REQ, b);
