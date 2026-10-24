@@ -63,4 +63,9 @@ class ScoringTest {
         assertEquals(java.util.List.of(7, 6, 5, 4, 3, 2, 1, 0, 8, 9, 10, 11, 12, 13, 14, 15), Scoring.reverseTopHalf(sixteen), "16: top eight");
         assertEquals(java.util.List.of(4), Scoring.reverseTopHalf(java.util.List.of(4)));
     }
+
+    @Test void teamTotalsSumTheDriversOfEachTeam() {
+        assertEquals(Map.of(0, 30, 1, 18), Scoring.teamTotals(Map.of(0, 25, 1, 18, 2, 5), Map.of(0, 0, 1, 1, 2, 0)));
+        assertEquals(Map.of(2, 0), Scoring.teamTotals(Map.of(), Map.of(7, 2)), "a driver without points still counts the team");
+    }
 }

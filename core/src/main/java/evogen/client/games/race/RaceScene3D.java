@@ -460,6 +460,30 @@ public final class RaceScene3D implements Disposable {
         frame.add(ghost);
     }
 
+    private ModelInstance timeTrialGhost;
+    private static final float TT_GHOST_ALPHA = 0.35f;
+
+    /** The time-trial ghost: a translucent silver car (pink stays reserved for the F4 network ghost). */
+    public void placeTimeTrialGhost(float simX, float simY, float headingRad) {
+        if (timeTrialGhost == null) {
+            Model m = models.file(evogen.client.services.AssetPaths.CAR_MODEL);
+            if (m == null) m = models.file(CAR);
+            if (m != null) {
+                timeTrialGhost = new ModelInstance(m);
+                for (Material mat : timeTrialGhost.materials) {
+                    mat.remove(com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute.Diffuse);
+                    mat.set(ColorAttribute.createDiffuse(Palette.SILVER), new BlendingAttribute(TT_GHOST_ALPHA));
+                }
+            } else {
+                timeTrialGhost = new ModelInstance(models.box("race-tt-ghost", 0.7f, 0.35f, 1.4f,
+                        Models.translucent(Palette.SILVER, TT_GHOST_ALPHA)));
+            }
+        }
+        timeTrialGhost.transform.setToTranslation(simX * U, 0.012f, -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
+                .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
+        frame.add(timeTrialGhost);
+    }
+
     public void showCheckpoint(int cp, float pulse) {
         ((BlendingAttribute) checkpointRing.materials.get(0).get(BlendingAttribute.Type)).opacity = 0.2f + 0.25f * pulse;
         float d = track.cpRadius * 2 * U;

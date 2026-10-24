@@ -164,7 +164,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
   - "Address or invite" + `TextField` (IP, IP:port, `evogen://` link or invite code).
   - **Calendar (host)**: nine toggle chips in two rows of five — Neon Loop, Monza, Spa, Silverstone, Spielberg, Hungaroring, Barcelona, Melbourne, Austin. Lit = on the
     calendar; at least one stays lit; saved in `Settings.hostCalendar`. Only used when you host.
-  - **HOST GAME** / **JOIN** (220 × 52) and a status line (spinner, or the error + "Check: server
+  - **HOST GAME** / **JOIN** / **WATCH** (150 × 52 each; WATCH joins as a spectator, E-GAME-11) and a status line (spinner, or the error + "Check: server
     running? same network? firewall (docs/08)").
 - HOST starts an in-process server with `--calendar=<chips>` and joins 127.0.0.1.
 
@@ -174,6 +174,11 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 - Four seat cards: seat-colour stripe and badge, the driver's 3D Cube Pet on a ring, name, READY /
   NOT READY chip, BOT tag, OFFLINE when disconnected. Empty seat: "Waiting for player…" + **Add bot**.
 - **I'M READY** toggle (Enter / Space). LOBBY_STATE countdown shows a big 3-2-1.
+- "n / 16 drivers · m watching" when spectators are connected. A spectator sees no READY or TEAM
+  button, only "YOU ARE WATCHING" (`RACE_24`, cyan) at (480, 84).
+- Team picker (E-GAME-9): **TEAM <NAME> [T]** button (190 × 40 at 648, 52; key **T**) cycles my team
+  AMBER → SKY → MINT → LILAC (`Palette.team`/`teamName`: the first four seat colours). Each seat card
+  shows a 14 px team tag with the team's initial left of the badge. Lobby only.
 
 ### 8.5 Standings (`StandingsScreen`, 6 s)
 - "ROUND n OF N" with calendar dots (played rounds lit cyan); "DRIVERS' CHAMPIONSHIP".
@@ -182,6 +187,9 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 - Next-round card (330 × 310, cyan border): track name in `RACE_24`, "QUALIFYING · RACE", and the
   circuit drawn as a chain of dots scaled into the card with a lit "car" running round it and a gold
   start/finish tick. "Qualifying in n" below.
+- Constructors' table (E-GAME-9), only when some team has two or more drivers: "CONSTRUCTORS" at
+  (600, 528) and up to four 159 × 26 chips in two columns ("1  AMBER   43", team-colour stripe,
+  leader in gold), totals from `Scoring.teamTotals(scores, teams)`.
 
 ### 8.6 Game (`GameScreen` + `RaceView`)
 `GameScreen` owns the 30 Hz accumulator and the pause overlay (**Esc**: Resume, volume, Leave game);
@@ -195,6 +203,9 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 | Lower thirds | PROVISIONAL POLE, PERSONAL BEST, LAP TIME, CHEQUERED FLAG | LAP n, FINAL LAP, FASTEST LAP, NAME FINISHES Pn; elimination: NAME OUT / YOU ARE OUT (live red, "ELIMINATED · Pn") |
 | Start lights | five lights during the countdown | same |
 | DRS box | AVAILABLE in any zone once running | AVAILABLE within 1 s of the car ahead |
+
+Spectators (E-GAME-11): TV cameras only (`C` does nothing), camera hint "SPECTATOR · CAM TV",
+no telemetry or DRS box, interpolation delay 200 ms.
 
 Always: LIVE bug, telemetry (km/h, throttle and brake bars), minimap on the big circuits, camera hint
 (`C` chase / TV), "Finish within n s!" after the leader finishes, FINISHED Pn banner. Sound: engine
@@ -273,6 +284,7 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | F6 | toggle UDP ↔ TCP transport | toast; netgraph shows "TCP" in `DANGER` colour |
 | F7 | CSV capture on/off | toast with file path |
 | F8 | add a bot to a free seat | lobby only; toast if full |
+| F9 | add / remove a second local driver (split-screen) | lobby only; launch option `--split` does it on joining |
 | F11 | fullscreen | |
 | `[` / `]` | interpolation delay −/+ 1 tick | on track; shown in netgraph |
 | C | chase cam ↔ TV cameras | on track |
@@ -280,6 +292,15 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | Esc | pause overlay | on track; back on menus; closes help first |
 
 Driving keys: **W / ↑** throttle, **SPACE / S / ↓** brake, **A D / ← →** steer, **E / Shift** DRS.
+
+**Split-screen** (task E-PLAT-3). F9 in the lobby opens a second `ClientSession` from this machine
+(`LocalSeat`, name "<you> 2", next avatar) to the same server, so the server sees an ordinary extra
+player (local + online players mix freely). Its ready flag mirrors yours. On track `GameScreen` shows two
+full 960×540 `RaceView`s side by side, each letterboxed 16:9 into half of the game's letterbox
+(`SplitScreenViews`: own viewport, 3D scene, particles, shake, flash, banner). Left = you: **WASD**,
+Space/S brake, E / left Shift DRS, or pad 1. Right = driver 2: **arrows**, right Shift / right Ctrl DRS,
+or pad 2. Until driver 2's own PART_START arrives the right half says "WAITING FOR DRIVER 2…". The
+pause menu, F-keys and C (camera, left view) stay shared.
 
 **Gamepad** (`GamepadInput`, gdx-controllers; task E-PLAT-1). Every connected pad is merged with the
 keyboard in single-player (`DriverInput.merge(KeyboardDriver.ALL, gamepad.any)`); the pad still produces
@@ -311,6 +332,41 @@ refreshed at 4 Hz with a reused `StringBuilder`):
 stay 2.5 s, fade.
 
 ## 12. Avatars (driver helmets)
+
+Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
+procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat
+colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on light shells) and the
+seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
+still colour + shape; the avatar index only changes the stripes. The helmet sits on a dark disc inside
+a ring of the seat colour (6 px). Shown in the lobby, connect-screen picker, standings, classification
+and next to each name on the podium; the 3D podium/menu mascots are still the Kenney Cube Pets.
+
+| `avatarIdx` | Stripe pattern | Optional file (white art, tinted) |
+|---|---|---|
+| 0 | single crown band | `avatars/helmet_0.png` |
+| 1 | twin pinstripes | `helmet_1.png` |
+| 2 | diagonal sash | `helmet_2.png` |
+| 3 | chevron | `helmet_3.png` |
+| 4 | contrasting top cap | `helmet_4.png` |
+| 5 | contrasting chin / lower rim | `helmet_5.png` |
+| 6 | contrasting rear block | `helmet_6.png` |
+| 7 | spots | `helmet_7.png` |
+
+## 12. Browser spectator page (E-PLAT-4)
+
+Served by the dedicated server when started with `--spectator-port=N` (`server/.../web/SpectatorBridge`,
+page `server/src/main/resources/spectator/index.html`, no build step, no libraries). `GET /` returns the
+page; `/ws` upgrades to a WebSocket (RFC 6455 by hand: `Sec-WebSocket-Accept` = base64(SHA-1(key +
+GUID)), unmasked server text frames, ping/close answered, other client frames ignored, max 32 viewers).
+`SpectatorFeed` builds JSON on the server loop thread every 3 ticks (10 Hz): a `track` message (name,
+world size, half width, centre-line points) once per track per viewer, then `state` messages (session
+phase, part, 1-based round, laps, cars with x / y / heading / lap / finished / best lap, and `order`).
+The page: header with a red LIVE chip and phase/track/round; a timing tower (best lap in qualifying,
+lap or FIN in the race) in team colours (same 16 as `Palette`); a canvas with the circuit (cyan glow
+under dark asphalt, start dot) and arrow-shaped cars with three-letter codes, drawn 100 ms behind
+and blended between the two newest states. Below 640 px wide the tower moves under the map.
+
+## 13. Avatars (driver helmets)
 
 Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
 procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat

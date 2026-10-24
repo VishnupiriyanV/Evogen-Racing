@@ -86,7 +86,9 @@ public final class RaceGame {
     private final int[] lastProcessed = new int[GameConstants.MAX_PLAYERS];
     private final int[] lastButtons = new int[GameConstants.MAX_PLAYERS];
     private final int[] finishTick = new int[GameConstants.MAX_PLAYERS];
-    private final int[] baselineTick = new int[GameConstants.MAX_PLAYERS];
+    /** Per viewer (seats and spectator ids up to 255): the last snapshot tick it acked, -1 = none. */
+    private final int[] baselineTick = new int[VIEWER_IDS];
+    private static final int VIEWER_IDS = 256;
     private final boolean[] seated = new boolean[GameConstants.MAX_PLAYERS];
     private final RemoteCar[][] history = new RemoteCar[HISTORY][GameConstants.MAX_PLAYERS];
     private final int[] historyTick = new int[HISTORY];
@@ -114,11 +116,13 @@ public final class RaceGame {
     private ReplayFile.Recorder recorder;
     private final int[] recordRow = new int[GameConstants.MAX_PLAYERS];
     private int startTick;
+    private final int[] bestLapEnd = new int[GameConstants.MAX_PLAYERS];
 
     public RaceGame(WeekendPart part, int trackId) {
         this.part = part;
         this.trackId = trackId;
         java.util.Arrays.fill(drsZone, -1);
+        java.util.Arrays.fill(baselineTick, -1);
     }
 
     public WeekendPart part() { return part; }
@@ -352,7 +356,10 @@ public final class RaceGame {
         int lapTicks = Math.min(SessionCodec.NO_LAP - 1, t - lapStartTick[id]);
         lapStartTick[id] = t;
         lapsDone[id]++;
-        if (lapTicks < bestLap[id]) bestLap[id] = lapTicks;
+        if (lapTicks < bestLap[id]) {
+            bestLap[id] = lapTicks;
+            bestLapEnd[id] = t;
+        }
         scratch.clear();
         scratch.put((byte) part.code);
         RaceCodec.writeLap(scratch, id, Math.min(255, lapsDone[id]), lapTicks, bestLap[id]);
@@ -427,6 +434,11 @@ public final class RaceGame {
     }
 
     public void writeSnapshotFor(int viewerId, int serverTick, ByteBuffer out) {
+        if (viewerId < 0 || viewerId >= VIEWER_IDS) throw new IllegalArgumentException("viewer " + viewerId);
+        if (viewerId >= GameConstants.MAX_PLAYERS) {
+            writeSpectatorSnapshot(viewerId, serverTick, out);
+            return;
+        }
         int base = baselineTick[viewerId];
         boolean useDelta = mode == Mode.DELTA && base >= 0 && serverTick - base <= DELTA_WINDOW
                 && historyTick[base & (HISTORY - 1)] == base;
@@ -436,6 +448,38 @@ public final class RaceGame {
         RaceCodec.writeSnapshot(out, base, phase, ticksLeft(), lastProcessed[viewerId], format,
                 cars[viewerId] != null ? cars[viewerId] : new CarState(), viewerId, cur,
                 useDelta ? history[base & (HISTORY - 1)] : null, drsAllowed(viewerId));
+    }
+
+    private final CarState noCar = new CarState();
+
+    /**
+     * A spectator's snapshot: the leader's car in the own-car block (the "leader's view") and every
+     * car, the leader too, in the remote list (no car is excluded because the viewer drives none).
+     */
+    private void writeSpectatorSnapshot(int viewerId, int serverTick, ByteBuffer out) {
+        int base = baselineTick[viewerId];
+        boolean useDelta = mode == Mode.DELTA && base >= 0 && serverTick - base <= DELTA_WINDOW
+                && historyTick[base & (HISTORY - 1)] == base;
+        if (historyTick[serverTick & (HISTORY - 1)] != serverTick) storeHistory(serverTick);
+        RemoteCar[] cur = history[serverTick & (HISTORY - 1)];
+        int leader = leaderId();
+        int format = mode == Mode.NAIVE ? RaceCodec.FORMAT_NAIVE : RaceCodec.FORMAT_QUANT;
+        RaceCodec.writeSnapshot(out, base, phase, ticksLeft(), 0, format, leader >= 0 ? cars[leader] : noCar,
+                viewerId, cur, useDelta ? history[base & (HISTORY - 1)] : null, false);
+    }
+
+    /** The car classified first right now, or -1 with nobody seated. */
+    int leaderId() {
+        int best = -1;
+        long bestKey = Long.MAX_VALUE;
+        for (PlayerInfo p : seats) {
+            long k = rankKey(p.id());
+            if (k < bestKey) {
+                bestKey = k;
+                best = p.id();
+            }
+        }
+        return best;
     }
 
     private int ticksLeft() {
@@ -507,8 +551,8 @@ public final class RaceGame {
             results[s] = new ReplayFile.Result(id, places.get(id), finishTick[id] < 0 ? -1 : finishTick[id] - startTick,
                     bestLap[id], cars[id].hash());
         }
-        return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results,
-                ReplayFile.rulesOf(track));
+        return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results)
+                .withFlags((elimination != null ? ReplayFile.FLAG_ELIMINATION : 0) | ReplayFile.rulesOf(track));
     }
 
     /** Writes replays/<date>-<track>-<part>.evr when the config names a replay folder; returns the file or null. */
@@ -531,8 +575,57 @@ public final class RaceGame {
         }
     }
 
+    /**
+     * Time trial (E-TOOL-6): the grid-slot-0 driver from the start to the end of their best lap, as a
+     * one-car replay whose result holds the lap's end tick and length. Null without a timed lap.
+     */
+    public ReplayFile ghostReplay() {
+        if (seats.isEmpty()) return null;
+        int id = seats.get(0).id();
+        if (bestLap[id] == SessionCodec.NO_LAP) return null;
+        int end = bestLapEnd[id] - startTick;
+        ReplayFile all = recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(),
+                new ReplayFile.Result[0]);
+        return all.slotZeroOnly(end, new ReplayFile.Result(id, 1, end, bestLap[id], 0));
+    }
+
+    /** Writes ghosts/<track>.evr when this session's best lap beats the saved one; returns the file or null. */
+    public java.nio.file.Path saveGhost() {
+        String dir = ctx.config().ghostDir();
+        ReplayFile ghost = ghostReplay();
+        if (dir == null || dir.isEmpty() || ghost == null) return null;
+        java.nio.file.Path file = java.nio.file.Path.of(dir).resolve(evogen.common.game.race.GhostLap.fileName(track.name));
+        try {
+            if (java.nio.file.Files.exists(file)) {
+                ReplayFile old = ReplayFile.read(java.nio.ByteBuffer.wrap(java.nio.file.Files.readAllBytes(file)));
+                if (old.results.length == 1 && old.results[0].bestLapTicks() <= ghost.results[0].bestLapTicks()) {
+                    ctx.log("ghost kept: " + old.results[0].bestLapTicks() + " ticks beats " + ghost.results[0].bestLapTicks());
+                    return null;
+                }
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            ctx.log("old ghost unreadable, replacing it: " + e);
+        }
+        try {
+            java.nio.file.Files.createDirectories(file.getParent());
+            java.nio.file.Files.write(file, ghost.toBytes());
+            ctx.log("new ghost " + file + ": best lap " + ghost.results[0].bestLapTicks() + " ticks");
+            return file;
+        } catch (java.io.IOException e) {
+            ctx.log("ghost not saved: " + e);
+            return null;
+        }
+    }
+
     CarState car(int id) { return cars[id]; }
     boolean eliminated(int id) { return isOut(id); }
+
+    // Read-only views for the browser spectator feed (E-PLAT-4); server loop thread only.
+    public Track track() { return track; }
+    public CarState carView(int id) { return seated[id] ? cars[id] : null; }
+    public double progressOf(int id) { return seated[id] ? progress(cars[id]) : 0; }
+    public int finishTickOf(int id) { return finishTick[id]; }
+    public boolean isQualifying() { return qualifying(); }
     int phase() { return phase; }
     int lastProcessed(int id) { return lastProcessed[id]; }
 }

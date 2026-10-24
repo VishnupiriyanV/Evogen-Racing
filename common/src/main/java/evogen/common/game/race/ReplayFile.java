@@ -11,10 +11,9 @@ import evogen.common.game.GameConstants;
  *
  * <pre>
  * magic u32 'EVR1', version u8, trackId u8, part u8, laps u8, countdownTicks u16, durationTicks u32,
- * seed u64, n u8, grid u8[n] (player ids by grid slot), ticks u32,
+ * flags u8 (version 2+, bit0 elimination mode), seed u64, n u8, grid u8[n] (player ids by grid slot), ticks u32,
  * n x { runs u32, {value u8, length u16}[runs] }      run-length encoded per car, slot order
  * count u8, {id u8, placement u8, finishTick i32, bestLapTicks u16, hash i64}[count]   the server's classification
- * [rules u8]   optional trailer, only when non-zero: bit0 tyres (E-GAME-4), bit1 wet (E-GAME-5)
  * </pre>
  * A tick value is the buttons the server stepped the car with (bits 0-4) plus {@link #DRS_ALLOWED}:
  * the server decides DRS from the gap to the car ahead, so the replay carries that decision instead
@@ -22,34 +21,37 @@ import evogen.common.game.GameConstants;
  */
 public final class ReplayFile {
     public static final int MAGIC = 0x45565231;
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
+    /** Version 1 files (no flags byte) still load. */
+    public static final int FIRST_VERSION = 1;
+    /** Elimination mode: the last car is out each time the leader completes a lap from lap 2 (E-GAME-8). */
+    public static final int FLAG_ELIMINATION = 1;
+    /** Track rules in the flags byte (sim lane): tyres (E-GAME-4), wet (E-GAME-5), kart (E-GAME-7). */
+    public static final int FLAG_TYRES = 1 << 1, FLAG_WET = 1 << 2, FLAG_KART = 1 << 3;
+    public static final int RULE_TYRES = FLAG_TYRES, RULE_WET = FLAG_WET, RULE_KART = FLAG_KART;
     public static final int BUTTON_BITS = 0x1F;
     public static final int DRS_ALLOWED = 1 << 5;
     public static final int MAX_RUN = 0xFFFF;
     public static final String EXTENSION = ".evr";
-    private static final int HEADER_BYTES = 4 + 1 + 1 + 1 + 1 + 2 + 4 + 8 + 1;
+    private static final int HEADER_BYTES = 4 + 1 + 1 + 1 + 1 + 2 + 4 + 1 + 8 + 1;
     private static final int RESULT_BYTES = 1 + 1 + 4 + 2 + 8;
 
     public record Result(int id, int placement, int finishTick, int bestLapTicks, long hash) {}
 
-    public final int trackId, part, laps, countdownTicks, durationTicks;
+    public final int trackId, part, laps, countdownTicks, durationTicks, flags;
     public final long seed;
     public final int[] grid;
     public final int ticks;
     private final byte[][] values;
     public final Result[] results;
-    /** Rules the track ran with ({@link #RULE_TYRES}, ...); 0 = plain. */
-    public final int rules;
-    public static final int RULE_TYRES = 1, RULE_WET = 1 << 1;
 
     public ReplayFile(int trackId, int part, int laps, int countdownTicks, int durationTicks, long seed, int[] grid,
                       int ticks, byte[][] values, Result[] results) {
-        this(trackId, part, laps, countdownTicks, durationTicks, seed, grid, ticks, values, results, 0);
+        this(trackId, part, laps, countdownTicks, durationTicks, 0, seed, grid, ticks, values, results);
     }
 
-    public ReplayFile(int trackId, int part, int laps, int countdownTicks, int durationTicks, long seed, int[] grid,
-                      int ticks, byte[][] values, Result[] results, int rules) {
-        this.rules = rules;
+    public ReplayFile(int trackId, int part, int laps, int countdownTicks, int durationTicks, int flags, long seed,
+                      int[] grid, int ticks, byte[][] values, Result[] results) {
         if (grid.length != values.length || grid.length > GameConstants.MAX_PLAYERS) throw new IllegalArgumentException("grid");
         for (byte[] v : values) if (v.length < ticks) throw new IllegalArgumentException("short input stream");
         this.trackId = trackId;
@@ -57,6 +59,7 @@ public final class ReplayFile {
         this.laps = laps;
         this.countdownTicks = countdownTicks;
         this.durationTicks = durationTicks;
+        this.flags = flags;
         this.seed = seed;
         this.grid = grid.clone();
         this.ticks = ticks;
@@ -76,27 +79,45 @@ public final class ReplayFile {
 
     /** A copy with another classification: used to check a replay against a doctored or logged result. */
     public ReplayFile withResults(Result[] other) {
-        return new ReplayFile(trackId, part, laps, countdownTicks, durationTicks, seed, grid, ticks, values, other, rules);
+        return new ReplayFile(trackId, part, laps, countdownTicks, durationTicks, flags, seed, grid, ticks, values, other);
     }
 
-    /** The track the part ran on: id, laps and rules. */
+    public ReplayFile withFlags(int newFlags) {
+        return new ReplayFile(trackId, part, laps, countdownTicks, durationTicks, newFlags, seed, grid, ticks, values, results);
+    }
+
+    public boolean elimination() { return (flags & FLAG_ELIMINATION) != 0;
+    }
+
+    /** The track the part ran on: id, laps and the rules in the flags. */
     public Track track() {
         Track base = Tracks.byId(trackId);
         Track t = base.laps == laps ? base : base.withLaps(laps);
-        if ((rules & RULE_TYRES) != 0) t = t.withTyres();
-        if ((rules & RULE_WET) != 0) t = t.withWeather(Track.WET);
+        if ((flags & FLAG_TYRES) != 0) t = t.withTyres();
+        if ((flags & FLAG_WET) != 0) t = t.withWeather(Track.WET);
+        if ((flags & FLAG_KART) != 0) t = t.withKart();
         return t;
     }
 
-    /** The replay rule bits for a track. */
+    /** The flag bits that describe a track's rules. */
     public static int rulesOf(Track t) {
-        return (t.tyres ? RULE_TYRES : 0) | (t.wet() ? RULE_WET : 0);
+        return (t.tyres ? FLAG_TYRES : 0) | (t.wet() ? FLAG_WET : 0) | (t.kart ? FLAG_KART : 0);
+    }
+
+    /**
+     * The first {@code ticks} ticks of grid slot 0 alone, with one result: a ghost file. Only slot 0
+     * can be cut out because a replay rebuilds each car from its grid slot's start position.
+     */
+    public ReplayFile slotZeroOnly(int ticks, Result result) {
+        if (grid.length == 0 || ticks > this.ticks) throw new IllegalArgumentException("no such ticks");
+        return new ReplayFile(trackId, part, laps, countdownTicks, durationTicks, flags, seed, new int[] {grid[0]}, ticks,
+                new byte[][] {Arrays.copyOf(values[0], ticks)}, new Result[] {result});
     }
 
     public int encodedSize() {
         int n = HEADER_BYTES + grid.length + 4;
         for (int s = 0; s < grid.length; s++) n += 4 + runs(s) * 3;
-        return n + 1 + results.length * RESULT_BYTES + (rules != 0 ? 1 : 0);
+        return n + 1 + results.length * RESULT_BYTES;
     }
 
     private int runs(int slot) {
@@ -130,6 +151,7 @@ public final class ReplayFile {
         b.put((byte) laps);
         b.putShort((short) countdownTicks);
         b.putInt(durationTicks);
+        b.put((byte) flags);
         b.putLong(seed);
         b.put((byte) grid.length);
         for (int id : grid) b.put((byte) id);
@@ -151,7 +173,6 @@ public final class ReplayFile {
             b.putShort((short) r.bestLapTicks());
             b.putLong(r.hash());
         }
-        if (rules != 0) b.put((byte) rules);
     }
 
     /** Throws IllegalArgumentException on a file that is not a valid replay. */
@@ -159,10 +180,11 @@ public final class ReplayFile {
         try {
             if (b.getInt() != MAGIC) throw new IllegalArgumentException("not an Evogen replay");
             int version = b.get() & 0xFF;
-            if (version != VERSION) throw new IllegalArgumentException("replay version " + version);
+            if (version < FIRST_VERSION || version > VERSION) throw new IllegalArgumentException("replay version " + version);
             int trackId = b.get() & 0xFF, part = b.get() & 0xFF, laps = b.get() & 0xFF;
             int countdown = b.getShort() & 0xFFFF;
             int duration = b.getInt();
+            int flags = version >= 2 ? b.get() & 0xFF : 0;
             long seed = b.getLong();
             int n = b.get() & 0xFF;
             if (n > GameConstants.MAX_PLAYERS) throw new IllegalArgumentException("too many cars: " + n);
@@ -188,8 +210,7 @@ public final class ReplayFile {
             for (int i = 0; i < count; i++) {
                 results[i] = new Result(b.get() & 0xFF, b.get() & 0xFF, b.getInt(), b.getShort() & 0xFFFF, b.getLong());
             }
-            int rules = b.hasRemaining() ? b.get() & 0xFF : 0;
-            return new ReplayFile(trackId, part, laps, countdown, duration, seed, grid, ticks, values, results, rules);
+            return new ReplayFile(trackId, part, laps, countdown, duration, flags, seed, grid, ticks, values, results);
         } catch (BufferUnderflowException e) {
             throw new IllegalArgumentException("truncated replay", e);
         }
@@ -223,14 +244,9 @@ public final class ReplayFile {
 
         public ReplayFile build(int trackId, int part, int laps, int countdownTicks, int durationTicks, long seed,
                                 Result[] results) {
-            return build(trackId, part, laps, countdownTicks, durationTicks, seed, results, 0);
-        }
-
-        public ReplayFile build(int trackId, int part, int laps, int countdownTicks, int durationTicks, long seed,
-                                Result[] results, int rules) {
             byte[][] exact = new byte[grid.length][];
             for (int s = 0; s < grid.length; s++) exact[s] = Arrays.copyOf(values[s], ticks);
-            return new ReplayFile(trackId, part, laps, countdownTicks, durationTicks, seed, grid, ticks, exact, results, rules);
+            return new ReplayFile(trackId, part, laps, countdownTicks, durationTicks, seed, grid, ticks, exact, results);
         }
     }
 }

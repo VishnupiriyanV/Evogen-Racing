@@ -38,6 +38,7 @@ public final class GlobalKeys extends InputAdapter {
             case Input.Keys.F6 -> game.toggleTransport();
             case Input.Keys.F7 -> game.toggleCsv();
             case Input.Keys.F8 -> game.addBot();
+            case Input.Keys.F9 -> game.toggleLocalPlayer();
             case Input.Keys.F11 -> toggleFullscreen();
             default -> { return false; }
         }

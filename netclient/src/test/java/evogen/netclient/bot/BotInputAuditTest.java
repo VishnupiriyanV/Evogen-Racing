@@ -114,7 +114,7 @@ class BotInputAuditTest {
 
     @Test void botsPitWithTyresOnAndTheReplayStillVerifies() {
         ReplayFile f = race("neon", 4, true);
-        assertEquals(ReplayFile.RULE_TYRES, f.rules);
+        assertEquals(ReplayFile.RULE_TYRES, f.flags);
         ReplayFile back = ReplayFile.read(ByteBuffer.wrap(f.toBytes()));
         ReplayVerifier.Report r = ReplayVerifier.verify(back);
         assertTrue(r.matches(), "tyres: " + r.mismatches());
@@ -123,7 +123,7 @@ class BotInputAuditTest {
 
     @Test void wetRaceReplayStillVerifies() {
         ReplayFile f = race("monza", 2, false, true);
-        assertEquals(ReplayFile.RULE_WET, f.rules);
+        assertEquals(ReplayFile.RULE_WET, f.flags);
         ReplayVerifier.Report r = ReplayVerifier.verify(ReplayFile.read(ByteBuffer.wrap(f.toBytes())));
         assertTrue(r.matches(), "wet: " + r.mismatches());
     }

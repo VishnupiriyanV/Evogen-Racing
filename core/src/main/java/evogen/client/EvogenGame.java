@@ -109,6 +109,8 @@ public final class EvogenGame extends Game {
     public Models models3D;
     public final ClientModel model = new ClientModel();
     public final GamepadInput gamepad = new GamepadInput();
+    private LocalSeat localSeat;
+    private boolean splitLaunched;
 
     private final String[] launchArgs;
     private HelpOverlay help;
@@ -122,6 +124,8 @@ public final class EvogenGame extends Game {
     private int tcpPort = Ports.TCP;
     private String playerName = "Player";
     private int avatar;
+    /** Joined with WATCH: a spectator (E-GAME-11), also on reconnect. */
+    private boolean spectating;
 
     private Screen nextScreen;
     private float fade;
@@ -199,6 +203,7 @@ public final class EvogenGame extends Game {
     public void render() {
         float delta = Math.min(Gdx.graphics.getDeltaTime(), MAX_DELTA);
         drainEvents();
+        updateLocalSeat();
         gamepad.update(delta, nextScreen == null && screen instanceof BaseScreen bs ? bs.stage() : null);
         updateReconnect(delta);
         updateCsv(delta);
@@ -325,6 +330,7 @@ public final class EvogenGame extends Game {
     @Override
     public void dispose() {
         csv.stop();
+        dropLocalSeat(null);
         for (BotClient b : bots) b.stop();
         if (session != null) session.close();
         if (hosted != null) {
@@ -345,6 +351,7 @@ public final class EvogenGame extends Game {
     }
 
     public String hostGame(String name, int avatarIdx, String calendarCsv) {
+        spectating = false;
         if (hosted == null) {
             try {
                 hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv,
@@ -358,7 +365,17 @@ public final class EvogenGame extends Game {
         return null;
     }
 
+    /** Like {@link #joinAny} but as a spectator: no seat, TV cameras only. */
+    public void watchAny(List<String> hosts, int tcpPort, String name, int avatarIdx) {
+        connectAny(hosts, tcpPort, name, avatarIdx, true);
+    }
+
     public void joinAny(List<String> hosts, int tcpPort, String name, int avatarIdx) {
+        connectAny(hosts, tcpPort, name, avatarIdx, false);
+    }
+
+    private void connectAny(List<String> hosts, int tcpPort, String name, int avatarIdx, boolean spectator) {
+        spectating = spectator;
         fallbackHosts.clear();
         fallbackHosts.addAll(hosts.subList(1, hosts.size()));
         join(hosts.get(0), tcpPort, name, avatarIdx);
@@ -369,7 +386,7 @@ public final class EvogenGame extends Game {
         this.tcpPort = tcpPort;
         this.playerName = name;
         this.avatar = avatarIdx;
-        long token = hosted != null && isLocal(host) ? 0 : settings.tokenFor(host);
+        long token = spectating || (hosted != null && isLocal(host)) ? 0 : settings.tokenFor(host);
         openSession(token);
     }
 
@@ -377,11 +394,13 @@ public final class EvogenGame extends Game {
         if (session != null) session.abort();
         session = new ClientSession();
         session.setPreset(preset);
-        session.connect(host, tcpPort, playerName, avatar, false, prevToken);
+        if (spectating) session.connectAsSpectator(host, tcpPort, playerName, avatar, prevToken);
+        else session.connect(host, tcpPort, playerName, avatar, false, prevToken);
     }
 
     public void leave() {
         reconnecting = false;
+        dropLocalSeat(null);
         for (BotClient b : bots) b.stop();
         bots.clear();
         if (session != null) session.close();
@@ -414,6 +433,50 @@ public final class EvogenGame extends Game {
         return ips.isEmpty() ? null : ips.get(0);
     }
     public ClientSession session() { return session; }
+
+    /** The second local driver (split-screen), or null. */
+    public LocalSeat localSeat() { return localSeat; }
+
+    /** F9 in the lobby: add or remove a second driver on this machine (split-screen, E-PLAT-3). */
+    public void toggleLocalPlayer() {
+        if (localSeat != null) {
+            if (model.isInSession()) {
+                toasts.show("The second driver stays until the championship ends");
+                return;
+            }
+            dropLocalSeat("Split-screen off");
+            return;
+        }
+        if (session == null || !session.isJoined() || model.phase != ClientModel.Phase.LOBBY) {
+            toasts.show("A second local driver can join in the lobby only");
+            return;
+        }
+        if (model.players.size() >= GameConstants.MAX_PLAYERS) {
+            toasts.show("The lobby is full", Palette.WARN);
+            return;
+        }
+        String seatHost = hosted != null ? "127.0.0.1" : host;
+        localSeat = new LocalSeat(seatHost, tcpPort, playerName + " 2", (avatar + 1) % GameConstants.AVATAR_COUNT);
+        toasts.show("Split-screen: " + localSeat.name() + " drives with the arrow keys or pad 2");
+    }
+
+    private void updateLocalSeat() {
+        if (!splitLaunched && localSeat == null && model.phase == ClientModel.Phase.LOBBY && session != null
+                && session.isJoined() && launchOption("split") != null) {
+            splitLaunched = true;
+            toggleLocalPlayer();
+        }
+        if (localSeat == null) return;
+        localSeat.update(model);
+        if (localSeat.failure() != null) dropLocalSeat(localSeat.name() + ": " + localSeat.failure());
+    }
+
+    private void dropLocalSeat(String toast) {
+        if (localSeat == null) return;
+        localSeat.close();
+        localSeat = null;
+        if (toast != null) toasts.show(toast, Palette.WARN);
+    }
 
     public void addBot() {
         if (session == null || !session.isJoined() || model.phase != ClientModel.Phase.LOBBY) {
@@ -458,7 +521,7 @@ public final class EvogenGame extends Game {
         model.apply(e);
         switch (e) {
             case NetEvent.Welcome w -> {
-                settings.saveToken(host, w.welcome().token());
+                if (!spectating) settings.saveToken(host, w.welcome().token());
                 if (reconnecting) {
                     reconnecting = false;
                     toasts.show("Reconnected", Palette.SUCCESS);

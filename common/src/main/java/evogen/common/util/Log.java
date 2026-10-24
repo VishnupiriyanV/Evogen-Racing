@@ -24,7 +24,13 @@ public final class Log {
         write(System.out, "WRN", fmt, args);
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong ERRORS = new java.util.concurrent.atomic.AtomicLong();
+
+    /** Errors logged since start (E-TOOL-3 soak check). */
+    public static long errorCount() { return ERRORS.get(); }
+
     public static void error(String fmt, Object... args) {
+        ERRORS.incrementAndGet();
         write(System.err, "ERR", fmt, args);
     }
 

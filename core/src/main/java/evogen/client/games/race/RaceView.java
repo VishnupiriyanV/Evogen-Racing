@@ -39,6 +39,8 @@ import evogen.netclient.race.SnapshotBuffer;
 public final class RaceView {
     private static final int TRAIL = 18;
     private static final int DEFAULT_DELAY_TICKS = 3, MAX_DELAY_TICKS = 12;
+    /** Spectators have no input to feel late, so they buy smoothness with a longer buffer (200 ms). */
+    private static final int SPECTATOR_DELAY_TICKS = 6;
     private static final float TICK_SECONDS = 1f / GameConstants.TICK_HZ;
     private static final float MS_PER_TICK = 1000f / GameConstants.TICK_HZ;
     private static final int MAX = GameConstants.MAX_PLAYERS;
@@ -96,6 +98,7 @@ public final class RaceView {
     private int myId;
     private int[] seats = new int[0];
     private RacePredictor predictor;
+    private GhostView ghostView;
     private DriverInput input = KeyboardDriver.ALL;
     private boolean built;
     private long rainId = -1;
@@ -119,6 +122,7 @@ public final class RaceView {
     private float sparkCooldown;
     private int lastButtons;
     private boolean tvCameras;
+    private boolean spectator;
     private int followed = -1;
     private float hudDelta;
 
@@ -156,6 +160,11 @@ public final class RaceView {
         myId = myPlayerId;
         seats = grid;
         qualifying = model.part == WeekendPart.QUALIFYING;
+        spectator = model.isSpectator();
+        if (spectator) {
+            interpDelay = SPECTATOR_DELAY_TICKS;
+            tvCameras = true;
+        }
         partCode = model.part != null ? model.part.code : WeekendPart.RACE.code;
         countdownTotal = countdownTicks * TICK_SECONDS;
         countdownEnd = countdownTotal;
@@ -284,6 +293,7 @@ public final class RaceView {
         int seat = seatOf(myId);
         if (seat >= 0) predictor = new RacePredictor(track, seat);
         tvCameras = predictor == null;
+        if (qualifying && seats.length == 1 && predictor != null) ghostView = GhostView.load(track);
         ctx.banner.show(qualifying ? "QUALIFYING" : track.name.toUpperCase(), Palette.NEON_CYAN, 1.0f);
     }
 
@@ -294,6 +304,7 @@ public final class RaceView {
         lastButtons = allowed && !predictor.predicted.finished ? b : 0;
         feedTowCars();
         predictor.predict(b, allowed);
+        if (ghostView != null) ghostView.tick(predictor.predicted, allowed);
         int n = predictor.recentInputs(seqs, buttons);
         out.clear();
         out.put((byte) partCode);
@@ -322,7 +333,7 @@ public final class RaceView {
 
     public boolean keyDown(int keycode) {
         if (keycode == Input.Keys.C) {
-            tvCameras = !tvCameras;
+            if (!spectator) tvCameras = !tvCameras;
             return true;
         }
         if (keycode == Input.Keys.LEFT_BRACKET) interpDelay = Math.max(0, interpDelay - 1);
@@ -514,6 +525,10 @@ public final class RaceView {
             float[] own = ownPose(alpha);
             boolean braking = (lastButtons & Buttons.BRAKE) != 0;
             scene3d.placeCar(myId, colorOf(myId), own[0], own[1], own[2], braking, predictor.predicted.drsOpen);
+            if (ghostView != null && ghostView.visible()) {
+                float[] g = ghostView.pose(alpha);
+                scene3d.placeTimeTrialGhost(g[0], g[1], g[2]);
+            }
             if (!predictor.predicted.finished) scene3d.showCheckpoint(predictor.predicted.nextCp, 0.5f + 0.5f * MathUtils.sin(time * 5));
             if (ctx.debug.debug && predictor.hasAuthoritative) {
                 CarState g = predictor.lastAuthoritative;
@@ -603,7 +618,8 @@ public final class RaceView {
             hud.setSpeed(Math.round(pxPerS * KMH_PER_PX_S));
         }
         cameraHint.setLength(0);
-        cameraHint.append(tvCameras ? "CAM  TV" : "CAM  ONBOARD").append("   [C] switch");
+        if (spectator) cameraHint.append("SPECTATOR  ·  CAM  TV");
+        else cameraHint.append(tvCameras ? "CAM  TV" : "CAM  ONBOARD").append("   [C] switch");
     }
 
     public void drawHud(GameRenderContext r) {
@@ -628,6 +644,7 @@ public final class RaceView {
                 hud.drawTyres(b, 1f - p.tyreWear / (float) CarSim.WEAR_MAX, p.pitTicks / (float) CarSim.PIT_STOP_TICKS,
                         track.inPitLane(p.x >> 16, p.y >> 16));
             }
+            if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());
         }
         if (phase == RaceSnapshot.PHASE_FINISHING && ticksLeft > 0 && (predictor == null || !predictor.predicted.finished)) {
             r.fonts.draw(b, FontStyle.BODY_16, "Finish within " + (ticksLeft / GameConstants.TICK_HZ + 1) + " s!", 480, 500, Palette.GOLD, Align.center);

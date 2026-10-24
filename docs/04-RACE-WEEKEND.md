@@ -98,6 +98,14 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 
 `Scoring.pointsFor`. Points are added at the race classification.
 
+**Teams and the constructors' championship (E-GAME-9).** Every driver is in one of four teams
+(`PlayerInfo.team`, 0–3, sent in the PlayerInfo flags bits 2–3). The server deals seats round the
+teams (seat % 4); in the lobby a driver may pick another team (`SET_TEAM`, ignored once the
+championship has started). A team's total is the sum of its drivers' points
+(`Scoring.teamTotals`, `Session.teamTotals()`); the standings screen shows the constructors' table
+when at least one team has two drivers. Team totals are derived from driver points, so no new
+message carries them. Car colours stay per seat.
+
 **Fastest lap (E-GAME-1).** The driver with the fastest completed race lap scores **+1**
 (`Scoring.FASTEST_LAP_BONUS`) if classified in the top 10 (`FASTEST_LAP_MAX_PLACE`); otherwise
 nobody gets it. Equal best laps go to the better-placed driver, then the lower id
@@ -115,6 +123,19 @@ ranking 1, 1, 3).
   the message for the current state: `STANDINGS`, `PART_START` (with the remaining countdown; the
   `RaceGame` resends `EVENT TRACK` and the next snapshot is a full one), `PART_END` or `SESSION_END`.
 - If no connected human is left (and the championship started with humans), the server returns to LOBBY.
+
+## 6a. Spectators (E-GAME-11)
+
+- A client may join with **WATCH** (HELLO spectator flag). It gets no seat: an id 100–107, at most
+  8 spectators (`Spectators`, `GameConstants.MAX_SPECTATORS`); a 9th is rejected "Spectators full".
+- Spectators may arrive at any time, also mid-championship; after JOIN they get the same catch-up
+  as a reconnecting driver (§6). They never count for readiness, the 2-driver minimum or "nobody
+  left", are not in `SESSION_START` players and never score.
+- They receive every session message and race event, and a snapshot per tick for the **leader's
+  view**: own-car block = the current leader, remote list = every car. They view through TV
+  cameras only, with a 200 ms interpolation delay (drivers 100 ms).
+- They cannot drive: any INPUT_CMD (or other channel 2/3 message) from a spectator id is dropped and
+  counted in `invalidMessages`. Closing TCP frees the spectator place.
 
 ## 7. Server shape
 

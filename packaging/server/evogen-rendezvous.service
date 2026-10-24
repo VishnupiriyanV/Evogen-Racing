@@ -1,0 +1,25 @@
+# Optional Evogen Racing rendezvous helper for NAT hole punching (E-NET-12), installed by
+# install-server.sh when run with WITH_RENDEZVOUS=1. Run it on a machine with a public IP; hosts start
+# with --rendezvous=<that ip> and share the online invite (ON-...) they print.
+# Logs: journalctl -u evogen-rendezvous -f
+[Unit]
+Description=Evogen Racing rendezvous helper (UDP + TCP 47010)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=evogen
+Group=evogen
+WorkingDirectory=/var/lib/evogen-server
+ExecStart=/opt/evogen-server/bin/EvogenRacingServer --rendezvous-only=47010
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/evogen-server
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -10,7 +10,8 @@ import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
-                           String replayDir, boolean sprint, String mode, boolean tyres, String weather) {
+                           String replayDir, boolean sprint, String mode, int timeTrialMinutes, String ghostDir,
+                           int dashboardPort, boolean tyres, String weather) {
 
     /** Race length when tyres are on and --laps is not given (long enough for a pit stop to pay). */
     public static final int TYRE_LAPS = 5;
@@ -21,6 +22,14 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
     /** Replays are off unless a folder is given; ServerMain defaults it to "replays" (tests write nothing). */
     public static final String NO_REPLAYS = "", DEFAULT_REPLAY_DIR = "replays";
+    /** --mode=timetrial: one driver, qualifying only, ghost of the best lap (E-TOOL-6). */
+    public static final String MODE_TIME_TRIAL = "timetrial";
+    public static final int DEFAULT_TT_MINUTES = 5, MAX_TT_MINUTES = 30;
+    public static final String DEFAULT_GHOST_DIR = "ghosts";
+    /** Web dashboard: off in parse (tests bind nothing); ServerMain defaults it to 47080. */
+    public static final int NO_DASHBOARD = 0, DEFAULT_DASHBOARD_PORT = 47080;
+
+    public boolean timeTrial() { return MODE_TIME_TRIAL.equals(mode); }
 
     /** Folder of custom {@code *.trk} circuits (E-GAME-6), relative to the working directory. */
     public static final String DEFAULT_TRACKS_DIR = "tracks";
@@ -42,6 +51,10 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
     public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
+    /** --mode=kart (E-GAME-7): server-decided item boxes; ACTION uses the item instead of DRS. */
+    public static final String MODE_KART = "kart";
+
+    public boolean kart() { return MODE_KART.equals(mode); }
 
     public boolean elimination() { return MODE_ELIMINATION.equals(mode); }
 
@@ -55,7 +68,8 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
         String snapshotMode = "delta", logDir = "logs", replayDir = NO_REPLAYS;
         boolean sprint = false;
-        String mode = MODE_RACE;
+        String mode = MODE_RACE, ghostDir = DEFAULT_GHOST_DIR;
+        int ttMinutes = DEFAULT_TT_MINUTES, dashboardPort = NO_DASHBOARD;
         long seed = System.nanoTime();
         boolean tyres = false;
         String tracksDir = DEFAULT_TRACKS_DIR;
@@ -81,7 +95,11 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--log-dir" -> logDir = value;
                 case "--replay-dir" -> replayDir = value;
                 case "--sprint" -> sprint = onOff(key, value);
-                case "--mode" -> mode = value.toLowerCase();
+                case "--mode" -> mode = normaliseMode(value);
+                case "--tt-minutes" -> ttMinutes = Integer.parseInt(value);
+                case "--ghost-dir" -> ghostDir = value;
+                case "--dashboard-port" -> dashboardPort = Integer.parseInt(value);
+                case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
                 case "--tyres" -> tyres = onOff(arg, value);
                 case "--tracks-dir" -> tracksDir = value;
                 case "--weather" -> weather = value.toLowerCase();
@@ -91,11 +109,21 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         // custom circuits (E-GAME-6) must be registered before the calendar names them
         for (String problem : Tracks.loadDirectory(java.nio.file.Path.of(tracksDir))) Log.warn("track file skipped: %s", problem);
         if (!List.of(WEATHER_DRY, WEATHER_WET, WEATHER_RANDOM).contains(weather)) throw new IllegalArgumentException("weather must be dry, wet or random");
-        if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION)) throw new IllegalArgumentException("mode must be race or elimination");
+        if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION) && !mode.equals(MODE_TIME_TRIAL) && !mode.equals(MODE_KART)) {
+            throw new IllegalArgumentException("mode must be race, elimination, timetrial or kart");
+        }
+        if (ttMinutes < 1 || ttMinutes > MAX_TT_MINUTES) throw new IllegalArgumentException("tt-minutes must be 1..30");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, tyres, weather);
+                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, ttMinutes, ghostDir, dashboardPort,
+                tyres, weather);
+    }
+
+    /** "time-trial" and "TimeTrial" mean timetrial; "championship" is the normal race weekend. */
+    private static String normaliseMode(String value) {
+        String m = value.toLowerCase().replace("-", "").replace("_", "");
+        return m.equals("championship") ? MODE_RACE : m;
     }
 
     private static boolean onOff(String key, String value) {
@@ -132,6 +160,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
-                replayDir, sprint, mode, tyres, weather);
+                replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort, tyres, weather);
     }
 }

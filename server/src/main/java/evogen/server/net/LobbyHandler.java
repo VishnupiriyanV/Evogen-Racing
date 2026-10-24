@@ -55,6 +55,7 @@ public final class LobbyHandler implements Runnable {
                 case MsgType.HELLO -> events.add(new LobbyEvent.Hello(connId, LobbyCodec.decodeHello(b)));
                 case MsgType.SET_READY -> events.add(new LobbyEvent.SetReady(connId, LobbyCodec.decodeSetReady(b)));
                 case MsgType.SET_AVATAR -> events.add(new LobbyEvent.SetAvatar(connId, LobbyCodec.decodeSetAvatar(b)));
+                case MsgType.SET_TEAM -> events.add(new LobbyEvent.SetTeam(connId, LobbyCodec.decodeSetTeam(b)));
                 case MsgType.SET_TRANSPORT -> events.add(new LobbyEvent.SetTransport(connId, LobbyCodec.decodeSetTransport(b)));
                 case MsgType.TUNNEL -> events.add(new LobbyEvent.Tunnel(connId, f.payload()));
                 case MsgType.BYE -> { return false; }

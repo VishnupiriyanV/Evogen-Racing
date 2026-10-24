@@ -4,6 +4,7 @@ tasks.withType(JavaCompile).configureEach { options.release = 25; options.encodi
 
 dependencies {
     implementation project(':common')
+    implementation project(':rendezvous')   // E-NET-12: --rendezvous-only runs the helper from the same zip
     testImplementation platform('org.junit:junit-bom:5.11.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -25,9 +26,10 @@ tasks.register('serverJar', Jar) {
 
 // ./gradlew :server:zipApp -> build/dist/EvogenRacingServer-<version>-<os>-<arch>.zip (headless, for a cloud VM)
 ext.pkg = [name: 'EvogenRacingServer', jarTask: 'serverJar', jarName: 'server-all.jar', mainClass: 'evogen.server.ServerMain',
-           modules: 'java.base', javaOptions: [], console: true,
+           modules: 'java.base,jdk.httpserver', javaOptions: [], console: true,
            // Linux: unzip, then sudo ./install-server.sh runs it as an always-on systemd service
-           extraFiles: ['packaging/server/install-server.sh', 'packaging/server/evogen-server.service']]
+           extraFiles: ['packaging/server/install-server.sh', 'packaging/server/evogen-server.service',
+                         'packaging/server/evogen-rendezvous.service']]
 apply from: rootProject.file('packaging/jpackage.gradle')
 
 // ./gradlew :server:verifyReplay --args="replays/"  (E-TOOL-7: re-run replays, compare with the logged classification)

@@ -9,4 +9,9 @@ dependencies {
   api "com.badlogicgames.gdx-controllers:gdx-controllers-core:$gdxControllersVersion"
   api project(':netclient')
   api project(':server')
+  // headless unit tests of pure helpers (no GL context)
+  testImplementation platform('org.junit:junit-bom:5.11.3')
+  testImplementation 'org.junit.jupiter:junit-jupiter'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+test { useJUnitPlatform(); testLogging { events 'failed'; exceptionFormat 'full' } }

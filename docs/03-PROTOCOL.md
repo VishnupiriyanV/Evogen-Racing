@@ -68,7 +68,16 @@ One message per packet. If FLAGS.RELIABLE, the payload starts with `msgId u16` (
 11. **Loss estimate (E-NET-7):** a sent packet still un-acked when a packet sent 3 or more SEQs later
     has been acked is declared lost (`Connection.packetsLost`); if its ack turns up later it is
     taken back (`spuriousLosses`). No wire change — it is read from ACK/ACK_BITS.
-12. **Congestion control (E-NET-7, `RateController`):** an AIMD send-rate budget per connection,
+12. **Path MTU discovery (E-NET-9, RFC 8899 simplified):** once the peer has acked anything, each side
+    probes with a PING padded with zeros to a whole datagram of 1200, then 1400, then 1472 bytes
+    (the receiver ignores a PING's body), one probe in flight, 250 ms apart. An acked probe raises the
+    connection's `pmtu` (start 1200) and moves to the next size; 3 probes unacked for 1 s each end the
+    search at the last good size. Probe losses are not counted as loss for congestion control.
+    Unreliable bodies may use up to `pmtu − 20` bytes (`maxUnreliablePayload()`); reliable messages and
+    fragments stay sized for 1200 so a retransmission never depends on the probe result. Java cannot
+    set DF portably, so on a real path the kernel decides whether an oversized probe is fragmented
+    (Linux sets DF on UDP by default) — on a path that fragments, probes succeed and nothing breaks.
+13. **Congestion control (E-NET-7, `RateController`):** an AIMD send-rate budget per connection,
     decided once per max(SRTT, 50 ms) with at least 8 acked-or-lost packets: loss < 2 % → +5 %
     (never past 2× the bytes actually offered), loss ≥ 5 % or SRTT ≥ 1.5 × its minimum (and ≥ 20 ms
     above it) → ×0.7, otherwise hold. Start 32 kB/s, minimum 1 kB/s. Every sent packet drains a token
@@ -110,6 +119,10 @@ Client                                   Server
   late copies of the first JOIN_REQ look old) to send JOIN_REQ with the cookie.
 - If the seat already has a Connection bound to a different address (client restarted, NAT rebind),
   the old mapping is removed and replaced. Both sides start fresh sequence/msgId counters.
+- **IPv6 (E-NET-11):** the server binds `::` dual-stack for both UDP 47000 and TCP 47001 (falling
+  back to IPv4 when the host has no IPv6); IPv4 clients keep working unchanged. Links bracket IPv6
+  literals (`evogen://[fd7a::1]:47001`, also `v4,[v6]:port`); invite codes stay IPv4-only. The wire
+  format does not change — cookies hash the 4- or 16-byte address as the socket reports it.
 - **Reconnect:** a client that lost connection reconnects TCP with `HELLO(prevToken)`. If the token
   belongs to a seat, the server answers WELCOME with the same id and `inSession = 1`, then after
   JOIN the session sends the catch-up set (see docs/04 §Reconnection).
@@ -142,7 +155,8 @@ Client                                   Server
 Codes 0x12 and 0x20–0x24, 0x26 belonged to Mini Party's other games and are retired; never reuse
 them, so an old client talking to a new server fails loudly instead of misreading bytes.
 
-`PlayerInfo` = `id u8, name str8, avatarIdx u8, colorIdx u8, flags u8` (bit0 bot, bit1 connected).
+`PlayerInfo` = `id u8, name str8, avatarIdx u8, colorIdx u8, flags u8` (bit0 bot, bit1 connected,
+bits 2–3 team 0–3 — protocol 3, E-GAME-9).
 `colorIdx` = seat index (0..3) → player colour and shape badge (docs/05 §2).
 
 **The part byte.** Every message on channels 2 and 3 starts with the weekend part it belongs to
@@ -156,17 +170,69 @@ Frame: `length u16` (= 1 + payload length, max 4096) + `type u8` + payload.
 
 | Code | Name | Dir | Payload |
 |---|---|---|---|
-| 0x50 | HELLO | C→S | `protoVersion u8 (=2), prevToken u32 (0 = new), name str8, avatarIdx u8, isBot u8` |
+| 0x50 | HELLO | C→S | `protoVersion u8 (=3), prevToken u32 (0 = new), name str8, avatarIdx u8, flags u8` (bit0 bot, bit1 spectator — protocol 3, E-GAME-11) |
 | 0x51 | WELCOME | S→C | `playerId u8, token u32, udpPort u16, tickHz u8, inSession u8, sessionKey bytes[16]` |
-| 0x52 | LOBBY_STATE | S→C | `phase u8 (0 lobby, 1 countdown, 2 in session), countdownTicks u16, count u8, {PlayerInfo, ready u8}[count]` |
+| 0x52 | LOBBY_STATE | S→C | `phase u8 (0 lobby, 1 countdown, 2 in session), countdownTicks u16, count u8, {PlayerInfo, ready u8}[count], spectators u8` (protocol 3) |
 | 0x53 | SET_READY | C→S | `ready u8` |
 | 0x54 | SET_AVATAR | C→S | `avatarIdx u8` |
 | 0x55 | REJECT | S→C | `reason str8` — server then closes the socket |
 | 0x56 | BYE | C→S | empty |
 | 0x57 | SET_TRANSPORT | C→S | `mode u8` (0 UDP, 1 TCP) — F6 toggle |
+| 0x18 | SET_TEAM | C→S | `team u8` (0–3), lobby only; anything else is ignored and counted (E-GAME-9) |
 | 0x58 | TUNNEL | both | a complete UDP packet (header + payload), used only in TCP mode |
 
-Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol version"`, `"Bad name"`.
+Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol version"`, `"Bad name"`,
+`"Spectators full"`.
+
+**Spectators (E-GAME-11).** A HELLO with the spectator flag gets no seat: WELCOME carries a
+spectator id 100–107 (`GameConstants.SPECTATOR_ID_BASE`, max 8), at any time, also mid-championship
+(then `inSession = 1` and the catch-up of §… follows the JOIN). The spectator receives every
+CH_SESSION message, every EVENT and one SNAPSHOT per tick whose own-car block is the current
+leader's car and whose remote list holds every car (deltas work as for drivers, acked per viewer).
+Anything a spectator sends on channels 2/3 (INPUT_CMD) is dropped and counted. The client
+interpolates spectator snapshots with a larger delay (200 ms instead of 100 ms).
+
+### 5.3 LAN discovery (UDP 47002, E-NET-13)
+
+A separate tiny socket, not the game `Connection` (`DiscoveryCodec`, `DiscoveryResponder`,
+`LanBrowser`). Datagram = `magic u8 (0xA7), type u8, payload`.
+
+| Code | Name | Dir | Payload |
+|---|---|---|---|
+| 0x5A | DISCOVER | C→broadcast | `proto u8` (= `LobbyCodec.PROTO_VERSION`; servers ignore other versions) |
+| 0x5B | ANNOUNCE | S→C (unicast to the sender) | `tcpPort u16, players u8, maxPlayers u8, phase u8 (LOBBY_STATE phase), hostName str8, trackId u8` (first/next track) |
+
+The client sends DISCOVER to 255.255.255.255, every interface broadcast address and 127.0.0.1
+(servers on this machine), collects ANNOUNCEs for 1 s, de-duplicates by `hostName:tcpPort` and
+repeats every 3 s while the connect screen is open. Servers answer at most 10 DISCOVERs per second
+(ANNOUNCE ≤ 41 B vs DISCOVER 3 B: the cap bounds the amplification a spoofed source could get).
+The server binds 47002 with SO_REUSEADDR so several servers on one machine all answer; servers
+started on port 0 (tests) do not bind it; `--discovery-port=N` overrides (−1 off). IPv4 only.
+
+### 5.4 Rendezvous and hole punching (UDP + TCP 47010, E-NET-12)
+
+`rendezvous` module (`RendezvousServer`; also `EvogenRacingServer --rendezvous-only[=port]`) on a
+machine with a public address. Datagrams = `magic u8 (0xA7), type u8, payload`; addresses are
+`family u8 (4|6), addr bytes[4|16], port u16`.
+
+| Code | Name | Where | Payload |
+|---|---|---|---|
+| 0x59 | RV_REGISTER | host → rv (from the **game** UDP socket, every 20 s) | `room u32` |
+| 0x5C | RV_LOOKUP | joiner → rv (from its game UDP socket, every 0.5 s, ≤ 3 s) | `room u32` |
+| 0x5D | RV_PEER | rv → host / joiner | `role u8, ticket u32, address`: role 0 = your public address (REGISTER answer), 1 = the host (to the joiner), 2 = the joiner (to the host: the PUNCH notice), 3 = no such room |
+| 0x5F | RV_PUNCH | host ↔ joiner | empty (2-byte datagram): opens the sender's NAT towards the peer; receivers drop it |
+| 0x5E | RV_RELAY | first TCP frame to rv:47010 | `ticket u32, role u8 (1 joiner, 2 host)` — then rv splices the two sockets |
+
+Flow: the host registers its room; the joiner looks it up and gets the host's public UDP address +
+a ticket, while the host gets the joiner's public address; each sends 3 PUNCHes to the other; the
+joiner opens TCP to the rendezvous with RELAY(ticket, 1), the host dials out with RELAY(ticket, 2),
+and the rendezvous pipes the two: the lobby (HELLO, WELCOME…) is relayed, all game UDP goes direct,
+JOIN_REQ to the host's public address with the usual cookie/AUTH handshake. Rooms live 60 s after the
+last REGISTER, tickets 15 s. Symmetric NATs (a new mapping per destination) defeat this; use Tailscale.
+
+Online links: `evogen://online/<room7>@<rendezvous>[:47010]`; online invite codes
+`ON-XXXXX-XXXXX-RRRRRRR` (rendezvous IPv4 + port, then the room, all Crockford base32). The host starts
+with `--rendezvous=host[:port] [--room=ABCDEFG]` and logs its link.
 
 ## 6. Snapshots, deltas and acks (generic rules)
 

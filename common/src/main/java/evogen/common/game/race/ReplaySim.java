@@ -30,6 +30,13 @@ public final class ReplaySim {
     private final int[] lastLap = new int[MAX];
     private final int[] lapsDone = new int[MAX];
     private final int[] tow = new int[MAX];
+    // elimination mode, mirrored from the server's RaceGame/Elimination (E-GAME-8)
+    private static final int FIRST_ELIMINATION_LAP = 2;
+    private static final long ELIMINATED_KEY = 1L << 44;
+    private final boolean elimination;
+    private final boolean[] out = new boolean[MAX];
+    private final List<Integer> outOrder = new ArrayList<>();
+    private int lapsJudged;
     private int tick;
     private boolean running;
 
@@ -37,6 +44,7 @@ public final class ReplaySim {
         this.file = file;
         track = file.track();
         qualifying = file.part == WeekendPart.QUALIFYING.code;
+        elimination = file.elimination() && !qualifying;
         reset();
     }
 
@@ -53,12 +61,17 @@ public final class ReplaySim {
     public int bestLapTicks(int id) { return bestLap[id]; }
     public int lastLapTicks(int id) { return lastLap[id]; }
     public int lapsDone(int id) { return lapsDone[id]; }
+    /** Elimination mode: out cars stay where they stopped and are no longer stepped. */
+    public boolean isOut(int id) { return out[id]; }
     /** Ticks since the car's current lap started (0 before the start). */
     public int currentLapTicks(int id) { return running ? tick - lapStartTick[id] : 0; }
 
     public void reset() {
         tick = 0;
         running = false;
+        java.util.Arrays.fill(out, false);
+        outOrder.clear();
+        lapsJudged = FIRST_ELIMINATION_LAP - 1;
         for (int s = 0; s < file.grid.length; s++) {
             int id = file.grid[s];
             cars[id] = new CarState();
@@ -87,6 +100,7 @@ public final class ReplaySim {
             CarState c = cars[id];
             previous[id].copyFrom(c);
             int lapBefore = c.lap;
+            if (out[id]) continue;
             CarSim.step(c, v & ReplayFile.BUTTON_BITS, frozen, track, (v & ReplayFile.DRS_ALLOWED) != 0, tow[id]);
             if (c.lap > lapBefore) completedLap(id);
             if (c.finished && finishTick[id] < 0) finishTick[id] = tick;
@@ -116,11 +130,36 @@ public final class ReplaySim {
         lapsDone[id]++;
         lastLap[id] = lapTicks;
         if (lapTicks < bestLap[id]) bestLap[id] = lapTicks;
+        if (elimination && lapsDone[id] > lapsJudged) {
+            lapsJudged = lapsDone[id];
+            eliminateLastCar();
+        }
+    }
+
+    /** Same rule as the server: the slowest car still running (not finished, not out) goes out. */
+    private void eliminateLastCar() {
+        int in = 0, last = -1;
+        long worst = Long.MIN_VALUE;
+        for (int id : file.grid) {
+            if (out[id]) continue;
+            in++;
+            if (cars[id].finished) continue;
+            long key = rankKey(id);
+            if (key > worst || (key == worst && id > last)) {
+                worst = key;
+                last = id;
+            }
+        }
+        if (in < 2 || last < 0) return;
+        out[last] = true;
+        outOrder.add(last);
+        cars[last].speed = 0;
+        cars[last].drsOpen = false;
     }
 
     private void collide() {
         for (int id = 0; id < MAX; id++) colliding[id] = null;
-        for (int id : file.grid) colliding[id] = cars[id].finished ? null : cars[id];
+        for (int id : file.grid) colliding[id] = cars[id].finished || out[id] ? null : cars[id];
         CarCollisions.resolve(colliding, track);
     }
 
@@ -139,6 +178,7 @@ public final class ReplaySim {
 
     private long rankKey(int id) {
         if (qualifying) return bestLap[id] != SessionCodec.NO_LAP ? bestLap[id] : UNTIMED + progressKey(id);
+        if (out[id]) return ELIMINATED_KEY - outOrder.indexOf(id);
         if (finishTick[id] >= 0) return finishTick[id];
         return progressKey(id);
     }

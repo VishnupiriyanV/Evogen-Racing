@@ -9,7 +9,7 @@
 - [ ] E-NET-2 Priority snapshots with a byte budget
 - [ ] E-NET-3 Redundant inputs: measure and tune
 - [ ] E-NET-4 Adaptive interpolation delay
-- [ ] E-NET-13 LAN discovery
+- [x] E-NET-13 LAN discovery
 - [x] E-TOOL-1 Wireshark dissector polish
 - [ ] E-NET-5 Server input buffer and client time dilation
 - [ ] E-NET-6 Predicting car-to-car contact
@@ -21,24 +21,24 @@
 - [ ] E-TOOL-6 Ghost car and time trial
 - [x] E-GAME-1 Fastest-lap bonus point
 - [x] E-GAME-2 Slipstream
-- [ ] E-GAME-11 Spectator mode
+- [x] E-GAME-11 Spectator mode
 - [x] E-NET-10 Fragmentation for large reliable messages
-- [ ] E-NET-9 Path MTU discovery
+- [x] E-NET-9 Path MTU discovery
 - [ ] E-TOOL-4 Live web dashboard for the server
 - [x] E-GAME-10 Reverse-grid sprint option
 - [x] E-GAME-8 Elimination mode
-- [ ] E-GAME-9 Team racing
+- [x] E-GAME-9 Team racing
 - [x] E-GAME-3 Better handling and drift
 - [ ] E-GAME-4 Tyre wear and pit stops
 - [ ] E-GAME-6 Track loader and editor
 - [ ] E-GAME-5 Weather
 - [ ] E-GAME-7 Kart mode with server-decided item boxes
-- [ ] E-NET-11 IPv6
-- [ ] E-NET-12 NAT hole punching with a rendezvous helper
+- [x] E-NET-11 IPv6
+- [x] E-NET-12 NAT hole punching with a rendezvous helper
 - [x] E-PLAT-1 Gamepad support
-- [ ] E-PLAT-3 Split-screen local + online
-- [ ] E-PLAT-4 Browser spectator via WebSocket bridge
-- [ ] E-PLAT-2 Android build
+- [x] E-PLAT-3 Split-screen local + online
+- [x] E-PLAT-4 Browser spectator via WebSocket bridge
+- [x] E-PLAT-2 Android build — CUT (see Decisions)
 - [x] E-POL-1 Prediction on/off debug key
 - [x] E-POL-2 Layered engine sound
 - [x] E-POL-3 Team helmets instead of animal portraits
@@ -63,6 +63,7 @@
 ## Decisions
 <!-- YYYY-MM-DD — decision — reason. Example: 2026-10-07 — use docs/reference transport, no legacy code. -->
 - 2026-10-24 — Suzuka left out of the calendar — its figure-eight crosses itself on a bridge, which a flat track cannot represent (import_track --check: 28 px clearance).
+- 2026-10-25 — E-PLAT-2 Android build cut — no Android SDK on the dev machine and the card lists Android first in the cut order; the user chose to skip it.
 - 2026-10-14 — use docs/reference as-is, no legacy code — nothing from earlier weeks to keep.
 - 2026-10-14 — gdx-liftoff not run; core/, lwjgl3/, root build.gradle, gradle.properties and FirstScreen written by hand to match liftoff output (Game template, FreeType, gdx 1.14.2) — user's choice.
 - 2026-10-14 — Gradle wrapper 9.7.1; JDK pinned to Temurin 25 via repo-local mise.toml — Gradle 9.7.1 cannot run on the machine's default JDK 27.
@@ -155,3 +156,6 @@
 2026-10-22 E-NET-1 — MAX_PLAYERS 4 -> 16 (GameConstants; RaceCodec uses it). Tracks.grid extends each track's 4 hand-placed slots to 16 by walking slots 2/3 back along the centreline in 40 px rows, keeping lateral offsets (integer-only; slots 0-3 unchanged so the CarSim hash holds); TracksTest checks all 16 on the road and none overlapping. Server/bot/3D arrays sized by the constant; 16 team colours (first four unchanged, badge shape = seat % 4); lobby is a 4x4 grid of compact cards with 2D portraits; timing tower rows 19 px; standings switch to two compact columns past 5 drivers; classification rows shrink to fit 16; podium lists 4th+ in a column. Live: headless server, Monza, --quali-seconds=20, 16 runBot bots: full weekend, all 16 finished, no exceptions. Snapshot sizes in Measurements. Visual check of the 16-seat screens still to do by the human (my screenshots were covered by the user's own game window).
 2026-10-24 extra — five more real circuits from TUMFTM centrelines via tools/import_track.py (2 laps each): Spielberg, Hungaroring, Barcelona, Melbourne, Austin (ids 4-8); Tracks.ALL now 9; host calendar chips wrap 5 per row; help page lists all nine with tighter rows. TracksTest green for all (no shortcuts, 16 slots on road, autopilot finishes). Live: headless server --calendar=austin,hungaroring + 3 runBot bots: full weekend, race 2 laps Austin ~126 s, Hungaroring ~145 s, no exceptions. Connect screen and help page still need a visual check by the human.
 2026-10-24 merge — parallel lanes merged into evogen-racing (lane notes in docs/lanes/*.md): E-GAME-1, E-GAME-10, E-GAME-2, E-GAME-3, E-GAME-8, E-NET-10, E-NET-7, E-NET-8, E-PLAT-1, E-POL-1, E-POL-2, E-POL-3, E-TOOL-1, E-TOOL-5, E-TOOL-7. Conflicts resolved in ServerConfig (replay dir + sprint + mode), RaceGame step loop (replay recording + elimination + slipstream tow), dissector (rewrite + AUTH tag), 03-PROTOCOL. Integration fixes: ReplaySim applies slipstream tow (cheat check matched the server again), elimination stops the layered engine. ./gradlew build green.
+2026-10-24 merge — client lane merged: E-PLAT-3 split-screen, E-PLAT-4 browser spectator; E-PLAT-2 Android blocked (no Android SDK on this machine). Also fixes a freeze on long circuits (TrackDressing kerb loop stepped a float by 1e-5 and stalled at ~344 px on Monza; now integer-counted, TrackDressingKerbTest). SpectatorFeedTest updated to the protocol v2 join. ./gradlew build green.
+2026-10-24 merge — rules lane merged: E-GAME-9 team racing, E-GAME-11 spectator mode (protocol 3: team bits in PlayerInfo flags, HELLO flags byte with spectator bit, spectator count in LOBBY_STATE; SET_TEAM 0x18 on the TCP lobby; EV_ELIMINATED 5). Clean merge, ./gradlew build green.
+2026-10-25 merge — transport lane merged: E-NET-9 path MTU discovery, E-NET-11 IPv6 (dual-stack server), E-NET-13 LAN discovery (UDP 47002), E-NET-12 NAT hole punching via the new rendezvous module (UDP/TCP 47010). New codes 0x05 CHALLENGE, 0x59-0x5F discovery/rendezvous. Clean merge, ./gradlew build green. A stuck `git pull --rebase` (from 22:26) in the main checkout was aborted first; it had flattened the lane merges.
