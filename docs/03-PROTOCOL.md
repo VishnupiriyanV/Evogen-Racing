@@ -54,6 +54,16 @@ One message per packet. If FLAGS.RELIABLE, the payload starts with `msgId u16` (
 9. **Heartbeat:** if nothing was sent for 100 ms, or 16 packets arrived since the last send, send an
    empty `PING` (type 0x04, channel 3). Its only job is to carry acks.
 10. **Timeout:** no packet received for 5 s → the peer is disconnected.
+11. **Loss estimate (E-NET-7):** a sent packet still un-acked when a packet sent 3 or more SEQs later
+    has been acked is declared lost (`Connection.packetsLost`); if its ack turns up later it is
+    taken back (`spuriousLosses`). No wire change — it is read from ACK/ACK_BITS.
+12. **Congestion control (E-NET-7, `RateController`):** an AIMD send-rate budget per connection,
+    decided once per max(SRTT, 50 ms) with at least 8 acked-or-lost packets: loss < 2 % → +5 %
+    (never past 2× the bytes actually offered), loss ≥ 5 % or SRTT ≥ 1.5 × its minimum (and ≥ 20 ms
+    above it) → ×0.7, otherwise hold. Start 32 kB/s, minimum 1 kB/s. Every sent packet drains a token
+    bucket (depth 100 ms of rate); the server skips a viewer's SNAPSHOT when the bucket cannot cover it,
+    but never more than 2 in a row (floor: one snapshot every 3 ticks). Reliable messages are never
+    skipped. Skipping is safe because deltas are only ever encoded against acked ticks (§6).
 
 > Viva note on Karn: because every copy of a message gets a fresh SEQ, an ack is never ambiguous —
 > the problem Karn solved for TCP cannot arise here. We still skip RTT samples from retransmissions
@@ -161,6 +171,10 @@ release time is forced ≥ the previous release time (FIFO).
 | LAN | 50 ms / 1 % | 25 ms | 5 ms | 1 % | 0 | no |
 | WIFI | 150 ms / 5 % | 75 ms | 15 ms | 5 % | 0.5 % | no |
 | BAD | 250 ms / 10 % + reorder | 125 ms | 40 ms | 10 % | 1 % | yes |
+
+`limitKbps` (default 0 = none; CLI `--conditioner=lan@48`) adds a bottleneck: each packet is
+serialised at that rate behind a drop-tail queue holding at most 1 s, before the delay above. It is
+there to show queueing delay with congestion control on and off (E-NET-7).
 
 The client applies its preset to both directions, so the RTT increase equals the label. Random
 numbers come from a `SplittableRandom` seeded per run (logged) so experiments are reproducible.

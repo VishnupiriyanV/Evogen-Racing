@@ -17,6 +17,7 @@ import evogen.common.game.SessionCodec;
 import evogen.common.game.WeekendPart;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Connection;
+import evogen.common.net.Header;
 import evogen.common.net.MsgType;
 import evogen.common.util.Log;
 import evogen.server.ServerConfig;
@@ -493,6 +494,7 @@ public final class Session implements UdpServer.Handler {
             snapshot.putInt(tick);
             race.writeSnapshotFor(s.id, tick, snapshot);
             snapshot.flip();
+            if (!out.allowSnapshot(s.id, snapshot.remaining() + Header.SIZE)) continue;
             out.unreliable(s.id, MsgType.SNAPSHOT, snapshot, tick);
         }
     }

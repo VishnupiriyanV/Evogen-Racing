@@ -22,6 +22,8 @@ public final class Connection {
     public static final long TIMEOUT_NS = 5_000_000_000L;
     public static final int ACK_EAGER_THRESHOLD = 16;
     public static final int TYPE_HEARTBEAT = 0x04;
+    /** A packet is declared lost once one sent this many later has been acked (RFC 8985-style reordering slack). */
+    public static final int LOSS_REORDER_PACKETS = 3;
     private static final long MAX_RTO_NS = RttEstimator.MAX_RTO_US * 1000L;
 
     public static boolean isReliable(int ch) { return ch != CH_REALTIME; }
@@ -60,7 +62,12 @@ public final class Connection {
     private final int[] ringChannel = new int[RING];
     private final int[] ringMsgId = new int[RING];
     private final int[] ringTag = new int[RING];
+    private final boolean[] ringLost = new boolean[RING];
     private int nextSeq = 0;
+    private boolean anyAcked;
+    private int highestAcked;
+    private int lossScanSeq;
+    private final RateController rate = new RateController();
 
     private final int[] nextMsgId = new int[CHANNELS];
     private final ArrayDeque<Pending>[] outQueue;
@@ -78,6 +85,8 @@ public final class Connection {
 
     public long packetsSent, packetsReceived, bytesSent, bytesReceived;
     public long resends, duplicates, outOfOrder, badPackets, acksReceived;
+    /** Packets declared lost (acked later = spurious, subtracted again). Feeds {@link RateController}. */
+    public long packetsLost, spuriousLosses;
 
     @SuppressWarnings("unchecked")
     public Connection(PacketSink sink, Listener listener, long nowNs) {
@@ -146,6 +155,7 @@ public final class Connection {
             int seq = beginPacket(0, TYPE_HEARTBEAT, CH_REALTIME);
             finishPacket(seq, nowNs, CH_REALTIME, -1, false, -1);
         }
+        rate.update(nowNs, acksReceived, packetsLost, rtt.srttUs());
     }
 
     private void transmitReliable(int ch, Pending p, long nowNs) {
@@ -185,8 +195,10 @@ public final class Connection {
         ringChannel[idx] = ch;
         ringMsgId[idx] = msgId;
         ringTag[idx] = tag;
+        ringLost[idx] = false;
         packetsSent++;
         bytesSent += out.remaining();
+        rate.onSent(out.remaining(), nowNs);
         lastSendNs = nowNs;
         receivedSinceSend = 0;
         sink.send(out);
@@ -226,6 +238,8 @@ public final class Connection {
             if (!ringValid[idx] || ringSeq[idx] != s || ringAcked[idx]) continue;
             ringAcked[idx] = true;
             acksReceived++;
+            if (ringLost[idx]) { ringLost[idx] = false; packetsLost--; spuriousLosses++; }
+            if (!anyAcked || Seq.isMoreRecent(s, highestAcked)) { highestAcked = s; anyAcked = true; }
             if (!ringRetrans[idx]) rtt.addSample((nowNs - ringSentNs[idx]) / 1000L);
             int msgId = ringMsgId[idx];
             if (msgId >= 0) {
@@ -233,6 +247,19 @@ public final class Connection {
                 if (p != null && p.msgId == msgId) p.acked = true;
             }
             listener.onPacketAcked(s, ringTag[idx]);
+        }
+        if (anyAcked) detectLosses();
+    }
+
+    private void detectLosses() {
+        if (Seq.diff(highestAcked, lossScanSeq) > RING) lossScanSeq = (highestAcked - RING) & Seq.MASK;
+        while (Seq.diff(highestAcked, lossScanSeq) >= LOSS_REORDER_PACKETS) {
+            int idx = lossScanSeq & (RING - 1);
+            if (ringValid[idx] && ringSeq[idx] == lossScanSeq && !ringAcked[idx] && !ringLost[idx]) {
+                ringLost[idx] = true;
+                packetsLost++;
+            }
+            lossScanSeq = Seq.next(lossScanSeq);
         }
     }
 
@@ -271,6 +298,10 @@ public final class Connection {
     }
 
     public RttEstimator rtt() { return rtt; }
+    /** The congestion controller's advice for this connection (the server skips snapshots on it). */
+    public RateController rate() { return rate; }
+    /** Loss over the last controller interval, per mille. */
+    public int lossPermille() { return rate.lastLossPermille(); }
     public boolean isTimedOut(long nowNs) { return nowNs - lastReceiveNs > TIMEOUT_NS; }
     public long lastReceiveNs() { return lastReceiveNs; }
 

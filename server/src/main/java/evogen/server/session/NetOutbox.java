@@ -1,6 +1,7 @@
 package evogen.server.session;
 
 import java.nio.ByteBuffer;
+import evogen.common.game.GameConstants;
 import evogen.common.net.Connection;
 import evogen.common.net.MsgType;
 import evogen.server.net.TcpLobbyServer;
@@ -38,6 +39,18 @@ public final class NetOutbox implements ServerOutbox {
 
     @Override public void setTransport(int playerId, int connId, boolean tcp) { udp.setTransport(playerId, connId, tcp); }
     @Override public void tunnelIn(int playerId, byte[] packet) { udp.tunnelIn(playerId, packet, System.nanoTime()); }
+
+    @Override
+    public boolean allowSnapshot(int playerId, int bytes) {
+        Connection c = udp.connection(playerId);
+        return c == null || c.rate().allowSnapshot(bytes, System.nanoTime());
+    }
+
+    @Override
+    public int snapshotBudget(int playerId) {
+        Connection c = udp.connection(playerId);
+        return c == null ? Connection.MAX_PAYLOAD : Math.min(Connection.MAX_PAYLOAD, c.rate().bytesPerTick(GameConstants.TICK_HZ));
+    }
 
     @Override
     public long rttMicros(int playerId) {
