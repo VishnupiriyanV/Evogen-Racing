@@ -160,7 +160,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 
 ### 8.3 Connect (`ConnectScreen`)
 - Brand logo above a 560 × 328 panel at (200, 82):
-  - "Your name" + `TextField` (max 16); avatar row of 8 portraits.
+  - "Your name" + `TextField` (max 16); avatar row of 8 helmet liveries.
   - "Address or invite" + `TextField` (IP, IP:port, `evogen://` link or invite code).
   - **Calendar (host)**: nine toggle chips in two rows of five — Neon Loop, Monza, Spa, Silverstone, Spielberg, Hungaroring, Barcelona, Melbourne, Austin. Lit = on the
     calendar; at least one stays lit; saved in `Settings.hostCalendar`. Only used when you host.
@@ -274,21 +274,26 @@ refreshed at 4 Hz with a reused `StringBuilder`):
 **Toasts**: top-centre, max 3 stacked, rounded `PANEL` with a coloured left bar, slide down 0.2 s,
 stay 2.5 s, fade.
 
-## 12. Avatars (driver portraits)
+## 12. Avatars (driver helmets)
 
-Each driver picks a portrait; on the podium and in the lobby it appears as the matching Kenney Cube
-Pet. (Racing helmets would fit the theme better — see `docs/06-ASSETS.md`, suggested downloads.)
+Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
+procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat
+colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on light shells) and the
+seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
+still colour + shape; the avatar index only changes the stripes. The helmet sits on a dark disc inside
+a ring of the seat colour (6 px). Shown in the lobby, connect-screen picker, standings, classification
+and next to each name on the podium; the 3D podium/menu mascots are still the Kenney Cube Pets.
 
-| `avatarIdx` | Animal | File | Fallback |
-|---|---|---|---|
-| 0 | Duck | `avatars/avatar_0.png` | circle in seat colour + "D" |
-| 1 | Penguin | `avatar_1.png` | "P" |
-| 2 | Frog | `avatar_2.png` | "F" |
-| 3 | Panda | `avatar_3.png` | "P" |
-| 4 | Pig | `avatar_4.png` | "P" |
-| 5 | Rabbit | `avatar_5.png` | "R" |
-| 6 | Monkey | `avatar_6.png` | "M" |
-| 7 | Bear | `avatar_7.png` | "B" |
+| `avatarIdx` | Stripe pattern | Optional file (white art, tinted) |
+|---|---|---|
+| 0 | single crown band | `avatars/helmet_0.png` |
+| 1 | twin pinstripes | `helmet_1.png` |
+| 2 | diagonal sash | `helmet_2.png` |
+| 3 | chevron | `helmet_3.png` |
+| 4 | contrasting top cap | `helmet_4.png` |
+| 5 | contrasting chin / lower rim | `helmet_5.png` |
+| 6 | contrasting rear block | `helmet_6.png` |
+| 7 | spots | `helmet_7.png` |
 
-Avatars are drawn inside a circle of the seat colour (ring 6 px) so identity always follows the seat,
-not the animal. Bots pick a random free animal.
+If `avatars/helmet_<i>.png` exists it replaces the procedural helmet, tinted in the seat colour, with the
+badge still drawn on top. Bots pick a random free livery.
