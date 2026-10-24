@@ -191,8 +191,8 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 |---|---|---|
 | Banner on load | "QUALIFYING" | track name |
 | Tower header | `TIME m:ss` (session clock from `ticksLeft`) | `LAP n / N` (leader's lap) |
-| Tower rows | sorted by best lap; best lap time or `NO TIME` | position order; LEADER / +gap / +n LAP / FIN |
-| Lower thirds | PROVISIONAL POLE, PERSONAL BEST, LAP TIME, CHEQUERED FLAG | LAP n, FINAL LAP, FASTEST LAP, NAME FINISHES Pn |
+| Tower rows | sorted by best lap; best lap time or `NO TIME` | position order; LEADER / +gap / +n LAP / FIN; elimination mode: out cars at the bottom with `OUT` |
+| Lower thirds | PROVISIONAL POLE, PERSONAL BEST, LAP TIME, CHEQUERED FLAG | LAP n, FINAL LAP, FASTEST LAP, NAME FINISHES Pn; elimination: NAME OUT / YOU ARE OUT (live red, "ELIMINATED · Pn") |
 | Start lights | five lights during the countdown | same |
 | DRS box | AVAILABLE in any zone once running | AVAILABLE within 1 s of the car ahead |
 

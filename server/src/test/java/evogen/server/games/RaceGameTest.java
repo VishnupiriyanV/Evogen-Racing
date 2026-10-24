@@ -222,4 +222,47 @@ class RaceGameTest {
                 full, delta, maxBytes, delta * 30 / 1000);
         assertTrue(delta < full, "delta " + delta + " vs full " + full);
     }
+
+    @Test void eliminationRemovesLastCarEachLap() {
+        start(4, "--mode=elimination", "--laps=4");
+        run(4, 30 * 200);
+        assertTrue(game.isComplete(), "the race ends when the last rival is out");
+        List<int[]> outs = new ArrayList<>();
+        for (FakeContext.Sent x : ctx.ofType(MsgType.EVENT)) {
+            ByteBuffer b = ByteBuffer.wrap(x.body());
+            assertEquals(WeekendPart.RACE.code, b.get());
+            if (b.get() == RaceCodec.EV_ELIMINATED) {
+                assertEquals(FakeContext.BROADCAST, x.to());
+                outs.add(RaceCodec.readEliminated(b));
+            }
+        }
+        assertEquals(3, outs.size(), "one car out at the end of laps 2, 3 and 4");
+        int[][] expected = {{3, 2, 4}, {2, 3, 3}, {1, 4, 2}};
+        for (int i = 0; i < 3; i++) assertArrayEquals(expected[i], outs.get(i), "elimination " + i + ": {id, lap, position}");
+        assertTrue(game.car(0).finished);
+        for (int p = 1; p < 4; p++) {
+            assertTrue(game.eliminated(p));
+            assertFalse(game.car(p).finished, "an eliminated car never finishes");
+        }
+        assertEquals(Map.of(0, 1, 1, 2, 2, 3, 3, 4), game.placements(), "elimination order reversed");
+
+        ByteBuffer out = ByteBuffer.allocate(512);
+        game.writeSnapshotFor(0, ctx.tick, out);
+        out.flip();
+        out.getInt();
+        out.position(4 + 1 + 2 + 2 + 1 + 4 + 4 + 2 + 4 + 1 + 1 + 1);
+        assertEquals(0, out.get(), "eliminated cars are gone from the track");
+    }
+
+    @Test void eliminationIsOffByDefaultAndNeverInQualifying() {
+        start(4, "--laps=3");
+        run(4, 30 * 200);
+        assertTrue(ctx.ofType(MsgType.EVENT).stream().noneMatch(x -> x.body()[1] == RaceCodec.EV_ELIMINATED));
+        start(WeekendPart.QUALIFYING, 30 * 30, 2, "--mode=elimination");
+        for (int t = 0; t < 30 * 40 && !game.isComplete(); t++) {
+            for (int p = 0; p < 2; p++) send(p, autopilot(p));
+            game.tick(++ctx.tick);
+        }
+        assertTrue(ctx.ofType(MsgType.EVENT).stream().noneMatch(x -> x.body()[1] == RaceCodec.EV_ELIMINATED));
+    }
 }

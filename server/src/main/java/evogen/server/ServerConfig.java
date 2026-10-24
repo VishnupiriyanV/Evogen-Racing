@@ -10,13 +10,18 @@ import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
-                           boolean sprint) {
+                           boolean sprint, String mode) {
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
     public static final int AUTO_QUALI = -1;
     /** The real circuits; the short Neon Loop is opt-in (--calendar=neon or the host's chips). */
     public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
+
+    /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
+    public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
+
+    public boolean elimination() { return MODE_ELIMINATION.equals(mode); }
 
     public static ServerConfig defaults() {
         return parse(new String[0]);
@@ -28,6 +33,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
         String snapshotMode = "delta", logDir = "logs";
         boolean sprint = false;
+        String mode = MODE_RACE;
         long seed = System.nanoTime();
 
         for (String arg : args) {
@@ -49,13 +55,15 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--seed" -> seed = Long.parseLong(value);
                 case "--log-dir" -> logDir = value;
                 case "--sprint" -> sprint = onOff(key, value);
+                case "--mode" -> mode = value.toLowerCase();
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
+        if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION)) throw new IllegalArgumentException("mode must be race or elimination");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, sprint);
+                conditioner, snapshotMode, seed, logDir, sprint, mode);
     }
 
     private static boolean onOff(String key, String value) {
@@ -91,6 +99,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     }
 
     public ServerConfig withPorts(int udp, int tcp) {
-        return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir, sprint);
+        return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir, sprint, mode);
     }
 }

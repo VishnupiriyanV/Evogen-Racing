@@ -181,6 +181,21 @@ public final class RaceCodec {
         return new int[] {b.get() & 0xFF, b.get() & 0xFF, b.getShort() & 0xFFFF, b.getShort() & 0xFFFF};
     }
 
+    /** Elimination mode: {@code playerId} is out after the leader's lap {@code lap}; classified {@code position}. */
+    public static final int EV_ELIMINATED = 5;
+
+    public static void writeEliminated(ByteBuffer b, int playerId, int lap, int position) {
+        b.put((byte) EV_ELIMINATED);
+        b.put((byte) playerId);
+        b.put((byte) lap);
+        b.put((byte) position);
+    }
+
+    /** {playerId, lap, position}; call after the sub-code byte. */
+    public static int[] readEliminated(ByteBuffer b) {
+        return new int[] {b.get() & 0xFF, b.get() & 0xFF, b.get() & 0xFF};
+    }
+
     public static void writeInput(ByteBuffer b, int[] seqs, int[] buttons, int count) {
         b.put((byte) count);
         for (int i = 0; i < count; i++) {

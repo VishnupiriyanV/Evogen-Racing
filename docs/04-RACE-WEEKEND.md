@@ -69,6 +69,20 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 - **The race grid is still the qualifying order**, not the sprint result.
 - The standings' "+N" chip before the next round shows sprint + race points of that weekend.
 
+## 4b. Elimination mode (`--mode=elimination`, E-GAME-8)
+
+- Applies to the race and the sprint; qualifying is unchanged.
+- The opening lap is free. Every time the leader completes a lap from lap 2 on (including the
+  final lap), the last car still running (worst progress, not finished, not out) is **out**
+  (`server/.../games/Elimination.java`). Nobody goes out once only one car is left in.
+- An out car leaves the track: no more sim steps, no collisions, absent from every snapshot. Its
+  driver becomes a spectator (TV cameras on the cars still racing). `EVENT 5 ELIMINATED`
+  (`playerId, lap, position`) is broadcast; the client shows a red "NAME OUT" lower third and "OUT"
+  in the tower.
+- The race is complete when every car is finished or out (then the usual 2 s `DONE_TICKS`).
+- **Classification:** cars still in (finished by finish tick, then by progress) first, then the
+  out cars in reverse elimination order — the first car out is last. Points as usual (§5).
+
 ## 5. Points and the championship
 
 | Place | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |

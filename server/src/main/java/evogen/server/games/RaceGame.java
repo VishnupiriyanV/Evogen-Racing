@@ -30,6 +30,8 @@ public final class RaceGame {
     public static final int HISTORY = 64;
     public static final int DELTA_WINDOW = 32;
     public static final int INPUT_CAPACITY = 32;
+    /** Ranks every eliminated car behind every running one (progress keys stay below 2^41). */
+    private static final long ELIMINATED_KEY = 1L << 44;
     private static final int NO_INPUT = 0xFFFF;
     private static final int BUTTON_MASK = 0x1F;
 
@@ -92,6 +94,8 @@ public final class RaceGame {
     private final int[] bestLap = new int[GameConstants.MAX_PLAYERS];
     private final int[] lapsDone = new int[GameConstants.MAX_PLAYERS];
     private int durationTicks;
+    /** Non-null in elimination mode (races and sprints). */
+    private Elimination elimination;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
     private int phaseTick;
     private int countdownTicks;
@@ -144,8 +148,13 @@ public final class RaceGame {
             baselineTick[id] = -1;
             bestLap[id] = SessionCodec.NO_LAP;
         }
+        if (!qualifying() && ctx.config().elimination()) elimination = new Elimination();
         storeHistory(tick);
         sendTrack(-1);
+    }
+
+    private boolean isOut(int id) {
+        return elimination != null && elimination.isOut(id);
     }
 
     private void sendTrack(int playerId) {
@@ -223,7 +232,7 @@ public final class RaceGame {
     private double gapToCarAhead(int id) {
         double mine = progress(cars[id]), best = Double.MAX_VALUE;
         for (PlayerInfo p : seats) {
-            if (p.id() == id || cars[p.id()].finished) continue;
+            if (p.id() == id || cars[p.id()].finished || isOut(p.id())) continue;
             double d = progress(cars[p.id()]) - mine;
             if (d > 0 && d < best) best = d;
         }
@@ -256,6 +265,7 @@ public final class RaceGame {
             int id = p.id();
             int b = consume(id);
             int lapBefore = cars[id].lap;
+            if (isOut(id)) continue;
             CarSim.step(cars[id], b, frozen, track, drsAllowed(id));
             if (cars[id].lap > lapBefore) completedLap(id, t);
             if (cars[id].finished && finishTick[id] < 0) {
@@ -293,6 +303,38 @@ public final class RaceGame {
         scratch.put((byte) part.code);
         RaceCodec.writeLap(scratch, id, Math.min(255, lapsDone[id]), lapTicks, bestLap[id]);
         ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
+        if (elimination != null && elimination.leaderCompleted(lapsDone[id])) eliminateLastCar(lapsDone[id]);
+    }
+
+    /** The slowest car still running (not finished, not out) is out, if at least two cars are still in. */
+    private void eliminateLastCar(int leaderLap) {
+        int in = 0, last = -1;
+        long worst = Long.MIN_VALUE;
+        for (PlayerInfo p : seats) {
+            int id = p.id();
+            if (isOut(id)) continue;
+            in++;
+            if (cars[id].finished) continue;
+            long key = rankKey(id);
+            if (key > worst || (key == worst && id > last)) {
+                worst = key;
+                last = id;
+            }
+        }
+        if (in < 2 || last < 0) return;
+        elimination.eliminate(last);
+        cars[last].speed = 0;
+        cars[last].drsOpen = false;
+        ctx.log("player " + last + " eliminated after lap " + leaderLap);
+        sendEliminated(-1, last, leaderLap);
+    }
+
+    private void sendEliminated(int to, int id, int leaderLap) {
+        scratch.clear();
+        scratch.put((byte) part.code);
+        RaceCodec.writeEliminated(scratch, id, Math.min(255, leaderLap), seats.size() - elimination.index(id));
+        if (to < 0) ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
+        else ctx.sendTo(to, Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
     }
 
     /** Fastest completed lap in ticks, or {@link SessionCodec#NO_LAP}. */
@@ -300,7 +342,7 @@ public final class RaceGame {
 
     private void collide() {
         for (int id = 0; id < colliding.length; id++) {
-            colliding[id] = seated[id] && !cars[id].finished ? cars[id] : null;
+            colliding[id] = seated[id] && !cars[id].finished && !isOut(id) ? cars[id] : null;
         }
         CarCollisions.resolve(colliding, track);
     }
@@ -316,14 +358,14 @@ public final class RaceGame {
     }
 
     private boolean allFinished() {
-        for (PlayerInfo p : seats) if (finishTick[p.id()] < 0) return false;
+        for (PlayerInfo p : seats) if (finishTick[p.id()] < 0 && !isOut(p.id())) return false;
         return true;
     }
 
     private void storeHistory(int t) {
         RemoteCar[] row = history[t & (HISTORY - 1)];
         for (int id = 0; id < GameConstants.MAX_PLAYERS; id++) {
-            if (seated[id]) row[id].set(cars[id]);
+            if (seated[id] && !isOut(id)) row[id].set(cars[id]);
             else row[id].present = false;
         }
         historyTick[t & (HISTORY - 1)] = t;
@@ -356,7 +398,10 @@ public final class RaceGame {
 
     public void onConnectionChanged(int playerId, boolean connected) {
         if (playerId < baselineTick.length) baselineTick[playerId] = -1;
-        if (connected) sendTrack(playerId);
+        if (connected) {
+            sendTrack(playerId);
+            if (elimination != null) for (int id : elimination.order()) sendEliminated(playerId, id, 0);
+        }
     }
 
     public boolean isComplete() {
@@ -377,6 +422,7 @@ public final class RaceGame {
 
     private long rankKey(int id) {
         if (qualifying()) return bestLap[id] != SessionCodec.NO_LAP ? bestLap[id] : (1L << 50) + progressKey(id);
+        if (isOut(id)) return ELIMINATED_KEY - elimination.index(id);
         if (finishTick[id] >= 0) return finishTick[id];
         return progressKey(id);
     }
@@ -395,6 +441,7 @@ public final class RaceGame {
     }
 
     CarState car(int id) { return cars[id]; }
+    boolean eliminated(int id) { return isOut(id); }
     int phase() { return phase; }
     int lastProcessed(int id) { return lastProcessed[id]; }
 }
