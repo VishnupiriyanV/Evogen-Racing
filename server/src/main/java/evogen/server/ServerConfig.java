@@ -9,8 +9,11 @@ import evogen.common.net.Ports;
 import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
-                           ConditionerProfile conditioner, String snapshotMode, long seed, String logDir) {
+                           ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
+                           boolean tyres) {
 
+    /** Race length when tyres are on and --laps is not given (long enough for a pit stop to pay). */
+    public static final int TYRE_LAPS = 5;
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
     public static final int AUTO_QUALI = -1;
@@ -27,6 +30,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
         String snapshotMode = "delta", logDir = "logs";
         long seed = System.nanoTime();
+        boolean tyres = false;
 
         for (String arg : args) {
             String key = arg, value = "";
@@ -46,13 +50,22 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--snapshot-mode" -> snapshotMode = value;
                 case "--seed" -> seed = Long.parseLong(value);
                 case "--log-dir" -> logDir = value;
+                case "--tyres" -> tyres = onOff(arg, value);
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir);
+                conditioner, snapshotMode, seed, logDir, tyres);
+    }
+
+    private static boolean onOff(String arg, String value) {
+        return switch (value.toLowerCase()) {
+            case "on", "true", "1", "" -> true;
+            case "off", "false", "0" -> false;
+            default -> throw new IllegalArgumentException(arg + ": expected on or off");
+        };
     }
 
     /** Track names or ids separated by commas; "all" is every track in order, "random" one random track. */
@@ -80,6 +93,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     }
 
     public ServerConfig withPorts(int udp, int tcp) {
-        return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir);
+        return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir, tyres);
     }
 }

@@ -53,21 +53,25 @@ public final class RaceCodec {
      * block has no room for. Written only when some field is non-zero, so a snapshot of a car that is
      * not sliding is byte-for-byte the old layout; a reader that finds no bytes left leaves them 0.
      * Layout: {@code len u8} then, in order, as many fields as fit in {@code len}:
-     * {@code lat i32} (sideways velocity, E-GAME-3).
+     * {@code lat i32} (sideways velocity, E-GAME-3), {@code tyreWear u16, pitTicks u8} (E-GAME-4).
      */
-    public static final int OWN_EXT_LEN = 4;
+    public static final int OWN_EXT_LEN = 7;
 
     private static void writeOwnExtension(ByteBuffer b, CarState s) {
-        if (s.lat == 0) return;
+        if (s.lat == 0 && s.tyreWear == 0 && s.pitTicks == 0) return;
         b.put((byte) OWN_EXT_LEN);
         b.putInt(s.lat);
+        b.putShort((short) s.tyreWear);
+        b.put((byte) s.pitTicks);
     }
 
     private static void readOwnExtension(ByteBuffer b, CarState s) {
         if (!b.hasRemaining()) return;
         int len = b.get() & 0xFF;
-        int end = Math.min(b.limit(), b.position() + len);
-        if (end - b.position() >= 4) s.lat = b.getInt();
+        int start = b.position(), end = Math.min(b.limit(), start + len);
+        if (end - start >= 4) s.lat = b.getInt();
+        if (end - start >= 6) s.tyreWear = b.getShort() & 0xFFFF;
+        if (end - start >= 7) s.pitTicks = b.get() & 0xFF;
         b.position(end);
     }
 
@@ -182,14 +186,32 @@ public final class RaceCodec {
 
     public static final int EV_TRACK = 1;
 
+    /** EVENT 1 TRACK flags byte (appended, E-GAME-4): bit0 tyre wear and pit lane on. */
+    public static final int TRACK_TYRES = 1;
+
     public static void writeTrack(ByteBuffer b, int trackId, int laps) {
+        writeTrack(b, trackId, laps, 0);
+    }
+
+    public static void writeTrack(ByteBuffer b, int trackId, int laps, int flags) {
         b.put((byte) EV_TRACK);
         b.put((byte) trackId);
         b.put((byte) laps);
+        if (flags != 0) b.put((byte) flags);
     }
 
+    /** {trackId, laps, flags}; flags is 0 when the server sent none. */
     public static int[] readTrack(ByteBuffer b) {
-        return new int[] {b.get() & 0xFF, b.get() & 0xFF};
+        int id = b.get() & 0xFF, laps = b.get() & 0xFF;
+        return new int[] {id, laps, b.hasRemaining() ? b.get() & 0xFF : 0};
+    }
+
+    /** The track a TRACK event describes, with the laps and rules it carries. */
+    public static Track trackOf(int[] info) {
+        Track t = Tracks.byId(info[0]);
+        if (t.laps != info[1]) t = t.withLaps(info[1]);
+        if (info.length > 2 && (info[2] & TRACK_TYRES) != 0) t = t.withTyres();
+        return t;
     }
 
     public static final int EV_LAP = 2;

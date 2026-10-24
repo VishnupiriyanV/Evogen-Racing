@@ -6,6 +6,7 @@ into `docs/STATUS.md` (this lane does not edit it).
 ## Done
 - [x] E-GAME-2 Slipstream
 - [x] E-GAME-3 Better handling and drift
+- [x] E-GAME-4 Tyre wear and pit stops
 
 ## Log
 - 2026-10-24 E-GAME-2: `Slipstream` (integer wake box: ≤ 90 px behind along the leader's heading,
@@ -21,6 +22,14 @@ into `docs/STATUS.md` (this lane does not edit it).
   steering clamp is gone. New `CarSimTest` hash 926218457613282211 + second-JVM determinism test,
   `HandlingTest` 8 tests, own-car extension `len u8, lat i32` after the remotes (only while sliding),
   bot turn-rate model updated, tyre squeal follows the slide.
+- 2026-10-24 E-GAME-4: `--tyres=on` (races default 5 laps, time cap scaled by laps): `PitLane`
+  builds an integer pit lane + box beside every start straight; `CarState.tyreWear` (u16) and
+  `pitTicks`; `CarSim` wears tyres with distance and sliding, scales grip (−60 %) and traction
+  (−50 %) by wear, 4 px/tick pit limit, 3 s stationary in the box = new tyres (all in the sim, so
+  predicted); own-car extension now `lat, tyreWear u16, pitTicks`; `EVENT 1 TRACK` flags byte;
+  `RaceGame` logs/counts stops; bots plan one stop at half distance; HUD tyre gauge; 3D pit lane.
+  `TyresTest` 10, `TracksTest` pit-lane rules, `RaceGameTest` +2, `TyreStrategyTest` (1-stop beats
+  0-stop by 13.0 s at the Hungaroring and 6.6 s at Monza over 5 laps).
 
 ## Decisions
 - E-GAME-2: "within 90 px behind and ±8° of its heading" = a wake box 0 < d ≤ 90 px along the
@@ -44,6 +53,20 @@ into `docs/STATUS.md` (this lane does not edit it).
   appends after the remotes, the extension must stay last (or move behind NETSNAP's block).
 - E-GAME-3: files outside the card: `CarState`, `RaceCodec` (+ `RaceCodecTest`), `HandlingTest`
   (new), `RaceView` (tyre squeal follows the slide).
+- E-GAME-4: the pit-stop rule lives in `CarSim` (stand still 90 ticks in the box), not only in
+  `RaceGame`, so the client predicts it exactly; `RaceGame` just logs and counts stops. A stop is
+  driven, not forced: the car must stop in the box itself.
+- E-GAME-4: `tyreWear` travels as u16 (card said u8) so the predictor's wear (and therefore its grip)
+  is bit-exact with the server's; `pitTicks u8` too. Both in the own-car extension.
+- E-GAME-4: the pit lane is generated from each track's centreline (`PitLane`), not hand-placed;
+  it exists only on `track.withTyres()`, so with tyres off every track is byte-for-byte the old one.
+  Qualifying wears tyres too (no forced stop; bots do not pit in qualifying).
+- E-GAME-4: tuning to make a 1-stop pay over 5 laps: wear 12/tick at top speed, linear grip −60 % and
+  traction −50 % at full wear, pit lane ≤ 400 px each way at 4 px/tick. `RaceGame.maxDurationTicks`
+  scales with laps when a race is longer than the track's default (also for `--laps`).
+- E-GAME-4: `ServerConfig` gained a `tyres` record component (last) and `--tyres=on|off`; files
+  outside the card: `PitLane` (new), `RaceDriver`/`RaceBotBrain` (pit strategy), `RaceScene3D`,
+  `05-CLIENT-UX`, README/02-ARCHITECTURE option tables.
 
 ## Measurements
 - E-GAME-2 live (`--calendar=all --quali-seconds=15`, 3 bots, loopback, no conditioner): all 9
@@ -60,6 +83,8 @@ into `docs/STATUS.md` (this lane does not edit it).
   Spielberg 173.2 → 174.5, Hungaroring 202.1 → 205.8 (24 → 0), Barcelona 224.8 → 229.1, Melbourne
   154.0 → 156.3 (59 → 0), Austin 165.9 → 170.5 (39 → 0): ≈ 1.5–2.5 % slower (turning now rotates
   the velocity), fewer trips onto the grass. Full throttle without braking on Monza: 2261 ticks off track.
+- E-GAME-4 `TyreStrategyTest` (RaceDriver alone, 5 laps): Hungaroring 0-stop 404.2 s vs 1-stop
+  391.2 s; Monza 282.6 s vs 276.0 s; the 0-stop car reaches 100 % wear.
 
 ## Human checks
 - E-GAME-3 🧑: on Monza/Spa, enter a corner too fast: the nose turns in, the car slides wide with the
@@ -67,3 +92,6 @@ into `docs/STATUS.md` (this lane does not edit it).
   before (it never slides).
 - E-GAME-2 🧑: follow a bot down a straight (Monza): the gap should close and the F3/F4 correction
   readout stays small (< 2 px) while towed.
+- E-GAME-4 🧑: `--tyres=on`: the pit lane and amber box are visible beside the start straight (check
+  the LED barrier does not cut through it), the tyre gauge drains, driving into the box and waiting
+  3 s shows PIT STOP and refills the gauge with no rubber-banding.

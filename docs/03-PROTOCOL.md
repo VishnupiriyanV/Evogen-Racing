@@ -101,7 +101,7 @@ Client                                   Server
 | 0x14 | PART_END | 1 | S→C | `part u8, trackId u8, durationTicks u16, count u8, {id u8, placement u8, points i16, total i16, bestLapTicks u16 (0xFFFF = no lap)}[count]` sorted by placement |
 | 0x15 | SESSION_END | 1 | S→C | `durationTicks u16, count u8, {id u8, total i16, finalPlace u8}[count]` — championship result |
 | 0x16 | PLAYER_STATUS | 1 | S→C | `id u8, connected u8` |
-| 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8`; 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16` |
+| 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8 [, flags u8]` (flags bit0 tyres + pit lane, E-GAME-4; omitted when 0); 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16` |
 | 0x30 | INPUT_CMD | 3 | C→S | `part u8, count u8 (1..3), {inputSeq u16, buttons u8}[count]` newest first |
 | 0x31 | SNAPSHOT | 3 | S→C | `part u8, serverTick u32, baselineTick i32 (−1 = full)` + race body (`docs/race/race-netcode.md` §4). Header FLAGS.DELTA set when baselineTick ≥ 0 |
 | 0x32 | (reserved) | — | — | SNAPSHOT_ACK is not used: receipt is learned from packet acks (tag = tick) |
@@ -208,8 +208,8 @@ With 16 cars (E-NET-1, 15 remotes per viewer; measured by `RaceGameTest.sixteenC
 
 **Own-car extension** (E-GAME-3, after the remote cars, only when a field is non-zero):
 `len u8`, then as many of these fields as `len` covers, in order: `lat i32` (sideways velocity,
-Q16.16 px/tick). A car that is not sliding sends nothing extra, so the sizes above hold; a slide
-costs 5 bytes. Readers skip any bytes beyond the fields they know (`race-netcode.md` §15).
+Q16.16 px/tick), `tyreWear u16`, `pitTicks u8` (E-GAME-4). A car that is not sliding and has no tyre
+wear sends nothing extra, so the sizes above hold; otherwise it costs 8 bytes (always, with `--tyres=on`). Readers skip any bytes beyond the fields they know (`race-netcode.md` §15).
 
 Even the naive 16-car snapshot is a third of the 1200-byte datagram, so one packet per tick always
 suffices; E-NET-2 (priority with a byte budget) is about bandwidth per viewer, not packet size.

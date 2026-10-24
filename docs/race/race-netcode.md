@@ -373,3 +373,32 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
 - **Wire.** The predictor needs `lat`, so the own car gains an extension after the remote cars
   (`03-PROTOCOL.md` §10): `len u8, lat i32`, written only while sliding.
 - **Client.** The tyre loop also squeals in proportion to the slide.
+
+## 16. Tyre wear and pit stops (E-GAME-4, `--tyres=on`)
+
+- **Opt-in per server.** With `--tyres=on` the server plays `track.withTyres()` and races default to
+  `ServerConfig.TYRE_LAPS` = 5 laps (`--laps` still wins). `EVENT 1 TRACK` gains a trailing
+  `flags u8` (bit0 = tyres; omitted when 0, so the old 3-byte body is unchanged); clients rebuild the
+  same track with `RaceCodec.trackOf(info)`. A longer race gets a proportionally longer time cap.
+- **Pit lane** (`PitLane`, integer only, built identically on every machine): beside the
+  start/finish straight, as far as the road stays within 25° of the line's direction (≤ 400 px each
+  way), offset `min(46, cpRadius − 4)` px to the side with more room, half-width 12 px, ramping in and
+  out over ≤ 160 px. It passes through the finish-line checkpoint, so a pitting car still completes
+  its lap. The pit box (radius 14 px) is in the middle of the full-offset part. The lane is tarmac
+  (`isOnTrack`), off the main road it has a 4 px/tick speed limit (`CarSim.PIT_MAX_SPEED`).
+  Without tyres there is no lane and `Track.isOnTrack` is exactly the old road test.
+- **Wear** (`CarState.tyreWear`, 0..65535): every tick `|speed| >> 15` (12 at top speed) plus
+  `|lat| >> 12` while sliding. Worn tyres lose grip and traction linearly: at full wear 60 % of the
+  grip (`WEAR_GRIP_LOSS`) and 50 % of `ACCEL` (`WEAR_ACCEL_LOSS`). A full tyre lasts ≈ 3–4 laps.
+- **Pit stop** (in the sim, so the predictor agrees): standing still (`speed == 0 && lat == 0`) in
+  the box counts `CarState.pitTicks`; at 90 ticks (3 s) the wear resets to 0. Moving off early
+  restarts the count. `RaceGame` only logs and counts stops (`pitStops(id)`).
+- **Wire.** The own-car extension (§15) grows to `len u8 = 7: lat i32, tyreWear u16, pitTicks u8`.
+  `tyreWear` is u16, not u8, so the predictor reproduces the server's wear bit for bit.
+  `hash()` includes the tyre fields only when non-zero, so `CarSimTest`'s hash is unaffected.
+- **Bot.** `RaceDriver.planPitStop(lap)`: on that lap it switches to a pit route (the centreline with
+  the pit lane in place of the straight), stays on the lane's centre, keeps the pit limit, crawls
+  into the box, coasts to a stop, waits for new tyres and rejoins. Corner speeds use the worn grip.
+  `RaceBotBrain` plans one stop at half distance when tyres are on and the race has ≥ 4 laps.
+- **Client.** Tyre gauge above the DRS box (`BroadcastHud.drawTyres`: life %, amber < 50 %,
+  red < 25 %, PIT LANE / PIT STOP progress); `RaceScene3D` draws the lane and an amber box pad.

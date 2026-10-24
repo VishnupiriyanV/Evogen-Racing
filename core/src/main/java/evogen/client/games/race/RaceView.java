@@ -225,8 +225,7 @@ public final class RaceView {
 
     private void onTrack(int[] info) {
         if (track != null) return;
-        Track t = Tracks.byId(info[0]);
-        track = t.laps == info[1] ? t : t.withLaps(info[1]);
+        track = RaceCodec.trackOf(info);
         trackRenderer = new TrackRenderer(track);
         scene3d = new RaceScene3D(track, ctx.scene, ctx.models);
         timing = new RaceTiming(track, seats);
@@ -570,6 +569,11 @@ public final class RaceView {
         if (predictor != null) {
             hud.drawTelemetry(b, hudDelta, (lastButtons & Buttons.THROTTLE) != 0, (lastButtons & Buttons.BRAKE) != 0);
             hud.drawDrs(b, drsState());
+            if (track.tyres) {
+                CarState p = predictor.predicted;
+                hud.drawTyres(b, 1f - p.tyreWear / (float) CarSim.WEAR_MAX, p.pitTicks / (float) CarSim.PIT_STOP_TICKS,
+                        track.inPitLane(p.x >> 16, p.y >> 16));
+            }
         }
         if (phase == RaceSnapshot.PHASE_FINISHING && ticksLeft > 0 && (predictor == null || !predictor.predicted.finished)) {
             r.fonts.draw(b, FontStyle.BODY_16, "Finish within " + (ticksLeft / GameConstants.TICK_HZ + 1) + " s!", 480, 500, Palette.GOLD, Align.center);

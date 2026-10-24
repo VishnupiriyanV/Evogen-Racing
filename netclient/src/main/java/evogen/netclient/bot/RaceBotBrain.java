@@ -13,6 +13,8 @@ import evogen.netclient.race.SnapshotBuffer;
 public final class RaceBotBrain {
     private static final double MAX_LANE = 0.35, MIN_NERVE = 0.92, MAX_NERVE = 1.04;
     private static final int MAX_DELAY = 2;
+    /** With tyres on, races this long get one stop at half distance (qualifying has 255 laps: no stop). */
+    private static final int MIN_LAPS_FOR_STOP = 4, QUALI_LAPS = 255;
 
     private Track track;
     private int seat;
@@ -43,8 +45,7 @@ public final class RaceBotBrain {
     public void onMessage(int type, ByteBuffer body, BotActions act) {
         if (type == MsgType.EVENT && body.get() == RaceCodec.EV_TRACK) {
             int[] info = RaceCodec.readTrack(body);
-            Track t = Tracks.byId(info[0]);
-            track = t.laps == info[1] ? t : t.withLaps(info[1]);
+            track = RaceCodec.trackOf(info);
             predictor = new RacePredictor(track, seat);
             return;
         }
@@ -53,6 +54,7 @@ public final class RaceBotBrain {
             driver = new RaceDriver(track, act.random().nextDouble(-MAX_LANE, MAX_LANE),
                     act.random().nextDouble(MIN_NERVE, MAX_NERVE));
             delayLine = new int[1 + act.random().nextInt(MAX_DELAY)];
+            if (track.tyres && track.laps >= MIN_LAPS_FOR_STOP && track.laps < QUALI_LAPS) driver.planPitStop(track.laps / 2);
         }
         RaceSnapshot s = RaceCodec.read(body, snapshots);
         if (s == null) return;

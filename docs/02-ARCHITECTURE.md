@@ -271,6 +271,7 @@ Server CLI (`ServerConfig`), `--key=value`:
 | `--track` | — | alias of `--calendar` (one track) |
 | `--laps` | 3 | race laps (1–99) |
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
+| `--tyres` | off | `on`: tyre wear and pit stops (pit lane by the start straight); races default to 5 laps |
 | `--bots` | 0 | parsed but ignored by the headless server; use `:netclient:runBot` |
 | `--conditioner` | `perfect` | server-side preset (client has its own, F5) |
 | `--snapshot-mode` | `delta` | `naive`, `quant`, `delta` (experiment 3) |

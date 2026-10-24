@@ -12,6 +12,13 @@ public final class Track {
     public final int worldW, worldH;
     public final int[] drsFrom, drsTo;
     public final boolean gripLimited;
+    /** Tyre wear and pit stops are on (E-GAME-4); only then does the track have a pit lane. */
+    public final boolean tyres;
+    /** Pit lane centreline (empty without tyres), its half-width, and the pit box centre. */
+    public final int[] pitXs, pitYs;
+    public final int pitHalfWidth;
+    public final int pitBoxX, pitBoxY;
+    private static final int[] NONE = new int[0];
 
     public Track(int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY, int cpRadius,
                  int[] startX, int[] startY, int startHeading, int laps) {
@@ -25,6 +32,12 @@ public final class Track {
         this.drsFrom = new int[0];
         this.drsTo = new int[0];
         this.gripLimited = false;
+        this.tyres = false;
+        this.pitXs = NONE;
+        this.pitYs = NONE;
+        this.pitHalfWidth = 0;
+        this.pitBoxX = 0;
+        this.pitBoxY = 0;
     }
 
     public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
@@ -40,6 +53,19 @@ public final class Track {
     public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
                  int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
                  boolean gripLimited) {
+        this(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, drsFrom,
+                drsTo, gripLimited, false, NONE, NONE, 0, 0, 0);
+    }
+
+    private Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
+                  int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
+                  boolean gripLimited, boolean tyres, int[] pitXs, int[] pitYs, int pitHalfWidth, int pitBoxX, int pitBoxY) {
+        this.tyres = tyres;
+        this.pitXs = pitXs;
+        this.pitYs = pitYs;
+        this.pitHalfWidth = pitHalfWidth;
+        this.pitBoxX = pitBoxX;
+        this.pitBoxY = pitBoxY;
         this.xs = xs; this.ys = ys; this.halfWidth = halfWidth;
         this.cpX = cpX; this.cpY = cpY; this.cpRadius = cpRadius;
         this.startX = startX; this.startY = startY; this.startHeading = startHeading;
@@ -53,11 +79,52 @@ public final class Track {
     }
 
     public Track withStartSlots(int[] sx, int[] sy) {
-        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, sx, sy, startHeading, laps, drsFrom, drsTo, gripLimited);
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, sx, sy, startHeading, laps, drsFrom,
+                drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitBoxX, pitBoxY);
     }
 
     public Track withDrsZones(int[] from, int[] to) {
-        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from, to, gripLimited);
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from,
+                to, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitBoxX, pitBoxY);
+    }
+
+    /** This track with tyre wear on and a pit lane alongside the start/finish straight ({@link PitLane}). */
+    public Track withTyres() {
+        if (tyres) return this;
+        int[][] pit = PitLane.build(this);
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
+                drsFrom, drsTo, gripLimited, true, pit[0], pit[1], PitLane.HALF_WIDTH, pit[2][0], pit[2][1]);
+    }
+
+    /** True on the main road (the pit lane does not count). */
+    public boolean isOnRoad(int px, int py) {
+        long hw2 = (long) halfWidth * halfWidth;
+        int n = xs.length;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            if (distSqToSegment(px, py, xs[i], ys[i], xs[j], ys[j]) <= hw2) return true;
+        }
+        return false;
+    }
+
+    /** True in the pit lane and off the main road (where the pit speed limit applies). */
+    public boolean inPitLane(int px, int py) {
+        return pitXs.length > 1 && onPitPolyline(px, py) && !isOnRoad(px, py);
+    }
+
+    private boolean onPitPolyline(int px, int py) {
+        long hw2 = (long) pitHalfWidth * pitHalfWidth;
+        for (int i = 0; i + 1 < pitXs.length; i++) {
+            if (distSqToSegment(px, py, pitXs[i], pitYs[i], pitXs[i + 1], pitYs[i + 1]) <= hw2) return true;
+        }
+        return false;
+    }
+
+    /** True when the point is inside the pit box (where a stationary car gets new tyres). */
+    public boolean inPitBox(int px, int py) {
+        if (!tyres) return false;
+        long dx = px - pitBoxX, dy = py - pitBoxY;
+        return dx * dx + dy * dy <= (long) PitLane.BOX_RADIUS * PitLane.BOX_RADIUS;
     }
 
     public int nearestSegment(int px, int py) {
@@ -72,7 +139,7 @@ public final class Track {
     }
 
     public int drsZoneAt(int px, int py) {
-        if (drsFrom.length == 0 || !isOnTrack(px, py)) return -1;
+        if (drsFrom.length == 0 || !isOnRoad(px, py)) return -1;
         int seg = nearestSegment(px, py);
         for (int z = 0; z < drsFrom.length; z++) {
             boolean inside = drsFrom[z] <= drsTo[z] ? seg >= drsFrom[z] && seg < drsTo[z] : seg >= drsFrom[z] || seg < drsTo[z];
@@ -82,19 +149,15 @@ public final class Track {
     }
 
     public Track withLaps(int newLaps) {
-        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps, drsFrom, drsTo, gripLimited);
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps,
+                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitBoxX, pitBoxY);
     }
 
     public int checkpointCount() { return cpX.length; }
 
+    /** On the road or in the pit lane (both are tarmac). */
     public boolean isOnTrack(int px, int py) {
-        long hw2 = (long) halfWidth * halfWidth;
-        int n = xs.length;
-        for (int i = 0; i < n; i++) {
-            int j = (i + 1) % n;
-            if (distSqToSegment(px, py, xs[i], ys[i], xs[j], ys[j]) <= hw2) return true;
-        }
-        return false;
+        return isOnRoad(px, py) || (pitXs.length > 1 && onPitPolyline(px, py));
     }
 
     public boolean inCheckpoint(int cp, int px, int py) {

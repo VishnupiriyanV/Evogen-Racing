@@ -74,6 +74,7 @@ Server options (`--key=value`):
 | `--calendar` | `monza,spa,silverstone` | tracks in order: `neon`, `monza`, `spa`, `silverstone`, `spielberg`, `hungaroring`, `barcelona`, `melbourne`, `austin` or ids 0–8, comma separated; `all`; `random`. `--track` is an alias |
 | `--laps` | 3 | race laps (1–99) |
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
+| `--tyres` | off | `on`: tyre wear and pit stops (pit lane by the start straight); races default to 5 laps |
 | `--conditioner` | `perfect` | server-side network preset: `perfect`, `lan`, `wifi`, `bad` |
 | `--snapshot-mode` | `delta` | `naive`, `quant`, `delta` (bandwidth experiment) |
 | `--seed` | time | seed for non-secure randomness (reproducible runs) |

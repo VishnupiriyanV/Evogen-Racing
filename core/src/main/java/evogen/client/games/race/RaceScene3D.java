@@ -14,6 +14,7 @@ import java.util.Random;
 import evogen.client.services.Palette;
 import evogen.client.three.Models;
 import evogen.client.three.Scene3D;
+import evogen.common.game.race.PitLane;
 import evogen.common.game.race.Track;
 
 public final class RaceScene3D implements Disposable {
@@ -81,6 +82,7 @@ public final class RaceScene3D implements Disposable {
         buildCheckpoints(hw);
         buildScenery(hw, towers);
         buildTyreWalls(dressing);
+        if (track.tyres) buildPitLane();
         buildSky();
         checkpointRing = new ModelInstance(models.cylinder("race-cp-ring", 1, 0.05f, 1, 32,
                 Models.translucent(Palette.GOLD, 0.35f)));
@@ -273,6 +275,38 @@ public final class RaceScene3D implements Disposable {
             l.transform.setToTranslation(cx + vx * across - ux * 0.05f, GANTRY_H - 0.15f, cz + vz * across - uz * 0.05f).rotate(Vector3.Y, deg);
             world.add(l);
         }
+    }
+
+    private static final Color PIT_ASPHALT = Color.valueOf("2A2A30"), PIT_LINE = Color.valueOf("F2F2F5");
+    private static final Color PIT_BOX = Color.valueOf("FFB000");
+    private static final float PIT_Y = 0.012f, PIT_LINE_W = 0.08f;
+
+    /** E-GAME-4: the pit lane as flat asphalt strips with a white edge line, and the box as an amber pad. */
+    private void buildPitLane() {
+        float w = track.pitHalfWidth * 2 * U;
+        for (int i = 0; i + 1 < track.pitXs.length; i++) {
+            float ax = track.pitXs[i] * U, az = -track.pitYs[i] * U, bx = track.pitXs[i + 1] * U, bz = -track.pitYs[i + 1] * U;
+            float len = (float) Math.hypot(bx - ax, bz - az);
+            if (len < 1e-3f) continue;
+            float deg = MathUtils.atan2(-(bz - az), bx - ax) * MathUtils.radiansToDegrees;
+            int key = Math.round(len * 100);
+            Model strip = models.box("race-pit-strip-" + key, len + w * 0.3f, 0.02f, w, Models.plain(PIT_ASPHALT));
+            ModelInstance m = new ModelInstance(strip);
+            m.transform.setToTranslation((ax + bx) / 2, PIT_Y, (az + bz) / 2).rotate(Vector3.Y, deg);
+            world.add(m);
+            Model line = models.box("race-pit-line-" + key, len, 0.025f, PIT_LINE_W, Models.plain(PIT_LINE));
+            for (int side = -1; side <= 1; side += 2) {
+                float vx = MathUtils.sinDeg(deg) * side * w / 2, vz = MathUtils.cosDeg(deg) * side * w / 2;
+                ModelInstance l = new ModelInstance(line);
+                l.transform.setToTranslation((ax + bx) / 2 + vx, PIT_Y + 0.005f, (az + bz) / 2 + vz).rotate(Vector3.Y, deg);
+                world.add(l);
+            }
+        }
+        float r = PitLane.BOX_RADIUS * 2 * U;
+        ModelInstance box = new ModelInstance(models.box("race-pit-box", r, 0.03f, r, Models.translucent(PIT_BOX, 0.55f)));
+        box.transform.setToTranslation(track.pitBoxX * U, PIT_Y + 0.01f, -track.pitBoxY * U)
+                .rotate(Vector3.Y, roadDegAt(track.pitBoxX, track.pitBoxY));
+        world.add(box);
     }
 
     private void buildCheckpoints(float hw) {

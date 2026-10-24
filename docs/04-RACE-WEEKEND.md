@@ -51,6 +51,9 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
   3 s countdown; inputs are ignored until lights out.
 - Car-to-car contact is on (`CarCollisions`, integer-only, deterministic).
 - DRS: within 1 s of the car ahead at a DRS zone's entry, from lap 2.
+- Tyres (optional, `--tyres=on`, default 5 laps): tyres wear with distance and sliding and lose grip
+  and traction; stop 3 s in the pit box (pit lane beside the start straight, 120 px/s limit) for new
+  ones. Applies to qualifying too. See race-netcode §16.
 - Slipstream (both parts): up to 90 px directly behind another car and within ±8° of its heading,
   your top speed is 6 % higher (stacks with DRS). Decided by the server; see race-netcode §14.
 - When the first car finishes, the others have 20 s (`FINISHING_TICKS = 600`). Hard cap 150 s.
