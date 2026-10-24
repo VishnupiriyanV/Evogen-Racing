@@ -8,6 +8,7 @@ into `docs/STATUS.md` (this lane does not edit it).
 - [x] E-GAME-3 Better handling and drift
 - [x] E-GAME-4 Tyre wear and pit stops
 - [x] E-GAME-6 Track loader and editor
+- [x] E-GAME-5 Weather
 
 ## Log
 - 2026-10-24 E-GAME-2: `Slipstream` (integer wake box: ≤ 90 px behind along the leader's heading,
@@ -40,6 +41,12 @@ into `docs/STATUS.md` (this lane does not edit it).
   `tracks/kidney.trk`. `TrackFileTest` 8, `TracksTest` rules now also run on `tracks/*.trk`,
   `RaceGameTest.customTrackDataIsSentBeforeTheTrackEvent`; live: 3 bots finished qualifying + race on
   Kidney and the Neon Loop (`--calendar=kidney,neon`).
+- 2026-10-25 E-GAME-5: `--weather=dry|wet|random` (random 35 % per track from the seed, shared by
+  qualifying and race); `Track.weather`/`withWeather`; wet grip × 0.60 and traction × 0.65 in
+  `CarSim`; `PART_START` trailing `weather u8` (only when wet), `EVENT 1 TRACK` flags bit1,
+  `ReplayFile` rules bit1; bot corner speeds use wet grip; client: darker mood, road glaze in
+  `RaceScene3D`, screen-space rain, `Sfx.RAIN` loop (generated `sfx/rain.ogg`, CC0). Tests:
+  `WetLapTimeTest` (+8.9 % mean), `SessionCodecTest` +2, `RaceGameTest` +2, `BotInputAuditTest` wet replay.
 
 ## Decisions
 - E-GAME-2: "within 90 px behind and ±8° of its heading" = a wake box 0 < d ≤ 90 px along the
@@ -95,6 +102,13 @@ into `docs/STATUS.md` (this lane does not edit it).
 - E-GAME-6: files outside the card: `MsgType` (+ dissector name), `ClientModel`, `Session` (sends
   TRACK_DATA after SESSION_START / in catch-up), `ServerConfig`, `RaceCodec`, `RaceView`,
   `RaceBotBrain`, `MenuScreen` (button), `TrackFile`/`Tracks` tests.
+- E-GAME-5: default weather is `dry` (not random) so existing runs and tests are unchanged; the
+  server still chooses (`wet` or `random`). Not a protocol-version bump: the PART_START byte is
+  appended only when wet and older decoders ignore trailing bytes; the sim reads the weather from
+  the EVENT 1 TRACK flags (bit1), so the predictor and the replay use exactly the server's track.
+- E-GAME-5: wet = grip × 0.60 and traction × 0.65, tuned with `WetLapTimeTest` to a mean of +8.9 %
+  (card: ~8 %). Rain is drawn in screen space in `RaceView` and the wet shine is a translucent glaze
+  in `RaceScene3D` (no new shader). `ServerConfig` gained a `weather` component (last).
 
 ## Measurements
 - E-GAME-2 live (`--calendar=all --quali-seconds=15`, 3 bots, loopback, no conditioner): all 9
@@ -122,6 +136,10 @@ into `docs/STATUS.md` (this lane does not edit it).
   stop (bots stop after 3 of 5 laps).
 - E-GAME-6 live (`--calendar=kidney,neon --quali-seconds=15`, 3 bots): weekend in 200 s, every bot
   finished both races; Kidney race ≈ 98 s for 3 laps.
+- E-GAME-5 `WetLapTimeTest` (2 laps, dry → wet): Neon 24.3 → 25.5 s (+4.9 %), Monza 104.0 → 111.1
+  (+6.8 %), Spa 136.6 → 151.5 (+10.9 %), Silverstone 135.5 → 150.8 (+11.3 %), Spielberg 132.3 →
+  139.5 (+5.5 %), Hungaroring 140.8 → 154.2 (+9.5 %), Barcelona 154.8 → 168.1 (+8.6 %), Melbourne
+  116.9 → 128.2 (+9.7 %), Austin 119.6 → 134.7 (+12.6 %); mean +8.9 %.
 
 ## Human checks
 - E-GAME-3 🧑: on Monza/Spa, enter a corner too fast: the nose turns in, the car slides wide with the
@@ -135,3 +153,5 @@ into `docs/STATUS.md` (this lane does not edit it).
 - E-GAME-6 🧑: menu → TRACK EDITOR: place ~12 points, T to test-drive, N to name it, S to save; host a
   game with `--calendar=<name>` (dedicated server, or restart so a hosted server reloads `tracks/`)
   and join from a second machine that does not have the file: the track appears and drives normally.
+- E-GAME-5 🧑: `--weather=wet`: rain streaks, darker scene, glazed road and the rain loop; the car
+  slides earlier in corners; check the glaze does not flicker at segment joints.

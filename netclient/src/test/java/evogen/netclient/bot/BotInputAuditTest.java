@@ -43,10 +43,16 @@ class BotInputAuditTest {
     }
 
     private static ReplayFile race(String trackName, int laps, boolean tyres) {
-        Ctx ctx = new Ctx("--laps=" + laps, "--seed=1", "--tyres=" + (tyres ? "on" : "off"));
+        return race(trackName, laps, tyres, false);
+    }
+
+    private static ReplayFile race(String trackName, int laps, boolean tyres, boolean wet) {
+        Ctx ctx = new Ctx("--laps=" + laps, "--seed=1", "--tyres=" + (tyres ? "on" : "off"), "--weather=" + (wet ? "wet" : "dry"));
         int trackId = Tracks.idOf(trackName);
         Track base = Tracks.byId(trackId);
         Track track = base.withLaps(laps);
+        if (tyres) track = track.withTyres();
+        if (wet) track = track.withWeather(Track.WET);
         final RaceGame game = new RaceGame(WeekendPart.RACE, trackId);
         List<PlayerInfo> seats = new ArrayList<>();
         for (int i = 0; i < CARS; i++) seats.add(new PlayerInfo(i, "Bot " + i, 0, i, true, true));
@@ -69,7 +75,7 @@ class BotInputAuditTest {
                 @Override public SplittableRandom random() { return rnd; }
             };
             ByteBuffer ev = ByteBuffer.allocate(8);
-            RaceCodec.writeTrack(ev, trackId, track.laps, tyres ? RaceCodec.TRACK_TYRES : 0);
+            RaceCodec.writeTrack(ev, trackId, track.laps, RaceCodec.trackFlags(track));
             ev.flip();
             brains[i].onMessage(MsgType.EVENT, ev, acts[i]);
         }
@@ -113,5 +119,12 @@ class BotInputAuditTest {
         ReplayVerifier.Report r = ReplayVerifier.verify(back);
         assertTrue(r.matches(), "tyres: " + r.mismatches());
         assertTrue(r.flags().isEmpty(), "tyres: " + r.flags());
+    }
+
+    @Test void wetRaceReplayStillVerifies() {
+        ReplayFile f = race("monza", 2, false, true);
+        assertEquals(ReplayFile.RULE_WET, f.rules);
+        ReplayVerifier.Report r = ReplayVerifier.verify(ReplayFile.read(ByteBuffer.wrap(f.toBytes())));
+        assertTrue(r.matches(), "wet: " + r.mismatches());
     }
 }

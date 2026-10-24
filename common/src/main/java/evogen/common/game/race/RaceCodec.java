@@ -188,6 +188,13 @@ public final class RaceCodec {
 
     /** EVENT 1 TRACK flags byte (appended, E-GAME-4): bit0 tyre wear and pit lane on. */
     public static final int TRACK_TYRES = 1;
+    /** EVENT 1 TRACK flags bit1: the track is wet (E-GAME-5). */
+    public static final int TRACK_WET = 1 << 1;
+
+    /** The flags byte that describes a track's rules. */
+    public static int trackFlags(Track t) {
+        return (t.tyres ? TRACK_TYRES : 0) | (t.wet() ? TRACK_WET : 0);
+    }
 
     public static void writeTrack(ByteBuffer b, int trackId, int laps) {
         writeTrack(b, trackId, laps, 0);
@@ -215,6 +222,7 @@ public final class RaceCodec {
         Track t = Tracks.byId(info[0]);
         if (t.laps != info[1]) t = t.withLaps(info[1]);
         if (info.length > 2 && (info[2] & TRACK_TYRES) != 0) t = t.withTyres();
+        if (info.length > 2 && (info[2] & TRACK_WET) != 0) t = t.withWeather(Track.WET);
         return t;
     }
 

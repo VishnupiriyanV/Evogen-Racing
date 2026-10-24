@@ -14,7 +14,7 @@ import evogen.common.game.GameConstants;
  * seed u64, n u8, grid u8[n] (player ids by grid slot), ticks u32,
  * n x { runs u32, {value u8, length u16}[runs] }      run-length encoded per car, slot order
  * count u8, {id u8, placement u8, finishTick i32, bestLapTicks u16, hash i64}[count]   the server's classification
- * [rules u8]   optional trailer, only when non-zero: bit0 tyres (E-GAME-4); later lanes add bits
+ * [rules u8]   optional trailer, only when non-zero: bit0 tyres (E-GAME-4), bit1 wet (E-GAME-5)
  * </pre>
  * A tick value is the buttons the server stepped the car with (bits 0-4) plus {@link #DRS_ALLOWED}:
  * the server decides DRS from the gap to the car ahead, so the replay carries that decision instead
@@ -40,7 +40,7 @@ public final class ReplayFile {
     public final Result[] results;
     /** Rules the track ran with ({@link #RULE_TYRES}, ...); 0 = plain. */
     public final int rules;
-    public static final int RULE_TYRES = 1;
+    public static final int RULE_TYRES = 1, RULE_WET = 1 << 1;
 
     public ReplayFile(int trackId, int part, int laps, int countdownTicks, int durationTicks, long seed, int[] grid,
                       int ticks, byte[][] values, Result[] results) {
@@ -84,12 +84,13 @@ public final class ReplayFile {
         Track base = Tracks.byId(trackId);
         Track t = base.laps == laps ? base : base.withLaps(laps);
         if ((rules & RULE_TYRES) != 0) t = t.withTyres();
+        if ((rules & RULE_WET) != 0) t = t.withWeather(Track.WET);
         return t;
     }
 
     /** The replay rule bits for a track. */
     public static int rulesOf(Track t) {
-        return t.tyres ? RULE_TYRES : 0;
+        return (t.tyres ? RULE_TYRES : 0) | (t.wet() ? RULE_WET : 0);
     }
 
     public int encodedSize() {

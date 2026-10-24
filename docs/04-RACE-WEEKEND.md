@@ -53,6 +53,8 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
   3 s countdown; inputs are ignored until lights out.
 - Car-to-car contact is on (`CarCollisions`, integer-only, deterministic).
 - DRS: within 1 s of the car ahead at a DRS zone's entry, from lap 2.
+- Weather (`--weather=dry|wet|random`, default dry; random = 35 % wet per track): rain cuts grip
+  and traction, laps are about 8–9 % slower. The whole round (qualifying and race) has one weather.
 - Tyres (optional, `--tyres=on`, default 5 laps): tyres wear with distance and sliding and lose grip
   and traction; stop 3 s in the pit box (pit lane beside the start straight, 120 px/s limit) for new
   ones. Applies to qualifying too. See race-netcode §16.

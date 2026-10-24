@@ -50,6 +50,9 @@ public final class CarSim {
     /** Pit lane speed limit: 4 px/tick (120 px/s). */
     public static final int PIT_MAX_SPEED = 4 << 16;
 
+    // Weather (E-GAME-5, Track.withWeather(Track.WET)): Q16.16 multipliers on grip and traction.
+    public static final int WET_GRIP = 39322, WET_TRACTION = 42598;
+
     /** Tyre grip available this tick. */
     public static int gripOf(Track t, boolean onTrack) {
         if (!t.gripLimited) return ARCADE_GRIP;
@@ -123,7 +126,9 @@ public final class CarSim {
         boolean onTrack = t.isOnTrack(s.x >> 16, s.y >> 16);
 
         if (thr && !brk) {
-            s.speed += t.tyres ? wearScaled(ACCEL, s.tyreWear, WEAR_ACCEL_LOSS) : ACCEL;
+            int accel = t.tyres ? wearScaled(ACCEL, s.tyreWear, WEAR_ACCEL_LOSS) : ACCEL;
+            if (t.weather == Track.WET) accel = (int) (((long) accel * WET_TRACTION) >> 16);
+            s.speed += accel;
         } else if (brk && !thr) {
             s.speed -= (s.speed > 0) ? BRAKE : ACCEL;
         } else {
@@ -148,6 +153,7 @@ public final class CarSim {
             s.heading = (s.heading + turned) & 0xFFFF;
         }
         int grip = t.tyres ? gripOf(t, onTrack, s.tyreWear) : gripOf(t, onTrack);
+        if (t.weather == Track.WET) grip = (int) (((long) grip * WET_GRIP) >> 16);
         boolean sliding = slide(s, turned, grip);
 
         s.x += (int) (((long) FixedTrig.cos(s.heading) * s.speed - (long) FixedTrig.sin(s.heading) * s.lat) >> 16);

@@ -85,6 +85,19 @@ class SessionCodecTest {
         assertArrayEquals(new byte[] {1, 2, 3, 0, 90, 0x07, 0x08, 2, 1, 0}, written());
     }
 
+    @Test void partStartCarriesTheWeather() {
+        var wet = new SessionCodec.PartStart(2, 5, 3, 90, 0, List.of(1, 0), 1);
+        SessionCodec.encodePartStart(b, wet);
+        assertArrayEquals(new byte[] {2, 5, 3, 0, 90, 0, 0, 2, 1, 0, 1}, written(), "weather u8 appended");
+        assertEquals(wet, SessionCodec.decodePartStart(flipped()));
+        assertDone();
+    }
+
+    @Test void partStartFromAnOlderServerIsDry() {
+        java.nio.ByteBuffer old = java.nio.ByteBuffer.wrap(new byte[] {1, 2, 3, 0, 90, 0x07, 0x08, 2, 1, 0});
+        assertEquals(0, SessionCodec.decodePartStart(old).weather());
+    }
+
     @Test void partEnd() {
         var m = new SessionCodec.PartEnd(255, 255, 65535, List.of(
                 new SessionCodec.ResultEntry(0, 1, 25, 32767, 1234),

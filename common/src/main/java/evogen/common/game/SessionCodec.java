@@ -33,7 +33,13 @@ public final class SessionCodec {
 
     public record Standings(int round, int rounds, int nextTrackId, int durationTicks, List<StandingsEntry> entries) {}
 
-    public record PartStart(int part, int trackId, int laps, int countdownTicks, int durationTicks, List<Integer> grid) {}
+    /** weather: 0 dry, 1 wet (E-GAME-5; appended, absent from older servers = dry). */
+    public record PartStart(int part, int trackId, int laps, int countdownTicks, int durationTicks, List<Integer> grid,
+                            int weather) {
+        public PartStart(int part, int trackId, int laps, int countdownTicks, int durationTicks, List<Integer> grid) {
+            this(part, trackId, laps, countdownTicks, durationTicks, grid, 0);
+        }
+    }
 
     public record ResultEntry(int id, int placement, int points, int total, int bestLapTicks) {}
 
@@ -129,11 +135,16 @@ public final class SessionCodec {
         ByteIO.putU16(b, m.countdownTicks());
         ByteIO.putU16(b, m.durationTicks());
         putU8List(b, m.grid());
+        // appended only when wet, so a dry PART_START is byte-for-byte the old message
+        if (m.weather() != 0) ByteIO.putU8(b, m.weather());
     }
 
     public static PartStart decodePartStart(ByteBuffer b) {
-        return new PartStart(ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU8(b), ByteIO.getU16(b), ByteIO.getU16(b),
-                getU8List(b));
+        int part = ByteIO.getU8(b), track = ByteIO.getU8(b), laps = ByteIO.getU8(b);
+        int countdown = ByteIO.getU16(b), duration = ByteIO.getU16(b);
+        List<Integer> grid = getU8List(b);
+        int weather = b.hasRemaining() ? ByteIO.getU8(b) : 0;
+        return new PartStart(part, track, laps, countdown, duration, grid, weather);
     }
 
     public static void encodePartEnd(ByteBuffer b, PartEnd m) {

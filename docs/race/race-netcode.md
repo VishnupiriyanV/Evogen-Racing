@@ -436,3 +436,20 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
   add a point after the selected one or drag one, right click / Delete removes, +/- road width, N name,
   S saves `tracks/<name>.trk`, L loads the next file, T test-drives the built track with the real
   `CarSim` (W A S D). A hosted server (HOST on this machine) loads the same folder at start-up.
+
+## 18. Weather (E-GAME-5, `--weather=dry|wet|random`)
+
+- **Choice.** The server decides: `dry` (default), `wet`, or `random` = wet with 35 % chance per
+  track from `SplittableRandom(seed × 31 + trackId)` (`ServerConfig.weatherFor`), so qualifying and
+  the race of a round share it and a seed reproduces it.
+- **Sim.** `Track.weather` (`DRY`/`WET`, `withWeather`). On a wet track `CarSim` multiplies the
+  sideways grip by `WET_GRIP` = 0.60 and the traction (`ACCEL`) by `WET_TRACTION` = 0.65 (Q16.16,
+  after tyre wear). Braking and top speed are unchanged. The bot's corner speeds use the wet grip.
+  Measured (`WetLapTimeTest`, RaceDriver alone, 2 laps): +4.9 % (Neon Loop) to +12.6 % (Austin),
+  mean +8.9 % over the nine circuits.
+- **Wire.** `PART_START` gains a trailing `weather u8` (0 dry, 1 wet), written only when wet so a
+  dry message is unchanged; older messages decode as dry. The sim learns it from `EVENT 1 TRACK`
+  flags bit1 (`RaceCodec.TRACK_WET`), the same byte as tyres; `ReplayFile.rules` bit1 for replays.
+- **Client.** Wet tracks get a darker, bluer mood, a translucent blue-grey glaze over the road in
+  `RaceScene3D` (the wet sheen), 160 screen-space rain streaks drawn before the HUD vignette, and
+  the `Sfx.RAIN` loop (`sfx/rain.ogg`, generated filtered noise; silence if the file is missing).

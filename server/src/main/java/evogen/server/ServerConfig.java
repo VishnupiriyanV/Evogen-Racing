@@ -10,7 +10,7 @@ import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
-                           String replayDir, boolean sprint, String mode, boolean tyres) {
+                           String replayDir, boolean sprint, String mode, boolean tyres, String weather) {
 
     /** Race length when tyres are on and --laps is not given (long enough for a pit stop to pay). */
     public static final int TYRE_LAPS = 5;
@@ -24,6 +24,21 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     /** Folder of custom {@code *.trk} circuits (E-GAME-6), relative to the working directory. */
     public static final String DEFAULT_TRACKS_DIR = "tracks";
+
+    /** --weather values (E-GAME-5): always dry, always wet, or per track from the seed. */
+    public static final String WEATHER_DRY = "dry", WEATHER_WET = "wet", WEATHER_RANDOM = "random";
+    /** Chance of rain per track with --weather=random, in percent. */
+    public static final int WET_CHANCE_PERCENT = 35;
+
+    /** The weather (Track.DRY / Track.WET) for a track: qualifying and the race of a round share it. */
+    public int weatherFor(int trackId) {
+        return switch (weather) {
+            case WEATHER_WET -> evogen.common.game.race.Track.WET;
+            case WEATHER_RANDOM -> new SplittableRandom(seed * 31 + trackId).nextInt(100) < WET_CHANCE_PERCENT
+                    ? evogen.common.game.race.Track.WET : evogen.common.game.race.Track.DRY;
+            default -> evogen.common.game.race.Track.DRY;
+        };
+    }
 
     /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
     public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
@@ -44,6 +59,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         long seed = System.nanoTime();
         boolean tyres = false;
         String tracksDir = DEFAULT_TRACKS_DIR;
+        String weather = WEATHER_DRY;
 
         for (String arg : args) {
             String key = arg, value = "";
@@ -68,16 +84,18 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--mode" -> mode = value.toLowerCase();
                 case "--tyres" -> tyres = onOff(arg, value);
                 case "--tracks-dir" -> tracksDir = value;
+                case "--weather" -> weather = value.toLowerCase();
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
         // custom circuits (E-GAME-6) must be registered before the calendar names them
         for (String problem : Tracks.loadDirectory(java.nio.file.Path.of(tracksDir))) Log.warn("track file skipped: %s", problem);
+        if (!List.of(WEATHER_DRY, WEATHER_WET, WEATHER_RANDOM).contains(weather)) throw new IllegalArgumentException("weather must be dry, wet or random");
         if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION)) throw new IllegalArgumentException("mode must be race or elimination");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, tyres);
+                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, tyres, weather);
     }
 
     private static boolean onOff(String key, String value) {
@@ -114,6 +132,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
-                replayDir, sprint, mode, tyres);
+                replayDir, sprint, mode, tyres, weather);
     }
 }

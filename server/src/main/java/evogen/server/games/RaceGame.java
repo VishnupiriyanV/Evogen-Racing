@@ -124,6 +124,8 @@ public final class RaceGame {
     public WeekendPart part() { return part; }
     public int trackId() { return trackId; }
     public int laps() { return track.laps; }
+    /** Track.DRY or Track.WET for this part (E-GAME-5). */
+    public int weather() { return track.weather; }
 
     private boolean qualifying() { return part == WeekendPart.QUALIFYING; }
 
@@ -139,6 +141,7 @@ public final class RaceGame {
         if (part == WeekendPart.SPRINT) laps = Math.max(1, laps / 2);
         track = laps == base.laps ? base : base.withLaps(laps);
         if (ctx.config().tyres()) track = track.withTyres();
+        track = track.withWeather(ctx.config().weatherFor(trackId));
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
         mode = switch (ctx.config().snapshotMode()) {
             case "naive" -> Mode.NAIVE;
@@ -184,7 +187,7 @@ public final class RaceGame {
         }
         scratch.clear();
         scratch.put((byte) part.code);
-        RaceCodec.writeTrack(scratch, trackId, track.laps, track.tyres ? RaceCodec.TRACK_TYRES : 0);
+        RaceCodec.writeTrack(scratch, trackId, track.laps, RaceCodec.trackFlags(track));
         if (playerId < 0) ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
         else ctx.sendTo(playerId, Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
     }

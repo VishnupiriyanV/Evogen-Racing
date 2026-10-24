@@ -69,6 +69,7 @@ public final class RaceDriver {
         double px = s.x / 65536.0, py = s.y / 65536.0;
         double speed = s.speed / 65536.0;
         wearKeep = 1 - (double) s.tyreWear / CarSim.WEAR_MAX * CarSim.WEAR_GRIP_LOSS / 65536.0;
+        if (track.wet()) wearKeep *= CarSim.WET_GRIP / 65536.0;
         managePit(s, px, py);
         if (pitting && !served && Math.hypot(px - track.pitStallX[stallIdx], py - track.pitStallY[stallIdx]) <= PitLane.BOX_RADIUS - BOX_SLACK) {
             return 0; // coast to a stop in the box and wait for new tyres

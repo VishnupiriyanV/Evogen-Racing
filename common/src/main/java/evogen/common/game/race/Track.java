@@ -20,6 +20,9 @@ public final class Track {
     /** Stall centres along the lane ({@link PitLane#STALLS} of them); stall 0 is also pitBoxX/Y. */
     public final int[] pitStallX, pitStallY;
     public final int pitBoxX, pitBoxY;
+    /** Weather (E-GAME-5): {@link #DRY} or {@link #WET}; a wet track has less grip and traction ({@link CarSim}). */
+    public final int weather;
+    public static final int DRY = 0, WET = 1;
     private static final int[] NONE = new int[0];
 
     public Track(int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY, int cpRadius,
@@ -42,6 +45,7 @@ public final class Track {
         this.pitStallY = NONE;
         this.pitBoxX = 0;
         this.pitBoxY = 0;
+        this.weather = DRY;
     }
 
     public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
@@ -58,13 +62,14 @@ public final class Track {
                  int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
                  boolean gripLimited) {
         this(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, drsFrom,
-                drsTo, gripLimited, false, NONE, NONE, 0, NONE, NONE);
+                drsTo, gripLimited, false, NONE, NONE, 0, NONE, NONE, DRY);
     }
 
     private Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
                   int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
                   boolean gripLimited, boolean tyres, int[] pitXs, int[] pitYs, int pitHalfWidth, int[] pitStallX,
-                  int[] pitStallY) {
+                  int[] pitStallY, int weather) {
+        this.weather = weather;
         this.tyres = tyres;
         this.pitXs = pitXs;
         this.pitYs = pitYs;
@@ -87,12 +92,12 @@ public final class Track {
 
     public Track withStartSlots(int[] sx, int[] sy) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, sx, sy, startHeading, laps, drsFrom,
-                drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY);
+                drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather);
     }
 
     public Track withDrsZones(int[] from, int[] to) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from,
-                to, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY);
+                to, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather);
     }
 
     /** This track with tyre wear on and a pit lane alongside the start/finish straight ({@link PitLane}). */
@@ -100,8 +105,18 @@ public final class Track {
         if (tyres) return this;
         int[][] pit = PitLane.build(this);
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                drsFrom, drsTo, gripLimited, true, pit[0], pit[1], PitLane.HALF_WIDTH, pit[2], pit[3]);
+                drsFrom, drsTo, gripLimited, true, pit[0], pit[1], PitLane.HALF_WIDTH, pit[2], pit[3], weather);
     }
+
+    /** This track in the given weather ({@link #DRY} or {@link #WET}). */
+    public Track withWeather(int w) {
+        if (w == weather) return this;
+        if (w != DRY && w != WET) throw new IllegalArgumentException("weather " + w);
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
+                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, w);
+    }
+
+    public boolean wet() { return weather == WET; }
 
     /** True on the main road (the pit lane does not count). */
     public boolean isOnRoad(int px, int py) {
@@ -159,7 +174,7 @@ public final class Track {
 
     public Track withLaps(int newLaps) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps,
-                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY);
+                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather);
     }
 
     public int checkpointCount() { return cpX.length; }

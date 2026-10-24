@@ -29,6 +29,8 @@ public final class ClientModel {
     public int trackId = -1;
     public int nextTrackId = -1;
     public int laps;
+    /** Weather of the part on track: 0 dry, 1 wet (E-GAME-5). */
+    public int weather;
     public int phaseDurationTicks;
     public int partDurationTicks;
     public int lobbyCountdownTicks;
@@ -101,6 +103,7 @@ public final class ClientModel {
                 part = partOrNull(s.part());
                 trackId = s.trackId();
                 laps = s.laps();
+                weather = s.weather();
                 grid = s.grid().stream().mapToInt(Integer::intValue).toArray();
                 phaseDurationTicks = s.countdownTicks();
                 partDurationTicks = s.durationTicks();

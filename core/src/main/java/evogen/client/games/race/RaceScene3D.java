@@ -83,6 +83,7 @@ public final class RaceScene3D implements Disposable {
         buildScenery(hw, towers);
         buildTyreWalls(dressing);
         if (track.tyres) buildPitLane();
+        if (track.wet()) buildWetSheen();
         buildSky();
         checkpointRing = new ModelInstance(models.cylinder("race-cp-ring", 1, 0.05f, 1, 32,
                 Models.translucent(Palette.GOLD, 0.35f)));
@@ -309,6 +310,26 @@ public final class RaceScene3D implements Disposable {
             box.transform.setToTranslation(track.pitStallX[k] * U, PIT_Y + 0.01f, -track.pitStallY[k] * U)
                     .rotate(Vector3.Y, roadDegAt(track.pitStallX[k], track.pitStallY[k]));
             world.add(box);
+        }
+    }
+
+    private static final Color WET_SHEEN = Color.valueOf("8FA8C8");
+    private static final float WET_ALPHA = 0.16f, WET_Y = 0.02f;
+
+    /** E-GAME-5: a thin translucent blue-grey glaze over the road so the wet asphalt catches the floodlights. */
+    private void buildWetSheen() {
+        float w = track.halfWidth * 2 * U;
+        Material glaze = Models.translucent(WET_SHEEN, WET_ALPHA);
+        for (int i = 0; i < track.xs.length; i++) {
+            int j = (i + 1) % track.xs.length;
+            float ax = track.xs[i] * U, az = -track.ys[i] * U, bx = track.xs[j] * U, bz = -track.ys[j] * U;
+            float len = (float) Math.hypot(bx - ax, bz - az);
+            if (len < 1e-3f) continue;
+            float deg = MathUtils.atan2(-(bz - az), bx - ax) * MathUtils.radiansToDegrees;
+            Model strip = models.box("race-wet-" + Math.round(len * 100) + "-" + Math.round(w * 100), len + w * 0.2f, 0.01f, w, glaze);
+            ModelInstance m = new ModelInstance(strip);
+            m.transform.setToTranslation((ax + bx) / 2, WET_Y, (az + bz) / 2).rotate(Vector3.Y, deg);
+            world.add(m);
         }
     }
 

@@ -316,4 +316,31 @@ class RaceGameTest {
         assertEquals(MsgType.TRACK_DATA, ctx.sent.get(2).type(), "a reconnecting driver gets the data again");
         assertEquals(d.laps(), game.laps());
     }
+
+    @Test void wetWeatherIsAnnouncedAndUsed() {
+        start(1, "--weather=wet");
+        assertEquals(Track.WET, game.weather());
+        ByteBuffer ev = ctx.last(MsgType.EVENT).payload();
+        assertEquals(RaceCodec.EV_TRACK, ev.get());
+        Track t = RaceCodec.trackOf(RaceCodec.readTrack(ev));
+        assertTrue(t.wet(), "the client builds the wet track");
+        start(1);
+        assertEquals(Track.DRY, game.weather(), "dry by default");
+    }
+
+    @Test void randomWeatherIsPerTrackAndReproducible() {
+        evogen.server.ServerConfig a = evogen.server.ServerConfig.parse(new String[] {"--weather=random", "--seed=5"});
+        evogen.server.ServerConfig b = evogen.server.ServerConfig.parse(new String[] {"--weather=random", "--seed=5"});
+        int wet = 0;
+        for (int id = 0; id < 9; id++) {
+            assertEquals(a.weatherFor(id), b.weatherFor(id), "same seed, same weather");
+            wet += a.weatherFor(id);
+        }
+        int wetSeeds = 0;
+        for (long seed = 0; seed < 200; seed++) {
+            wetSeeds += evogen.server.ServerConfig.parse(new String[] {"--weather=random", "--seed=" + seed}).weatherFor(1);
+        }
+        assertTrue(wetSeeds > 40 && wetSeeds < 100, "about 35 % wet: " + wetSeeds + " / 200");
+        assertThrows(IllegalArgumentException.class, () -> evogen.server.ServerConfig.parse(new String[] {"--weather=snow"}));
+    }
 }
