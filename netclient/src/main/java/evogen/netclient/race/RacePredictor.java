@@ -2,7 +2,10 @@ package evogen.netclient.race;
 
 import evogen.common.game.race.CarSim;
 import evogen.common.game.race.CarState;
+import evogen.common.game.race.RaceCodec;
+import evogen.common.game.race.Slipstream;
 import evogen.common.game.race.Track;
+import evogen.common.math.FixedTrig;
 import evogen.common.net.Seq;
 
 public final class RacePredictor {
@@ -13,7 +16,13 @@ public final class RacePredictor {
     public final CarState predicted = new CarState();
     public final CarState previous = new CarState();
     public final CarState lastAuthoritative = new CarState();
-    private final int[] pendSeq = new int[PENDING], pendButtons = new int[PENDING];
+    private final int[] pendSeq = new int[PENDING], pendButtons = new int[PENDING], pendTow = new int[PENDING];
+    private final int[] towX = new int[RaceCodec.MAX_PLAYERS], towY = new int[RaceCodec.MAX_PLAYERS];
+    private final int[] towH = new int[RaceCodec.MAX_PLAYERS];
+    private int towCount;
+    /** Tow factor used by the last predicted tick, and how many predicted ticks were towed. */
+    public int lastTow = Slipstream.NONE;
+    public long towedTicks;
     private int pendStart, pendCount;
     private int nextSeq;
     public float lastCorrectionPx, maxCorrectionPx;
@@ -34,9 +43,13 @@ public final class RacePredictor {
         if (pendCount == PENDING) popFront();
         pendSeq[(pendStart + pendCount) & (PENDING - 1)] = seq;
         pendButtons[(pendStart + pendCount) & (PENDING - 1)] = b;
+        int tow = Slipstream.towFactor(predicted, towX, towY, towH, towCount);
+        pendTow[(pendStart + pendCount) & (PENDING - 1)] = tow;
         pendCount++;
+        lastTow = tow;
+        if (tow != Slipstream.NONE) towedTicks++;
         previous.copyFrom(predicted);
-        CarSim.step(predicted, b, false, track, drsAllowedHere(predicted));
+        CarSim.step(predicted, b, false, track, drsAllowedHere(predicted), tow);
         return seq;
     }
 
@@ -49,13 +62,54 @@ public final class RacePredictor {
         int bx = predicted.x, by = predicted.y;
         predicted.copyFrom(authoritative);
         for (int i = 0; i < pendCount; i++) {
-            CarSim.step(predicted, pendButtons[(pendStart + i) & (PENDING - 1)], false, track, drsAllowedHere(predicted));
+            int idx = (pendStart + i) & (PENDING - 1);
+            CarSim.step(predicted, pendButtons[idx], false, track, drsAllowedHere(predicted), pendTow[idx]);
         }
         float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;
         lastCorrectionPx = (float) Math.sqrt(dx * dx + dy * dy);
         maxCorrectionPx = Math.max(maxCorrectionPx, lastCorrectionPx);
         previous.x += predicted.x - bx;
         previous.y += predicted.y - by;
+    }
+
+    /**
+     * The other cars the next {@link #predict} checks for a slipstream: Q16.16 positions and
+     * binary-angle headings, as last seen. Replays reuse the tow each input was predicted with, so a
+     * wrong guess shows up as a correction, never as drift.
+     */
+    public void setTowCars(int[] xs, int[] ys, int[] headings, int n) {
+        setTowCars(xs, ys, headings, null, n, 0);
+    }
+
+    /**
+     * As above, but each car is first dead-reckoned {@code leadTicks} ahead along its heading at its
+     * speed (Q16.16 px/tick). What we see of a remote car is old by the interpolation delay plus the
+     * round trip, while the server decides the tow against where it is now, so the view passes
+     * {@code interpDelay + pendingCount()}.
+     */
+    public void setTowCars(int[] xs, int[] ys, int[] headings, int[] speeds, int n, int leadTicks) {
+        towCount = Math.min(n, towX.length);
+        for (int i = 0; i < towCount; i++) {
+            long ahead = speeds == null ? 0 : (long) speeds[i] * leadTicks;
+            towX[i] = xs[i] + (int) ((FixedTrig.cos(headings[i]) * ahead) >> 16);
+            towY[i] = ys[i] + (int) ((FixedTrig.sin(headings[i]) * ahead) >> 16);
+            towH[i] = headings[i] & 0xFFFF;
+        }
+    }
+
+    private final int[] fx = new int[RaceCodec.MAX_PLAYERS], fy = new int[RaceCodec.MAX_PLAYERS];
+    private final int[] fh = new int[RaceCodec.MAX_PLAYERS], fs = new int[RaceCodec.MAX_PLAYERS];
+
+    /** Convenience for float callers: positions in px, headings in radians, speeds in px/tick. */
+    public void setTowCarsPx(float[] xs, float[] ys, float[] headingsRad, float[] speeds, int n, int leadTicks) {
+        int m = Math.min(n, fx.length);
+        for (int i = 0; i < m; i++) {
+            fx[i] = Math.round(xs[i] * 65536f);
+            fy[i] = Math.round(ys[i] * 65536f);
+            fh[i] = (int) Math.round(headingsRad[i] / (2 * Math.PI) * 65536.0) & 0xFFFF;
+            fs[i] = Math.round(speeds[i] * 65536f);
+        }
+        setTowCars(fx, fy, fh, fs, m, leadTicks);
     }
 
     private boolean drsAllowedHere(CarState s) {

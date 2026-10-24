@@ -142,11 +142,11 @@ Client                                   Server
 | 0x05 | CHALLENGE | 0 | S→C | `cookie bytes[16]` — bare datagram, see §4 (E-NET-8) |
 | 0x10 | SESSION_START | 1 | S→C | `rounds u8, n u8, trackIds u8[n], count u8, PlayerInfo[count]` — the calendar |
 | 0x11 | STANDINGS | 1 | S→C | `round u8 (1-based), rounds u8, nextTrackId u8, durationTicks u16, count u8, {id u8, points i16, lastDelta i16}[count]` |
-| 0x13 | PART_START | 1 | S→C | `part u8 (1 qualifying, 2 race), trackId u8, laps u8, countdownTicks u16, durationTicks u16 (qualifying length, 0 for a race), n u8, grid u8[n]` (player ids, pole first) |
-| 0x14 | PART_END | 1 | S→C | `part u8, trackId u8, durationTicks u16, count u8, {id u8, placement u8, points i16, total i16, bestLapTicks u16 (0xFFFF = no lap)}[count]` sorted by placement |
+| 0x13 | PART_START | 1 | S→C | `part u8 (1 qualifying, 2 race, 3 sprint), trackId u8, laps u8, countdownTicks u16, durationTicks u16 (qualifying length, 0 for a race), n u8, grid u8[n]` (player ids, pole first) |
+| 0x14 | PART_END | 1 | S→C | `part u8, trackId u8, durationTicks u16, count u8, {id u8, placement u8, points i16, total i16, bestLapTicks u16 (0xFFFF = no lap)}[count]` sorted by placement; race `points` include the +1 fastest-lap bonus |
 | 0x15 | SESSION_END | 1 | S→C | `durationTicks u16, count u8, {id u8, total i16, finalPlace u8}[count]` — championship result |
 | 0x16 | PLAYER_STATUS | 1 | S→C | `id u8, connected u8` |
-| 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8`; 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16` |
+| 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8`; 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16`; 5 ELIMINATED `playerId u8, lap u8 (leader's lap, 0 in a reconnect replay), position u8` (`--mode=elimination`; resent to a reconnecting driver for every car already out) |
 | 0x30 | INPUT_CMD | 3 | C→S | `part u8, count u8 (1..3), {inputSeq u16, buttons u8}[count]` newest first |
 | 0x31 | SNAPSHOT | 3 | S→C | `part u8, serverTick u32, baselineTick i32 (−1 = full)` + race body (`docs/race/race-netcode.md` §4). Header FLAGS.DELTA set when baselineTick ≥ 0 |
 | 0x32 | (reserved) | — | — | SNAPSHOT_ACK is not used: receipt is learned from packet acks (tag = tick) |
@@ -154,7 +154,8 @@ Client                                   Server
 Codes 0x12 and 0x20–0x24, 0x26 belonged to Mini Party's other games and are retired; never reuse
 them, so an old client talking to a new server fails loudly instead of misreading bytes.
 
-`PlayerInfo` = `id u8, name str8, avatarIdx u8, colorIdx u8, flags u8` (bit0 bot, bit1 connected).
+`PlayerInfo` = `id u8, name str8, avatarIdx u8, colorIdx u8, flags u8` (bit0 bot, bit1 connected,
+bits 2–3 team 0–3 — protocol 3, E-GAME-9).
 `colorIdx` = seat index (0..3) → player colour and shape badge (docs/05 §2).
 
 **The part byte.** Every message on channels 2 and 3 starts with the weekend part it belongs to
@@ -168,15 +169,27 @@ Frame: `length u16` (= 1 + payload length, max 4096) + `type u8` + payload.
 
 | Code | Name | Dir | Payload |
 |---|---|---|---|
-| 0x50 | HELLO | C→S | `protoVersion u8 (=2), prevToken u32 (0 = new), name str8, avatarIdx u8, isBot u8` |
+| 0x50 | HELLO | C→S | `protoVersion u8 (=3), prevToken u32 (0 = new), name str8, avatarIdx u8, flags u8` (bit0 bot, bit1 spectator — protocol 3, E-GAME-11) |
 | 0x51 | WELCOME | S→C | `playerId u8, token u32, udpPort u16, tickHz u8, inSession u8, sessionKey bytes[16]` |
-| 0x52 | LOBBY_STATE | S→C | `phase u8 (0 lobby, 1 countdown, 2 in session), countdownTicks u16, count u8, {PlayerInfo, ready u8}[count]` |
+| 0x52 | LOBBY_STATE | S→C | `phase u8 (0 lobby, 1 countdown, 2 in session), countdownTicks u16, count u8, {PlayerInfo, ready u8}[count], spectators u8` (protocol 3) |
 | 0x53 | SET_READY | C→S | `ready u8` |
 | 0x54 | SET_AVATAR | C→S | `avatarIdx u8` |
 | 0x55 | REJECT | S→C | `reason str8` — server then closes the socket |
 | 0x56 | BYE | C→S | empty |
 | 0x57 | SET_TRANSPORT | C→S | `mode u8` (0 UDP, 1 TCP) — F6 toggle |
+| 0x18 | SET_TEAM | C→S | `team u8` (0–3), lobby only; anything else is ignored and counted (E-GAME-9) |
 | 0x58 | TUNNEL | both | a complete UDP packet (header + payload), used only in TCP mode |
+
+Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol version"`, `"Bad name"`,
+`"Spectators full"`.
+
+**Spectators (E-GAME-11).** A HELLO with the spectator flag gets no seat: WELCOME carries a
+spectator id 100–107 (`GameConstants.SPECTATOR_ID_BASE`, max 8), at any time, also mid-championship
+(then `inSession = 1` and the catch-up of §… follows the JOIN). The spectator receives every
+CH_SESSION message, every EVENT and one SNAPSHOT per tick whose own-car block is the current
+leader's car and whose remote list holds every car (deltas work as for drivers, acked per viewer).
+Anything a spectator sends on channels 2/3 (INPUT_CMD) is dropped and counted. The client
+interpolates spectator snapshots with a larger delay (200 ms instead of 100 ms).
 
 ### 5.3 LAN discovery (UDP 47002, E-NET-13)
 
@@ -219,8 +232,6 @@ last REGISTER, tickets 15 s. Symmetric NATs (a new mapping per destination) defe
 Online links: `evogen://online/<room7>@<rendezvous>[:47010]`; online invite codes
 `ON-XXXXX-XXXXX-RRRRRRR` (rendezvous IPv4 + port, then the room, all Crockford base32). The host starts
 with `--rendezvous=host[:port] [--room=ABCDEFG]` and logs its link.
-
-Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol version"`, `"Bad name"`.
 
 ## 6. Snapshots, deltas and acks (generic rules)
 
@@ -312,6 +323,11 @@ With 16 cars (E-NET-1, 15 remotes per viewer; measured by `RaceGameTest.sixteenC
 
 Since E-NET-8 every packet also carries the 8-byte AUTH tag (+8 B, 3.8 % of the 210-byte full snapshot,
 ≈ 0.24 kB/s per viewer at 30 Hz).
+
+**Own-car extension** (E-GAME-3, after the remote cars, only when a field is non-zero):
+`len u8`, then as many of these fields as `len` covers, in order: `lat i32` (sideways velocity,
+Q16.16 px/tick). A car that is not sliding sends nothing extra, so the sizes above hold; a slide
+costs 5 bytes. Readers skip any bytes beyond the fields they know (`race-netcode.md` §15).
 
 Even the naive 16-car snapshot is a third of the 1200-byte datagram, so one packet per tick always
 suffices; E-NET-2 (priority with a byte budget) is about bandwidth per viewer, not packet size.

@@ -18,6 +18,8 @@ import evogen.server.net.UdpServer;
 import evogen.server.session.NetOutbox;
 import evogen.server.session.ServerLoop;
 import evogen.server.session.Session;
+import evogen.server.web.SpectatorBridge;
+import evogen.server.web.SpectatorFeed;
 
 public final class ServerMain {
     private ServerMain() {}
@@ -30,6 +32,8 @@ public final class ServerMain {
         private final UdpServer udp;
         private final TcpLobbyServer tcp;
         private DiscoveryResponder discovery;
+
+        private Session session;
 
         ServerHandle(int udpPort, int tcpPort, ServerLoop loop, Thread thread, UdpServer udp, TcpLobbyServer tcp) {
             this.udpPort = udpPort;
@@ -58,6 +62,16 @@ public final class ServerMain {
         /** The LAN discovery port, or -1 when discovery is off. */
         public int discoveryPort() { return discovery == null ? -1 : discovery.port(); }
 
+        private SpectatorBridge spectators;
+
+        /** Browser spectators on {@code port} (0 = any free port); returns the bound port. */
+        public int startSpectatorBridge(Session session, int rounds, int port) throws IOException {
+            spectators = new SpectatorBridge(port);
+            SpectatorFeed feed = new SpectatorFeed(session, rounds, spectators);
+            loop.setAfterTick(feed::afterTick);
+            return spectators.port();
+        }
+
         public void join() throws InterruptedException {
             thread.join();
         }
@@ -65,6 +79,7 @@ public final class ServerMain {
         public void stop() {
             loop.stop();
             if (discovery != null) discovery.close();
+            if (spectators != null) spectators.close();
             try {
                 thread.join(2000);
                 tcp.close();
@@ -94,7 +109,7 @@ public final class ServerMain {
             else if (a.startsWith(ROOM_OPTION)) room = RendezvousCodec.parseRoom(a.substring(ROOM_OPTION.length()));
             else rest.add(a);
         }
-        ServerConfig config = ServerConfig.parse(rest.toArray(new String[0]));
+        ServerConfig config = ServerConfig.parse(withDefault(rest.toArray(new String[0]), "--replay-dir=", ServerConfig.DEFAULT_REPLAY_DIR));
         String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
         Log.toFile(Path.of(config.logDir(), "server-" + stamp + ".log"));
         if (config.bots() > 0) {
@@ -109,6 +124,8 @@ public final class ServerMain {
             if (room < 0) room = new SecureRandom().nextInt() & 0xFFFFFFFFL;
             handle.enableRendezvous(new InetSocketAddress(rvHost, rvPort), room);
         }
+        int spectatorPort = SpectatorBridge.portOption(args);
+        if (spectatorPort >= 0) handle.startSpectatorBridge(handle.session, config.calendar().size(), spectatorPort);
         Runtime.getRuntime().addShutdownHook(new Thread(handle::stop, "shutdown"));
         handle.join();
     }
@@ -120,6 +137,15 @@ public final class ServerMain {
     public static final String ROOM_OPTION = "--room=";
     /** Run only the rendezvous helper (packaging/server/evogen-rendezvous.service). */
     public static final String RENDEZVOUS_ONLY = "--rendezvous-only";
+
+
+    /** args plus {@code prefix + value} unless an argument already starts with prefix. */
+    static String[] withDefault(String[] args, String prefix, String value) {
+        for (String a : args) if (a.startsWith(prefix)) return args;
+        String[] out = java.util.Arrays.copyOf(args, args.length + 1);
+        out[args.length] = prefix + value;
+        return out;
+    }
 
     /** Tests run on port 0 and must not answer LAN scans on 47002; a real server (or a hosted game) does. */
     public static ServerHandle startInBackground(ServerConfig config) throws IOException {
@@ -148,6 +174,7 @@ public final class ServerMain {
         thread.start();
         Log.info("UDP %d / TCP %d listening", udp.port(), tcp.port());
         ServerHandle handle = new ServerHandle(udp.port(), tcp.port(), loop, thread, udp, tcp);
+        handle.session = session;
         if (discoveryPort >= 0) {
             String name = DiscoveryResponder.localName();
             int tcpPort = tcp.port();

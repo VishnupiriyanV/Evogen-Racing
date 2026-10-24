@@ -28,6 +28,8 @@ public final class MsgType {
     public static final int BYE = 0x56;
     public static final int SET_TRANSPORT = 0x57;
     public static final int TUNNEL = 0x58;
+    /** TCP lobby, C→S: pick a team (E-GAME-9). From the lane's assigned 0x18–0x1B block. */
+    public static final int SET_TEAM = 0x18;
 
     /** E-NET-13 LAN discovery, UDP 47002, outside the game Connection (DiscoveryCodec). */
     public static final int DISCOVER = 0x5A;
@@ -74,6 +76,7 @@ public final class MsgType {
             case RV_PEER -> "RV_PEER";
             case RV_RELAY -> "RV_RELAY";
             case RV_PUNCH -> "RV_PUNCH";
+            case SET_TEAM -> "SET_TEAM";
             default -> String.format("0x%02x?", code);
         };
     }

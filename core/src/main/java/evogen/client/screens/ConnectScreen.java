@@ -36,7 +36,8 @@ public final class ConnectScreen extends BaseScreen {
     private final TextField nameField;
     private final TextField hostField;
     private final Label status;
-    private final TextButton hostButton, joinButton;
+    private final TextButton hostButton, joinButton, watchButton;
+    private static final float BUTTON_W = 150, BUTTON_H = 52, BUTTON_GAP = 16;
     private final List<TextButton> trackToggles = new ArrayList<>();
     private int avatar;
     private boolean connecting;
@@ -64,6 +65,7 @@ public final class ConnectScreen extends BaseScreen {
         status.setWrap(true);
         hostButton = game.ui.button("HOST GAME", "default", this::host);
         joinButton = game.ui.button("JOIN", "secondary", this::join);
+        watchButton = game.ui.button("WATCH", "secondary", this::watch);
 
         Table panel = new Table();
         panel.setBackground(game.ui.panel());
@@ -79,8 +81,9 @@ public final class ConnectScreen extends BaseScreen {
         panel.add(hostField).width(330).height(40).left().row();
         panel.add(calendarPicker(game.settings.hostCalendar())).colspan(2).height(66).row();
         Table buttons = new Table();
-        buttons.add(hostButton).size(220, 52).padRight(16);
-        buttons.add(joinButton).size(220, 52);
+        buttons.add(hostButton).size(BUTTON_W, BUTTON_H).padRight(BUTTON_GAP);
+        buttons.add(joinButton).size(BUTTON_W, BUTTON_H).padRight(BUTTON_GAP);
+        buttons.add(watchButton).size(BUTTON_W, BUTTON_H);
         panel.add(buttons).colspan(2).padTop(6).row();
         panel.add(status).colspan(2).width(PANEL_W - 48).height(24);
         stage.addActor(panel);
@@ -195,6 +198,15 @@ public final class ConnectScreen extends BaseScreen {
     }
 
     private void join() {
+        joinOrWatch(false);
+    }
+
+    /** E-GAME-11: join the address as a spectator. */
+    private void watch() {
+        joinOrWatch(true);
+    }
+
+    private void joinOrWatch(boolean spectator) {
         if (connecting || !validName()) return;
         String text = hostField.getText().trim();
         JoinLink target;
@@ -205,7 +217,8 @@ public final class ConnectScreen extends BaseScreen {
             return;
         }
         save(text);
-        game.joinAny(target.hosts(), target.port(), nameField.getText().trim(), avatar);
+        if (spectator) game.watchAny(target.hosts(), target.port(), nameField.getText().trim(), avatar);
+        else game.joinAny(target.hosts(), target.port(), nameField.getText().trim(), avatar);
         setConnecting();
     }
 
@@ -217,6 +230,7 @@ public final class ConnectScreen extends BaseScreen {
         connecting = true;
         hostButton.setDisabled(true);
         joinButton.setDisabled(true);
+        watchButton.setDisabled(true);
         status.setStyle(game.ui.skin.get("muted", Label.LabelStyle.class));
         status.setText("Connecting…");
     }
@@ -229,6 +243,7 @@ public final class ConnectScreen extends BaseScreen {
         connecting = false;
         hostButton.setDisabled(false);
         joinButton.setDisabled(false);
+        watchButton.setDisabled(false);
         status.setStyle(game.ui.skin.get("danger", Label.LabelStyle.class));
         status.setText(reason + "  ·  " + HINT);
         game.audio.play(Sfx.BACK);

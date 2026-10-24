@@ -20,6 +20,7 @@ public final class FinalScreen extends BaseScreen {
     private static final float BLOCK_W = 160, BASE_Y = 70;
     private static final float[] BLOCK_X = {400, 240, 560};
     private static final float[] BLOCK_H = {200, 140, 100};
+    private static final float PODIUM_HELMET = 28;
     private static final float DROP = 0.6f, STAGGER = 0.25f, CONFETTI_SECONDS = 3f;
 
     private final List<SessionCodec.FinalEntry> entries = new ArrayList<>();
@@ -99,7 +100,9 @@ public final class FinalScreen extends BaseScreen {
             standY[i] = BASE_Y + BLOCK_H[place - 1];
             standHop[i] = (y - top) / 70f;
             standSeat[i] = p.id();
-            game.fonts.draw(b, FontStyle.BODY_16, p.name() + " · " + e.total(), cx, BASE_Y - 12, Palette.TEXT, Align.center);
+            String label = p.name() + " · " + e.total();
+            game.fonts.draw(b, FontStyle.BODY_16, label, cx, BASE_Y - 12, Palette.TEXT, Align.center);
+            game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), cx - game.fonts.width(FontStyle.BODY_16, label) / 2 - PODIUM_HELMET, BASE_Y - 20, PODIUM_HELMET, 1f);
             if (place == 1 && t >= 1) crownAt = cx;
         }
         int left = (int) Math.ceil(Math.max(0, seconds - time));

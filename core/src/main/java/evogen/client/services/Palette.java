@@ -36,6 +36,17 @@ public final class Palette {
         return PLAYERS[Math.floorMod(colorIdx, PLAYERS.length)];
     }
 
+    private static final String[] TEAM_NAMES = {"AMBER", "SKY", "MINT", "LILAC"};
+
+    /** Constructor colour: the four colour-blind-safe seat colours, one per team (E-GAME-9). */
+    public static Color team(int team) {
+        return PLAYERS[Math.floorMod(team, TEAM_NAMES.length)];
+    }
+
+    public static String teamName(int team) {
+        return TEAM_NAMES[Math.floorMod(team, TEAM_NAMES.length)];
+    }
+
     public static Color medal(int placement) {
         return switch (placement) {
             case 1 -> GOLD;

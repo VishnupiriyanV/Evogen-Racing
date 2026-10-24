@@ -31,3 +31,11 @@ ext.pkg = [name: 'EvogenRacingServer', jarTask: 'serverJar', jarName: 'server-al
            extraFiles: ['packaging/server/install-server.sh', 'packaging/server/evogen-server.service',
                          'packaging/server/evogen-rendezvous.service']]
 apply from: rootProject.file('packaging/jpackage.gradle')
+
+// ./gradlew :server:verifyReplay --args="replays/"  (E-TOOL-7: re-run replays, compare with the logged classification)
+tasks.register('verifyReplay', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'evogen.server.ReplayVerifier'
+    workingDir = rootProject.projectDir
+}
