@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import evogen.common.game.race.Buttons;
 import evogen.common.game.race.CarSim;
 import evogen.common.game.race.CarState;
+import evogen.common.game.race.Slipstream;
 import evogen.common.game.race.Track;
 import evogen.common.game.race.Tracks;
 import static org.junit.jupiter.api.Assertions.*;
@@ -85,5 +86,57 @@ class RacePredictorTest {
         int[] s = new int[3], b = new int[3];
         assertEquals(3, p.recentInputs(s, b));
         assertArrayEquals(new int[] {4, 3, 2}, s);
+    }
+
+    /**
+     * Slipstream is decided on the server from where the leader really is; the client guesses it from
+     * the leader it sees (one round trip plus the interpolation delay in the past). Measures the extra
+     * correction that costs, against a client that ignores tow altogether.
+     */
+    @Test void towPredictedFromDelayedRemotesNeedsOnlySmallCorrections() {
+        float[] withTow = towRun(true), without = towRun(false);
+        System.out.printf("  slipstream: predicting tow max %.2f px, total %.1f px, %d corrected snapshots;"
+                + " ignoring it max %.2f px, total %.1f px, %d corrected%n",
+                withTow[0], withTow[1], (int) withTow[2], without[0], without[1], (int) without[2]);
+        assertTrue(withTow[1] < without[1], "predicting the tow must beat ignoring it");
+        assertTrue(withTow[0] < 8, "corrections stay small: " + withTow[0]);
+    }
+
+    private static float[] towRun(boolean predictTow) {
+        final int lag = 4, interp = 3, ticks = 150;
+        Track t = Tracks.MONZA;
+        RacePredictor p = new RacePredictor(t, 2);
+        CarState follower = new CarState(), leader = new CarState();
+        follower.reset(t, 2);
+        leader.reset(t, 0);
+        CarState[] leaderAt = new CarState[ticks + 1];
+        leaderAt[0] = new CarState();
+        leaderAt[0].copyFrom(leader);
+        int[] seqs = new int[ticks];
+        int[] lx = new int[1], ly = new int[1], lh = new int[1], ls = new int[1];
+        float total = 0;
+        int corrected = 0;
+        for (int c = 0; c < ticks; c++) {
+            CarState seen = leaderAt[Math.max(0, c - lag - interp)];
+            lx[0] = seen.x;
+            ly[0] = seen.y;
+            lh[0] = seen.heading;
+            ls[0] = seen.speed;
+            p.setTowCars(lx, ly, lh, ls, predictTow ? 1 : 0, lag + interp);
+            seqs[c] = p.predict(Buttons.THROTTLE, true);
+            if (c >= lag) {
+                int k = c - lag;
+                int tow = Slipstream.towFactor(follower, new CarState[] {follower, leader});
+                CarSim.step(follower, Buttons.THROTTLE, false, t, false, tow);
+                CarSim.step(leader, Buttons.THROTTLE, false, t, false, Slipstream.NONE);
+                leaderAt[k + 1] = new CarState();
+                leaderAt[k + 1].copyFrom(leader);
+                p.reconcile(follower, seqs[k]);
+                total += p.lastCorrectionPx;
+                if (p.lastCorrectionPx > 0) corrected++;
+            }
+        }
+        assertTrue(p.towedTicks > 0 || !predictTow, "the follower was towed");
+        return new float[] {p.maxCorrectionPx, total, corrected};
     }
 }

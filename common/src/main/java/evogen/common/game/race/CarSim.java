@@ -31,6 +31,11 @@ public final class CarSim {
     }
 
     public static void step(CarState s, int buttons, boolean frozen, Track t, boolean drsAllowed) {
+        step(s, buttons, frozen, t, drsAllowed, Slipstream.NONE);
+    }
+
+    /** towFactor: Q16.16 top-speed multiplier from {@link Slipstream} ({@link Slipstream#NONE} = no tow). */
+    public static void step(CarState s, int buttons, boolean frozen, Track t, boolean drsAllowed, int towFactor) {
         if (frozen) return;
         boolean thr = (buttons & Buttons.THROTTLE) != 0;
         boolean brk = (buttons & Buttons.BRAKE) != 0;
@@ -49,6 +54,7 @@ public final class CarSim {
         if (!drsAllowed || brk || s.finished) s.drsOpen = false;
         else if ((buttons & Buttons.ACTION) != 0) s.drsOpen = true;
         int top = s.drsOpen ? DRS_MAX_SPEED : MAX_SPEED;
+        if (towFactor != Slipstream.NONE) top = (int) (((long) top * towFactor) >> 16);
         int maxF = onTrack ? top : OFFTRACK_MAX_SPEED;
         if (s.speed > maxF) s.speed = Math.max(maxF, s.speed - (onTrack ? ACCEL : OFFTRACK_DRAG));
         if (s.speed > top) s.speed = top;

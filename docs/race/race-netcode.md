@@ -325,3 +325,28 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
 - **Placements:** best lap ascending; drivers without a lap come after, by progress round the lap.
 - **Client:** `RaceView` sorts the timing tower by best lap (`NO TIME` last), shows lower thirds for
   PERSONAL BEST and PROVISIONAL POLE, and CHEQUERED FLAG when the clock hits zero.
+
+## 14. Slipstream (E-GAME-2)
+
+- **Rule** (`Slipstream`, integer only). A car is *in the wake* of another when it is 0 < d ≤ 90 px
+  behind it measured along the leader's heading, at most 14 px to either side of the leader's centre
+  line, and its own heading is within ±8° (binary angle 1456) of the leader's. Finished cars neither
+  give nor take a tow. In the wake the top speed is × 1.06 (`Slipstream.TOW = 69468`, Q16.16); it
+  stacks with DRS (`DRS_MAX_SPEED × 1.06`). Off-track speed is unchanged.
+- **Sim.** `CarSim.step(s, buttons, frozen, t, drsAllowed, towFactor)`; the older overloads pass
+  `Slipstream.NONE` (exactly 1.0), so `CarSimTest`'s hash is unchanged.
+- **Server.** `RaceGame.tick` decides every car's tow from the positions at the *start* of the tick
+  (before anyone moves), then steps. Tow applies in both parts (cars are ghosts in qualifying but
+  still punch a hole in the air). Nothing new goes on the wire.
+- **Client prediction.** The predictor cannot know the server's tow, so it guesses it:
+  `RacePredictor.setTowCars(...)` takes the other cars as the view sees them and dead-reckons them
+  `leadTicks` ahead along their heading at their latest snapshot speed. `RaceView` passes its
+  interpolated remotes with `leadTicks = interpDelay + pendingCount()` (what we see is that old);
+  bots pass the newest snapshot's remotes with `leadTicks = pendingCount()`. Each pending input
+  stores the tow it was predicted with and replays reuse it, so a wrong guess shows up as one
+  correction and never as drift.
+- **Measured** (`RacePredictorTest.towPredictedFromDelayedRemotesNeedsOnlySmallCorrections`, Monza
+  straight, follower 40 px behind, 4 ticks lag + 3 ticks interpolation): ignoring the tow costs a
+  0.36 px correction on 112 of 146 snapshots (40 px in total); predicting it with dead reckoning costs
+  0 px. On track the guess is wrong only when the leader turns, brakes or the wake starts/ends between
+  the seen pose and the server's — live numbers in `docs/lanes/sim.md` → Measurements.

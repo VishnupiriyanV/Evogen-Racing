@@ -16,6 +16,7 @@ import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.RemoteCar;
+import evogen.common.game.race.Slipstream;
 import evogen.common.game.race.Track;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Connection;
@@ -91,6 +92,9 @@ public final class RaceGame {
     private final int[] lapStartTick = new int[GameConstants.MAX_PLAYERS];
     private final int[] bestLap = new int[GameConstants.MAX_PLAYERS];
     private final int[] lapsDone = new int[GameConstants.MAX_PLAYERS];
+    private final int[] tow = new int[GameConstants.MAX_PLAYERS];
+    /** Car-ticks spent in a slipstream this part. */
+    public long towTicks;
     private int durationTicks;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
     private int phaseTick;
@@ -251,11 +255,12 @@ public final class RaceGame {
         tick = t;
         updateDrs();
         boolean frozen = phase == RaceSnapshot.PHASE_COUNTDOWN;
+        updateTow();
         for (PlayerInfo p : seats) {
             int id = p.id();
             int b = consume(id);
             int lapBefore = cars[id].lap;
-            CarSim.step(cars[id], b, frozen, track, drsAllowed(id));
+            CarSim.step(cars[id], b, frozen, track, drsAllowed(id), tow[id]);
             if (cars[id].lap > lapBefore) completedLap(id, t);
             if (cars[id].finished && finishTick[id] < 0) {
                 finishTick[id] = t;
@@ -277,6 +282,18 @@ public final class RaceGame {
         }
         storeHistory(t);
     }
+
+    /** Every car's tow is decided from the positions at the start of the tick, before anyone moves. */
+    private void updateTow() {
+        for (PlayerInfo p : seats) {
+            int id = p.id();
+            tow[id] = Slipstream.towFactor(cars[id], cars);
+            if (tow[id] != Slipstream.NONE) towTicks++;
+        }
+    }
+
+    /** The tow factor this car drove with on the last tick (for tests and logs). */
+    int towOf(int id) { return tow[id]; }
 
     private void startRunning() {
         setPhase(RaceSnapshot.PHASE_RUNNING);
@@ -307,6 +324,7 @@ public final class RaceGame {
     private void setPhase(int p) {
         phase = p;
         phaseTick = tick;
+        if (p == RaceSnapshot.PHASE_DONE) ctx.log(part.displayName + " done: " + towTicks + " car-ticks in a slipstream");
     }
 
     private boolean anyFinished() {
