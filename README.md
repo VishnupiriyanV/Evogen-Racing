@@ -111,6 +111,11 @@ firewall (on Oracle also in the VM:
 `sudo iptables -I INPUT -p udp --dport 47000 -j ACCEPT && sudo iptables -I INPUT -p tcp --dport 47001 -j ACCEPT`),
 use the `linux-arm64` zip on Arm machines, then install as above.
 
+**Watch in a browser** (phones too): start the server with `--spectator-port=47002` (any free TCP port)
+and open `http://<server-address>:47002/` — a live top-down map and timing tower, pushed over a
+hand-written WebSocket at 10 Hz. Spectators are read-only; open that TCP port in the firewall like
+the others. Example: `./gradlew :server:run --args="--calendar=monza --spectator-port=47002"`.
+
 ## Keys
 
 | Key | Action |
@@ -123,12 +128,18 @@ use the `linux-arm64` zip on Arm machines, then install as above.
 | F6 | UDP ↔ TCP transport (head-of-line blocking demo) |
 | F7 | CSV capture on/off → `logs/client-*.csv` |
 | F8 | add a bot (lobby) |
+| F9 | split-screen: add / remove a second local driver (lobby; WASD vs arrows or two pads) |
 | F11 | fullscreen |
 | `[` `]` | interpolation delay |
+| P | prediction on/off (on track; experiment 1) |
 | Esc | pause / back |
 
 **Driving:** **W** or **Up** throttle, **A/D** or **Left/Right** steer, **SPACE** (or S / Down) brake —
 you need it in the corners, **E** or **Shift** opens DRS in a DRS zone, **C** switches chase / TV camera.
+
+**Gamepad** (Xbox / PlayStation / any SDL pad): right trigger or A/Cross throttle, left trigger or B/Circle or
+X/Square brake, left stick or D-pad steer, right bumper or Y/Triangle DRS, Start pauses. In menus the D-pad moves
+a cyan focus ring, A/Cross clicks, B/Circle goes back.
 
 ## Network setup
 
@@ -150,8 +161,28 @@ The lobby shows the host's address. If joining fails, follow the diagnosis order
 
 - `tools/plot.py logs/<file>.csv` draws the report figures into `reports/figures/`
   (needs `pip install matplotlib`).
-- `tools/evogen.lua` is a Wireshark dissector (header, message names, weekend part): copy it to
-  Wireshark's personal Lua plugins folder and filter with `evogen`.
+- `tools/evogen.lua` is a Wireshark dissector for UDP 47000 (header, acks, every message body:
+  snapshots with own car and per-car delta masks, inputs, lap/track events, standings, part start/end)
+  and TCP 47001 (lobby frames, with `TUNNEL` frames decoded as game packets). It marks reliable
+  messages resent under a new sequence number as retransmissions (expert info).
+
+  **Install:** Wireshark → Help → About Wireshark → Folders → *Personal Lua Plugins*; copy
+  `tools/evogen.lua` there (create the folder if needed) and restart, or Analyze → Reload Lua Plugins.
+  For other ports use Decode As… → UDP port → `EVOGEN` (TCP: `EVOGEN_LOBBY`). On Windows, capture
+  two clients on one machine with Npcap's loopback adapter.
+
+  **Example filters:**
+
+  | Filter | Shows |
+  |---|---|
+  | `evogen` / `evogen_lobby` | all game / lobby traffic |
+  | `evogen.type == 0x31 && evogen.snap.delta == 1` | delta snapshots |
+  | `evogen.type == 0x31 && evogen.snap.baseline == -1` | full snapshots (start, after loss) |
+  | `evogen.retransmit` | reliable messages sent again |
+  | `evogen.type == 0x14` | `PART_END` classifications |
+  | `evogen.event.code == 2` | lap times |
+  | `evogen.type == 0x30 && evogen.part == 2` | race inputs |
+  | `evogen_lobby.type == 0x58` | packets tunnelled over TCP (F6 mode) |
 
 ## Packaging (share it without Java)
 

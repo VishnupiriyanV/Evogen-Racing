@@ -7,8 +7,9 @@ import evogen.common.net.ByteIO;
 
 public final class LobbyCodec {
     /**
-     * 2: PlayerInfo flags carry the team (E-GAME-9), SET_TEAM.
-     * 3: HELLO flags byte gains bit1 spectator, LOBBY_STATE ends with the spectator count (E-GAME-11).
+     * 2: E-NET-8 session key in WELCOME, cookie in JOIN_REQ, AUTH trailer.
+     * 3: PlayerInfo flags carry the team, SET_TEAM (E-GAME-9); HELLO flags byte gains bit1 spectator,
+     *    LOBBY_STATE ends with the spectator count (E-GAME-11).
      */
     public static final int PROTO_VERSION = 3;
     public static final int HELLO_BOT = 1, HELLO_SPECTATOR = 1 << 1;
@@ -32,7 +33,12 @@ public final class LobbyCodec {
         }
     }
 
-    public record Welcome(int playerId, long token, int udpPort, int tickHz, boolean inSession) {}
+    /** sessionKey (16 bytes as two u64 halves) keys the HMAC trailer on every UDP packet (E-NET-8). */
+    public record Welcome(int playerId, long token, int udpPort, int tickHz, boolean inSession, long keyHi, long keyLo) {
+        public Welcome(int playerId, long token, int udpPort, int tickHz, boolean inSession) {
+            this(playerId, token, udpPort, tickHz, inSession, 0, 0);
+        }
+    }
 
     public record LobbySeat(PlayerInfo player, boolean ready) {}
 
@@ -67,10 +73,13 @@ public final class LobbyCodec {
         ByteIO.putU16(b, m.udpPort());
         ByteIO.putU8(b, m.tickHz());
         putBool(b, m.inSession());
+        b.putLong(m.keyHi());
+        b.putLong(m.keyLo());
     }
 
     public static Welcome decodeWelcome(ByteBuffer b) {
-        return new Welcome(ByteIO.getU8(b), ByteIO.getU32(b), ByteIO.getU16(b), ByteIO.getU8(b), getBool(b));
+        return new Welcome(ByteIO.getU8(b), ByteIO.getU32(b), ByteIO.getU16(b), ByteIO.getU8(b), getBool(b),
+                b.getLong(), b.getLong());
     }
 
     public static void encodeLobbyState(ByteBuffer b, LobbyState m) {

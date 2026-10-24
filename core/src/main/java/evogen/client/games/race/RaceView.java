@@ -11,6 +11,8 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Align;
 import java.nio.ByteBuffer;
 import evogen.client.games.GameRenderContext;
+import evogen.client.input.DriverInput;
+import evogen.client.input.KeyboardDriver;
 import evogen.client.services.FontStyle;
 import evogen.client.services.Palette;
 import evogen.client.services.Sfx;
@@ -52,7 +54,7 @@ public final class RaceView {
     private static final float KMH_PER_PX_S = 1.75f;
     private static final int BRAKE_DECEL_QS = 90;
     private static final float BRAKE_LIGHT_HOLD = 0.3f;
-    private static final float ENGINE_IDLE_PITCH = 0.6f, ENGINE_PITCH_RANGE = 1.25f, ENGINE_IDLE_VOLUME = 0.55f, ENGINE_VOLUME = 1f;
+    private static final float ENGINE_IDLE_VOLUME = 0.55f, ENGINE_VOLUME = 1f;
     private static final float TYRE_VOLUME = 0.9f, TYRE_MIN_SPEED = 0.55f, SOUND_SMOOTHING = 8f;
 
     private final GameRenderContext ctx;
@@ -73,6 +75,8 @@ public final class RaceView {
     private final int[] trailHead = new int[MAX], trailCount = new int[MAX];
     private final SnapshotBuffer.Mode[] modes = new SnapshotBuffer.Mode[MAX];
     private final float[] remoteX = new float[MAX], remoteY = new float[MAX], remoteH = new float[MAX];
+    private final boolean[] remoteFinished = new boolean[MAX];
+    private final float[] towXs = new float[MAX], towYs = new float[MAX], towHs = new float[MAX], towSs = new float[MAX];
     private final int[] lastQs = new int[MAX], lastQsTick = new int[MAX];
     private final float[] brakeFrom = new float[MAX], brakeUntil = new float[MAX];
     private final String[] codes = new String[MAX], codeOf = new String[MAX];
@@ -86,13 +90,15 @@ public final class RaceView {
     private int partCode;
     private int fastestLap = SessionCodec.NO_LAP;
     private boolean chequeredShown;
-    private long engineId = -1, tyreId = -1;
-    private float enginePitch = ENGINE_IDLE_PITCH, tyreLevel;
+    private long tyreId = -1;
+    private float tyreLevel;
+    private final EngineSound engine;
 
     private ClientModel model;
     private int myId;
     private int[] seats = new int[0];
     private RacePredictor predictor;
+    private DriverInput input = KeyboardDriver.ALL;
     private boolean built;
     private float time;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
@@ -132,10 +138,14 @@ public final class RaceView {
     public RaceView(GameRenderContext ctx) {
         this.ctx = ctx;
         this.hud = new BroadcastHud(ctx.fonts, ctx.tex);
+        this.engine = new EngineSound(ctx.audio);
         java.util.Arrays.fill(bestLap, SessionCodec.NO_LAP);
     }
 
     public int partCode() { return partCode; }
+
+    /** Keyboard layout and/or gamepad this view drives with (default: whole keyboard). */
+    public void setInput(DriverInput input) { this.input = input; }
     public boolean qualifying() { return qualifying; }
 
     /** grid: player ids in starting order (index = grid slot). */
@@ -228,9 +238,8 @@ public final class RaceView {
             myPlace = position;
             predictor = null;
             tvCameras = true;
-            ctx.audio.stopLoop(Sfx.ENGINE, engineId);
+            engine.stop();
             ctx.audio.stopLoop(Sfx.TYRE, tyreId);
-            engineId = -1;
             tyreId = -1;
             ctx.audio.play(Sfx.LOSE);
         } else {
@@ -271,16 +280,10 @@ public final class RaceView {
 
     public void fixedTick() {
         if (predictor == null || ctx.session() == null) return;
-        int b = 0;
-        if (Gdx.input.isKeyPressed(Input.Keys.W) || Gdx.input.isKeyPressed(Input.Keys.UP)) b |= Buttons.THROTTLE;
-        if (Gdx.input.isKeyPressed(Input.Keys.SPACE) || Gdx.input.isKeyPressed(Input.Keys.S)
-                || Gdx.input.isKeyPressed(Input.Keys.DOWN)) b |= Buttons.BRAKE;
-        if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) b |= Buttons.LEFT;
-        if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) b |= Buttons.RIGHT;
-        if (Gdx.input.isKeyPressed(Input.Keys.E) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
-                || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT)) b |= Buttons.ACTION;
+        int b = input.buttons();
         boolean allowed = phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING;
         lastButtons = allowed && !predictor.predicted.finished ? b : 0;
+        feedTowCars();
         predictor.predict(b, allowed);
         int n = predictor.recentInputs(seqs, buttons);
         out.clear();
@@ -289,6 +292,23 @@ public final class RaceView {
         byte[] bytes = new byte[out.position()];
         System.arraycopy(out.array(), 0, bytes, 0, bytes.length);
         ctx.session().sendInput(bytes);
+    }
+
+    /**
+     * Slipstream is predicted against the interpolated remotes (what the player sees), dead-reckoned
+     * forward by the interpolation delay plus the round trip (pending inputs) to where the server has them.
+     */
+    private void feedTowCars() {
+        int n = 0;
+        for (int id : seats) {
+            if (id == myId || id >= MAX || !visible(id) || remoteFinished[id]) continue;
+            RemoteCar latest = snapshots.latest(id);
+            towXs[n] = remoteX[id];
+            towYs[n] = remoteY[id];
+            towHs[n] = remoteH[id];
+            towSs[n++] = latest != null ? latest.qs / 256f : 0f;
+        }
+        predictor.setTowCarsPx(towXs, towYs, towHs, towSs, n, interpDelay + predictor.pendingCount());
     }
 
     public boolean keyDown(int keycode) {
@@ -352,6 +372,7 @@ public final class RaceView {
             remoteX[id] = pose.x;
             remoteY[id] = pose.y;
             remoteH[id] = pose.heading;
+            remoteFinished[id] = pose.finished;
             modes[id] = pose.mode;
             pushTrail(id, pose.x, pose.y);
         }
@@ -361,21 +382,22 @@ public final class RaceView {
         return modes[id] != null && modes[id] != SnapshotBuffer.Mode.NONE;
     }
 
-    /** Engine note follows speed; the tyres squeal when steering hard at speed or sliding off the tarmac. */
+    /** Engine layers crossfade with speed (EngineSound); the tyres squeal when steering hard at speed or sliding off the tarmac. */
     private void updateEngineSound(float delta) {
-        if (engineId < 0) engineId = ctx.audio.loop(Sfx.ENGINE);
         if (tyreId < 0) tyreId = ctx.audio.loop(Sfx.TYRE);
         CarState p = predictor.predicted;
         float speed = Math.min(1.5f, Math.abs(p.speed) / (float) CarSim.MAX_SPEED);
         float k = Math.min(1f, delta * SOUND_SMOOTHING);
-        enginePitch += (ENGINE_IDLE_PITCH + ENGINE_PITCH_RANGE * speed - enginePitch) * k;
         boolean steering = (lastButtons & (Buttons.LEFT | Buttons.RIGHT)) != 0;
         boolean offTrack = !track.isOnTrack(p.x >> 16, p.y >> 16);
+        // a slide (sideways velocity, E-GAME-3) squeals at any speed, louder the more the car is sideways
+        float slide = Math.min(1f, Math.abs(p.lat) / (float) CarSim.MAX_SPEED * 3f);
         float wantTyre = !p.finished && speed > TYRE_MIN_SPEED && (steering || offTrack) ? speed : 0;
+        wantTyre = Math.max(wantTyre, p.finished ? 0 : slide);
         tyreLevel += (wantTyre - tyreLevel) * k;
         float engineVolume = ENGINE_IDLE_VOLUME + (ENGINE_VOLUME - ENGINE_IDLE_VOLUME) * Math.min(1f, speed);
         if (p.finished) engineVolume *= 0.4f;
-        ctx.audio.shapeLoop(Sfx.ENGINE, engineId, engineVolume, enginePitch);
+        engine.update(speed, engineVolume, k);
         ctx.audio.shapeLoop(Sfx.TYRE, tyreId, TYRE_VOLUME * tyreLevel, 0.9f + 0.2f * speed);
     }
 
@@ -521,7 +543,19 @@ public final class RaceView {
 
     private final float[] ownPoseOut = new float[3];
 
+    /** With prediction off (P) the inputs still flow, but the driver sees only the server's answer. */
+    private boolean showAuthoritative() {
+        return ctx.debug.predictionOff && predictor.hasAuthoritative;
+    }
+
     private float[] ownPose(float alpha) {
+        if (showAuthoritative()) {
+            CarState g = predictor.lastAuthoritative;
+            ownPoseOut[0] = g.x / 65536f;
+            ownPoseOut[1] = g.y / 65536f;
+            ownPoseOut[2] = g.heading / 65536f * MathUtils.PI2;
+            return ownPoseOut;
+        }
         CarState a = predictor.previous, c = predictor.predicted;
         ownPoseOut[0] = MathUtils.lerp(a.x, c.x, alpha) / 65536f;
         ownPoseOut[1] = MathUtils.lerp(a.y, c.y, alpha) / 65536f;
@@ -667,8 +701,9 @@ public final class RaceView {
         for (int id : seats) {
             float cx, cy;
             if (id == myId && predictor != null) {
-                cx = predictor.predicted.x / 65536f;
-                cy = predictor.predicted.y / 65536f;
+                CarState own = showAuthoritative() ? predictor.lastAuthoritative : predictor.predicted;
+                cx = own.x / 65536f;
+                cy = own.y / 65536f;
             } else if (visible(id)) {
                 cx = remoteX[id];
                 cy = remoteY[id];
@@ -765,7 +800,7 @@ public final class RaceView {
     }
 
     public void dispose() {
-        ctx.audio.stopLoop(Sfx.ENGINE, engineId);
+        engine.stop();
         ctx.audio.stopLoop(Sfx.TYRE, tyreId);
         if (trackRenderer != null) trackRenderer.dispose();
         if (scene3d != null) scene3d.dispose();

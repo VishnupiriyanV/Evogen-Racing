@@ -11,6 +11,10 @@ public final class Conditioner {
     private static final long TCP_MIN_RETRANSMIT_NS = 200 * MS;
     private static final int PERMILLE = 1000;
     private static final int BUFFER_SIZE = 1500;
+    /** Nanoseconds to serialise one byte at 1 kbps: 8 bits / 1000 bit/s. */
+    private static final long NS_PER_BYTE_AT_1KBPS = 8_000_000L;
+    /** Drop-tail bottleneck queue: a packet that would wait longer than this is dropped (a deep home-router buffer). */
+    public static final long MAX_QUEUE_NS = 1_000 * MS;
 
     private static final class Item {
         final byte[] data = new byte[BUFFER_SIZE];
@@ -31,8 +35,9 @@ public final class Conditioner {
     private long lastReleaseNs = Long.MIN_VALUE;
     private long tcpHoldUntilNs = Long.MIN_VALUE;
     private long submitted;
+    private long linkFreeAtNs = Long.MIN_VALUE;
 
-    public long dropped, duplicated, held;
+    public long dropped, duplicated, held, queueDrops;
 
     public Conditioner(long seed) {
         this.random = new SplittableRandom(seed);
@@ -54,11 +59,24 @@ public final class Conditioner {
             dropped++;
             return;
         }
-        enqueue(data, len, releaseTime(p, nowNs));
+        long sentNs = p.limitKbps() > 0 ? throughBottleneck(p, len, nowNs) : nowNs;
+        if (sentNs == Long.MIN_VALUE) {
+            queueDrops++;
+            return;
+        }
+        enqueue(data, len, releaseTime(p, sentNs));
         if (roll(p.dupPermille())) {
             duplicated++;
-            enqueue(data, len, releaseTime(p, nowNs));
+            enqueue(data, len, releaseTime(p, sentNs));
         }
+    }
+
+    /** When the last bit leaves a link of {@code limitKbps}, or MIN_VALUE if its queue is full. */
+    private long throughBottleneck(ConditionerProfile p, int len, long nowNs) {
+        long start = Math.max(nowNs, linkFreeAtNs);
+        if (start - nowNs > MAX_QUEUE_NS) return Long.MIN_VALUE;
+        linkFreeAtNs = start + len * NS_PER_BYTE_AT_1KBPS / p.limitKbps();
+        return linkFreeAtNs;
     }
 
     private void submitTcp(ConditionerProfile p, byte[] data, int len, long nowNs) {

@@ -7,6 +7,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -16,6 +17,7 @@ import evogen.common.net.ConditionerProfile;
 import evogen.common.net.Connection;
 import evogen.common.net.Header;
 import evogen.common.net.MsgType;
+import evogen.common.net.PacketAuth;
 import evogen.common.util.Log;
 
 public final class UdpServer implements AutoCloseable {
@@ -24,13 +26,18 @@ public final class UdpServer implements AutoCloseable {
         void onMessage(int playerId, int channel, int type, ByteBuffer body);
         void onPacketAcked(int playerId, int tag);
         void onTimeout(int playerId);
+        /** E-NET-8: the seat's 16-byte session key, or null to run that seat without packet tags. */
+        default byte[] sessionKey(int playerId) { return null; }
     }
 
     public interface TunnelSink { void send(int connId, byte[] data, int len); }
 
     private static final int RECEIVE_SIZE = 1500;
     private static final int JOIN_TOKEN_OFFSET = Header.SIZE + 2;
-    private static final int JOIN_MIN_LENGTH = JOIN_TOKEN_OFFSET + 5;
+    private static final int JOIN_COOKIE_OFFSET = JOIN_TOKEN_OFFSET + 5;
+    private static final int JOIN_MIN_LENGTH = JOIN_COOKIE_OFFSET + PacketAuth.COOKIE_BYTES;
+    private static final int SECRET_BYTES = 32;
+    private static final int NO_ACK = 0xFFFF;
 
     private final class Peer {
         final InetSocketAddress address;
@@ -82,11 +89,17 @@ public final class UdpServer implements AutoCloseable {
     private long seed;
     private long lastNowNs;
 
-    public long droppedUnknown;
+    private final PacketAuth.Cookies cookies;
+    private final byte[] challengeScratch = new byte[Header.SIZE + PacketAuth.COOKIE_BYTES];
+
+    public long droppedUnknown, challengesSent, authFailures;
 
     public UdpServer(int port, ConditionerProfile profile, long seed) throws IOException {
         this.profile = profile;
         this.seed = seed;
+        byte[] secret = new byte[SECRET_BYTES];
+        new SecureRandom().nextBytes(secret);
+        cookies = new PacketAuth.Cookies(secret);
         channel = DatagramChannel.open();
         channel.bind(new InetSocketAddress(port));
         channel.configureBlocking(false);
@@ -156,12 +169,37 @@ public final class UdpServer implements AutoCloseable {
             droppedUnknown++;
             return null;
         }
+        byte[] key = handler.sessionKey(playerId);
+        PacketAuth auth = key == null ? null : new PacketAuth(key);
+        if (auth != null && ((b.get(1) & Header.F_AUTH) == 0 || !auth.verify(b, 0, len))) {
+            authFailures++;
+            return null;
+        }
+        byte[] ip = from.getAddress().getAddress();
+        if (!cookies.check(ip, from.getPort(), token, nowNs, inScratch, JOIN_COOKIE_OFFSET)) {
+            sendChallenge(from, ip, token, nowNs);
+            return null;
+        }
         drop(playerId);
         Peer peer = new Peer(from, playerId, nowNs);
+        peer.connection.setAuth(auth);
         peers.put(from, peer);
         peerBySeat[playerId] = peer;
         Log.info("UDP peer %s bound to seat %d", from, playerId);
         return peer;
+    }
+
+    /**
+     * Stateless reply to a JOIN_REQ without a valid cookie: the server keeps nothing, so a spoofed or
+     * replayed JOIN_REQ costs it one HMAC and one 28-byte datagram (smaller than the request: no amplification).
+     */
+    private void sendChallenge(InetSocketAddress to, byte[] ip, long token, long nowNs) {
+        ByteBuffer c = ByteBuffer.wrap(challengeScratch);
+        c.put((byte) Header.PROTO).put((byte) 0).put((byte) MsgType.CHALLENGE).put((byte) Connection.CH_CONTROL)
+                .putShort((short) 0).putShort((short) NO_ACK).putInt(0);
+        cookies.cookie(ip, to.getPort(), token, nowNs, challengeScratch, Header.SIZE);
+        sendRaw(to, challengeScratch, challengeScratch.length);
+        challengesSent++;
     }
 
     public void pollAllOutgoing(long nowNs) throws IOException {
@@ -224,6 +262,12 @@ public final class UdpServer implements AutoCloseable {
     public void tunnelIn(int playerId, byte[] packet, long nowNs) {
         Peer p = peerBySeat[playerId];
         if (p != null) p.in.submit(packet, packet.length, nowNs);
+    }
+
+    /** The address a seat's UDP is bound to, or null. */
+    public InetSocketAddress address(int playerId) {
+        Peer p = peerBySeat[playerId];
+        return p == null ? null : p.address;
     }
 
     public Connection connection(int playerId) {

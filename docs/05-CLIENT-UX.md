@@ -160,7 +160,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 
 ### 8.3 Connect (`ConnectScreen`)
 - Brand logo above a 560 × 328 panel at (200, 82):
-  - "Your name" + `TextField` (max 16); avatar row of 8 portraits.
+  - "Your name" + `TextField` (max 16); avatar row of 8 helmet liveries.
   - "Address or invite" + `TextField` (IP, IP:port, `evogen://` link or invite code).
   - **Calendar (host)**: nine toggle chips in two rows of five — Neon Loop, Monza, Spa, Silverstone, Spielberg, Hungaroring, Barcelona, Melbourne, Austin. Lit = on the
     calendar; at least one stays lit; saved in `Settings.hostCalendar`. Only used when you host.
@@ -268,12 +268,40 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | F6 | toggle UDP ↔ TCP transport | toast; netgraph shows "TCP" in `DANGER` colour |
 | F7 | CSV capture on/off | toast with file path |
 | F8 | add a bot to a free seat | lobby only; toast if full |
+| F9 | add / remove a second local driver (split-screen) | lobby only; launch option `--split` does it on joining |
 | F11 | fullscreen | |
 | `[` / `]` | interpolation delay −/+ 1 tick | on track; shown in netgraph |
 | C | chase cam ↔ TV cameras | on track |
+| P | prediction on/off (experiment 1) | on track; off = draw and follow the last server car, inputs still predicted and sent; pink toast; CSV `prediction` column |
 | Esc | pause overlay | on track; back on menus; closes help first |
 
 Driving keys: **W / ↑** throttle, **SPACE / S / ↓** brake, **A D / ← →** steer, **E / Shift** DRS.
+
+**Split-screen** (task E-PLAT-3). F9 in the lobby opens a second `ClientSession` from this machine
+(`LocalSeat`, name "<you> 2", next avatar) to the same server, so the server sees an ordinary extra
+player (local + online players mix freely). Its ready flag mirrors yours. On track `GameScreen` shows two
+full 960×540 `RaceView`s side by side, each letterboxed 16:9 into half of the game's letterbox
+(`SplitScreenViews`: own viewport, 3D scene, particles, shake, flash, banner). Left = you: **WASD**,
+Space/S brake, E / left Shift DRS, or pad 1. Right = driver 2: **arrows**, right Shift / right Ctrl DRS,
+or pad 2. Until driver 2's own PART_START arrives the right half says "WAITING FOR DRIVER 2…". The
+pause menu, F-keys and C (camera, left view) stay shared.
+
+**Gamepad** (`GamepadInput`, gdx-controllers; task E-PLAT-1). Every connected pad is merged with the
+keyboard in single-player (`DriverInput.merge(KeyboardDriver.ALL, gamepad.any)`); the pad still produces
+digital `Buttons` bits (analogue steering is E-GAME-3).
+
+| Pad | On track | In menus |
+|---|---|---|
+| Right trigger (> 0.3) or A / Cross | throttle | A / Cross clicks the focused widget |
+| Left trigger (> 0.3) or B / Circle or X / Square | brake | B / Circle = Esc (back, closes pause) |
+| Left stick X (deadzone 0.25) or D-pad ← → | steer | D-pad moves the focus ring (repeat after 0.4 s, every 0.15 s) |
+| Right bumper or Y / Triangle | DRS | — |
+| Start | Esc (pause menu) | — |
+
+The focus ring is a 2 px pulsing `NEON_CYAN` outline drawn over the stage, 4 px outside the focused
+actor; candidates are visible, touchable actors with a `ClickListener` (buttons, avatar picker, text
+fields). A click is a real stage touch at the actor's centre. With no pad or no controller natives the
+game logs `gamepads unavailable` once and plays with the keyboard.
 
 **Netgraph** (`NetGraphOverlay`): panel 300 × 196 at (10, 10), `PANEL` α 0.85, pink 1 px border.
 Rows (each 40 px high, 120-sample sparklines updated every frame from `NetSnapshot` history; text
@@ -287,21 +315,61 @@ refreshed at 4 Hz with a reused `StringBuilder`):
 **Toasts**: top-centre, max 3 stacked, rounded `PANEL` with a coloured left bar, slide down 0.2 s,
 stay 2.5 s, fade.
 
-## 12. Avatars (driver portraits)
+## 12. Avatars (driver helmets)
 
-Each driver picks a portrait; on the podium and in the lobby it appears as the matching Kenney Cube
-Pet. (Racing helmets would fit the theme better — see `docs/06-ASSETS.md`, suggested downloads.)
+Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
+procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat
+colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on light shells) and the
+seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
+still colour + shape; the avatar index only changes the stripes. The helmet sits on a dark disc inside
+a ring of the seat colour (6 px). Shown in the lobby, connect-screen picker, standings, classification
+and next to each name on the podium; the 3D podium/menu mascots are still the Kenney Cube Pets.
 
-| `avatarIdx` | Animal | File | Fallback |
-|---|---|---|---|
-| 0 | Duck | `avatars/avatar_0.png` | circle in seat colour + "D" |
-| 1 | Penguin | `avatar_1.png` | "P" |
-| 2 | Frog | `avatar_2.png` | "F" |
-| 3 | Panda | `avatar_3.png` | "P" |
-| 4 | Pig | `avatar_4.png` | "P" |
-| 5 | Rabbit | `avatar_5.png` | "R" |
-| 6 | Monkey | `avatar_6.png` | "M" |
-| 7 | Bear | `avatar_7.png` | "B" |
+| `avatarIdx` | Stripe pattern | Optional file (white art, tinted) |
+|---|---|---|
+| 0 | single crown band | `avatars/helmet_0.png` |
+| 1 | twin pinstripes | `helmet_1.png` |
+| 2 | diagonal sash | `helmet_2.png` |
+| 3 | chevron | `helmet_3.png` |
+| 4 | contrasting top cap | `helmet_4.png` |
+| 5 | contrasting chin / lower rim | `helmet_5.png` |
+| 6 | contrasting rear block | `helmet_6.png` |
+| 7 | spots | `helmet_7.png` |
 
-Avatars are drawn inside a circle of the seat colour (ring 6 px) so identity always follows the seat,
-not the animal. Bots pick a random free animal.
+## 12. Browser spectator page (E-PLAT-4)
+
+Served by the dedicated server when started with `--spectator-port=N` (`server/.../web/SpectatorBridge`,
+page `server/src/main/resources/spectator/index.html`, no build step, no libraries). `GET /` returns the
+page; `/ws` upgrades to a WebSocket (RFC 6455 by hand: `Sec-WebSocket-Accept` = base64(SHA-1(key +
+GUID)), unmasked server text frames, ping/close answered, other client frames ignored, max 32 viewers).
+`SpectatorFeed` builds JSON on the server loop thread every 3 ticks (10 Hz): a `track` message (name,
+world size, half width, centre-line points) once per track per viewer, then `state` messages (session
+phase, part, 1-based round, laps, cars with x / y / heading / lap / finished / best lap, and `order`).
+The page: header with a red LIVE chip and phase/track/round; a timing tower (best lap in qualifying,
+lap or FIN in the race) in team colours (same 16 as `Palette`); a canvas with the circuit (cyan glow
+under dark asphalt, start dot) and arrow-shaped cars with three-letter codes, drawn 100 ms behind
+and blended between the two newest states. Below 640 px wide the tower moves under the map.
+
+## 13. Avatars (driver helmets)
+
+Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
+procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat
+colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on light shells) and the
+seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
+still colour + shape; the avatar index only changes the stripes. The helmet sits on a dark disc inside
+a ring of the seat colour (6 px). Shown in the lobby, connect-screen picker, standings, classification
+and next to each name on the podium; the 3D podium/menu mascots are still the Kenney Cube Pets.
+
+| `avatarIdx` | Stripe pattern | Optional file (white art, tinted) |
+|---|---|---|
+| 0 | single crown band | `avatars/helmet_0.png` |
+| 1 | twin pinstripes | `helmet_1.png` |
+| 2 | diagonal sash | `helmet_2.png` |
+| 3 | chevron | `helmet_3.png` |
+| 4 | contrasting top cap | `helmet_4.png` |
+| 5 | contrasting chin / lower rim | `helmet_5.png` |
+| 6 | contrasting rear block | `helmet_6.png` |
+| 7 | spots | `helmet_7.png` |
+
+If `avatars/helmet_<i>.png` exists it replaces the procedural helmet, tinted in the seat colour, with the
+badge still drawn on top. Bots pick a random free livery.

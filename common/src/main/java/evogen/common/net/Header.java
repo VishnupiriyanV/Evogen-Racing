@@ -11,6 +11,8 @@ public final class Header {
     public static final int F_FRAG = 1 << 2;
     public static final int F_FRAG_LAST = 1 << 3;
     public static final int F_DELTA = 1 << 4;
+    /** E-NET-8: the packet ends with an 8-byte HMAC-SHA256 tag (PacketAuth). */
+    public static final int F_AUTH = 1 << 5;
 
     public int flags;
     public int type;

@@ -9,16 +9,25 @@ class SessionCodecTest {
     private final ByteBuffer b = ByteBuffer.allocate(1200);
 
     @Test void joinReq() {
-        var m = new SessionCodec.JoinReq(0xFFFFFFFFL, 255);
+        var m = new SessionCodec.JoinReq(0xFFFFFFFFL, 255, 0x0123456789ABCDEFL, -1L);
         SessionCodec.encodeJoinReq(b, m);
-        assertEquals(5, b.position());
+        assertEquals(SessionCodec.JOIN_REQ_BYTES, b.position());
         assertEquals(m, SessionCodec.decodeJoinReq(flipped()));
         assertDone();
     }
 
     @Test void joinReqExactBytes() {
         SessionCodec.encodeJoinReq(b, new SessionCodec.JoinReq(0xCAFEBABEL, 2));
-        assertArrayEquals(new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 2}, written());
+        assertArrayEquals(new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 2,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, written(), "first try: all-zero cookie");
+    }
+
+    @Test void challenge() {
+        var m = new SessionCodec.Challenge(0x0102030405060708L, 0x1112131415161718L);
+        SessionCodec.encodeChallenge(b, m);
+        assertEquals(SessionCodec.CHALLENGE_BYTES, b.position());
+        assertEquals(m, SessionCodec.decodeChallenge(flipped()));
+        assertDone();
     }
 
     @Test void playerInfoExactBytes() {

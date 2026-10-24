@@ -5,6 +5,13 @@ tasks.withType(JavaCompile).configureEach { options.release = 25; options.encodi
 dependencies {
   api "com.badlogicgames.gdx:gdx:$gdxVersion"
   api "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+  // input only (E-PLAT-1): gamepads; the desktop backend (Jamepad/SDL) is added by lwjgl3
+  api "com.badlogicgames.gdx-controllers:gdx-controllers-core:$gdxControllersVersion"
   api project(':netclient')
   api project(':server')
+  // headless unit tests of pure helpers (no GL context)
+  testImplementation platform('org.junit:junit-bom:5.11.3')
+  testImplementation 'org.junit.jupiter:junit-jupiter'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+test { useJUnitPlatform(); testLogging { events 'failed'; exceptionFormat 'full' } }

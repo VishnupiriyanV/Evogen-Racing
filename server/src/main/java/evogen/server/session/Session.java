@@ -17,7 +17,9 @@ import evogen.common.game.SessionCodec;
 import evogen.common.game.WeekendPart;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Connection;
+import evogen.common.net.Header;
 import evogen.common.net.MsgType;
+import evogen.common.net.PacketAuth;
 import evogen.common.util.Log;
 import evogen.server.ServerConfig;
 import evogen.server.games.GameContext;
@@ -84,6 +86,8 @@ public final class Session implements UdpServer.Handler {
     public WeekendPart part() { return part; }
     public List<Integer> grid() { return grid; }
     public int spectatorCount() { return spectators.count(); }
+    /** The running part, or null; for read-only observers on the loop thread (spectator feed). */
+    public RaceGame race() { return race; }
 
     private boolean inSession() {
         return state != State.LOBBY && state != State.COUNTDOWN;
@@ -152,6 +156,8 @@ public final class Session implements UdpServer.Handler {
             s.avatarIdx = h.avatarIdx();
             s.bot = h.bot();
             s.token = newToken();
+            s.keyHi = secureRandom.nextLong();
+            s.keyLo = secureRandom.nextLong();
             s.connId = connId;
             slotByConn.put(connId, s);
             Log.info("%s joined seat %d%s", s.name, s.id, s.bot ? " (bot)" : "");
@@ -159,7 +165,7 @@ public final class Session implements UdpServer.Handler {
         }
         scratch.clear();
         LobbyCodec.encodeWelcome(scratch, new LobbyCodec.Welcome(s.id, s.token, udpPort,
-                GameConstants.TICK_HZ, inSession()));
+                GameConstants.TICK_HZ, inSession(), s.keyHi, s.keyLo));
         out.lobby(connId, MsgType.WELCOME, scratch.array(), scratch.position());
         broadcastLobbyState();
     }
@@ -168,11 +174,11 @@ public final class Session implements UdpServer.Handler {
     private void onSpectatorHello(int connId, LobbyCodec.Hello h) {
         Spectators.Viewer v = h.prevToken() != 0 ? spectators.byToken(h.prevToken()) : null;
         if (v != null) spectators.bind(v, connId);
-        else v = spectators.admit(connId, h.name().trim(), newToken());
+        else v = spectators.admit(connId, h.name().trim(), newToken(), secureRandom.nextLong(), secureRandom.nextLong());
         if (v == null) { reject(connId, LobbyCodec.REJECT_SPECTATORS_FULL); return; }
         Log.info("%s is watching (spectator %d)", v.name, v.id);
         scratch.clear();
-        LobbyCodec.encodeWelcome(scratch, new LobbyCodec.Welcome(v.id, v.token, udpPort, GameConstants.TICK_HZ, inSession()));
+        LobbyCodec.encodeWelcome(scratch, new LobbyCodec.Welcome(v.id, v.token, udpPort, GameConstants.TICK_HZ, inSession(), v.keyHi, v.keyLo));
         out.lobby(connId, MsgType.WELCOME, scratch.array(), scratch.position());
         broadcastLobbyState();
     }
@@ -337,6 +343,15 @@ public final class Session implements UdpServer.Handler {
         Spectators.Viewer v = spectators.byId(playerId);
         if (v != null) return v.occupied && v.token == token;
         return playerId >= 0 && playerId < slots.length && slots[playerId].occupied && slots[playerId].token == token;
+    }
+
+    @Override
+    public byte[] sessionKey(int playerId) {
+        Spectators.Viewer v = spectators.byId(playerId);
+        if (v != null) return v.occupied ? PacketAuth.key(v.keyHi, v.keyLo) : null;
+        if (playerId < 0 || playerId >= slots.length) return null;
+        PlayerSlot s = slots[playerId];
+        return s.occupied ? PacketAuth.key(s.keyHi, s.keyLo) : null;
     }
 
     @Override
@@ -589,6 +604,7 @@ public final class Session implements UdpServer.Handler {
             snapshot.putInt(tick);
             race.writeSnapshotFor(s.id, tick, snapshot);
             snapshot.flip();
+            if (!out.allowSnapshot(s.id, snapshot.remaining() + Header.SIZE)) continue;
             out.unreliable(s.id, MsgType.SNAPSHOT, snapshot, tick);
         }
         for (Spectators.Viewer v : spectators.all()) {
@@ -598,6 +614,7 @@ public final class Session implements UdpServer.Handler {
             snapshot.putInt(tick);
             race.writeSnapshotFor(v.id, tick, snapshot);
             snapshot.flip();
+            if (!out.allowSnapshot(v.id, snapshot.remaining() + Header.SIZE)) continue;
             out.unreliable(v.id, MsgType.SNAPSHOT, snapshot, tick);
         }
     }
@@ -635,6 +652,7 @@ public final class Session implements UdpServer.Handler {
             qualiGrid = grid;
         }
         int trackId = race.trackId();
+        if (!raceFailed) race.saveReplay();
         race = null;
         setState(State.CLASSIFICATION);
         Log.info("%s classification: %s", part.displayName, placements);

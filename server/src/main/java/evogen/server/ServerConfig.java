@@ -10,13 +10,15 @@ import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
-                           boolean sprint, String mode) {
+                           String replayDir, boolean sprint, String mode) {
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
     public static final int AUTO_QUALI = -1;
     /** The real circuits; the short Neon Loop is opt-in (--calendar=neon or the host's chips). */
     public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
+    /** Replays are off unless a folder is given; ServerMain defaults it to "replays" (tests write nothing). */
+    public static final String NO_REPLAYS = "", DEFAULT_REPLAY_DIR = "replays";
 
     /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
     public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
@@ -31,7 +33,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         int udpPort = Ports.UDP, tcpPort = Ports.TCP, laps = TRACK_LAPS, qualiSeconds = AUTO_QUALI, bots = 0;
         String calendar = DEFAULT_CALENDAR;
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
-        String snapshotMode = "delta", logDir = "logs";
+        String snapshotMode = "delta", logDir = "logs", replayDir = NO_REPLAYS;
         boolean sprint = false;
         String mode = MODE_RACE;
         long seed = System.nanoTime();
@@ -54,8 +56,10 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--snapshot-mode" -> snapshotMode = value;
                 case "--seed" -> seed = Long.parseLong(value);
                 case "--log-dir" -> logDir = value;
+                case "--replay-dir" -> replayDir = value;
                 case "--sprint" -> sprint = onOff(key, value);
                 case "--mode" -> mode = value.toLowerCase();
+                case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
@@ -63,7 +67,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, sprint, mode);
+                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode);
     }
 
     private static boolean onOff(String key, String value) {
@@ -99,6 +103,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     }
 
     public ServerConfig withPorts(int udp, int tcp) {
-        return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir, sprint, mode);
+        return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
+                replayDir, sprint, mode);
     }
 }

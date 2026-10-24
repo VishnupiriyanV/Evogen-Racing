@@ -14,6 +14,8 @@ final class Spectators {
         boolean occupied;
         String name = "";
         long token;
+        /** E-NET-8 session key (HMAC on every UDP packet), like a driver's. */
+        long keyHi, keyLo;
         int connId = -1;
         boolean udpConnected;
 
@@ -23,6 +25,8 @@ final class Spectators {
             occupied = false;
             name = "";
             token = 0;
+            keyHi = 0;
+            keyLo = 0;
             connId = -1;
             udpConnected = false;
         }
@@ -49,12 +53,14 @@ final class Spectators {
     }
 
     /** A free spectator place bound to this TCP connection, or null when all eight are taken. */
-    Viewer admit(int connId, String name, long token) {
+    Viewer admit(int connId, String name, long token, long keyHi, long keyLo) {
         for (Viewer v : viewers) {
             if (v.occupied) continue;
             v.occupied = true;
             v.name = name;
             v.token = token;
+            v.keyHi = keyHi;
+            v.keyLo = keyLo;
             bind(v, connId);
             return v;
         }

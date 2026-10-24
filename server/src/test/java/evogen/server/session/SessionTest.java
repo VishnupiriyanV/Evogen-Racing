@@ -54,7 +54,7 @@ class SessionTest {
     }
 
     private void join(LobbyCodec.Welcome w) {
-        ByteBuffer b = ByteBuffer.allocate(16);
+        ByteBuffer b = ByteBuffer.allocate(SessionCodec.JOIN_REQ_BYTES);
         SessionCodec.encodeJoinReq(b, new SessionCodec.JoinReq(w.token(), w.playerId()));
         b.flip();
         session.onMessage(w.playerId(), Connection.CH_CONTROL, MsgType.JOIN_REQ, b);

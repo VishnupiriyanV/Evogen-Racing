@@ -5,6 +5,7 @@ public final class MsgType {
     public static final int JOIN_ACK = 0x02;
     public static final int DISCONNECT = 0x03;
     public static final int PING = 0x04;
+    public static final int CHALLENGE = 0x05;
 
     public static final int SESSION_START = 0x10;
     public static final int STANDINGS = 0x11;
@@ -38,6 +39,7 @@ public final class MsgType {
             case JOIN_ACK -> "JOIN_ACK";
             case DISCONNECT -> "DISCONNECT";
             case PING -> "PING";
+            case CHALLENGE -> "CHALLENGE";
             case SESSION_START -> "SESSION_START";
             case STANDINGS -> "STANDINGS";
             case PART_START -> "PART_START";

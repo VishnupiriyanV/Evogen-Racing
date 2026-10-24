@@ -11,7 +11,17 @@ public final class SessionCodec {
     public static final int REASON_KICKED = 2;
     public static final int REASON_SHUTDOWN = 3;
 
-    public record JoinReq(long token, int playerId) {}
+    /** E-NET-8: the cookie (16 bytes as two u64 halves) is zero on the first try, then the one from CHALLENGE. */
+    public record JoinReq(long token, int playerId, long cookieHi, long cookieLo) {
+        public JoinReq(long token, int playerId) { this(token, playerId, 0, 0); }
+    }
+
+    /** E-NET-8 CHALLENGE (0x05): the server's stateless cookie for this address. */
+    public record Challenge(long cookieHi, long cookieLo) {}
+
+    /** JOIN_REQ body: token u32, playerId u8, cookie bytes[16]. */
+    public static final int JOIN_REQ_BYTES = 4 + 1 + 16;
+    public static final int CHALLENGE_BYTES = 16;
 
     public record JoinAck(int playerId, long serverTick, int tickHz) {}
 
@@ -40,10 +50,21 @@ public final class SessionCodec {
     public static void encodeJoinReq(ByteBuffer b, JoinReq m) {
         ByteIO.putU32(b, m.token());
         ByteIO.putU8(b, m.playerId());
+        b.putLong(m.cookieHi());
+        b.putLong(m.cookieLo());
     }
 
     public static JoinReq decodeJoinReq(ByteBuffer b) {
-        return new JoinReq(ByteIO.getU32(b), ByteIO.getU8(b));
+        return new JoinReq(ByteIO.getU32(b), ByteIO.getU8(b), b.getLong(), b.getLong());
+    }
+
+    public static void encodeChallenge(ByteBuffer b, Challenge m) {
+        b.putLong(m.cookieHi());
+        b.putLong(m.cookieLo());
+    }
+
+    public static Challenge decodeChallenge(ByteBuffer b) {
+        return new Challenge(b.getLong(), b.getLong());
     }
 
     public static void encodeJoinAck(ByteBuffer b, JoinAck m) {
