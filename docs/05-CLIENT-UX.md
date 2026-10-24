@@ -164,7 +164,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
   - "Address or invite" + `TextField` (IP, IP:port, `evogen://` link or invite code).
   - **Calendar (host)**: nine toggle chips in two rows of five — Neon Loop, Monza, Spa, Silverstone, Spielberg, Hungaroring, Barcelona, Melbourne, Austin. Lit = on the
     calendar; at least one stays lit; saved in `Settings.hostCalendar`. Only used when you host.
-  - **HOST GAME** / **JOIN** (220 × 52) and a status line (spinner, or the error + "Check: server
+  - **HOST GAME** / **JOIN** / **WATCH** (150 × 52 each; WATCH joins as a spectator, E-GAME-11) and a status line (spinner, or the error + "Check: server
     running? same network? firewall (docs/08)").
 - HOST starts an in-process server with `--calendar=<chips>` and joins 127.0.0.1.
 
@@ -174,6 +174,8 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 - Four seat cards: seat-colour stripe and badge, the driver's 3D Cube Pet on a ring, name, READY /
   NOT READY chip, BOT tag, OFFLINE when disconnected. Empty seat: "Waiting for player…" + **Add bot**.
 - **I'M READY** toggle (Enter / Space). LOBBY_STATE countdown shows a big 3-2-1.
+- "n / 16 drivers · m watching" when spectators are connected. A spectator sees no READY or TEAM
+  button, only "YOU ARE WATCHING" (`RACE_24`, cyan) at (480, 84).
 - Team picker (E-GAME-9): **TEAM <NAME> [T]** button (190 × 40 at 648, 52; key **T**) cycles my team
   AMBER → SKY → MINT → LILAC (`Palette.team`/`teamName`: the first four seat colours). Each seat card
   shows a 14 px team tag with the team's initial left of the badge. Lobby only.
@@ -201,6 +203,9 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 | Lower thirds | PROVISIONAL POLE, PERSONAL BEST, LAP TIME, CHEQUERED FLAG | LAP n, FINAL LAP, FASTEST LAP, NAME FINISHES Pn; elimination: NAME OUT / YOU ARE OUT (live red, "ELIMINATED · Pn") |
 | Start lights | five lights during the countdown | same |
 | DRS box | AVAILABLE in any zone once running | AVAILABLE within 1 s of the car ahead |
+
+Spectators (E-GAME-11): TV cameras only (`C` does nothing), camera hint "SPECTATOR · CAM TV",
+no telemetry or DRS box, interpolation delay 200 ms.
 
 Always: LIVE bug, telemetry (km/h, throttle and brake bars), minimap on the big circuits, camera hint
 (`C` chase / TV), "Finish within n s!" after the leader finishes, FINISHED Pn banner. Sound: engine

@@ -68,6 +68,14 @@ public final class ClientSession {
         this(System.nanoTime());
     }
 
+    private boolean spectator;
+
+    /** Joins as a spectator (E-GAME-11): no seat, no inputs, every car in the snapshots. */
+    public void connectAsSpectator(String host, int tcpPort, String name, int avatarIdx, long prevToken) {
+        spectator = true;
+        connect(host, tcpPort, name, avatarIdx, false, prevToken);
+    }
+
     public void connect(String host, int tcpPort, String name, int avatarIdx, boolean isBot, long prevToken) {
         if (running) throw new IllegalStateException("already connected");
         this.host = host;
@@ -150,7 +158,7 @@ public final class ClientSession {
             connectStartNs = System.nanoTime();
             openTcp(host, tcpPort);
             sendLobby(MsgType.HELLO, b -> LobbyCodec.encodeHello(b,
-                    new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, prevToken, name, avatarIdx, isBot)));
+                    new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, prevToken, name, avatarIdx, isBot, spectator)));
             loop();
         } catch (IOException e) {
             inbox.add(new NetEvent.ConnectFailed(describe(e)));

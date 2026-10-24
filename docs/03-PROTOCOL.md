@@ -124,9 +124,9 @@ Frame: `length u16` (= 1 + payload length, max 4096) + `type u8` + payload.
 
 | Code | Name | Dir | Payload |
 |---|---|---|---|
-| 0x50 | HELLO | C→S | `protoVersion u8 (=2), prevToken u32 (0 = new), name str8, avatarIdx u8, isBot u8` |
+| 0x50 | HELLO | C→S | `protoVersion u8 (=3), prevToken u32 (0 = new), name str8, avatarIdx u8, flags u8` (bit0 bot, bit1 spectator — protocol 3, E-GAME-11) |
 | 0x51 | WELCOME | S→C | `playerId u8, token u32, udpPort u16, tickHz u8, inSession u8` |
-| 0x52 | LOBBY_STATE | S→C | `phase u8 (0 lobby, 1 countdown, 2 in session), countdownTicks u16, count u8, {PlayerInfo, ready u8}[count]` |
+| 0x52 | LOBBY_STATE | S→C | `phase u8 (0 lobby, 1 countdown, 2 in session), countdownTicks u16, count u8, {PlayerInfo, ready u8}[count], spectators u8` (protocol 3) |
 | 0x53 | SET_READY | C→S | `ready u8` |
 | 0x54 | SET_AVATAR | C→S | `avatarIdx u8` |
 | 0x55 | REJECT | S→C | `reason str8` — server then closes the socket |
@@ -135,7 +135,16 @@ Frame: `length u16` (= 1 + payload length, max 4096) + `type u8` + payload.
 | 0x18 | SET_TEAM | C→S | `team u8` (0–3), lobby only; anything else is ignored and counted (E-GAME-9) |
 | 0x58 | TUNNEL | both | a complete UDP packet (header + payload), used only in TCP mode |
 
-Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol version"`, `"Bad name"`.
+Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol version"`, `"Bad name"`,
+`"Spectators full"`.
+
+**Spectators (E-GAME-11).** A HELLO with the spectator flag gets no seat: WELCOME carries a
+spectator id 100–107 (`GameConstants.SPECTATOR_ID_BASE`, max 8), at any time, also mid-championship
+(then `inSession = 1` and the catch-up of §… follows the JOIN). The spectator receives every
+CH_SESSION message, every EVENT and one SNAPSHOT per tick whose own-car block is the current
+leader's car and whose remote list holds every car (deltas work as for drivers, acked per viewer).
+Anything a spectator sends on channels 2/3 (INPUT_CMD) is dropped and counted. The client
+interpolates spectator snapshots with a larger delay (200 ms instead of 100 ms).
 
 ## 6. Snapshots, deltas and acks (generic rules)
 

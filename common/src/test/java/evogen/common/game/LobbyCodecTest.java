@@ -87,4 +87,17 @@ class LobbyCodecTest {
         LobbyCodec.encodeLobbyState(b, m);
         assertEquals(m, LobbyCodec.decodeLobbyState(flipped()));
     }
+
+    @Test void spectatorHelloAndSpectatorCount() {
+        var m = new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Eve", 2, false, true);
+        LobbyCodec.encodeHello(b, m);
+        assertEquals(LobbyCodec.HELLO_SPECTATOR, b.get(b.position() - 1), "flags byte: bit1 spectator");
+        assertEquals(m, LobbyCodec.decodeHello(flipped()));
+        assertDone();
+        b.clear();
+        var ls = new LobbyCodec.LobbyState(LobbyCodec.PHASE_IN_SESSION, 0, List.of(), 8);
+        LobbyCodec.encodeLobbyState(b, ls);
+        assertEquals(ls, LobbyCodec.decodeLobbyState(flipped()));
+        assertDone();
+    }
 }

@@ -87,7 +87,7 @@ public final class LobbyScreen extends BaseScreen {
 
     private void toggleReady() {
         ClientSession s = game.session();
-        if (s == null) return;
+        if (s == null || game.model.isSpectator()) return;
         s.setReady(!isReady());
     }
 
@@ -163,9 +163,10 @@ public final class LobbyScreen extends BaseScreen {
         readyButton.setTransform(true);
         readyButton.setOrigin(Align.center);
         if (stampT < 1f) readyButton.setScale(scale);
-        readyButton.setVisible(game.model.myId >= 0);
+        boolean watching = game.model.isSpectator();
+        readyButton.setVisible(game.model.myId >= 0 && !watching);
         PlayerInfo me = game.model.me();
-        teamButton.setVisible(me != null && game.model.phase == ClientModel.Phase.LOBBY);
+        teamButton.setVisible(me != null && !watching && game.model.phase == ClientModel.Phase.LOBBY);
         if (me != null && me.team() != shownTeam) {
             shownTeam = me.team();
             teamButton.setText("TEAM " + Palette.teamName(shownTeam) + "  [T]");
@@ -196,8 +197,13 @@ public final class LobbyScreen extends BaseScreen {
     @Override
     protected void drawContent(Batch b, float delta) {
         game.fonts.draw(b, FontStyle.TITLE_48, "LOBBY", 40, 520, Palette.TEXT, Align.left);
-        game.fonts.draw(b, FontStyle.BODY_16, game.model.players.size() + " / " + GameConstants.MAX_PLAYERS + " drivers",
-                130, 468, Palette.TEXT_MUTED, Align.left);
+        String drivers = game.model.players.size() + " / " + GameConstants.MAX_PLAYERS + " drivers";
+        if (game.model.spectators > 0) drivers += "  ·  " + game.model.spectators + " watching";
+        game.fonts.draw(b, FontStyle.BODY_16, drivers, 130, 468, Palette.TEXT_MUTED, Align.left);
+        if (game.model.isSpectator()) {
+            game.fonts.draw(b, FontStyle.RACE_24, "YOU ARE WATCHING", 480, 84, Palette.NEON_CYAN, Align.center);
+            game.fonts.draw(b, FontStyle.BODY_16, "The race starts when the drivers are ready", 480, 52, Palette.TEXT_MUTED, Align.center);
+        }
         if (invite != null) drawInvite(b);
         for (int i = 0; i < GameConstants.MAX_PLAYERS; i++) {
             float t = MathUtils.clamp((time - i * ENTER_STAGGER) / ENTER, 0, 1);

@@ -117,6 +117,19 @@ ranking 1, 1, 3).
   `RaceGame` resends `EVENT TRACK` and the next snapshot is a full one), `PART_END` or `SESSION_END`.
 - If no connected human is left (and the championship started with humans), the server returns to LOBBY.
 
+## 6a. Spectators (E-GAME-11)
+
+- A client may join with **WATCH** (HELLO spectator flag). It gets no seat: an id 100–107, at most
+  8 spectators (`Spectators`, `GameConstants.MAX_SPECTATORS`); a 9th is rejected "Spectators full".
+- Spectators may arrive at any time, also mid-championship; after JOIN they get the same catch-up
+  as a reconnecting driver (§6). They never count for readiness, the 2-driver minimum or "nobody
+  left", are not in `SESSION_START` players and never score.
+- They receive every session message and race event, and a snapshot per tick for the **leader's
+  view**: own-car block = the current leader, remote list = every car. They view through TV
+  cameras only, with a 200 ms interpolation delay (drivers 100 ms).
+- They cannot drive: any INPUT_CMD (or other channel 2/3 message) from a spectator id is dropped and
+  counted in `invalidMessages`. Closing TCP frees the spectator place.
+
 ## 7. Server shape
 
 `Session` owns one `RaceGame` at a time:

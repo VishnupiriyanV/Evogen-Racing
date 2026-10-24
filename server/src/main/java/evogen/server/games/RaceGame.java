@@ -83,7 +83,9 @@ public final class RaceGame {
     private final int[] lastProcessed = new int[GameConstants.MAX_PLAYERS];
     private final int[] lastButtons = new int[GameConstants.MAX_PLAYERS];
     private final int[] finishTick = new int[GameConstants.MAX_PLAYERS];
-    private final int[] baselineTick = new int[GameConstants.MAX_PLAYERS];
+    /** Per viewer (seats and spectator ids up to 255): the last snapshot tick it acked, -1 = none. */
+    private final int[] baselineTick = new int[VIEWER_IDS];
+    private static final int VIEWER_IDS = 256;
     private final boolean[] seated = new boolean[GameConstants.MAX_PLAYERS];
     private final RemoteCar[][] history = new RemoteCar[HISTORY][GameConstants.MAX_PLAYERS];
     private final int[] historyTick = new int[HISTORY];
@@ -107,6 +109,7 @@ public final class RaceGame {
         this.part = part;
         this.trackId = trackId;
         java.util.Arrays.fill(drsZone, -1);
+        java.util.Arrays.fill(baselineTick, -1);
     }
 
     public WeekendPart part() { return part; }
@@ -372,6 +375,11 @@ public final class RaceGame {
     }
 
     public void writeSnapshotFor(int viewerId, int serverTick, ByteBuffer out) {
+        if (viewerId < 0 || viewerId >= VIEWER_IDS) throw new IllegalArgumentException("viewer " + viewerId);
+        if (viewerId >= GameConstants.MAX_PLAYERS) {
+            writeSpectatorSnapshot(viewerId, serverTick, out);
+            return;
+        }
         int base = baselineTick[viewerId];
         boolean useDelta = mode == Mode.DELTA && base >= 0 && serverTick - base <= DELTA_WINDOW
                 && historyTick[base & (HISTORY - 1)] == base;
@@ -381,6 +389,38 @@ public final class RaceGame {
         RaceCodec.writeSnapshot(out, base, phase, ticksLeft(), lastProcessed[viewerId], format,
                 cars[viewerId] != null ? cars[viewerId] : new CarState(), viewerId, cur,
                 useDelta ? history[base & (HISTORY - 1)] : null, drsAllowed(viewerId));
+    }
+
+    private final CarState noCar = new CarState();
+
+    /**
+     * A spectator's snapshot: the leader's car in the own-car block (the "leader's view") and every
+     * car, the leader too, in the remote list (no car is excluded because the viewer drives none).
+     */
+    private void writeSpectatorSnapshot(int viewerId, int serverTick, ByteBuffer out) {
+        int base = baselineTick[viewerId];
+        boolean useDelta = mode == Mode.DELTA && base >= 0 && serverTick - base <= DELTA_WINDOW
+                && historyTick[base & (HISTORY - 1)] == base;
+        if (historyTick[serverTick & (HISTORY - 1)] != serverTick) storeHistory(serverTick);
+        RemoteCar[] cur = history[serverTick & (HISTORY - 1)];
+        int leader = leaderId();
+        int format = mode == Mode.NAIVE ? RaceCodec.FORMAT_NAIVE : RaceCodec.FORMAT_QUANT;
+        RaceCodec.writeSnapshot(out, base, phase, ticksLeft(), 0, format, leader >= 0 ? cars[leader] : noCar,
+                viewerId, cur, useDelta ? history[base & (HISTORY - 1)] : null, false);
+    }
+
+    /** The car classified first right now, or -1 with nobody seated. */
+    int leaderId() {
+        int best = -1;
+        long bestKey = Long.MAX_VALUE;
+        for (PlayerInfo p : seats) {
+            long k = rankKey(p.id());
+            if (k < bestKey) {
+                bestKey = k;
+                best = p.id();
+            }
+        }
+        return best;
     }
 
     private int ticksLeft() {

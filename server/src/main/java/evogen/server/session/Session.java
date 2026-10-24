@@ -49,6 +49,7 @@ public final class Session implements UdpServer.Handler {
     private final ByteBuffer scratch = ByteBuffer.allocate(Connection.MAX_PACKET);
     private final ByteBuffer snapshot = ByteBuffer.allocate(Connection.MAX_PAYLOAD);
     private final Context ctx = new Context();
+    private final Spectators spectators = new Spectators();
 
     private State state = State.LOBBY;
     private int tick = -1;
@@ -82,6 +83,7 @@ public final class Session implements UdpServer.Handler {
     public int round() { return round; }
     public WeekendPart part() { return part; }
     public List<Integer> grid() { return grid; }
+    public int spectatorCount() { return spectators.count(); }
 
     private boolean inSession() {
         return state != State.LOBBY && state != State.COUNTDOWN;
@@ -130,6 +132,10 @@ public final class Session implements UdpServer.Handler {
     private void onHello(int connId, LobbyCodec.Hello h) {
         if (h.protoVersion() != LobbyCodec.PROTO_VERSION) { reject(connId, LobbyCodec.REJECT_BAD_VERSION); return; }
         if (h.name().isBlank()) { reject(connId, LobbyCodec.REJECT_BAD_NAME); return; }
+        if (h.spectator() || (h.prevToken() != 0 && spectators.byToken(h.prevToken()) != null)) {
+            onSpectatorHello(connId, h);
+            return;
+        }
 
         PlayerSlot s = h.prevToken() != 0 ? slotByToken(h.prevToken()) : null;
         if (s != null) {
@@ -156,6 +162,37 @@ public final class Session implements UdpServer.Handler {
                 GameConstants.TICK_HZ, inSession()));
         out.lobby(connId, MsgType.WELCOME, scratch.array(), scratch.position());
         broadcastLobbyState();
+    }
+
+    /** Spectators may arrive at any time, also mid-championship; they get an id from 100, not a seat. */
+    private void onSpectatorHello(int connId, LobbyCodec.Hello h) {
+        Spectators.Viewer v = h.prevToken() != 0 ? spectators.byToken(h.prevToken()) : null;
+        if (v != null) spectators.bind(v, connId);
+        else v = spectators.admit(connId, h.name().trim(), newToken());
+        if (v == null) { reject(connId, LobbyCodec.REJECT_SPECTATORS_FULL); return; }
+        Log.info("%s is watching (spectator %d)", v.name, v.id);
+        scratch.clear();
+        LobbyCodec.encodeWelcome(scratch, new LobbyCodec.Welcome(v.id, v.token, udpPort, GameConstants.TICK_HZ, inSession()));
+        out.lobby(connId, MsgType.WELCOME, scratch.array(), scratch.position());
+        broadcastLobbyState();
+    }
+
+    private void onSpectatorMessage(int id, int channel, int type, ByteBuffer body) {
+        Spectators.Viewer v = spectators.byId(id);
+        if (channel == Connection.CH_CONTROL && type == MsgType.JOIN_REQ) {
+            SessionCodec.JoinReq req = SessionCodec.decodeJoinReq(body);
+            if (!acceptsToken(req.token(), req.playerId()) || req.playerId() != id) { invalidMessages++; return; }
+            v.udpConnected = true;
+            scratch.clear();
+            SessionCodec.encodeJoinAck(scratch, new SessionCodec.JoinAck(id, tick, GameConstants.TICK_HZ));
+            out.reliable(id, Connection.CH_CONTROL, MsgType.JOIN_ACK, scratch.array(), scratch.position());
+            if (inSession()) sendCatchUp(id);
+        } else if (channel == Connection.CH_CONTROL && type == MsgType.DISCONNECT) {
+            out.dropUdp(id);
+            v.udpConnected = false;
+        } else {
+            invalidMessages++;
+        }
     }
 
     private void reject(int connId, String reason) {
@@ -215,6 +252,15 @@ public final class Session implements UdpServer.Handler {
     }
 
     private void onClosed(int connId) {
+        Spectators.Viewer watcher = spectators.byConn(connId);
+        if (watcher != null) {
+            int id = watcher.id;
+            spectators.closed(connId);
+            out.dropUdp(id);
+            Log.info("spectator %d left", id);
+            broadcastLobbyState();
+            return;
+        }
         PlayerSlot s = slotByConn.remove(connId);
         if (s == null || s.connId != connId) return;
         s.connId = -1;
@@ -255,9 +301,12 @@ public final class Session implements UdpServer.Handler {
             if (s.occupied) seats.add(new LobbyCodec.LobbySeat(s.info(), s.ready));
         }
         scratch.clear();
-        LobbyCodec.encodeLobbyState(scratch, new LobbyCodec.LobbyState(phase, countdown, seats));
+        LobbyCodec.encodeLobbyState(scratch, new LobbyCodec.LobbyState(phase, countdown, seats, spectators.count()));
         for (PlayerSlot s : slots) {
             if (s.occupied && s.connId >= 0) out.lobby(s.connId, MsgType.LOBBY_STATE, scratch.array(), scratch.position());
+        }
+        for (Spectators.Viewer v : spectators.all()) {
+            if (v.occupied && v.connId >= 0) out.lobby(v.connId, MsgType.LOBBY_STATE, scratch.array(), scratch.position());
         }
     }
 
@@ -273,7 +322,7 @@ public final class Session implements UdpServer.Handler {
 
     private long newToken() {
         long t;
-        do t = secureRandom.nextInt() & 0xFFFFFFFFL; while (t == 0 || slotByToken(t) != null);
+        do t = secureRandom.nextInt() & 0xFFFFFFFFL; while (t == 0 || slotByToken(t) != null || spectators.byToken(t) != null);
         return t;
     }
 
@@ -285,13 +334,16 @@ public final class Session implements UdpServer.Handler {
 
     @Override
     public boolean acceptsToken(long token, int playerId) {
+        Spectators.Viewer v = spectators.byId(playerId);
+        if (v != null) return v.occupied && v.token == token;
         return playerId >= 0 && playerId < slots.length && slots[playerId].occupied && slots[playerId].token == token;
     }
 
     @Override
     public void onMessage(int playerId, int channel, int type, ByteBuffer body) {
         try {
-            if (channel == Connection.CH_CONTROL) onControl(playerId, type, body);
+            if (GameConstants.isSpectatorId(playerId)) onSpectatorMessage(playerId, channel, type, body);
+            else if (channel == Connection.CH_CONTROL) onControl(playerId, type, body);
             else if (channel == Connection.CH_TURN || channel == Connection.CH_REALTIME) onGameMessage(playerId, type, body);
             else invalidMessages++;
         } catch (BufferUnderflowException | IllegalArgumentException e) {
@@ -322,7 +374,7 @@ public final class Session implements UdpServer.Handler {
         out.reliable(s.id, Connection.CH_CONTROL, MsgType.JOIN_ACK, scratch.array(), scratch.position());
         if (inSession() && s.inSession) {
             Log.info("%s reconnected to seat %d", s.name, s.id);
-            sendCatchUp(s);
+            sendCatchUp(s.id);
             if (!wasConnected) broadcastPlayerStatus(s);
         } else {
             Log.info("%s joined UDP", s.name);
@@ -353,6 +405,11 @@ public final class Session implements UdpServer.Handler {
 
     @Override
     public void onTimeout(int playerId) {
+        Spectators.Viewer v = spectators.byId(playerId);
+        if (v != null) {
+            v.udpConnected = false;
+            return;
+        }
         PlayerSlot s = slots[playerId];
         Log.info("%s timed out", s.name);
         onConnectionLost(s);
@@ -534,6 +591,15 @@ public final class Session implements UdpServer.Handler {
             snapshot.flip();
             out.unreliable(s.id, MsgType.SNAPSHOT, snapshot, tick);
         }
+        for (Spectators.Viewer v : spectators.all()) {
+            if (!v.occupied || !v.udpConnected) continue;
+            snapshot.clear();
+            snapshot.put((byte) part.code);
+            snapshot.putInt(tick);
+            race.writeSnapshotFor(v.id, tick, snapshot);
+            snapshot.flip();
+            out.unreliable(v.id, MsgType.SNAPSHOT, snapshot, tick);
+        }
     }
 
     private void raceCrashed(String where, RuntimeException e) {
@@ -653,10 +719,10 @@ public final class Session implements UdpServer.Handler {
         broadcastLobbyState();
     }
 
-    private void sendCatchUp(PlayerSlot s) {
+    private void sendCatchUp(int id) {
         scratch.clear();
         SessionCodec.encodeSessionStart(scratch, sessionStart());
-        sendSession(s.id, MsgType.SESSION_START);
+        sendSession(id, MsgType.SESSION_START);
 
         int remaining;
         scratch.clear();
@@ -664,15 +730,15 @@ public final class Session implements UdpServer.Handler {
             case STANDINGS -> {
                 remaining = Math.max(0, STANDINGS_TICKS - ticksInState());
                 SessionCodec.encodeStandings(scratch, standings(remaining));
-                sendSession(s.id, MsgType.STANDINGS);
+                sendSession(id, MsgType.STANDINGS);
             }
             case ON_TRACK -> {
                 remaining = Math.max(0, START_COUNTDOWN_TICKS - ticksInState());
                 SessionCodec.encodePartStart(scratch, new SessionCodec.PartStart(lastStart.part(), lastStart.trackId(),
                         lastStart.laps(), remaining, lastStart.durationTicks(), lastStart.grid()));
-                sendSession(s.id, MsgType.PART_START);
+                sendSession(id, MsgType.PART_START);
                 try {
-                    race.onConnectionChanged(s.id, true);
+                    race.onConnectionChanged(id, true);
                 } catch (RuntimeException e) {
                     raceCrashed("onConnectionChanged", e);
                 }
@@ -680,12 +746,12 @@ public final class Session implements UdpServer.Handler {
             case CLASSIFICATION -> {
                 remaining = Math.max(0, CLASSIFICATION_TICKS - ticksInState());
                 SessionCodec.encodePartEnd(scratch, new SessionCodec.PartEnd(lastEnd.part(), lastEnd.trackId(), remaining, lastEnd.entries()));
-                sendSession(s.id, MsgType.PART_END);
+                sendSession(id, MsgType.PART_END);
             }
             case FINAL -> {
                 remaining = Math.max(0, FINAL_TICKS - ticksInState());
                 SessionCodec.encodeSessionEnd(scratch, new SessionCodec.SessionEnd(remaining, lastFinal));
-                sendSession(s.id, MsgType.SESSION_END);
+                sendSession(id, MsgType.SESSION_END);
             }
             default -> { }
         }
@@ -695,6 +761,7 @@ public final class Session implements UdpServer.Handler {
         for (PlayerSlot s : slots) {
             if (s.inSession && s.udpConnected) sendSession(s.id, type);
         }
+        for (Spectators.Viewer v : spectators.all()) if (v.occupied && v.udpConnected) sendSession(v.id, type);
     }
 
     private void sendSession(int playerId, int type) {
@@ -714,10 +781,13 @@ public final class Session implements UdpServer.Handler {
             for (PlayerSlot s : slots) {
                 if (s.inSession && s.udpConnected) out.reliable(s.id, channel, type, body, len);
             }
+            for (Spectators.Viewer v : spectators.all()) if (v.occupied && v.udpConnected) out.reliable(v.id, channel, type, body, len);
         }
 
         @Override
         public boolean isConnected(int playerId) {
+            Spectators.Viewer v = spectators.byId(playerId);
+            if (v != null) return v.occupied && v.udpConnected;
             return playerId >= 0 && playerId < slots.length && slots[playerId].udpConnected;
         }
 

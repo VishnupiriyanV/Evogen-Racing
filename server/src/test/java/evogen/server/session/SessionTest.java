@@ -454,4 +454,61 @@ class SessionTest {
         assertTrue(total[0] + total[1] + total[2] > 0);
         assertEquals(java.util.Map.of(0, total[0] + total[2], 1, total[1]), session.teamTotals());
     }
+
+    private LobbyCodec.Welcome watch(int connId, String name) {
+        lobby(new LobbyEvent.Hello(connId, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, name, 0, false, true)));
+        RecordingOutbox.Sent w = out.last(MsgType.WELCOME);
+        assertEquals(connId, w.target());
+        return LobbyCodec.decodeWelcome(w.buf());
+    }
+
+    @Test void spectatorsGetSnapshotsButCannotDrive() {
+        LobbyCodec.Welcome eve = watch(9, "Eve");
+        assertEquals(evogen.common.game.GameConstants.SPECTATOR_ID_BASE, eve.playerId(), "spectators get ids from 100");
+        join(eve);
+        assertEquals(MsgType.JOIN_ACK, out.last(MsgType.JOIN_ACK).type());
+        assertEquals(100, out.last(MsgType.JOIN_ACK).target());
+        twoReady();
+        assertEquals(Session.State.COUNTDOWN, session.state(), "a spectator never blocks the start");
+        LobbyCodec.LobbyState ls = LobbyCodec.decodeLobbyState(out.last(MsgType.LOBBY_STATE).buf());
+        assertEquals(2, ls.seats().size(), "no seat for the spectator");
+        assertEquals(1, ls.spectators());
+        ticks(Session.COUNTDOWN_TICKS);
+        assertFalse(out.ofType(MsgType.SESSION_START, 100).isEmpty(), "spectators hear the session");
+        SessionCodec.SessionStart start = SessionCodec.decodeSessionStart(out.last(MsgType.SESSION_START).buf());
+        assertEquals(2, start.players().size());
+
+        tickUntil(Session.State.ON_TRACK);
+        ticks(5);
+        List<RecordingOutbox.Sent> snaps = out.ofType(MsgType.SNAPSHOT, 100);
+        assertFalse(snaps.isEmpty(), "spectators get snapshots");
+        ByteBuffer snap = snaps.get(snaps.size() - 1).buf();
+        assertEquals(session.part().code, snap.get());
+        var s = RaceCodec.read(snap, t -> null);
+        assertTrue(s.remotes()[0].present && s.remotes()[1].present, "every car is a remote for a spectator");
+        assertFalse(out.ofType(MsgType.EVENT, 100).isEmpty(), "spectators get the track event");
+
+        long before = session.invalidMessages;
+        ByteBuffer input = ByteBuffer.allocate(8);
+        input.put((byte) session.part().code);
+        RaceCodec.writeInput(input, new int[] {0}, new int[] {Buttons.THROTTLE}, 1);
+        input.flip();
+        session.onMessage(100, Connection.CH_REALTIME, MsgType.INPUT_CMD, input);
+        assertEquals(before + 1, session.invalidMessages, "spectators cannot drive");
+
+        LobbyCodec.Welcome late = watch(10, "Fin");
+        assertEquals(101, late.playerId());
+        assertTrue(late.inSession(), "watching mid-championship is fine");
+        out.sent.clear();
+        join(late);
+        List<Integer> toFin = out.sent.stream().filter(x -> x.target() == 101 && x.kind().equals("udp")).map(RecordingOutbox.Sent::type).toList();
+        assertEquals(List.of(MsgType.JOIN_ACK, MsgType.SESSION_START, MsgType.PART_START), toFin.subList(0, 3), "catch-up");
+
+        for (int i = 2; i < evogen.common.game.GameConstants.MAX_SPECTATORS; i++) watch(20 + i, "S" + i);
+        lobby(new LobbyEvent.Hello(40, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Ninth", 0, false, true)));
+        assertEquals(LobbyCodec.REJECT_SPECTATORS_FULL, LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()));
+        lobby(new LobbyEvent.Closed(9));
+        assertEquals(7, session.spectatorCount());
+        tickUntil(Session.State.CLASSIFICATION);
+    }
 }
