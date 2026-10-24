@@ -74,6 +74,8 @@ Server options (`--key=value`):
 | `--calendar` | `monza,spa,silverstone` | tracks in order: `neon`, `monza`, `spa`, `silverstone`, `spielberg`, `hungaroring`, `barcelona`, `melbourne`, `austin` or ids 0–8, comma separated; `all`; `random`. `--track` is an alias |
 | `--laps` | 3 | race laps (1–99) |
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
+| `--mode` | race | `elimination`: the last car is out at the end of every lap from lap 2 |
+| `--sprint` | off | `on`: a reverse-grid sprint (half the laps, points 8…1) between qualifying and the race |
 | `--conditioner` | `perfect` | server-side network preset: `perfect`, `lan`, `wifi`, `bad` |
 | `--snapshot-mode` | `delta` | `naive`, `quant`, `delta` (bandwidth experiment) |
 | `--seed` | time | seed for non-secure randomness (reproducible runs) |
@@ -123,10 +125,15 @@ use the `linux-arm64` zip on Arm machines, then install as above.
 | F8 | add a bot (lobby) |
 | F11 | fullscreen |
 | `[` `]` | interpolation delay |
+| P | prediction on/off (on track; experiment 1) |
 | Esc | pause / back |
 
 **Driving:** **W** or **Up** throttle, **A/D** or **Left/Right** steer, **SPACE** (or S / Down) brake —
 you need it in the corners, **E** or **Shift** opens DRS in a DRS zone, **C** switches chase / TV camera.
+
+**Gamepad** (Xbox / PlayStation / any SDL pad): right trigger or A/Cross throttle, left trigger or B/Circle or
+X/Square brake, left stick or D-pad steer, right bumper or Y/Triangle DRS, Start pauses. In menus the D-pad moves
+a cyan focus ring, A/Cross clicks, B/Circle goes back.
 
 ## Network setup
 

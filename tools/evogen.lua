@@ -26,7 +26,7 @@ local lobby_types = {
   [0x50]="HELLO", [0x51]="WELCOME", [0x52]="LOBBY_STATE", [0x53]="SET_READY", [0x54]="SET_AVATAR",
   [0x55]="REJECT", [0x56]="BYE", [0x57]="SET_TRANSPORT", [0x58]="TUNNEL"
 }
-local parts   = { [1]="QUALIFYING", [2]="RACE" }
+local parts   = { [1]="QUALIFYING", [2]="RACE", [3]="SPRINT" }
 local chans   = { [0]="CONTROL", [1]="SESSION", [2]="EVENTS", [3]="REALTIME" }
 local events  = { [1]="TRACK", [2]="LAP" }
 local phases  = { [0]="COUNTDOWN", [1]="RUNNING", [2]="FINISHING", [3]="DONE" }
@@ -47,6 +47,8 @@ local f = {
   frag    = ProtoField.bool("evogen.flags.frag", "Fragment", 8, nil, 0x04),
   last    = ProtoField.bool("evogen.flags.fraglast", "Last fragment", 8, nil, 0x08),
   delta   = ProtoField.bool("evogen.flags.delta", "Delta", 8, nil, 0x10),
+  auth    = ProtoField.bool("evogen.flags.auth", "Auth tag", 8, nil, 0x20),
+  tag     = ProtoField.bytes("evogen.tag", "HMAC-SHA256/64 tag"),
   type    = F("type", "Type", u8, base.HEX, types),
   chan    = F("chan", "Channel", u8, base.DEC, chans),
   seq     = F("seq", "Seq", u16, base.DEC),
@@ -353,7 +355,13 @@ local function dissect_packet(buf, pinfo, tree, tunneled)
   local flags = buf(1, 1):uint()
   local ft = t:add(f.flags, buf(1, 1))
   ft:add(f.rel, buf(1, 1)); ft:add(f.ord, buf(1, 1)); ft:add(f.frag, buf(1, 1))
-  ft:add(f.last, buf(1, 1)); ft:add(f.delta, buf(1, 1))
+  ft:add(f.last, buf(1, 1)); ft:add(f.delta, buf(1, 1)); ft:add(f.auth, buf(1, 1))
+  local whole = buf:len()
+  -- E-NET-8: an AUTH packet ends with an 8-byte tag; parse the body without it.
+  if band(flags, 32) and whole >= 20 then
+    t:add(f.tag, buf(whole - 8, 8))
+    buf = buf(0, whole - 8):tvb()
+  end
   local typ, ch = buf(2, 1):uint(), buf(3, 1):uint()
   t:add(f.type, buf(2, 1)); t:add(f.chan, buf(3, 1))
   local seq = buf(4, 2):uint()
@@ -397,7 +405,7 @@ local function dissect_packet(buf, pinfo, tree, tunneled)
   end
   pinfo.cols.protocol = "EVOGEN"
   pinfo.cols.info = (tunneled and "[TUNNEL] " or "") .. info
-  return buf:len()
+  return whole
 end
 
 function p.dissector(buf, pinfo, tree)

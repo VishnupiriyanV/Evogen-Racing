@@ -35,6 +35,7 @@ import evogen.client.fx.MenuBackground;
 import evogen.client.fx.ScreenShake;
 import evogen.client.fx.TextureFactory;
 import evogen.client.games.GameRenderContext;
+import evogen.client.input.GamepadInput;
 import evogen.client.input.GlobalKeys;
 import evogen.client.three.Models;
 import evogen.client.three.Scene3D;
@@ -107,6 +108,7 @@ public final class EvogenGame extends Game {
     public Scene3D scene3D;
     public Models models3D;
     public final ClientModel model = new ClientModel();
+    public final GamepadInput gamepad = new GamepadInput();
 
     private final String[] launchArgs;
     private HelpOverlay help;
@@ -197,6 +199,7 @@ public final class EvogenGame extends Game {
     public void render() {
         float delta = Math.min(Gdx.graphics.getDeltaTime(), MAX_DELTA);
         drainEvents();
+        gamepad.update(delta, nextScreen == null && screen instanceof BaseScreen bs ? bs.stage() : null);
         updateReconnect(delta);
         updateCsv(delta);
         audio.update(delta);
@@ -230,6 +233,7 @@ public final class EvogenGame extends Game {
             toastBanner("Reconnecting… " + (int) (RECONNECT_FOR - reconnectElapsed) + " s");
         }
         banner.draw(batch, W / 2, H / 2);
+        gamepad.drawFocus(batch, tex);
         toasts.draw(batch);
         drawHelp();
         drawFade(delta);
@@ -600,7 +604,8 @@ public final class EvogenGame extends Game {
                 s.resends(), s.dupes(), s.outOfOrder(),
                 extra != null ? extra[6] : ex,
                 extra != null ? extra[0] : ex, extra != null ? extra[1] : ex, extra != null ? extra[2] : ex,
-                extra != null ? extra[3] : ex, extra != null ? extra[4] : ex, extra != null ? extra[5] : ex);
+                extra != null ? extra[3] : ex, extra != null ? extra[4] : ex, extra != null ? extra[5] : ex,
+                debug.predictionOff ? "off" : "on");
     }
 
     private static float round1(float v) {

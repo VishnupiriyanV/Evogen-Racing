@@ -4,6 +4,8 @@ public final class CarState {
     public int x, y;
     public int heading;
     public int speed;
+    /** Sideways velocity in Q16.16 px/tick, + = to the car's left. Non-zero only while the tyres slide. */
+    public int lat;
     public int lap;
     public int nextCp;
     public boolean finished;
@@ -14,6 +16,7 @@ public final class CarState {
         y = t.startY[slot] << 16;
         heading = t.startHeading;
         speed = 0;
+        lat = 0;
         lap = 0;
         nextCp = 1;
         finished = false;
@@ -21,19 +24,20 @@ public final class CarState {
     }
 
     public void copyFrom(CarState o) {
-        x = o.x; y = o.y; heading = o.heading; speed = o.speed;
+        x = o.x; y = o.y; heading = o.heading; speed = o.speed; lat = o.lat;
         lap = o.lap; nextCp = o.nextCp; finished = o.finished; drsOpen = o.drsOpen;
     }
 
     public long hash() {
         long h = 17;
         h = h * 31 + x; h = h * 31 + y; h = h * 31 + heading; h = h * 31 + speed;
+        h = h * 31 + lat;
         h = h * 31 + lap; h = h * 31 + nextCp; h = h * 31 + (finished ? 1 : 0);
         return h;
     }
 
     public boolean sameAs(CarState o) {
-        return x == o.x && y == o.y && heading == o.heading && speed == o.speed
+        return x == o.x && y == o.y && heading == o.heading && speed == o.speed && lat == o.lat
             && lap == o.lap && nextCp == o.nextCp && finished == o.finished && drsOpen == o.drsOpen;
     }
 }

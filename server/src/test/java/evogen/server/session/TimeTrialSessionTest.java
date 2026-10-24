@@ -32,11 +32,11 @@ class TimeTrialSessionTest {
     }
 
     @Test void oneDriverQualifyingOnlyEveryTrack() {
-        lobby(new LobbyEvent.Hello(1, new LobbyCodec.Hello(1, 0, "Ana", 0, false)));
+        lobby(new LobbyEvent.Hello(1, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Ana", 0, false)));
         LobbyCodec.Welcome w = LobbyCodec.decodeWelcome(out.last(MsgType.WELCOME).buf());
-        lobby(new LobbyEvent.Hello(2, new LobbyCodec.Hello(1, 0, "Ben", 0, false)));
+        lobby(new LobbyEvent.Hello(2, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Ben", 0, false)));
         assertEquals(LobbyCodec.REJECT_FULL, LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()), "a time trial has one driver");
-        ByteBuffer b = ByteBuffer.allocate(16);
+        ByteBuffer b = ByteBuffer.allocate(SessionCodec.JOIN_REQ_BYTES);
         SessionCodec.encodeJoinReq(b, new SessionCodec.JoinReq(w.token(), w.playerId()));
         b.flip();
         session.onMessage(w.playerId(), Connection.CH_CONTROL, MsgType.JOIN_REQ, b);

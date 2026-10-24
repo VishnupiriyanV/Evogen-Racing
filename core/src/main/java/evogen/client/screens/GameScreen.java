@@ -13,6 +13,8 @@ import java.nio.ByteBuffer;
 import evogen.client.EvogenGame;
 import evogen.client.games.GameRenderContext;
 import evogen.client.games.race.RaceView;
+import evogen.client.input.DriverInput;
+import evogen.client.input.KeyboardDriver;
 import evogen.common.game.GameConstants;
 
 public final class GameScreen extends BaseScreen {
@@ -29,6 +31,7 @@ public final class GameScreen extends BaseScreen {
         ctx = game.renderContext;
         view = new RaceView(ctx);
         view.begin(game.model, game.model.myId, game.model.grid, game.model.phaseDurationTicks);
+        view.setInput(DriverInput.merge(KeyboardDriver.ALL, game.gamepad.any));
         pause = buildPause();
         stage.addActor(pause);
         game.particles.clear();

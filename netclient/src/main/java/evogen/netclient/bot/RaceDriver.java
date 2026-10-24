@@ -121,9 +121,8 @@ public final class RaceDriver {
     }
 
     private double turnPerTick(double speed) {
-        double turn = CarSim.TURN_RATE * Math.min(speed * 65536, CarSim.TURN_FULL_SPEED) / CarSim.TURN_FULL_SPEED;
-        if (track.gripLimited && speed > 0) turn = Math.min(turn, CarSim.GRIP_TURN_K / (speed * 65536));
-        return turn;
+        // the nose always turns at the full rate; grip only limits where the car goes (it slides)
+        return CarSim.TURN_RATE * Math.min(speed * 65536, CarSim.TURN_FULL_SPEED) / CarSim.TURN_FULL_SPEED;
     }
 
     private double[] pointAt(double dist, double laneFrac) {

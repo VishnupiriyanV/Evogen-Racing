@@ -325,3 +325,51 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
 - **Placements:** best lap ascending; drivers without a lap come after, by progress round the lap.
 - **Client:** `RaceView` sorts the timing tower by best lap (`NO TIME` last), shows lower thirds for
   PERSONAL BEST and PROVISIONAL POLE, and CHEQUERED FLAG when the clock hits zero.
+
+## 14. Slipstream (E-GAME-2)
+
+- **Rule** (`Slipstream`, integer only). A car is *in the wake* of another when it is 0 < d ≤ 90 px
+  behind it measured along the leader's heading, at most 14 px to either side of the leader's centre
+  line, and its own heading is within ±8° (binary angle 1456) of the leader's. Finished cars neither
+  give nor take a tow. In the wake the top speed is × 1.06 (`Slipstream.TOW = 69468`, Q16.16); it
+  stacks with DRS (`DRS_MAX_SPEED × 1.06`). Off-track speed is unchanged.
+- **Sim.** `CarSim.step(s, buttons, frozen, t, drsAllowed, towFactor)`; the older overloads pass
+  `Slipstream.NONE` (exactly 1.0), so `CarSimTest`'s hash is unchanged.
+- **Server.** `RaceGame.tick` decides every car's tow from the positions at the *start* of the tick
+  (before anyone moves), then steps. Tow applies in both parts (cars are ghosts in qualifying but
+  still punch a hole in the air). Nothing new goes on the wire.
+- **Client prediction.** The predictor cannot know the server's tow, so it guesses it:
+  `RacePredictor.setTowCars(...)` takes the other cars as the view sees them and dead-reckons them
+  `leadTicks` ahead along their heading at their latest snapshot speed. `RaceView` passes its
+  interpolated remotes with `leadTicks = interpDelay + pendingCount()` (what we see is that old);
+  bots pass the newest snapshot's remotes with `leadTicks = pendingCount()`. Each pending input
+  stores the tow it was predicted with and replays reuse it, so a wrong guess shows up as one
+  correction and never as drift.
+- **Measured** (`RacePredictorTest.towPredictedFromDelayedRemotesNeedsOnlySmallCorrections`, Monza
+  straight, follower 40 px behind, 4 ticks lag + 3 ticks interpolation): ignoring the tow costs a
+  0.36 px correction on 112 of 146 snapshots (40 px in total); predicting it with dead reckoning costs
+  0 px. On track the guess is wrong only when the leader turns, brakes or the wake starts/ends between
+  the seen pose and the server's — live numbers in `docs/lanes/sim.md` → Measurements.
+
+## 15. Handling and drift (E-GAME-3)
+
+- **State.** `CarState.lat` = sideways velocity (Q16.16 px/tick, + = to the car's left). `speed`
+  stays the velocity along the nose. Position update:
+  `x += (cos h · speed − sin h · lat) >> 16`, `y += (sin h · speed + cos h · lat) >> 16`.
+- **Grip is a slip limit, not a steering clamp.** The nose always turns at `TURN_RATE` (scaled below
+  `TURN_FULL_SPEED` as before; the old `GRIP_TURN_K` clamp is gone). Turning by Δ rotates the
+  car-frame velocity by −Δ (`CarSim.slide`: `speed' = speed·cos Δ + lat·sin Δ`,
+  `lat' = lat·cos Δ − speed·sin Δ`), then the tyres cancel up to `grip` of `lat` per tick:
+  `GRIP` 0.2 px/tick² on the road, `OFFTRACK_GRIP` 0.15 on the grass, `ARCADE_GRIP` 1.0 on tracks
+  without `gripLimited` (Neon Loop: a full-lock turn asks at most 0.42, so it never slides). Whatever
+  is left is a slide: the car drifts with its nose into the corner and loses `SLIDE_SCRUB`
+  0.03 px/tick per sliding tick. The path's curvature is limited to grip / speed, exactly the old
+  clamp's racing line, so braking points and the bot's corner-speed maths are unchanged.
+  Straightening (or counter-steering) lets grip catch the slide in a few ticks. Hitting the world
+  edge stops the slide.
+- **Determinism.** Integer only (`FixedTrig`), `lat` is in `hash()`/`sameAs()`/`copyFrom()`.
+  `CarSimTest.EXPECTED_HASH_600` changed (every turn now rotates the velocity); a second JVM must
+  produce the same hash on every track (`CarSimTest.sameHashesInASecondJvm`).
+- **Wire.** The predictor needs `lat`, so the own car gains an extension after the remote cars
+  (`03-PROTOCOL.md` §10): `len u8, lat i32`, written only while sliding.
+- **Client.** The tyre loop also squeals in proportion to the slide.

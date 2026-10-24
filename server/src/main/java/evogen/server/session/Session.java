@@ -17,7 +17,9 @@ import evogen.common.game.SessionCodec;
 import evogen.common.game.WeekendPart;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Connection;
+import evogen.common.net.Header;
 import evogen.common.net.MsgType;
+import evogen.common.net.PacketAuth;
 import evogen.common.util.Log;
 import evogen.server.ServerConfig;
 import evogen.server.games.GameContext;
@@ -59,6 +61,8 @@ public final class Session implements UdpServer.Handler {
     private boolean raceFailed;
     private boolean humansAtStart;
     private List<Integer> grid = List.of();
+    /** The qualifying order (seat order without qualifying): the race grid, also with a sprint. */
+    private List<Integer> qualiGrid = List.of();
     private SessionCodec.PartStart lastStart;
     private SessionCodec.PartEnd lastEnd;
     private List<SessionCodec.FinalEntry> lastFinal = List.of();
@@ -143,6 +147,8 @@ public final class Session implements UdpServer.Handler {
             s.avatarIdx = h.avatarIdx();
             s.bot = h.bot();
             s.token = newToken();
+            s.keyHi = secureRandom.nextLong();
+            s.keyLo = secureRandom.nextLong();
             s.connId = connId;
             slotByConn.put(connId, s);
             Log.info("%s joined seat %d%s", s.name, s.id, s.bot ? " (bot)" : "");
@@ -150,7 +156,7 @@ public final class Session implements UdpServer.Handler {
         }
         scratch.clear();
         LobbyCodec.encodeWelcome(scratch, new LobbyCodec.Welcome(s.id, s.token, udpPort,
-                GameConstants.TICK_HZ, inSession()));
+                GameConstants.TICK_HZ, inSession(), s.keyHi, s.keyLo));
         out.lobby(connId, MsgType.WELCOME, scratch.array(), scratch.position());
         broadcastLobbyState();
     }
@@ -261,6 +267,12 @@ public final class Session implements UdpServer.Handler {
     @Override
     public boolean acceptsToken(long token, int playerId) {
         return playerId >= 0 && playerId < slots.length && slots[playerId].occupied && slots[playerId].token == token;
+    }
+
+    @Override
+    public byte[] sessionKey(int playerId) {
+        PlayerSlot s = slots[playerId];
+        return s.occupied ? PacketAuth.key(s.keyHi, s.keyLo) : null;
     }
 
     @Override
@@ -421,7 +433,21 @@ public final class Session implements UdpServer.Handler {
 
     private void startWeekend() {
         grid = seatOrder();
-        startPart(config.qualiSeconds() != 0 || config.timeTrial() ? WeekendPart.QUALIFYING : WeekendPart.RACE);
+        qualiGrid = grid;
+        for (PlayerSlot s : slots) s.lastDelta = 0;
+        if (config.qualiSeconds() != 0 || config.timeTrial()) startPart(WeekendPart.QUALIFYING);
+        else startAfterQualifying();
+    }
+
+    /** Sprint (reversed top half of the qualifying order) if --sprint=on, else straight to the race. */
+    private void startAfterQualifying() {
+        if (config.sprint()) {
+            grid = Scoring.reverseTopHalf(qualiGrid);
+            startPart(WeekendPart.SPRINT);
+        } else {
+            grid = qualiGrid;
+            startPart(WeekendPart.RACE);
+        }
     }
 
     static final int QUALI_MIN_S = 60, QUALI_MAX_S = 180;
@@ -494,6 +520,7 @@ public final class Session implements UdpServer.Handler {
             snapshot.putInt(tick);
             race.writeSnapshotFor(s.id, tick, snapshot);
             snapshot.flip();
+            if (!out.allowSnapshot(s.id, snapshot.remaining() + Header.SIZE)) continue;
             out.unreliable(s.id, MsgType.SNAPSHOT, snapshot, tick);
         }
     }
@@ -507,22 +534,28 @@ public final class Session implements UdpServer.Handler {
     private void enterClassification() {
         Map<Integer, Integer> placements = safePlacements();
         List<SessionCodec.ResultEntry> entries = new ArrayList<>();
-        boolean scores = part == WeekendPart.RACE;
+        boolean scores = part != WeekendPart.QUALIFYING;
+        Map<Integer, Integer> bestLaps = new HashMap<>();
+        for (PlayerSlot s : slots) if (s.inSession) bestLaps.put(s.id, safeBestLap(s.id));
+        int fastestLap = part == WeekendPart.RACE ? Scoring.fastestLapBonusHolder(placements, bestLaps) : -1;
+        if (fastestLap >= 0) Log.info("fastest lap point: player %d (%d ticks)", fastestLap, bestLaps.get(fastestLap));
         for (PlayerSlot s : slots) {
             if (!s.inSession) continue;
             int placement = placements.get(s.id);
-            int points = scores ? Scoring.pointsFor(placement) : 0;
+            int points = !scores ? 0 : part == WeekendPart.SPRINT ? Scoring.sprintPointsFor(placement)
+                    : Scoring.pointsFor(placement) + (s.id == fastestLap ? Scoring.FASTEST_LAP_BONUS : 0);
             if (scores) {
                 s.score += points;
-                s.lastDelta = points;
+                s.lastDelta += points;
             }
-            entries.add(new SessionCodec.ResultEntry(s.id, placement, points, s.score, safeBestLap(s.id)));
+            entries.add(new SessionCodec.ResultEntry(s.id, placement, points, s.score, bestLaps.get(s.id)));
         }
         entries.sort((a, b) -> a.placement() != b.placement() ? Integer.compare(a.placement(), b.placement()) : Integer.compare(a.id(), b.id()));
         if (part == WeekendPart.QUALIFYING) {
             List<Integer> order = new ArrayList<>();
             for (SessionCodec.ResultEntry e : entries) order.add(e.id());
             grid = List.copyOf(order);
+            qualiGrid = grid;
         }
         int trackId = race.trackId();
         if (!raceFailed) race.saveReplay();
@@ -564,6 +597,11 @@ public final class Session implements UdpServer.Handler {
 
     private void afterClassification() {
         if (part == WeekendPart.QUALIFYING && !config.timeTrial()) {
+            startAfterQualifying();
+            return;
+        }
+        if (part == WeekendPart.SPRINT) {
+            grid = qualiGrid;
             startPart(WeekendPart.RACE);
             return;
         }

@@ -51,8 +51,8 @@ class DashboardTest {
     @Test void servesStateJsonAndThePage() throws Exception {
         ServerConfig config = ServerConfig.parse(new String[] {"--calendar=monza,spa", "--seed=1"});
         Session session = new Session(config, NO_NET, 0, new SecureRandom(), new SplittableRandom(1));
-        session.lobbyEvents().add(new LobbyEvent.Hello(1, new LobbyCodec.Hello(1, 0, "Ana \"Fast\"", 0, false)));
-        session.lobbyEvents().add(new LobbyEvent.Hello(2, new LobbyCodec.Hello(1, 0, "Bot 1", 0, true)));
+        session.lobbyEvents().add(new LobbyEvent.Hello(1, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Ana \"Fast\"", 0, false)));
+        session.lobbyEvents().add(new LobbyEvent.Hello(2, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Bot 1", 0, true)));
         session.drainLobbyEvents(0);
         try (UdpServer udp = new UdpServer(0, ConditionerProfile.PERFECT, 1);
              Dashboard d = new Dashboard(0, config)) {
