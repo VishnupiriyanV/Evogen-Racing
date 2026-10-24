@@ -13,10 +13,16 @@ public final class ServerLoop implements Runnable {
     private final UdpServer udp;
     private final Session session;
     private volatile boolean running = true;
+    /** Optional read-only observer run on this thread after each session tick (spectator feed). */
+    private volatile java.util.function.IntConsumer afterTick;
 
     public ServerLoop(UdpServer udp, Session session) {
         this.udp = udp;
         this.session = session;
+    }
+
+    public void setAfterTick(java.util.function.IntConsumer observer) {
+        afterTick = observer;
     }
 
     public void stop() {
@@ -39,7 +45,10 @@ public final class ServerLoop implements Runnable {
                 session.drainLobbyEvents(now);
                 if (now >= next) {
                     udp.setNow(now);
-                    session.tick(tick++, now);
+                    session.tick(tick, now);
+                    java.util.function.IntConsumer observer = afterTick;
+                    if (observer != null) observer.accept(tick);
+                    tick++;
                     next += GameConstants.TICK_NS;
                     if (now - next > MAX_BACKLOG_TICKS * GameConstants.TICK_NS) next = now + GameConstants.TICK_NS;
                 }

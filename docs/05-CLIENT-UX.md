@@ -257,6 +257,7 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | F6 | toggle UDP ↔ TCP transport | toast; netgraph shows "TCP" in `DANGER` colour |
 | F7 | CSV capture on/off | toast with file path |
 | F8 | add a bot to a free seat | lobby only; toast if full |
+| F9 | add / remove a second local driver (split-screen) | lobby only; launch option `--split` does it on joining |
 | F11 | fullscreen | |
 | `[` / `]` | interpolation delay −/+ 1 tick | on track; shown in netgraph |
 | C | chase cam ↔ TV cameras | on track |
@@ -264,6 +265,15 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | Esc | pause overlay | on track; back on menus; closes help first |
 
 Driving keys: **W / ↑** throttle, **SPACE / S / ↓** brake, **A D / ← →** steer, **E / Shift** DRS.
+
+**Split-screen** (task E-PLAT-3). F9 in the lobby opens a second `ClientSession` from this machine
+(`LocalSeat`, name "<you> 2", next avatar) to the same server, so the server sees an ordinary extra
+player (local + online players mix freely). Its ready flag mirrors yours. On track `GameScreen` shows two
+full 960×540 `RaceView`s side by side, each letterboxed 16:9 into half of the game's letterbox
+(`SplitScreenViews`: own viewport, 3D scene, particles, shake, flash, banner). Left = you: **WASD**,
+Space/S brake, E / left Shift DRS, or pad 1. Right = driver 2: **arrows**, right Shift / right Ctrl DRS,
+or pad 2. Until driver 2's own PART_START arrives the right half says "WAITING FOR DRIVER 2…". The
+pause menu, F-keys and C (camera, left view) stay shared.
 
 **Gamepad** (`GamepadInput`, gdx-controllers; task E-PLAT-1). Every connected pad is merged with the
 keyboard in single-player (`DriverInput.merge(KeyboardDriver.ALL, gamepad.any)`); the pad still produces
@@ -295,6 +305,41 @@ refreshed at 4 Hz with a reused `StringBuilder`):
 stay 2.5 s, fade.
 
 ## 12. Avatars (driver helmets)
+
+Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
+procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat
+colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on light shells) and the
+seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
+still colour + shape; the avatar index only changes the stripes. The helmet sits on a dark disc inside
+a ring of the seat colour (6 px). Shown in the lobby, connect-screen picker, standings, classification
+and next to each name on the podium; the 3D podium/menu mascots are still the Kenney Cube Pets.
+
+| `avatarIdx` | Stripe pattern | Optional file (white art, tinted) |
+|---|---|---|
+| 0 | single crown band | `avatars/helmet_0.png` |
+| 1 | twin pinstripes | `helmet_1.png` |
+| 2 | diagonal sash | `helmet_2.png` |
+| 3 | chevron | `helmet_3.png` |
+| 4 | contrasting top cap | `helmet_4.png` |
+| 5 | contrasting chin / lower rim | `helmet_5.png` |
+| 6 | contrasting rear block | `helmet_6.png` |
+| 7 | spots | `helmet_7.png` |
+
+## 12. Browser spectator page (E-PLAT-4)
+
+Served by the dedicated server when started with `--spectator-port=N` (`server/.../web/SpectatorBridge`,
+page `server/src/main/resources/spectator/index.html`, no build step, no libraries). `GET /` returns the
+page; `/ws` upgrades to a WebSocket (RFC 6455 by hand: `Sec-WebSocket-Accept` = base64(SHA-1(key +
+GUID)), unmasked server text frames, ping/close answered, other client frames ignored, max 32 viewers).
+`SpectatorFeed` builds JSON on the server loop thread every 3 ticks (10 Hz): a `track` message (name,
+world size, half width, centre-line points) once per track per viewer, then `state` messages (session
+phase, part, 1-based round, laps, cars with x / y / heading / lap / finished / best lap, and `order`).
+The page: header with a red LIVE chip and phase/track/round; a timing tower (best lap in qualifying,
+lap or FIN in the race) in team colours (same 16 as `Palette`); a canvas with the circuit (cyan glow
+under dark asphalt, start dot) and arrow-shaped cars with three-letter codes, drawn 100 ms behind
+and blended between the two newest states. Below 640 px wide the tower moves under the map.
+
+## 13. Avatars (driver helmets)
 
 Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
 procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat

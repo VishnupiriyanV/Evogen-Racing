@@ -84,6 +84,8 @@ public final class Session implements UdpServer.Handler {
     public int round() { return round; }
     public WeekendPart part() { return part; }
     public List<Integer> grid() { return grid; }
+    /** The running part, or null; for read-only observers on the loop thread (spectator feed). */
+    public RaceGame race() { return race; }
 
     private boolean inSession() {
         return state != State.LOBBY && state != State.COUNTDOWN;

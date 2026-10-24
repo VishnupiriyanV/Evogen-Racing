@@ -506,6 +506,13 @@ public final class RaceGame {
 
     CarState car(int id) { return cars[id]; }
     boolean eliminated(int id) { return isOut(id); }
+
+    // Read-only views for the browser spectator feed (E-PLAT-4); server loop thread only.
+    public Track track() { return track; }
+    public CarState carView(int id) { return seated[id] ? cars[id] : null; }
+    public double progressOf(int id) { return seated[id] ? progress(cars[id]) : 0; }
+    public int finishTickOf(int id) { return finishTick[id]; }
+    public boolean isQualifying() { return qualifying(); }
     int phase() { return phase; }
     int lastProcessed(int id) { return lastProcessed[id]; }
 }

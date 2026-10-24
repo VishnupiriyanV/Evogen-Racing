@@ -59,6 +59,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--replay-dir" -> replayDir = value;
                 case "--sprint" -> sprint = onOff(key, value);
                 case "--mode" -> mode = value.toLowerCase();
+                case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }

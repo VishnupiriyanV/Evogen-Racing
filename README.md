@@ -111,6 +111,11 @@ firewall (on Oracle also in the VM:
 `sudo iptables -I INPUT -p udp --dport 47000 -j ACCEPT && sudo iptables -I INPUT -p tcp --dport 47001 -j ACCEPT`),
 use the `linux-arm64` zip on Arm machines, then install as above.
 
+**Watch in a browser** (phones too): start the server with `--spectator-port=47002` (any free TCP port)
+and open `http://<server-address>:47002/` — a live top-down map and timing tower, pushed over a
+hand-written WebSocket at 10 Hz. Spectators are read-only; open that TCP port in the firewall like
+the others. Example: `./gradlew :server:run --args="--calendar=monza --spectator-port=47002"`.
+
 ## Keys
 
 | Key | Action |
@@ -123,6 +128,7 @@ use the `linux-arm64` zip on Arm machines, then install as above.
 | F6 | UDP ↔ TCP transport (head-of-line blocking demo) |
 | F7 | CSV capture on/off → `logs/client-*.csv` |
 | F8 | add a bot (lobby) |
+| F9 | split-screen: add / remove a second local driver (lobby; WASD vs arrows or two pads) |
 | F11 | fullscreen |
 | `[` `]` | interpolation delay |
 | P | prediction on/off (on track; experiment 1) |
