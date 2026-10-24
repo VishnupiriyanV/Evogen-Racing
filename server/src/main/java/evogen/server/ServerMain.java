@@ -39,6 +39,9 @@ public final class ServerMain {
         }
 
         public int udpPort() { return udpPort; }
+        /** Diagnostics for tests (loop counters, connections); never touch game state through these. */
+        public ServerLoop loop() { return loop; }
+        public UdpServer udp() { return udp; }
         public int tcpPort() { return tcpPort; }
 
         private SpectatorBridge spectators;

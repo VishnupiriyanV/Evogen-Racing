@@ -28,7 +28,8 @@ public final class BotClient {
     private volatile int sessionsCompleted;
     private volatile ClientModel.Phase phase = ClientModel.Phase.CONNECTING;
     private Thread thread;
-    private RaceBotBrain brain;
+    private volatile RaceBotBrain brain;
+    private volatile long undecodableBefore;
     private int brainPart = -1;
     private long readyAtNs = -1;
     private boolean avatarChosen;
@@ -56,6 +57,13 @@ public final class BotClient {
     }
 
     public int sessionsCompleted() { return sessionsCompleted; }
+    /** Undecodable snapshots over the bot's whole life (E-TOOL-3). */
+    public long undecodable() {
+        RaceBotBrain b = brain;
+        return undecodableBefore + (b != null ? b.undecodable : 0);
+    }
+    /** The current client session (diagnostics: reliable message counters). */
+    public ClientSession session() { return session; }
     public void setTransportTcp(boolean on) { session.setTransportTcp(on); }
     public boolean isJoined() { return session.isJoined(); }
     public ClientModel.Phase phase() { return phase; }
@@ -110,6 +118,8 @@ public final class BotClient {
             if (p == ClientModel.Phase.ON_TRACK) startBrain();
             if (p != ClientModel.Phase.ON_TRACK && brain != null) {
                 Log.info("%s part %d: %s", name, brainPart, brain.summary());
+                undecodableBefore += brain.undecodable;
+                earlyMessages.clear();
                 brain = null;
             }
             lastPhase = p;
@@ -147,11 +157,21 @@ public final class BotClient {
         brainPart = model.part != null ? model.part.code : -1;
         brain = new RaceBotBrain(brainPart);
         brain.begin(model.myId, model.grid);
+        // snapshots and the TRACK event can overtake PART_START on a lossy, reordering network
+        for (NetEvent.Message early; (early = earlyMessages.poll()) != null; ) routeToBrain(early);
     }
 
+    /** Game messages received before this part's brain exists (bounded; E-TOOL-3 found these lost). */
+    private static final int EARLY_MAX = 64;
+    private final java.util.ArrayDeque<NetEvent.Message> earlyMessages = new java.util.ArrayDeque<>();
+
     private void routeToBrain(NetEvent.Message m) {
-        if (brain == null || brainPart < 0) return;
         if (m.channel() != Connection.CH_TURN && m.channel() != Connection.CH_REALTIME) return;
+        if (brain == null || brainPart < 0) {
+            if (earlyMessages.size() == EARLY_MAX) earlyMessages.poll();
+            earlyMessages.add(m);
+            return;
+        }
         ByteBuffer b = ByteBuffer.wrap(m.body());
         if (!b.hasRemaining() || (b.get() & 0xFF) != brainPart) return;
         brain.onMessage(m.type(), b, actions);

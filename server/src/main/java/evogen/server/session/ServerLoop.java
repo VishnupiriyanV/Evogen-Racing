@@ -13,6 +13,8 @@ public final class ServerLoop implements Runnable {
     private final UdpServer udp;
     private final Session session;
     private volatile boolean running = true;
+    /** Ticks run, and ticks that started more than one tick period late (E-TOOL-3 soak check). */
+    public volatile long ticksRun, overruns;
     private evogen.server.web.Dashboard dashboard;
 
     /** Set before the loop starts; sampled on this thread (E-TOOL-4). */
@@ -48,6 +50,8 @@ public final class ServerLoop implements Runnable {
                 udp.receiveAll(now);
                 session.drainLobbyEvents(now);
                 if (now >= next) {
+                    ticksRun++;
+                    if (now - next > GameConstants.TICK_NS) overruns++;
                     udp.setNow(now);
                     session.tick(tick, now);
                     java.util.function.IntConsumer observer = afterTick;
