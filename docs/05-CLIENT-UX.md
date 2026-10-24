@@ -262,6 +262,23 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 
 Driving keys: **W / ↑** throttle, **SPACE / S / ↓** brake, **A D / ← →** steer, **E / Shift** DRS.
 
+**Gamepad** (`GamepadInput`, gdx-controllers; task E-PLAT-1). Every connected pad is merged with the
+keyboard in single-player (`DriverInput.merge(KeyboardDriver.ALL, gamepad.any)`); the pad still produces
+digital `Buttons` bits (analogue steering is E-GAME-3).
+
+| Pad | On track | In menus |
+|---|---|---|
+| Right trigger (> 0.3) or A / Cross | throttle | A / Cross clicks the focused widget |
+| Left trigger (> 0.3) or B / Circle or X / Square | brake | B / Circle = Esc (back, closes pause) |
+| Left stick X (deadzone 0.25) or D-pad ← → | steer | D-pad moves the focus ring (repeat after 0.4 s, every 0.15 s) |
+| Right bumper or Y / Triangle | DRS | — |
+| Start | Esc (pause menu) | — |
+
+The focus ring is a 2 px pulsing `NEON_CYAN` outline drawn over the stage, 4 px outside the focused
+actor; candidates are visible, touchable actors with a `ClickListener` (buttons, avatar picker, text
+fields). A click is a real stage touch at the actor's centre. With no pad or no controller natives the
+game logs `gamepads unavailable` once and plays with the keyboard.
+
 **Netgraph** (`NetGraphOverlay`): panel 300 × 196 at (10, 10), `PANEL` α 0.85, pink 1 px border.
 Rows (each 40 px high, 120-sample sparklines updated every frame from `NetSnapshot` history; text
 refreshed at 4 Hz with a reused `StringBuilder`):
