@@ -72,6 +72,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--tt-minutes" -> ttMinutes = Integer.parseInt(value);
                 case "--ghost-dir" -> ghostDir = value;
                 case "--dashboard-port" -> dashboardPort = Integer.parseInt(value);
+                case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }

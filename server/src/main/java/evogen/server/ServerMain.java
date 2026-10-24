@@ -12,6 +12,8 @@ import evogen.server.net.UdpServer;
 import evogen.server.session.NetOutbox;
 import evogen.server.session.ServerLoop;
 import evogen.server.session.Session;
+import evogen.server.web.SpectatorBridge;
+import evogen.server.web.SpectatorFeed;
 
 public final class ServerMain {
     private ServerMain() {}
@@ -25,6 +27,8 @@ public final class ServerMain {
         private final TcpLobbyServer tcp;
         private evogen.server.web.Dashboard dashboard;
 
+        private Session session;
+
         ServerHandle(int udpPort, int tcpPort, ServerLoop loop, Thread thread, UdpServer udp, TcpLobbyServer tcp) {
             this.udpPort = udpPort;
             this.tcpPort = tcpPort;
@@ -37,6 +41,16 @@ public final class ServerMain {
         public int udpPort() { return udpPort; }
         public int tcpPort() { return tcpPort; }
 
+        private SpectatorBridge spectators;
+
+        /** Browser spectators on {@code port} (0 = any free port); returns the bound port. */
+        public int startSpectatorBridge(Session session, int rounds, int port) throws IOException {
+            spectators = new SpectatorBridge(port);
+            SpectatorFeed feed = new SpectatorFeed(session, rounds, spectators);
+            loop.setAfterTick(feed::afterTick);
+            return spectators.port();
+        }
+
         public void join() throws InterruptedException {
             thread.join();
         }
@@ -44,6 +58,7 @@ public final class ServerMain {
         public void stop() {
             loop.stop();
             if (dashboard != null) dashboard.close();
+            if (spectators != null) spectators.close();
             try {
                 thread.join(2000);
                 tcp.close();
@@ -64,6 +79,8 @@ public final class ServerMain {
             Log.warn("--bots is not supported by the headless server; start them with :netclient:runBot");
         }
         ServerHandle handle = startInBackground(config);
+        int spectatorPort = SpectatorBridge.portOption(args);
+        if (spectatorPort >= 0) handle.startSpectatorBridge(handle.session, config.calendar().size(), spectatorPort);
         Runtime.getRuntime().addShutdownHook(new Thread(handle::stop, "shutdown"));
         handle.join();
     }
@@ -108,6 +125,7 @@ public final class ServerMain {
         Log.info("UDP %d / TCP %d listening", udp.port(), tcp.port());
         ServerHandle handle = new ServerHandle(udp.port(), tcp.port(), loop, thread, udp, tcp);
         handle.dashboard = dashboard;
+        handle.session = session;
         return handle;
     }
 }

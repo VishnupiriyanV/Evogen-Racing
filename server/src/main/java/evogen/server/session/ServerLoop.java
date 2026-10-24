@@ -17,10 +17,16 @@ public final class ServerLoop implements Runnable {
 
     /** Set before the loop starts; sampled on this thread (E-TOOL-4). */
     public void setDashboard(evogen.server.web.Dashboard d) { dashboard = d; }
+    /** Optional read-only observer run on this thread after each session tick (spectator feed). */
+    private volatile java.util.function.IntConsumer afterTick;
 
     public ServerLoop(UdpServer udp, Session session) {
         this.udp = udp;
         this.session = session;
+    }
+
+    public void setAfterTick(java.util.function.IntConsumer observer) {
+        afterTick = observer;
     }
 
     public void stop() {
@@ -43,8 +49,11 @@ public final class ServerLoop implements Runnable {
                 session.drainLobbyEvents(now);
                 if (now >= next) {
                     udp.setNow(now);
-                    session.tick(tick++, now);
+                    session.tick(tick, now);
+                    java.util.function.IntConsumer observer = afterTick;
+                    if (observer != null) observer.accept(tick);
                     if (dashboard != null && tick % evogen.server.web.Dashboard.SAMPLE_EVERY_TICKS == 0) dashboard.sample(session, udp, now);
+                    tick++;
                     next += GameConstants.TICK_NS;
                     if (now - next > MAX_BACKLOG_TICKS * GameConstants.TICK_NS) next = now + GameConstants.TICK_NS;
                 }

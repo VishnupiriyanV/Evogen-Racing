@@ -9,13 +9,19 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.utils.Align;
 import java.nio.ByteBuffer;
 import evogen.client.EvogenGame;
+import evogen.client.LocalSeat;
 import evogen.client.games.GameRenderContext;
 import evogen.client.games.race.RaceView;
 import evogen.client.input.DriverInput;
 import evogen.client.input.KeyboardDriver;
+import evogen.client.services.FontStyle;
+import evogen.client.services.Palette;
 import evogen.common.game.GameConstants;
+import evogen.netclient.ClientModel;
+import evogen.netclient.NetEvent;
 
 public final class GameScreen extends BaseScreen {
     private static final float TICK = 1f / GameConstants.TICK_HZ;
@@ -25,13 +31,19 @@ public final class GameScreen extends BaseScreen {
     private final GameRenderContext ctx;
     private final Table pause;
     private float acc;
+    /** Split-screen (E-PLAT-3): set when a second local driver joined with F9; view2 is theirs. */
+    private final SplitScreenViews split;
+    private RaceView view2;
 
     public GameScreen(EvogenGame game) {
         super(game);
-        ctx = game.renderContext;
+        LocalSeat seat = game.localSeat();
+        split = seat != null ? new SplitScreenViews(game, seat.model, seat::session) : null;
+        ctx = split != null ? split.left.ctx : game.renderContext;
         view = new RaceView(ctx);
         view.begin(game.model, game.model.myId, game.model.grid, game.model.phaseDurationTicks);
-        view.setInput(DriverInput.merge(KeyboardDriver.ALL, game.gamepad.any));
+        view.setInput(split != null ? DriverInput.merge(KeyboardDriver.WASD, game.gamepad.pad(0))
+                : DriverInput.merge(KeyboardDriver.ALL, game.gamepad.any));
         pause = buildPause();
         stage.addActor(pause);
         game.particles.clear();
@@ -97,16 +109,26 @@ public final class GameScreen extends BaseScreen {
     public void render(float delta) {
         time += delta;
         acc += delta;
+        if (split != null) feedSecondView();
         while (acc >= TICK) {
             view.fixedTick();
+            if (view2 != null) view2.fixedTick();
             acc -= TICK;
         }
         float alpha = acc / TICK;
         view.update(delta);
+        if (view2 != null) view2.update(delta);
         game.particles.update(delta);
         game.shake.update(delta);
         game.flash.update(delta);
         game.background.update(delta);
+        if (split != null) {
+            split.update(delta);
+            renderSplit(alpha);
+            stage.act(delta);
+            stage.draw();
+            return;
+        }
 
         Camera cam = game.viewport.getCamera();
         Batch b = game.batch;
@@ -133,6 +155,67 @@ public final class GameScreen extends BaseScreen {
         }
     }
 
+    /** The second driver's view starts once their own PART_START arrived; queued track messages follow. */
+    private void feedSecondView() {
+        LocalSeat seat = game.localSeat();
+        if (seat == null) return;
+        ClientModel m = seat.model;
+        if (view2 == null && m.phase == ClientModel.Phase.ON_TRACK && m.part == game.model.part && onGrid(m)) {
+            view2 = new RaceView(split.right.ctx);
+            view2.begin(m, m.myId, m.grid, m.phaseDurationTicks);
+            view2.setInput(DriverInput.merge(KeyboardDriver.ARROWS, game.gamepad.pad(1)));
+        }
+        if (view2 == null) return;
+        for (NetEvent.Message msg; (msg = seat.pollTrackMessage()) != null; ) {
+            ByteBuffer body = ByteBuffer.wrap(msg.body());
+            if (!body.hasRemaining() || (body.get() & 0xFF) != view2.partCode()) continue;
+            view2.onMessage(msg.type(), body);
+        }
+    }
+
+    private static boolean onGrid(ClientModel m) {
+        for (int id : m.grid) if (id == m.myId) return true;
+        return false;
+    }
+
+    private void renderSplit(float alpha) {
+        split.layout(game.viewport);
+        drawHalf(view, split.left, alpha);
+        if (view2 != null) {
+            drawHalf(view2, split.right, alpha);
+        } else {
+            split.right.viewport.apply(true);
+            Batch b = game.batch;
+            b.setProjectionMatrix(split.right.viewport.getCamera().combined);
+            b.begin();
+            game.fonts.draw(b, FontStyle.RACE_24, "WAITING FOR DRIVER 2…", SplitScreenViews.W / 2, SplitScreenViews.H / 2,
+                    Palette.NEON_CYAN, Align.center);
+            b.end();
+        }
+        game.viewport.apply();
+        game.batch.setProjectionMatrix(game.viewport.getCamera().combined);
+    }
+
+    private void drawHalf(RaceView v, SplitScreenViews.Half h, float alpha) {
+        h.viewport.apply(true);
+        Camera cam = h.viewport.getCamera();
+        Batch b = game.batch;
+        v.render3D(h.ctx, alpha);
+        h.shake.apply(cam);
+        b.setProjectionMatrix(cam.combined);
+        b.begin();
+        h.particles.draw(b);
+        b.end();
+        resetCamera(cam);
+        b.setProjectionMatrix(cam.combined);
+        b.begin();
+        v.drawHud(h.ctx);
+        h.flash.draw(b, game.tex);
+        h.banner.draw(b, SplitScreenViews.W / 2, SplitScreenViews.H / 2);
+        if (game.debug.debug) v.drawDebug(h.ctx);
+        b.end();
+    }
+
     private static void resetCamera(Camera cam) {
         cam.position.set(EvogenGame.W / 2, EvogenGame.H / 2, 0);
         if (cam instanceof com.badlogic.gdx.graphics.OrthographicCamera o) o.zoom = 1f;
@@ -143,6 +226,8 @@ public final class GameScreen extends BaseScreen {
     public void dispose() {
         game.audio.duckMusic(1f);
         view.dispose();
+        if (view2 != null) view2.dispose();
+        if (split != null) split.dispose();
         super.dispose();
     }
 }
