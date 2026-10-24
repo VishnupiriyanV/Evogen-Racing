@@ -258,6 +258,11 @@ With 16 cars (E-NET-1, 15 remotes per viewer; measured by `RaceGameTest.sixteenC
 Since E-NET-8 every packet also carries the 8-byte AUTH tag (+8 B, 3.8 % of the 210-byte full snapshot,
 ≈ 0.24 kB/s per viewer at 30 Hz).
 
+**Own-car extension** (E-GAME-3, after the remote cars, only when a field is non-zero):
+`len u8`, then as many of these fields as `len` covers, in order: `lat i32` (sideways velocity,
+Q16.16 px/tick). A car that is not sliding sends nothing extra, so the sizes above hold; a slide
+costs 5 bytes. Readers skip any bytes beyond the fields they know (`race-netcode.md` §15).
+
 Even the naive 16-car snapshot is a third of the 1200-byte datagram, so one packet per tick always
 suffices; E-NET-2 (priority with a byte budget) is about bandwidth per viewer, not packet size.
 Measure your own numbers (netgraph, CSV) for the report.

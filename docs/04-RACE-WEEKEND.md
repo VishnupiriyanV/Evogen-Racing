@@ -53,6 +53,8 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
   3 s countdown; inputs are ignored until lights out.
 - Car-to-car contact is on (`CarCollisions`, integer-only, deterministic).
 - DRS: within 1 s of the car ahead at a DRS zone's entry, from lap 2.
+- Slipstream (both parts): up to 90 px directly behind another car and within ±8° of its heading,
+  your top speed is 6 % higher (stacks with DRS). Decided by the server; see race-netcode §14.
 - When the first car finishes, the others have 20 s (`FINISHING_TICKS = 600`). Hard cap 150 s.
 - **Classification:** finished cars by finish tick; unfinished by progress. Lap times are also timed
   and the fastest lap is shown in violet on the classification screen; it scores a bonus point (§5).

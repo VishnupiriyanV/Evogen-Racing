@@ -34,7 +34,35 @@ class CarSimTest {
     @Test void matchesKnownHash() {
         assertEquals(EXPECTED_HASH_600, run(inputs(42, 600)));
     }
-    static final long EXPECTED_HASH_600 = 30097980775894341L;
+    // E-GAME-3 (2026-10-24): sideways velocity (CarState.lat, in the hash) and slip-based grip changed
+    // every state; was 30097980775894341L.
+    static final long EXPECTED_HASH_600 = 926218457613282211L;
+
+    /** Entry point for the second JVM: prints the 600-input hash of every track. */
+    public static void main(String[] args) {
+        System.out.println(allTracksHash());
+    }
+
+    static String allTracksHash() {
+        StringBuilder sb = new StringBuilder();
+        int[] in = inputs(42, 600);
+        for (Track t : Tracks.ALL) {
+            CarState s = new CarState();
+            s.reset(t, 0);
+            for (int b : in) CarSim.step(s, b, false, t);
+            sb.append(t.name).append('=').append(s.hash()).append(';');
+        }
+        return sb.toString();
+    }
+
+    @Test void sameHashesInASecondJvm() throws Exception {
+        String javaBin = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Process p = new ProcessBuilder(javaBin, "-cp", System.getProperty("java.class.path"), CarSimTest.class.getName())
+                .redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes()).trim();
+        assertEquals(0, p.waitFor());
+        assertEquals(allTracksHash(), out, "a fresh JVM must simulate every track bit for bit the same");
+    }
 
     @Test void reconciliationReplayIsExact() {
         int[] in = inputs(7, 300);

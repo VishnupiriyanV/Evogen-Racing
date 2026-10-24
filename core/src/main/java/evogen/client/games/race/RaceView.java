@@ -73,6 +73,8 @@ public final class RaceView {
     private final int[] trailHead = new int[MAX], trailCount = new int[MAX];
     private final SnapshotBuffer.Mode[] modes = new SnapshotBuffer.Mode[MAX];
     private final float[] remoteX = new float[MAX], remoteY = new float[MAX], remoteH = new float[MAX];
+    private final boolean[] remoteFinished = new boolean[MAX];
+    private final float[] towXs = new float[MAX], towYs = new float[MAX], towHs = new float[MAX], towSs = new float[MAX];
     private final int[] lastQs = new int[MAX], lastQsTick = new int[MAX];
     private final float[] brakeFrom = new float[MAX], brakeUntil = new float[MAX];
     private final String[] codes = new String[MAX], codeOf = new String[MAX];
@@ -274,6 +276,7 @@ public final class RaceView {
         int b = input.buttons();
         boolean allowed = phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING;
         lastButtons = allowed && !predictor.predicted.finished ? b : 0;
+        feedTowCars();
         predictor.predict(b, allowed);
         int n = predictor.recentInputs(seqs, buttons);
         out.clear();
@@ -282,6 +285,23 @@ public final class RaceView {
         byte[] bytes = new byte[out.position()];
         System.arraycopy(out.array(), 0, bytes, 0, bytes.length);
         ctx.session().sendInput(bytes);
+    }
+
+    /**
+     * Slipstream is predicted against the interpolated remotes (what the player sees), dead-reckoned
+     * forward by the interpolation delay plus the round trip (pending inputs) to where the server has them.
+     */
+    private void feedTowCars() {
+        int n = 0;
+        for (int id : seats) {
+            if (id == myId || id >= MAX || !visible(id) || remoteFinished[id]) continue;
+            RemoteCar latest = snapshots.latest(id);
+            towXs[n] = remoteX[id];
+            towYs[n] = remoteY[id];
+            towHs[n] = remoteH[id];
+            towSs[n++] = latest != null ? latest.qs / 256f : 0f;
+        }
+        predictor.setTowCarsPx(towXs, towYs, towHs, towSs, n, interpDelay + predictor.pendingCount());
     }
 
     public boolean keyDown(int keycode) {
@@ -345,6 +365,7 @@ public final class RaceView {
             remoteX[id] = pose.x;
             remoteY[id] = pose.y;
             remoteH[id] = pose.heading;
+            remoteFinished[id] = pose.finished;
             modes[id] = pose.mode;
             pushTrail(id, pose.x, pose.y);
         }
@@ -362,7 +383,10 @@ public final class RaceView {
         float k = Math.min(1f, delta * SOUND_SMOOTHING);
         boolean steering = (lastButtons & (Buttons.LEFT | Buttons.RIGHT)) != 0;
         boolean offTrack = !track.isOnTrack(p.x >> 16, p.y >> 16);
+        // a slide (sideways velocity, E-GAME-3) squeals at any speed, louder the more the car is sideways
+        float slide = Math.min(1f, Math.abs(p.lat) / (float) CarSim.MAX_SPEED * 3f);
         float wantTyre = !p.finished && speed > TYRE_MIN_SPEED && (steering || offTrack) ? speed : 0;
+        wantTyre = Math.max(wantTyre, p.finished ? 0 : slide);
         tyreLevel += (wantTyre - tyreLevel) * k;
         float engineVolume = ENGINE_IDLE_VOLUME + (ENGINE_VOLUME - ENGINE_IDLE_VOLUME) * Math.min(1f, speed);
         if (p.finished) engineVolume *= 0.4f;
