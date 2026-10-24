@@ -489,7 +489,19 @@ public final class RaceView {
 
     private final float[] ownPoseOut = new float[3];
 
+    /** With prediction off (P) the inputs still flow, but the driver sees only the server's answer. */
+    private boolean showAuthoritative() {
+        return ctx.debug.predictionOff && predictor.hasAuthoritative;
+    }
+
     private float[] ownPose(float alpha) {
+        if (showAuthoritative()) {
+            CarState g = predictor.lastAuthoritative;
+            ownPoseOut[0] = g.x / 65536f;
+            ownPoseOut[1] = g.y / 65536f;
+            ownPoseOut[2] = g.heading / 65536f * MathUtils.PI2;
+            return ownPoseOut;
+        }
         CarState a = predictor.previous, c = predictor.predicted;
         ownPoseOut[0] = MathUtils.lerp(a.x, c.x, alpha) / 65536f;
         ownPoseOut[1] = MathUtils.lerp(a.y, c.y, alpha) / 65536f;
@@ -629,8 +641,9 @@ public final class RaceView {
         for (int id : seats) {
             float cx, cy;
             if (id == myId && predictor != null) {
-                cx = predictor.predicted.x / 65536f;
-                cy = predictor.predicted.y / 65536f;
+                CarState own = showAuthoritative() ? predictor.lastAuthoritative : predictor.predicted;
+                cx = own.x / 65536f;
+                cy = own.y / 65536f;
             } else if (visible(id)) {
                 cx = remoteX[id];
                 cy = remoteY[id];

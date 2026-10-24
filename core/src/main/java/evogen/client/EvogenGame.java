@@ -599,7 +599,8 @@ public final class EvogenGame extends Game {
                 s.resends(), s.dupes(), s.outOfOrder(),
                 extra != null ? extra[6] : ex,
                 extra != null ? extra[0] : ex, extra != null ? extra[1] : ex, extra != null ? extra[2] : ex,
-                extra != null ? extra[3] : ex, extra != null ? extra[4] : ex, extra != null ? extra[5] : ex);
+                extra != null ? extra[3] : ex, extra != null ? extra[4] : ex, extra != null ? extra[5] : ex,
+                debug.predictionOff ? "off" : "on");
     }
 
     private static float round1(float v) {
