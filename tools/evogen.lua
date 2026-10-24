@@ -26,7 +26,7 @@ local lobby_types = {
   [0x50]="HELLO", [0x51]="WELCOME", [0x52]="LOBBY_STATE", [0x53]="SET_READY", [0x54]="SET_AVATAR",
   [0x55]="REJECT", [0x56]="BYE", [0x57]="SET_TRANSPORT", [0x58]="TUNNEL"
 }
-local parts   = { [1]="QUALIFYING", [2]="RACE" }
+local parts   = { [1]="QUALIFYING", [2]="RACE", [3]="SPRINT" }
 local chans   = { [0]="CONTROL", [1]="SESSION", [2]="EVENTS", [3]="REALTIME" }
 local events  = { [1]="TRACK", [2]="LAP" }
 local phases  = { [0]="COUNTDOWN", [1]="RUNNING", [2]="FINISHING", [3]="DONE" }

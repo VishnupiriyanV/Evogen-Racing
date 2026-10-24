@@ -9,6 +9,11 @@ import org.junit.jupiter.api.Test;
 import evogen.common.game.LobbyCodec;
 import evogen.common.game.SessionCodec;
 import evogen.common.game.WeekendPart;
+import evogen.common.game.race.Buttons;
+import evogen.common.game.race.CarState;
+import evogen.common.game.race.RaceCodec;
+import evogen.common.game.race.Track;
+import evogen.common.game.race.Tracks;
 import evogen.common.net.Connection;
 import evogen.common.net.MsgType;
 import evogen.server.ServerConfig;
@@ -297,5 +302,128 @@ class SessionTest {
         session.onMessage(a.playerId(), Connection.CH_CONTROL, MsgType.JOIN_REQ, ByteBuffer.allocate(2));
         session.onMessage(a.playerId(), Connection.CH_TURN, MsgType.EVENT, ByteBuffer.allocate(0));
         assertEquals(2, session.invalidMessages);
+    }
+
+    // --- driving through the Session: read each driver's own car from its last SNAPSHOT, send INPUT_CMD ---
+
+    private final int[] inputSeq = new int[evogen.common.game.GameConstants.MAX_PLAYERS];
+    private final int[] target = new int[evogen.common.game.GameConstants.MAX_PLAYERS];
+
+    private CarState ownCar(int playerId) {
+        List<RecordingOutbox.Sent> snaps = out.ofType(MsgType.SNAPSHOT, playerId);
+        if (snaps.isEmpty()) return null;
+        ByteBuffer b = snaps.get(snaps.size() - 1).buf();
+        b.get();
+        var snap = RaceCodec.read(b, t -> null);
+        return snap == null ? null : snap.own();
+    }
+
+    private int autopilot(int p, Track track, CarState s) {
+        if (target[p] == 0) target[p] = 1;
+        double px = s.x / 65536.0, py = s.y / 65536.0;
+        double tx = track.xs[target[p]], ty = track.ys[target[p]];
+        if (Math.hypot(tx - px, ty - py) < 45) {
+            target[p] = (target[p] + 1) % track.xs.length;
+            tx = track.xs[target[p]];
+            ty = track.ys[target[p]];
+        }
+        double want = Math.atan2(ty - py, tx - px);
+        double have = s.heading / 65536.0 * 2 * Math.PI;
+        double err = Math.atan2(Math.sin(want - have), Math.cos(want - have));
+        int b = 0;
+        if (err > 0.06) b |= Buttons.LEFT; else if (err < -0.06) b |= Buttons.RIGHT;
+        if (Math.abs(err) < 0.9 || s.speed < (3 << 16)) b |= Buttons.THROTTLE;
+        else b |= Buttons.BRAKE;
+        return b;
+    }
+
+    /** Sends one input per driver in {@code drivers} (the others stay still), then ticks once. */
+    private void drive(int trackId, int... drivers) {
+        if (session.state() == Session.State.ON_TRACK) {
+            Track track = Tracks.byId(trackId);
+            for (int p : drivers) {
+                CarState s = ownCar(p);
+                if (s == null) continue;
+                ByteBuffer b = ByteBuffer.allocate(8);
+                b.put((byte) session.part().code);
+                RaceCodec.writeInput(b, new int[] {inputSeq[p]}, new int[] {autopilot(p, track, s)}, 1);
+                inputSeq[p] = (inputSeq[p] + 1) & 0xFFFF;
+                b.flip();
+                session.onMessage(p, Connection.CH_REALTIME, MsgType.INPUT_CMD, b);
+            }
+        }
+        ticks(1);
+    }
+
+    private void driveUntil(Session.State s, int trackId, int... drivers) {
+        for (int i = 0; i < 30_000 && session.state() != s; i++) drive(trackId, drivers);
+        assertEquals(s, session.state());
+    }
+
+    @Test void fastestLapScoresOneExtraPoint() {
+        session = newSession("--calendar=neon", "--quali-seconds=0", "--laps=2", "--seed=1");
+        twoReady();
+        ticks(Session.COUNTDOWN_TICKS);
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.RACE, session.part());
+        driveUntil(Session.State.CLASSIFICATION, 0, 0);
+        SessionCodec.PartEnd end = SessionCodec.decodePartEnd(out.last(MsgType.PART_END).buf());
+        SessionCodec.ResultEntry winner = end.entries().get(0), still = end.entries().get(1);
+        assertEquals(0, winner.id());
+        assertNotEquals(SessionCodec.NO_LAP, winner.bestLapTicks(), "the driven car set a lap");
+        assertEquals(SessionCodec.NO_LAP, still.bestLapTicks());
+        assertEquals(evogen.common.game.Scoring.pointsFor(1) + 1, winner.points(), "25 + 1 for the fastest lap");
+        assertEquals(winner.points(), winner.total());
+        assertEquals(evogen.common.game.Scoring.pointsFor(2), still.points());
+    }
+
+    @Test void sprintWeekendRunsQualifyingThenReverseGridSprintThenRace() {
+        session = newSession("--calendar=neon", "--quali-seconds=2", "--laps=4", "--sprint=on", "--seed=1");
+        twoReady();
+        ticks(Session.COUNTDOWN_TICKS);
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.QUALIFYING, session.part());
+        tickUntil(Session.State.CLASSIFICATION);
+        List<Integer> qualiOrder = session.grid();
+
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.SPRINT, session.part());
+        SessionCodec.PartStart sprint = SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf());
+        assertEquals(WeekendPart.SPRINT.code, sprint.part());
+        assertEquals(2, sprint.laps(), "sprint = half the race laps");
+        assertEquals(evogen.common.game.Scoring.reverseTopHalf(qualiOrder), sprint.grid());
+        assertEquals(List.of(qualiOrder.get(1), qualiOrder.get(0)), sprint.grid(), "two drivers swap");
+        tickUntil(Session.State.CLASSIFICATION);
+        SessionCodec.PartEnd sprintEnd = SessionCodec.decodePartEnd(out.last(MsgType.PART_END).buf());
+        assertEquals(WeekendPart.SPRINT.code, sprintEnd.part());
+        int[] totals = new int[2];
+        for (SessionCodec.ResultEntry e : sprintEnd.entries()) {
+            assertEquals(evogen.common.game.Scoring.sprintPointsFor(e.placement()), e.points(), "sprint points 8-7-6…");
+            totals[e.id()] = e.total();
+            assertEquals(e.points(), e.total());
+        }
+
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.RACE, session.part());
+        SessionCodec.PartStart race = SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf());
+        assertEquals(4, race.laps());
+        assertEquals(qualiOrder, race.grid(), "the race starts from the qualifying order, not the sprint result");
+        tickUntil(Session.State.CLASSIFICATION);
+        SessionCodec.PartEnd end = SessionCodec.decodePartEnd(out.last(MsgType.PART_END).buf());
+        for (SessionCodec.ResultEntry e : end.entries()) {
+            assertEquals(evogen.common.game.Scoring.pointsFor(e.placement()), e.points());
+            assertEquals(totals[e.id()] + e.points(), e.total());
+        }
+        tickUntil(Session.State.FINAL);
+    }
+
+    @Test void sprintWithoutQualifyingReversesSeatOrder() {
+        session = newSession("--calendar=neon", "--quali-seconds=0", "--laps=1", "--sprint=on", "--seed=1");
+        twoReady();
+        ticks(Session.COUNTDOWN_TICKS);
+        tickUntil(Session.State.ON_TRACK);
+        assertEquals(WeekendPart.SPRINT, session.part());
+        assertEquals(List.of(1, 0), session.grid());
+        assertEquals(1, SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf()).laps(), "never fewer than one lap");
     }
 }

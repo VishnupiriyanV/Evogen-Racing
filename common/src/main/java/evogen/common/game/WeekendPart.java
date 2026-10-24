@@ -2,7 +2,9 @@ package evogen.common.game;
 
 public enum WeekendPart {
     QUALIFYING(1, "Qualifying"),
-    RACE(2, "Race");
+    RACE(2, "Race"),
+    /** Short reverse-grid race between qualifying and the race (--sprint=on, E-GAME-10). */
+    SPRINT(3, "Sprint");
 
     public final int code;
     public final String displayName;

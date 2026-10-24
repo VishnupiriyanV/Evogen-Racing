@@ -129,11 +129,11 @@ Client                                   Server
 | 0x05 | CHALLENGE | 0 | S→C | `cookie bytes[16]` — bare datagram, see §4 (E-NET-8) |
 | 0x10 | SESSION_START | 1 | S→C | `rounds u8, n u8, trackIds u8[n], count u8, PlayerInfo[count]` — the calendar |
 | 0x11 | STANDINGS | 1 | S→C | `round u8 (1-based), rounds u8, nextTrackId u8, durationTicks u16, count u8, {id u8, points i16, lastDelta i16}[count]` |
-| 0x13 | PART_START | 1 | S→C | `part u8 (1 qualifying, 2 race), trackId u8, laps u8, countdownTicks u16, durationTicks u16 (qualifying length, 0 for a race), n u8, grid u8[n]` (player ids, pole first) |
-| 0x14 | PART_END | 1 | S→C | `part u8, trackId u8, durationTicks u16, count u8, {id u8, placement u8, points i16, total i16, bestLapTicks u16 (0xFFFF = no lap)}[count]` sorted by placement |
+| 0x13 | PART_START | 1 | S→C | `part u8 (1 qualifying, 2 race, 3 sprint), trackId u8, laps u8, countdownTicks u16, durationTicks u16 (qualifying length, 0 for a race), n u8, grid u8[n]` (player ids, pole first) |
+| 0x14 | PART_END | 1 | S→C | `part u8, trackId u8, durationTicks u16, count u8, {id u8, placement u8, points i16, total i16, bestLapTicks u16 (0xFFFF = no lap)}[count]` sorted by placement; race `points` include the +1 fastest-lap bonus |
 | 0x15 | SESSION_END | 1 | S→C | `durationTicks u16, count u8, {id u8, total i16, finalPlace u8}[count]` — championship result |
 | 0x16 | PLAYER_STATUS | 1 | S→C | `id u8, connected u8` |
-| 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8`; 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16` |
+| 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8`; 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16`; 5 ELIMINATED `playerId u8, lap u8 (leader's lap, 0 in a reconnect replay), position u8` (`--mode=elimination`; resent to a reconnecting driver for every car already out) |
 | 0x30 | INPUT_CMD | 3 | C→S | `part u8, count u8 (1..3), {inputSeq u16, buttons u8}[count]` newest first |
 | 0x31 | SNAPSHOT | 3 | S→C | `part u8, serverTick u32, baselineTick i32 (−1 = full)` + race body (`docs/race/race-netcode.md` §4). Header FLAGS.DELTA set when baselineTick ≥ 0 |
 | 0x32 | (reserved) | — | — | SNAPSHOT_ACK is not used: receipt is learned from packet acks (tag = tick) |

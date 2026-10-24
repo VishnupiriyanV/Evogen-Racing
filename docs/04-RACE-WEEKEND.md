@@ -10,7 +10,7 @@ netcode for the car on track is in `docs/race/race-netcode.md`; the bytes are in
 |---|---|
 | Calendar | ordered list of track ids, from `--calendar` (default `monza,spa,silverstone`; nine tracks in `Tracks.ALL`) or the host's track chips |
 | Round | one track of the calendar (1-based on the wire) |
-| Part | `WeekendPart`: QUALIFYING (code 1) or RACE (code 2) |
+| Part | `WeekendPart`: QUALIFYING (code 1), RACE (code 2) or SPRINT (code 3, only with `--sprint=on`) |
 | Grid | player ids in starting order; index = grid slot = start position on the track (`Track.startX/Y[slot]`) |
 | Classification | the ordered result of one part |
 
@@ -21,6 +21,8 @@ LOBBY → COUNTDOWN (3 s) → for each round:
           STANDINGS (6 s)            championship table + next track card
           ON_TRACK  qualifying       countdown 3 s + qualifying clock (--quali-seconds, default 60 s)
           CLASSIFICATION (6 s)       qualifying result = the grid
+          [ ON_TRACK  sprint         only with --sprint=on: reverse grid, half the laps (§4a)
+            CLASSIFICATION (6 s)     sprint result + sprint points ]
           ON_TRACK  race             countdown 3 s (start lights) + race, --laps (default 3)
           CLASSIFICATION (6 s)       race result + points
         → FINAL (10 s)               championship podium → LOBBY
@@ -53,7 +55,33 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 - DRS: within 1 s of the car ahead at a DRS zone's entry, from lap 2.
 - When the first car finishes, the others have 20 s (`FINISHING_TICKS = 600`). Hard cap 150 s.
 - **Classification:** finished cars by finish tick; unfinished by progress. Lap times are also timed
-  and the fastest lap is shown in violet on the classification screen (no bonus point — see E-GAME-1).
+  and the fastest lap is shown in violet on the classification screen; it scores a bonus point (§5).
+
+## 4a. Sprint (`--sprint=on`, E-GAME-10)
+
+- Runs after the qualifying classification and before the race, as `WeekendPart.SPRINT` (code 3).
+  Everything on track is race rules (contact on, DRS from lap 2, 20 s finishing window).
+- **Laps:** half the race laps rounded down, at least 1 (`RaceGame.onStart`).
+- **Grid:** the qualifying order with the top half reversed — the first ⌈n/2⌉ places, but at least
+  two, are reversed; the rest keep their place (`Scoring.reverseTopHalf`). 2 drivers swap; 3 and 4
+  drivers: P1/P2 swap; 16 drivers: P8…P1 then P9…P16. Without qualifying the seat order is reversed.
+- **Points:** 8-7-6-5-4-3-2-1 for places 1–8 (`Scoring.sprintPointsFor`); no fastest-lap point.
+- **The race grid is still the qualifying order**, not the sprint result.
+- The standings' "+N" chip before the next round shows sprint + race points of that weekend.
+
+## 4b. Elimination mode (`--mode=elimination`, E-GAME-8)
+
+- Applies to the race and the sprint; qualifying is unchanged.
+- The opening lap is free. Every time the leader completes a lap from lap 2 on (including the
+  final lap), the last car still running (worst progress, not finished, not out) is **out**
+  (`server/.../games/Elimination.java`). Nobody goes out once only one car is left in.
+- An out car leaves the track: no more sim steps, no collisions, absent from every snapshot. Its
+  driver becomes a spectator (TV cameras on the cars still racing). `EVENT 5 ELIMINATED`
+  (`playerId, lap, position`) is broadcast; the client shows a red "NAME OUT" lower third and "OUT"
+  in the tower.
+- The race is complete when every car is finished or out (then the usual 2 s `DONE_TICKS`).
+- **Classification:** cars still in (finished by finish tick, then by progress) first, then the
+  out cars in reverse elimination order — the first car out is last. Points as usual (§5).
 
 ## 5. Points and the championship
 
@@ -61,7 +89,14 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 |---|---|---|---|---|---|---|---|---|---|---|
 | Points | 25 | 18 | 15 | 12 | 10 | 8 | 6 | 4 | 2 | 1 |
 
-`Scoring.pointsFor`. Points are added at the race classification. The champion is the highest total
+`Scoring.pointsFor`. Points are added at the race classification.
+
+**Fastest lap (E-GAME-1).** The driver with the fastest completed race lap scores **+1**
+(`Scoring.FASTEST_LAP_BONUS`) if classified in the top 10 (`FASTEST_LAP_MAX_PLACE`); otherwise
+nobody gets it. Equal best laps go to the better-placed driver, then the lower id
+(`Scoring.fastestLapBonusHolder`, shared by server and client). The bonus is already inside the
+`points` field of `PART_END` (wire unchanged); the classification shows a violet "+1 FL" chip.
+Qualifying laps never score it. The champion is the highest total
 after the last round; equal totals share the place (`Scoring.placementsFromScores`, competition
 ranking 1, 1, 3).
 

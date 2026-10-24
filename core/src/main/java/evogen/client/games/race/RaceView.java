@@ -78,6 +78,8 @@ public final class RaceView {
     private final String[] codes = new String[MAX], codeOf = new String[MAX];
     private final StringBuilder cameraHint = new StringBuilder();
     private final int[] bestLap = new int[MAX];
+    /** Elimination mode: classified position of each car that is out, 0 while still in. */
+    private final int[] outPosition = new int[MAX];
     private final int[] towerOrder = new int[MAX];
     private int towerRows;
     private boolean qualifying;
@@ -172,6 +174,7 @@ public final class RaceView {
             int ev = body.get();
             if (ev == RaceCodec.EV_TRACK) onTrack(RaceCodec.readTrack(body));
             else if (ev == RaceCodec.EV_LAP) onLap(RaceCodec.readLap(body));
+            else if (ev == RaceCodec.EV_ELIMINATED) onEliminated(RaceCodec.readEliminated(body));
             return;
         }
         if (type != MsgType.SNAPSHOT) return;
@@ -211,6 +214,27 @@ public final class RaceView {
         } else if (id == myId) {
             hud.lowerThird(lapTicks == best ? "PERSONAL BEST" : "LAP TIME", BroadcastHud.lapTime(seconds),
                     lapTicks == best ? Palette.SUCCESS : Palette.TEXT_MUTED);
+        }
+    }
+
+    /** The server took this car off the track; if it is mine I become a spectator of the rest of the race. */
+    private void onEliminated(int[] e) {
+        int id = e[0], position = e[2];
+        if (id < 0 || id >= MAX || outPosition[id] != 0) return;
+        outPosition[id] = Math.max(1, position);
+        modes[id] = SnapshotBuffer.Mode.NONE;
+        if (id == myId) {
+            hud.lowerThird("YOU ARE OUT", "ELIMINATED  ·  P" + position, BroadcastHud.liveRed());
+            myPlace = position;
+            predictor = null;
+            tvCameras = true;
+            ctx.audio.stopLoop(Sfx.ENGINE, engineId);
+            ctx.audio.stopLoop(Sfx.TYRE, tyreId);
+            engineId = -1;
+            tyreId = -1;
+            ctx.audio.play(Sfx.LOSE);
+        } else {
+            hud.lowerThird(nameOf(id).toUpperCase() + "  OUT", "ELIMINATED  ·  P" + position, BroadcastHud.liveRed());
         }
     }
 
@@ -314,7 +338,7 @@ public final class RaceView {
         double renderTick = clock.isSynced() ? clock.estimateTick(System.nanoTime()) - interpDelay : 0;
         for (int id : seats) {
             if (id == myId) continue;
-            if (!snapshots.sample(id, renderTick, pose)) {
+            if (outPosition[id] != 0 || !snapshots.sample(id, renderTick, pose)) {
                 modes[id] = SnapshotBuffer.Mode.NONE;
                 continue;
             }
@@ -568,11 +592,16 @@ public final class RaceView {
         hud.setLap(timing.leaderLap(), track.laps);
         float lapPx = timing.lapLength();
         towerRows = Math.min(timing.order.length, MAX);
-        for (int row = 0; row < towerRows; row++) {
-            int id = timing.order[row];
-            towerOrder[row] = id;
+        int row = 0;
+        for (int i = 0; i < towerRows; i++) if (outPosition[timing.order[i]] == 0) towerOrder[row++] = timing.order[i];
+        for (int pos = 1, outRow = row; pos <= MAX && outRow < towerRows; pos++) {
+            for (int i = 0; i < towerRows; i++) if (outPosition[timing.order[i]] == pos) towerOrder[outRow++] = timing.order[i];
+        }
+        for (row = 0; row < towerRows; row++) {
+            int id = towerOrder[row];
             float gapPx = timing.gapPx(id);
-            hud.setGap(row, row == 0, timing.finished(id), gapPx / RaceTiming.GAP_SPEED_PX_S, (int) (gapPx / lapPx));
+            if (outPosition[id] != 0) hud.setOut(row);
+            else hud.setGap(row, row == 0, timing.finished(id), gapPx / RaceTiming.GAP_SPEED_PX_S, (int) (gapPx / lapPx));
             codeFor(id);
         }
     }

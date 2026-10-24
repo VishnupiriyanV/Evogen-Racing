@@ -191,8 +191,8 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 |---|---|---|
 | Banner on load | "QUALIFYING" | track name |
 | Tower header | `TIME m:ss` (session clock from `ticksLeft`) | `LAP n / N` (leader's lap) |
-| Tower rows | sorted by best lap; best lap time or `NO TIME` | position order; LEADER / +gap / +n LAP / FIN |
-| Lower thirds | PROVISIONAL POLE, PERSONAL BEST, LAP TIME, CHEQUERED FLAG | LAP n, FINAL LAP, FASTEST LAP, NAME FINISHES Pn |
+| Tower rows | sorted by best lap; best lap time or `NO TIME` | position order; LEADER / +gap / +n LAP / FIN; elimination mode: out cars at the bottom with `OUT` |
+| Lower thirds | PROVISIONAL POLE, PERSONAL BEST, LAP TIME, CHEQUERED FLAG | LAP n, FINAL LAP, FASTEST LAP, NAME FINISHES Pn; elimination: NAME OUT / YOU ARE OUT (live red, "ELIMINATED · Pn") |
 | Start lights | five lights during the countdown | same |
 | DRS box | AVAILABLE in any zone once running | AVAILABLE within 1 s of the car ahead |
 
@@ -205,7 +205,10 @@ loop pitched by speed, tyre squeal when cornering hard (see `docs/race/race-netc
   Banner "CHEQUERED FLAG". Footer "Lights out in n".
 - After the race: "RACE · <TRACK>", "CLASSIFICATION", medal circles 1–3, best lap, "+25" flying into
   the points total, win/lose jingle for you. Banner "FINISH!". Footer "Next in n".
-- The fastest lap of the session is printed in violet.
+- After a sprint: "SPRINT · <TRACK>", "CLASSIFICATION", laid out like the race (points fly in).
+- The fastest lap of the session is printed in violet. After the race, the driver who scored the
+  fastest-lap point (`Scoring.fastestLapBonusHolder` on the entries) gets a violet "+1 FL" chip
+  (58 × 22, `roundedPatch(10)`, `BODY_16`; 46 × 16 in compact rows) right of the name.
 
 ### 8.8 Final (`FinalScreen`, 10 s)
 Championship podium: blocks 2nd / 1st / 3rd, each driver's Cube Pet drops on and hops, crown on the
