@@ -116,6 +116,9 @@ public abstract class BaseScreen extends ScreenAdapter {
 
     protected Color tmp() { return tmp; }
 
+    /** For gamepad menu navigation. */
+    public Stage stage() { return stage; }
+
     @Override
     public void dispose() {
         stage.dispose();

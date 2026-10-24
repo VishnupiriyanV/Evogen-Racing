@@ -167,7 +167,7 @@ public final class ExperimentMain {
                 Math.round(s.pktsInPerSec()), Math.round(s.pktsOutPerSec()),
                 s.resends(), s.dupes(), s.outOfOrder(),
                 cell(x, 6), cell(x, 0), cell(x, 1), cell(x, 2), cell(x, 3), cell(x, 4), cell(x, 5),
-                cell(x, 8), cell(x, 9));
+                "on", cell(x, 8), cell(x, 9));
     }
 
     private static Object cell(Object[] extras, int i) {

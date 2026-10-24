@@ -30,6 +30,8 @@ public final class AssetPaths {
     private AssetPaths() {}
 
     public static String avatar(int idx) { return "avatars/avatar_" + idx + ".png"; }
+    /** Optional white helmet art, tinted in the team colour; the procedural helmet is used when absent. */
+    public static String helmet(int idx) { return "avatars/helmet_" + idx + ".png"; }
     public static String sfx(String name) { return "sfx/" + name + ".ogg"; }
 
     public static String[] allTextures() {

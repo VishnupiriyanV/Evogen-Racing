@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evogen Racing — Live</title>
+<style>
+  :root { --bg:#0E0B16; --panel:#1E1830; --stroke:#3A3052; --text:#F2EEF7; --muted:#9B92A8; --cyan:#3CF2FF; --red:#E5303A; --gold:#FFD34E; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.3 system-ui, sans-serif; }
+  #wrap { display:flex; flex-direction:column; height:100%; }
+  header { display:flex; align-items:center; gap:10px; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--stroke); flex-wrap:wrap; }
+  .live { background:var(--red); color:#fff; font-weight:700; padding:2px 8px; border-radius:4px; font-size:12px; }
+  .live.off { background:var(--stroke); }
+  #title { font-weight:700; letter-spacing:.04em; }
+  #sub { color:var(--muted); }
+  main { flex:1; display:flex; min-height:0; }
+  #tower { width:220px; padding:8px; overflow:auto; background:rgba(30,24,48,.6); border-right:1px solid var(--stroke); }
+  .row { display:flex; align-items:center; gap:6px; padding:3px 4px; border-radius:4px; font-variant-numeric:tabular-nums; }
+  .row:nth-child(odd) { background:rgba(255,255,255,.03); }
+  .pos { width:22px; text-align:right; color:var(--muted); }
+  .sw { width:4px; height:16px; border-radius:2px; }
+  .nm { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .info { color:var(--muted); font-size:12px; }
+  .fin { color:var(--gold); }
+  #stage { flex:1; position:relative; min-width:0; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; }
+  #msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--cyan); font-size:20px; pointer-events:none; text-align:center; padding:16px; }
+  @media (max-width: 640px) {
+    main { flex-direction:column-reverse; }
+    #tower { width:auto; max-height:34%; border-right:none; border-top:1px solid var(--stroke); }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <span id="live" class="live off">LIVE</span>
+    <span id="title">EVOGEN RACING</span>
+    <span id="sub">connecting…</span>
+  </header>
+  <main>
+    <div id="tower"></div>
+    <div id="stage"><canvas id="c"></canvas><div id="msg">Connecting to the server…</div></div>
+  </main>
+</div>
+<script>
+"use strict";
+// Team colours by seat, same order as the client's Palette (first four are colour-blind safe).
+const COLOURS = ["#E5A44A","#58B4E8","#5BC98D","#AE92F5","#E5534B","#2EC4B6","#F4D35E","#9BDE53",
+                 "#5A6FF0","#FF9F1C","#C9A9A6","#7FDBFF","#D0D4DC","#A1887F","#FFFFFF","#3D9970"];
+const TICK_HZ = 30, DELAY_MS = 100;
+const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+const tower = document.getElementById("tower"), sub = document.getElementById("sub");
+const live = document.getElementById("live"), msg = document.getElementById("msg");
+let track = null, prev = null, curr = null, currAt = 0, prevAt = 0;
+
+function connect() {
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onopen = () => { live.classList.remove("off"); msg.textContent = "Waiting for the next session…"; };
+  ws.onclose = () => { live.classList.add("off"); sub.textContent = "disconnected — retrying"; setTimeout(connect, 2000); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.t === "track") track = m;
+    else if (m.t === "state") onState(m);
+  };
+}
+
+function onState(s) {
+  prev = curr; prevAt = currAt; curr = s; currAt = performance.now();
+  const part = s.part ? s.part.charAt(0) + s.part.slice(1).toLowerCase() : "";
+  const where = track && s.state === "ON_TRACK" ? " · " + track.name : "";
+  sub.textContent = phaseText(s) + (part && s.state === "ON_TRACK" ? " · " + part : "") + where
+      + (s.rounds ? " · round " + s.round + "/" + s.rounds : "");
+  msg.textContent = s.state === "ON_TRACK" && track ? "" : phaseText(s) + (s.cars.length ? " · " + s.cars.length + " drivers" : "");
+  drawTower(s);
+}
+
+function phaseText(s) {
+  return ({LOBBY:"In the lobby", COUNTDOWN:"Starting", STANDINGS:"Championship standings", ON_TRACK:"On track",
+           CLASSIFICATION:"Classification", FINAL:"Champion decided"})[s.state] || s.state;
+}
+
+function lapTime(ticks) {
+  if (ticks < 0) return "NO TIME";
+  const t = ticks / TICK_HZ, m = Math.floor(t / 60), sec = (t - m * 60).toFixed(3);
+  return m + ":" + (sec < 10 ? "0" : "") + sec;
+}
+
+function drawTower(s) {
+  const byId = {}; s.cars.forEach(c => byId[c.id] = c);
+  const ids = s.order.length ? s.order : s.cars.map(c => c.id);
+  const qual = s.part === "QUALIFYING";
+  tower.innerHTML = "";
+  ids.forEach((id, i) => {
+    const c = byId[id]; if (!c) return;
+    const row = document.createElement("div"); row.className = "row";
+    const info = c.fin ? "FIN" : qual ? lapTime(c.best) : (c.lap !== undefined ? "L" + Math.min(s.laps, c.lap + 1) : "");
+    row.innerHTML = '<span class="pos">' + (i + 1) + '</span><span class="sw"></span><span class="nm"></span><span class="info"></span>';
+    row.children[1].style.background = COLOURS[c.id % COLOURS.length];
+    row.children[2].textContent = c.n + (c.bot ? " · bot" : "") + (c.on ? "" : " · offline");
+    row.children[3].textContent = info;
+    if (c.fin) row.children[3].classList.add("fin");
+    tower.appendChild(row);
+  });
+}
+
+function resize() {
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(r.width * dpr)); canvas.height = Math.max(1, Math.round(r.height * dpr));
+}
+window.addEventListener("resize", resize);
+
+function frame() {
+  requestAnimationFrame(frame);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#0E0B16"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (!track || !curr || curr.state !== "ON_TRACK") return;
+  const pad = 24 * (window.devicePixelRatio || 1);
+  const k = Math.min((canvas.width - 2 * pad) / track.w, (canvas.height - 2 * pad) / track.h);
+  const ox = (canvas.width - track.w * k) / 2, oy = (canvas.height - track.h * k) / 2;
+  const X = x => ox + x * k, Y = y => oy + (track.h - y) * k;   // sim y points up
+  const p = track.pts;
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  for (const [w, col] of [[track.hw * 2 + 10, "rgba(60,242,255,.25)"], [track.hw * 2, "#2A2A33"]]) {
+    ctx.beginPath(); ctx.moveTo(X(p[0]), Y(p[1]));
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(X(p[i]), Y(p[i + 1]));
+    ctx.closePath(); ctx.lineWidth = Math.max(2, w * k); ctx.strokeStyle = col; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), Math.max(3, track.hw * k * 0.6), 0, Math.PI * 2);
+  ctx.fillStyle = "#F2EEF7"; ctx.fill();
+  // draw DELAY_MS in the past, blending the two latest states (10 Hz) for smooth motion
+  const span = Math.max(1, currAt - prevAt);
+  const a = prev ? Math.min(1, Math.max(0, (performance.now() - DELAY_MS - prevAt) / span)) : 1;
+  const before = {}; if (prev) prev.cars.forEach(c => before[c.id] = c);
+  const size = Math.max(5, 9 * (window.devicePixelRatio || 1));
+  ctx.font = "bold " + Math.round(size * 1.2) + "px system-ui, sans-serif";
+  for (const c of curr.cars) {
+    if (c.x === undefined) continue;
+    const b = before[c.id] && before[c.id].x !== undefined ? before[c.id] : c;
+    const x = X(b.x + (c.x - b.x) * a), y = Y(b.y + (c.y - b.y) * a);
+    const ang = -(c.h / 65536) * Math.PI * 2;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(size * 1.3, 0); ctx.lineTo(-size, size * 0.8); ctx.lineTo(-size, -size * 0.8); ctx.closePath();
+    ctx.fillStyle = COLOURS[c.id % COLOURS.length]; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "#0E0B16"; ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "#F2EEF7"; ctx.fillText(code(c.n), x + size * 1.4, y - size);
+  }
+}
+
+function code(name) {
+  const letters = name.replace(/[^A-Za-z]/g, "").toUpperCase();
+  return (letters + "XXX").slice(0, 3);
+}
+
+resize(); connect(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

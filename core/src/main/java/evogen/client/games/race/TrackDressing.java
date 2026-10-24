@@ -186,17 +186,30 @@ final class TrackDressing {
         for (int i = 0; i < g.n; i++) {
             if (!kerb[i] || !kerb[wrap(i + 1)]) continue;
             float d0 = g.dist[i], d1 = i + 1 < g.n ? g.dist[i + 1] : g.length;
-            float len = d1 - d0;
-            for (float d = d0; d < d1; ) {
-                int block = (int) Math.floor(d / KERB_BLOCK);
-                float end = Math.min(d1, (block + 1) * KERB_BLOCK);
-                if ((block & 1) == parity && len > 1e-4f) {
-                    float t0 = (d - d0) / len, t1 = (end - d0) / len;
-                    strip(p, i, t0, t1, g.hw - LINE_OUT, g.hw + KERB_OUT, Y_KERB, Y_KERB + KERB_RISE, 1);
-                    strip(p, i, t0, t1, -g.hw - KERB_OUT, -g.hw + LINE_OUT, Y_KERB + KERB_RISE, Y_KERB, 1);
-                }
-                d = end + 1e-5f;
-            }
+            int seg = i;
+            forEachKerbBlock(d0, d1, parity, KERB_BLOCK, (t0, t1) -> {
+                strip(p, seg, t0, t1, g.hw - LINE_OUT, g.hw + KERB_OUT, Y_KERB, Y_KERB + KERB_RISE, 1);
+                strip(p, seg, t0, t1, -g.hw - KERB_OUT, -g.hw + LINE_OUT, Y_KERB + KERB_RISE, Y_KERB, 1);
+            });
+        }
+    }
+
+    interface KerbSink { void block(float t0, float t1); }
+
+    /**
+     * Calls {@code sink} with the segment fractions [t0, t1] of every kerb block of this parity that
+     * overlaps [d0, d1]. Steps by integer block index: a float "d = end + epsilon" loop stalls forever
+     * once the ulp of d exceeds epsilon (it froze the client building long circuits).
+     */
+    static void forEachKerbBlock(float d0, float d1, int parity, float blockLen, KerbSink sink) {
+        float len = d1 - d0;
+        if (len <= 1e-4f) return;
+        int first = (int) Math.floor(d0 / blockLen), last = (int) Math.floor(d1 / blockLen);
+        for (int block = first; block <= last; block++) {
+            if ((block & 1) != parity) continue;
+            float start = Math.max(d0, block * blockLen), end = Math.min(d1, (block + 1) * blockLen);
+            if (end - start <= 1e-4f) continue;
+            sink.block((start - d0) / len, (end - d0) / len);
         }
     }
 

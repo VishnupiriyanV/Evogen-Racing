@@ -23,10 +23,12 @@ public final class MenuScreen extends BaseScreen {
     private static final float PET_Y = 70, PET_SCALE = 0.62f, TURNTABLE_DEG_S = 30f;
     private static final float VOLUME_STEP = 0.1f;
     private static final float SETTINGS_W = 420, SETTINGS_H = 300, SCRIM_ALPHA = 0.7f;
+    private static final float REPLAYS_W = 120, REPLAYS_H = 34, REPLAYS_MARGIN = 16;
 
     private final PetStage pets;
     private final Table menu = new Table(), settings = new Table();
     private final Label fullscreenValue;
+    private final TextButton replays;
 
     public MenuScreen(EvogenGame game) {
         super(game);
@@ -41,6 +43,9 @@ public final class MenuScreen extends BaseScreen {
         menu.add(game.ui.button("SETTINGS", "secondary", () -> showSettings(true))).row();
         menu.add(game.ui.button("QUIT", "secondary", () -> Gdx.app.exit())).row();
         stage.addActor(menu);
+        replays = game.ui.button("REPLAYS", "small", () -> game.setScreenWithFade(new ReplayScreen(game)));
+        replays.setBounds(960 - REPLAYS_W - REPLAYS_MARGIN, REPLAYS_MARGIN + 30, REPLAYS_W, REPLAYS_H);
+        stage.addActor(replays);
 
         settings.setBackground(game.ui.panel());
         settings.setBounds(480 - SETTINGS_W / 2, 270 - SETTINGS_H / 2, SETTINGS_W, SETTINGS_H);
@@ -99,6 +104,7 @@ public final class MenuScreen extends BaseScreen {
     private void showSettings(boolean open) {
         settings.setVisible(open);
         menu.setVisible(!open);
+        replays.setVisible(!open);
         refreshFullscreen();
     }
 

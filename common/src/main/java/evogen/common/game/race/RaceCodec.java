@@ -61,6 +61,30 @@ public final class RaceCodec {
             }
             writeRemote(b, r, mask, format);
         }
+        writeOwnExtension(b, own);
+    }
+
+    /**
+     * Own-car extension, after the remote cars: sim state the predictor needs that the 17-byte own
+     * block has no room for. Written only when some field is non-zero, so a snapshot of a car that is
+     * not sliding is byte-for-byte the old layout; a reader that finds no bytes left leaves them 0.
+     * Layout: {@code len u8} then, in order, as many fields as fit in {@code len}:
+     * {@code lat i32} (sideways velocity, E-GAME-3).
+     */
+    public static final int OWN_EXT_LEN = 4;
+
+    private static void writeOwnExtension(ByteBuffer b, CarState s) {
+        if (s.lat == 0) return;
+        b.put((byte) OWN_EXT_LEN);
+        b.putInt(s.lat);
+    }
+
+    private static void readOwnExtension(ByteBuffer b, CarState s) {
+        if (!b.hasRemaining()) return;
+        int len = b.get() & 0xFF;
+        int end = Math.min(b.limit(), b.position() + len);
+        if (end - b.position() >= 4) s.lat = b.getInt();
+        b.position(end);
     }
 
     private static boolean sends(int id, int ownId, RemoteCar[] remotes, int sendMask) {
@@ -144,6 +168,7 @@ public final class RaceCodec {
             r.present = true;
             if (id < remotes.length) remotes[id] = r;
         }
+        readOwnExtension(b, own);
         return new RaceSnapshot(serverTick, baselineTick, phase, ticksLeft, lastProcessed, own, remotes, format,
                 (ownFlags & OWN_DRS_ELIGIBLE) != 0);
     }
@@ -213,6 +238,21 @@ public final class RaceCodec {
 
     public static int[] readLap(ByteBuffer b) {
         return new int[] {b.get() & 0xFF, b.get() & 0xFF, b.getShort() & 0xFFFF, b.getShort() & 0xFFFF};
+    }
+
+    /** Elimination mode: {@code playerId} is out after the leader's lap {@code lap}; classified {@code position}. */
+    public static final int EV_ELIMINATED = 5;
+
+    public static void writeEliminated(ByteBuffer b, int playerId, int lap, int position) {
+        b.put((byte) EV_ELIMINATED);
+        b.put((byte) playerId);
+        b.put((byte) lap);
+        b.put((byte) position);
+    }
+
+    /** {playerId, lap, position}; call after the sub-code byte. */
+    public static int[] readEliminated(ByteBuffer b) {
+        return new int[] {b.get() & 0xFF, b.get() & 0xFF, b.get() & 0xFF};
     }
 
     public static void writeInput(ByteBuffer b, int[] seqs, int[] buttons, int count) {

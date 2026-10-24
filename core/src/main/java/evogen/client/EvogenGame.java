@@ -35,6 +35,7 @@ import evogen.client.fx.MenuBackground;
 import evogen.client.fx.ScreenShake;
 import evogen.client.fx.TextureFactory;
 import evogen.client.games.GameRenderContext;
+import evogen.client.input.GamepadInput;
 import evogen.client.input.GlobalKeys;
 import evogen.client.three.Models;
 import evogen.client.three.Scene3D;
@@ -107,6 +108,9 @@ public final class EvogenGame extends Game {
     public Scene3D scene3D;
     public Models models3D;
     public final ClientModel model = new ClientModel();
+    public final GamepadInput gamepad = new GamepadInput();
+    private LocalSeat localSeat;
+    private boolean splitLaunched;
 
     private final String[] launchArgs;
     private HelpOverlay help;
@@ -197,6 +201,8 @@ public final class EvogenGame extends Game {
     public void render() {
         float delta = Math.min(Gdx.graphics.getDeltaTime(), MAX_DELTA);
         drainEvents();
+        updateLocalSeat();
+        gamepad.update(delta, nextScreen == null && screen instanceof BaseScreen bs ? bs.stage() : null);
         updateReconnect(delta);
         updateCsv(delta);
         audio.update(delta);
@@ -230,6 +236,7 @@ public final class EvogenGame extends Game {
             toastBanner("Reconnecting… " + (int) (RECONNECT_FOR - reconnectElapsed) + " s");
         }
         banner.draw(batch, W / 2, H / 2);
+        gamepad.drawFocus(batch, tex);
         toasts.draw(batch);
         drawHelp();
         drawFade(delta);
@@ -321,6 +328,7 @@ public final class EvogenGame extends Game {
     @Override
     public void dispose() {
         csv.stop();
+        dropLocalSeat(null);
         for (BotClient b : bots) b.stop();
         if (session != null) session.close();
         if (hosted != null) {
@@ -343,7 +351,8 @@ public final class EvogenGame extends Game {
     public String hostGame(String name, int avatarIdx, String calendarCsv) {
         if (hosted == null) {
             try {
-                hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv}));
+                hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv,
+                        "--replay-dir=" + outputPath(evogen.client.screens.ReplayScreen.DIR)}));
             } catch (IOException e) {
                 return "Cannot host: " + e.getMessage() + " (is another server running?)";
             }
@@ -377,6 +386,7 @@ public final class EvogenGame extends Game {
 
     public void leave() {
         reconnecting = false;
+        dropLocalSeat(null);
         for (BotClient b : bots) b.stop();
         bots.clear();
         if (session != null) session.close();
@@ -409,6 +419,50 @@ public final class EvogenGame extends Game {
         return ips.isEmpty() ? null : ips.get(0);
     }
     public ClientSession session() { return session; }
+
+    /** The second local driver (split-screen), or null. */
+    public LocalSeat localSeat() { return localSeat; }
+
+    /** F9 in the lobby: add or remove a second driver on this machine (split-screen, E-PLAT-3). */
+    public void toggleLocalPlayer() {
+        if (localSeat != null) {
+            if (model.isInSession()) {
+                toasts.show("The second driver stays until the championship ends");
+                return;
+            }
+            dropLocalSeat("Split-screen off");
+            return;
+        }
+        if (session == null || !session.isJoined() || model.phase != ClientModel.Phase.LOBBY) {
+            toasts.show("A second local driver can join in the lobby only");
+            return;
+        }
+        if (model.players.size() >= GameConstants.MAX_PLAYERS) {
+            toasts.show("The lobby is full", Palette.WARN);
+            return;
+        }
+        String seatHost = hosted != null ? "127.0.0.1" : host;
+        localSeat = new LocalSeat(seatHost, tcpPort, playerName + " 2", (avatar + 1) % GameConstants.AVATAR_COUNT);
+        toasts.show("Split-screen: " + localSeat.name() + " drives with the arrow keys or pad 2");
+    }
+
+    private void updateLocalSeat() {
+        if (!splitLaunched && localSeat == null && model.phase == ClientModel.Phase.LOBBY && session != null
+                && session.isJoined() && launchOption("split") != null) {
+            splitLaunched = true;
+            toggleLocalPlayer();
+        }
+        if (localSeat == null) return;
+        localSeat.update(model);
+        if (localSeat.failure() != null) dropLocalSeat(localSeat.name() + ": " + localSeat.failure());
+    }
+
+    private void dropLocalSeat(String toast) {
+        if (localSeat == null) return;
+        localSeat.close();
+        localSeat = null;
+        if (toast != null) toasts.show(toast, Palette.WARN);
+    }
 
     public void addBot() {
         if (session == null || !session.isJoined() || model.phase != ClientModel.Phase.LOBBY) {
@@ -599,7 +653,8 @@ public final class EvogenGame extends Game {
                 s.resends(), s.dupes(), s.outOfOrder(),
                 extra != null ? extra[6] : ex,
                 extra != null ? extra[0] : ex, extra != null ? extra[1] : ex, extra != null ? extra[2] : ex,
-                extra != null ? extra[3] : ex, extra != null ? extra[4] : ex, extra != null ? extra[5] : ex);
+                extra != null ? extra[3] : ex, extra != null ? extra[4] : ex, extra != null ? extra[5] : ex,
+                debug.predictionOff ? "off" : "on");
     }
 
     private static float round1(float v) {

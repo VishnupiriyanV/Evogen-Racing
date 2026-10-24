@@ -85,6 +85,38 @@ class RaceCodecTest {
         assertEquals(10, s.baselineTick());
     }
 
+    @Test void slidingOwnCarCarriesItsSidewaysVelocityInTheExtension() {
+        CarState own = car(0, 5, Buttons.THROTTLE);
+        RemoteCar[] rs = remotes(own, car(1, 5, 1));
+        ByteBuffer plain = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(plain, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, rs, null);
+        own.lat = -123_456;
+        ByteBuffer b = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(b, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, rs, null);
+        assertEquals(plain.position() + 1 + RaceCodec.OWN_EXT_LEN, b.position(), "len byte + lat i32 at the end");
+        b.flip();
+        RaceSnapshot s = RaceCodec.read(withTick(4, b), t -> null);
+        assertEquals(-123_456, s.own().lat);
+        assertTrue(s.own().sameAs(own));
+        assertTrue(s.remotes()[1].sameAs(rs[1]));
+        plain.flip();
+        assertEquals(0, RaceCodec.read(withTick(4, plain), t -> null).own().lat, "no extension = not sliding");
+    }
+
+    @Test void longerExtensionFromANewerServerIsSkipped() {
+        CarState own = car(0, 5, Buttons.THROTTLE);
+        own.lat = 77;
+        ByteBuffer b = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(b, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, remotes(own), null);
+        int lenAt = b.position() - 1 - RaceCodec.OWN_EXT_LEN;
+        b.put(lenAt, (byte) (RaceCodec.OWN_EXT_LEN + 3)).put((byte) 1).put((byte) 2).put((byte) 3);
+        b.flip();
+        ByteBuffer in = withTick(4, b);
+        RaceSnapshot s = RaceCodec.read(in, t -> null);
+        assertEquals(77, s.own().lat);
+        assertFalse(in.hasRemaining(), "unknown trailing fields are consumed");
+    }
+
     @Test void deltaWithoutStoredBaselineIsUndecodable() {
         CarState own = car(0, 5, 1);
         RemoteCar[] rs = remotes(own, car(1, 5, 1));
@@ -142,5 +174,17 @@ class RaceCodecTest {
 
     private static final class SnapshotHeading {
         static int diff(int a, int b) { return ((a - b + 128) & 255) - 128; }
+    }
+
+    @Test void eliminatedEventRoundTrip() {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(8);
+        RaceCodec.writeEliminated(b, 15, 200, 16);
+        b.flip();
+        assertEquals(RaceCodec.EV_ELIMINATED, b.get());
+        assertArrayEquals(new int[] {15, 200, 16}, RaceCodec.readEliminated(b));
+        assertFalse(b.hasRemaining());
+        b.clear();
+        RaceCodec.writeEliminated(b, 1, 2, 3);
+        assertArrayEquals(new byte[] {5, 1, 2, 3}, java.util.Arrays.copyOf(b.array(), b.position()), "golden bytes");
     }
 }

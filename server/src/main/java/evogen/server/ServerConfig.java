@@ -10,7 +10,7 @@ import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
-                           int snapshotBudget, boolean priority) {
+                           String replayDir, boolean sprint, String mode, int snapshotBudget, boolean priority) {
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
@@ -20,6 +20,13 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     /** Bytes per SNAPSHOT datagram (header included) that interest management aims for (E-NET-2). */
     public static final int DEFAULT_SNAPSHOT_BUDGET = 400;
     public static final int MIN_SNAPSHOT_BUDGET = 64;
+    /** Replays are off unless a folder is given; ServerMain defaults it to "replays" (tests write nothing). */
+    public static final String NO_REPLAYS = "", DEFAULT_REPLAY_DIR = "replays";
+
+    /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
+    public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
+
+    public boolean elimination() { return MODE_ELIMINATION.equals(mode); }
 
     public static ServerConfig defaults() {
         return parse(new String[0]);
@@ -29,7 +36,9 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         int udpPort = Ports.UDP, tcpPort = Ports.TCP, laps = TRACK_LAPS, qualiSeconds = AUTO_QUALI, bots = 0;
         String calendar = DEFAULT_CALENDAR;
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
-        String snapshotMode = "delta", logDir = "logs";
+        String snapshotMode = "delta", logDir = "logs", replayDir = NO_REPLAYS;
+        boolean sprint = false;
+        String mode = MODE_RACE;
         long seed = System.nanoTime();
         int snapshotBudget = DEFAULT_SNAPSHOT_BUDGET;
         boolean priority = true;
@@ -52,25 +61,30 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--snapshot-mode" -> snapshotMode = value;
                 case "--seed" -> seed = Long.parseLong(value);
                 case "--log-dir" -> logDir = value;
+                case "--replay-dir" -> replayDir = value;
+                case "--sprint" -> sprint = onOff(key, value);
+                case "--mode" -> mode = value.toLowerCase();
+                case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
                 case "--snapshot-budget" -> snapshotBudget = Integer.parseInt(value);
-                case "--priority" -> priority = parseOnOff(value);
+                case "--priority" -> priority = onOff(key, value);
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
+        if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION)) throw new IllegalArgumentException("mode must be race or elimination");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         if (snapshotBudget < MIN_SNAPSHOT_BUDGET || snapshotBudget > 1200) {
             throw new IllegalArgumentException("snapshot-budget must be " + MIN_SNAPSHOT_BUDGET + "..1200 bytes");
         }
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, snapshotBudget, priority);
+                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, snapshotBudget, priority);
     }
 
-    private static boolean parseOnOff(String v) {
-        return switch (v) {
-            case "on", "true", "1" -> true;
+    private static boolean onOff(String key, String value) {
+        return switch (value.toLowerCase()) {
+            case "on", "true", "1", "" -> true;
             case "off", "false", "0" -> false;
-            default -> throw new IllegalArgumentException("expected on or off, got " + v);
+            default -> throw new IllegalArgumentException(key + " must be on or off");
         };
     }
 
@@ -100,6 +114,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
-                snapshotBudget, priority);
+                replayDir, sprint, mode, snapshotBudget, priority);
     }
 }

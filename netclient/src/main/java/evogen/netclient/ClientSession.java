@@ -18,7 +18,9 @@ import evogen.common.game.SessionCodec;
 import evogen.common.net.Conditioner;
 import evogen.common.net.ConditionerProfile;
 import evogen.common.net.Connection;
+import evogen.common.net.Header;
 import evogen.common.net.MsgType;
+import evogen.common.net.PacketAuth;
 import evogen.common.net.TcpFrames;
 import evogen.common.util.Log;
 import evogen.netclient.metrics.NetMetrics;
@@ -31,6 +33,8 @@ public final class ClientSession {
     private static final int SELECT_MS = 2;
     private static final int BUFFER_SIZE = 1500;
     private static final int FRAME_SCRATCH = 64;
+    /** A server that keeps re-challenging with new cookies is broken; stop after this many. */
+    private static final int MAX_CHALLENGES = 5;
 
     private final ConcurrentLinkedQueue<NetEvent> inbox = new ConcurrentLinkedQueue<>();
     private final ConcurrentLinkedQueue<Runnable> commands = new ConcurrentLinkedQueue<>();
@@ -48,6 +52,9 @@ public final class ClientSession {
     private long now;
     private long connectStartNs;
     private long closeDeadlineNs;
+    private LobbyCodec.Welcome welcome;
+    private long cookieHi, cookieLo;
+    private int challenges;
 
     private volatile Socket tcp;
     private volatile DataOutputStream tcpOut;
@@ -205,7 +212,31 @@ public final class ClientSession {
             receiveBuf.get(scratch, 0, len);
             condIn.submit(scratch, len, now);
         }
-        condIn.pump(now, (data, n) -> connection.onPacket(ByteBuffer.wrap(data, 0, n), now));
+        condIn.pump(now, this::deliver);
+    }
+
+    private void deliver(byte[] data, int n) {
+        if (n == Header.SIZE + SessionCodec.CHALLENGE_BYTES && (data[0] & 0xFF) == Header.PROTO
+                && (data[2] & 0xFF) == MsgType.CHALLENGE && (data[3] & 0xFF) == Connection.CH_CONTROL) {
+            onChallenge(ByteBuffer.wrap(data, Header.SIZE, SessionCodec.CHALLENGE_BYTES));
+            return;
+        }
+        if (connection != null) connection.onPacket(ByteBuffer.wrap(data, 0, n), now);
+    }
+
+    /**
+     * E-NET-8: the server wants proof that we receive at this address. Start a fresh Connection whose
+     * SEQs continue the old one's (so its stale JOIN_REQ copies look old to the server) and ask again
+     * with the cookie. The same cookie twice (our retransmits crossing) is ignored.
+     */
+    private void onChallenge(ByteBuffer body) {
+        SessionCodec.Challenge c = SessionCodec.decodeChallenge(body);
+        if (joined || welcome == null || (c.cookieHi() == cookieHi && c.cookieLo() == cookieLo)) return;
+        if (++challenges > MAX_CHALLENGES) return;
+        cookieHi = c.cookieHi();
+        cookieLo = c.cookieLo();
+        int seq = connection == null ? 0 : connection.nextSeq();
+        startJoin(seq);
     }
 
     private void sendRaw(byte[] data, int len) {
@@ -234,20 +265,28 @@ public final class ClientSession {
             udp.configureBlocking(false);
             udp.connect(new InetSocketAddress(host, w.udpPort()));
             udp.register(selector, SelectionKey.OP_READ);
-            connection = new Connection(packet -> {
-                int len = packet.remaining();
-                packet.get(scratch, 0, len);
-                condOut.submit(scratch, len, now);
-            }, new Connection.Listener() {
-                @Override public void onMessage(int channel, int type, ByteBuffer body) { onUdpMessage(channel, type, body); }
-            }, now);
-            ByteBuffer b = ByteBuffer.allocate(8);
-            SessionCodec.encodeJoinReq(b, new SessionCodec.JoinReq(w.token(), w.playerId()));
-            connection.sendReliable(Connection.CH_CONTROL, MsgType.JOIN_REQ, b.array(), 0, b.position());
+            welcome = w;
+            startJoin(0);
         } catch (IOException e) {
             inbox.add(new NetEvent.ConnectFailed("cannot open UDP: " + e.getMessage()));
             running = false;
         }
+    }
+
+    private void startJoin(int firstSeq) {
+        LobbyCodec.Welcome w = welcome;
+        connection = new Connection(packet -> {
+            int len = packet.remaining();
+            packet.get(scratch, 0, len);
+            condOut.submit(scratch, len, now);
+        }, new Connection.Listener() {
+            @Override public void onMessage(int channel, int type, ByteBuffer body) { onUdpMessage(channel, type, body); }
+        }, now);
+        connection.startAtSeq(firstSeq);
+        if (w.keyHi() != 0 || w.keyLo() != 0) connection.setAuth(new PacketAuth(PacketAuth.key(w.keyHi(), w.keyLo())));
+        ByteBuffer b = ByteBuffer.allocate(SessionCodec.JOIN_REQ_BYTES);
+        SessionCodec.encodeJoinReq(b, new SessionCodec.JoinReq(w.token(), w.playerId(), cookieHi, cookieLo));
+        connection.sendReliable(Connection.CH_CONTROL, MsgType.JOIN_REQ, b.array(), 0, b.position());
     }
 
     private void onUdpMessage(int channel, int type, ByteBuffer body) {

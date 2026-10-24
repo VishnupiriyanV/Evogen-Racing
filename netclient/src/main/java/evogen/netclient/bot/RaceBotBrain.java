@@ -35,6 +35,8 @@ public final class RaceBotBrain {
     private RaceDriver driver;
     private final double[] others = new double[2 * (RaceCodec.MAX_PLAYERS - 1)];
     private int otherCount;
+    private final int[] towX = new int[RaceCodec.MAX_PLAYERS], towY = new int[RaceCodec.MAX_PLAYERS];
+    private final int[] towH = new int[RaceCodec.MAX_PLAYERS], towS = new int[RaceCodec.MAX_PLAYERS];
     private int[] delayLine;
     private int delayPos;
     private final int partCode;
@@ -103,8 +105,23 @@ public final class RaceBotBrain {
                 if (r == null || !r.present || otherCount == others.length / 2) continue;
                 others[2 * otherCount] = r.qx / (double) RemoteCar.POS_SCALE;
                 others[2 * otherCount + 1] = r.qy / (double) RemoteCar.POS_SCALE;
+                towX[otherCount] = r.qx << RemoteCar.POS_SHIFT;
+                towY[otherCount] = r.qy << RemoteCar.POS_SHIFT;
+                towH[otherCount] = r.finished() ? -1 : r.qh << 8;
+                towS[otherCount] = r.qs << 8;
                 otherCount++;
             }
+            // bots have no interpolation: they predict the tow from the newest snapshot's remotes,
+            // dead-reckoned one round trip (the pending inputs) ahead
+            int n = 0;
+            for (int i = 0; i < otherCount; i++) {
+                if (towH[i] < 0) continue;
+                towX[n] = towX[i];
+                towY[n] = towY[i];
+                towS[n] = towS[i];
+                towH[n++] = towH[i];
+            }
+            predictor.setTowCars(towX, towY, towH, towS, n, predictor.pendingCount());
         }
     }
 
@@ -137,6 +154,13 @@ public final class RaceBotBrain {
                 jumpFarCount++;
             }
         }
+    }
+
+    /** One line for the bot log when the part ends: prediction corrections and slipstream use. */
+    public String summary() {
+        if (predictor == null) return "no track";
+        return String.format("max correction %.2f px, last %.2f px, towed %d ticks",
+                predictor.maxCorrectionPx, predictor.lastCorrectionPx, predictor.towedTicks);
     }
 
     public void onTick(BotActions act) {

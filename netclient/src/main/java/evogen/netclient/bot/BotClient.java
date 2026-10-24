@@ -138,6 +138,7 @@ public final class BotClient {
             if (p == ClientModel.Phase.LOBBY && lastPhase == ClientModel.Phase.FINAL) sessionsCompleted++;
             if (p == ClientModel.Phase.ON_TRACK) startBrain();
             if (p != ClientModel.Phase.ON_TRACK) {
+                if (brain != null) Log.info("%s part %d: %s", name, brainPart, brain.summary());
                 brain = null;
                 early.clear();
             }
