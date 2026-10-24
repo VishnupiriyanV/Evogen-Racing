@@ -343,7 +343,8 @@ public final class EvogenGame extends Game {
     public String hostGame(String name, int avatarIdx, String calendarCsv) {
         if (hosted == null) {
             try {
-                hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv}));
+                hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv,
+                        "--replay-dir=" + outputPath(evogen.client.screens.ReplayScreen.DIR)}));
             } catch (IOException e) {
                 return "Cannot host: " + e.getMessage() + " (is another server running?)";
             }
