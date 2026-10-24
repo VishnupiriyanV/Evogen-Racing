@@ -5,6 +5,7 @@ tasks.withType(JavaCompile).configureEach { options.release = 25; options.encodi
 dependencies {
     api project(':common')
     testImplementation project(':server')
+    testImplementation project(':rendezvous')
     testImplementation platform('org.junit:junit-bom:5.11.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

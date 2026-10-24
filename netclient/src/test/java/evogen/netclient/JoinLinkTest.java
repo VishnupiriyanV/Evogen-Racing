@@ -56,6 +56,25 @@ class JoinLinkTest {
         assertThrows(IllegalArgumentException.class, () -> JoinLink.parse("[]:47001", 1));
     }
 
+    @Test void onlineLinksAndCodes() {
+        JoinLink l = JoinLink.online("203.0.113.7", 47010, 0xCAFEBABEL);
+        assertTrue(l.isOnline());
+        assertEquals(0xCAFEBABEL, JoinLink.roomOf(l.host()));
+        assertEquals("203.0.113.7", JoinLink.rendezvousHostOf(l.host()));
+        String link = l.link();
+        assertTrue(link.startsWith("evogen://online/"), link);
+        assertEquals(l, JoinLink.parse(link, 1));
+        assertEquals(l, JoinLink.parse("online/" + link.substring(link.indexOf('/', 9) + 1, link.lastIndexOf(':')), 1), "default rendezvous port");
+        String code = l.code();
+        assertEquals(22, code.length(), code);
+        assertTrue(code.startsWith("ON-"));
+        assertEquals(l, JoinLink.parse(code, 1));
+        assertEquals(l, JoinLink.parse(code.toLowerCase().replace("-", ""), 1));
+        assertFalse(new JoinLink("192.168.1.2", 47001).isOnline());
+        assertNull(JoinLink.online("rv.example.org", 47010, 5).code(), "codes need an IPv4 rendezvous");
+        assertThrows(IllegalArgumentException.class, () -> JoinLink.parse("online/ABC@1.2.3.4", 1));
+    }
+
     @Test void recognisesTailscaleAddresses() {
         assertTrue(JoinLink.isTailscale("100.64.0.1"));
         assertTrue(JoinLink.isTailscale("100.127.255.254"));

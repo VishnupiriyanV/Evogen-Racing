@@ -1,6 +1,7 @@
 package evogen.server;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -9,6 +10,7 @@ import java.util.SplittableRandom;
 import evogen.common.game.GameConstants;
 import evogen.common.net.DiscoveryCodec;
 import evogen.common.net.Ports;
+import evogen.common.net.RendezvousCodec;
 import evogen.common.util.Log;
 import evogen.server.net.DiscoveryResponder;
 import evogen.server.net.TcpLobbyServer;
@@ -40,6 +42,19 @@ public final class ServerMain {
 
         public int udpPort() { return udpPort; }
         public int tcpPort() { return tcpPort; }
+        /** Test access to the UDP side (NAT emulation, public address). */
+        public UdpServer udp() { return udp; }
+
+        /**
+         * E-NET-12: register this game as {@code room} with the rendezvous at {@code rv} (UDP and TCP,
+         * same port) so joiners behind NATs can find it, punch, and reach the lobby through the relay.
+         */
+        public void enableRendezvous(InetSocketAddress rv, long room) {
+            udp.enableRendezvous(rv, room, ticket -> tcp.connectRelay(rv, ticket));
+            Log.info("online game: room %s via rendezvous %s (link evogen://online/%s@%s:%d)", RendezvousCodec.roomCode(room), rv,
+                    RendezvousCodec.roomCode(room), rv.getHostString(), rv.getPort());
+        }
+
         /** The LAN discovery port, or -1 when discovery is off. */
         public int discoveryPort() { return discovery == null ? -1 : discovery.port(); }
 
@@ -62,10 +77,21 @@ public final class ServerMain {
     }
 
     public static void main(String[] args) throws Exception {
+        for (String a : args) {
+            if (a.equals(RENDEZVOUS_ONLY) || a.startsWith(RENDEZVOUS_ONLY + "=")) {
+                String port = a.length() > RENDEZVOUS_ONLY.length() ? a.substring(RENDEZVOUS_ONLY.length() + 1) : String.valueOf(Ports.RENDEZVOUS);
+                evogen.rendezvous.RendezvousMain.main(new String[] {"--port=" + port});
+                return;
+            }
+        }
         int discoveryPort = Ports.DISCOVERY;
+        String rendezvous = null;
+        long room = -1;
         java.util.List<String> rest = new java.util.ArrayList<>();
         for (String a : args) {
             if (a.startsWith(DISCOVERY_OPTION)) discoveryPort = Integer.parseInt(a.substring(DISCOVERY_OPTION.length()));
+            else if (a.startsWith(RENDEZVOUS_OPTION)) rendezvous = a.substring(RENDEZVOUS_OPTION.length());
+            else if (a.startsWith(ROOM_OPTION)) room = RendezvousCodec.parseRoom(a.substring(ROOM_OPTION.length()));
             else rest.add(a);
         }
         ServerConfig config = ServerConfig.parse(rest.toArray(new String[0]));
@@ -75,12 +101,25 @@ public final class ServerMain {
             Log.warn("--bots is not supported by the headless server; start them with :netclient:runBot");
         }
         ServerHandle handle = startInBackground(config, discoveryPort);
+        if (rendezvous != null) {
+            int colon = rendezvous.lastIndexOf(':');
+            boolean hasPort = colon > 0 && rendezvous.indexOf(':') == colon;
+            String rvHost = hasPort ? rendezvous.substring(0, colon) : rendezvous;
+            int rvPort = hasPort ? Integer.parseInt(rendezvous.substring(colon + 1)) : Ports.RENDEZVOUS;
+            if (room < 0) room = new SecureRandom().nextInt() & 0xFFFFFFFFL;
+            handle.enableRendezvous(new InetSocketAddress(rvHost, rvPort), room);
+        }
         Runtime.getRuntime().addShutdownHook(new Thread(handle::stop, "shutdown"));
         handle.join();
     }
 
     /** {@code --discovery-port=N} (0 = ephemeral, -1 = off); kept out of ServerConfig on purpose. */
     public static final String DISCOVERY_OPTION = "--discovery-port=";
+    /** E-NET-12: {@code --rendezvous=host[:47010]} and optional {@code --room=ABCDEFG} (else random). */
+    public static final String RENDEZVOUS_OPTION = "--rendezvous=";
+    public static final String ROOM_OPTION = "--room=";
+    /** Run only the rendezvous helper (packaging/server/evogen-rendezvous.service). */
+    public static final String RENDEZVOUS_ONLY = "--rendezvous-only";
 
     /** Tests run on port 0 and must not answer LAN scans on 47002; a real server (or a hosted game) does. */
     public static ServerHandle startInBackground(ServerConfig config) throws IOException {

@@ -19,6 +19,8 @@ import evogen.common.net.ConditionerProfile;
 import evogen.common.net.Connection;
 import evogen.common.net.Header;
 import evogen.common.net.MsgType;
+import evogen.common.net.NatFilter;
+import evogen.common.net.RendezvousCodec;
 import evogen.common.net.PacketAuth;
 import evogen.common.util.Log;
 
@@ -94,6 +96,18 @@ public final class UdpServer implements AutoCloseable {
 
     public long droppedUnknown, challengesSent, authFailures;
 
+    // E-NET-12: hole punching through a rendezvous helper; all set once before or by the loop thread
+    public static final long REGISTER_EVERY_NS = 20_000_000_000L;
+    public static final int PUNCHES = 3;
+    private volatile InetSocketAddress rendezvous;
+    private volatile long room;
+    private volatile java.util.function.LongConsumer onPunchTicket;
+    private volatile InetSocketAddress publicAddress;
+    private volatile NatFilter nat;
+    private long lastRegisterNs = Long.MIN_VALUE / 2;
+    private final ByteBuffer rvBuf = ByteBuffer.allocate(RendezvousCodec.MAX_DATAGRAM);
+    public long punchesSent;
+
     public UdpServer(int port, ConditionerProfile profile, long seed) throws IOException {
         this.profile = profile;
         this.seed = seed;
@@ -156,6 +170,12 @@ public final class UdpServer implements AutoCloseable {
             receiveBuf.flip();
             int len = receiveBuf.remaining();
             receiveBuf.get(inScratch, 0, len);
+            NatFilter n = nat;
+            if (n != null && !n.allows(from)) continue;
+            if (rendezvous != null && from.equals(rendezvous)) {
+                onRendezvous(len);
+                continue;
+            }
             Peer peer = peers.get(from);
             if (peer == null) peer = admit((InetSocketAddress) from, len, nowNs);
             if (peer != null) peer.in.submit(inScratch, len, nowNs);
@@ -215,8 +235,57 @@ public final class UdpServer implements AutoCloseable {
         challengesSent++;
     }
 
+    /**
+     * E-NET-12: register {@code room} with the rendezvous from this game socket (so it sees our NAT's
+     * public mapping) and keep it registered; on each PUNCH notice send PUNCHES datagrams towards the
+     * joiner and hand the ticket to {@code onPunchTicket} (the lobby relay).
+     */
+    public void enableRendezvous(InetSocketAddress rv, long room, java.util.function.LongConsumer onPunchTicket) {
+        this.room = room;
+        this.onPunchTicket = onPunchTicket;
+        this.rendezvous = rv;
+        selector.wakeup();
+    }
+
+    public InetSocketAddress publicAddress() { return publicAddress; }
+
+    /** Test aid: behave like a port-restricted cone NAT (drop datagrams from endpoints we never sent to). */
+    public void setNatEmulation(NatFilter filter) { nat = filter; }
+
+    private void onRendezvous(int len) {
+        ByteBuffer b = ByteBuffer.wrap(inScratch, 0, len);
+        try {
+            if (RendezvousCodec.readType(b) != MsgType.RV_PEER) return;
+            RendezvousCodec.Peer p = RendezvousCodec.decodePeer(b);
+            if (p.role() == RendezvousCodec.ROLE_SELF) {
+                if (publicAddress == null) Log.info("rendezvous: registered room %s, public address %s", RendezvousCodec.roomCode(room), p.address());
+                publicAddress = p.address();
+            } else if (p.role() == RendezvousCodec.ROLE_JOINER) {
+                Log.info("rendezvous: punching towards %s", p.address());
+                rvBuf.clear();
+                RendezvousCodec.encodePunch(rvBuf);
+                for (int i = 0; i < PUNCHES; i++) sendRaw(p.address(), rvBuf.array(), rvBuf.position());
+                punchesSent += PUNCHES;
+                java.util.function.LongConsumer c = onPunchTicket;
+                if (c != null) c.accept(p.ticket());
+            }
+        } catch (java.nio.BufferUnderflowException | IllegalArgumentException e) {
+            droppedUnknown++;
+        }
+    }
+
+    private void registerIfDue(long nowNs) {
+        InetSocketAddress rv = rendezvous;
+        if (rv == null || nowNs - lastRegisterNs < REGISTER_EVERY_NS) return;
+        lastRegisterNs = nowNs;
+        rvBuf.clear();
+        RendezvousCodec.encodeRegister(rvBuf, new RendezvousCodec.Register(room));
+        sendRaw(rv, rvBuf.array(), rvBuf.position());
+    }
+
     public void pollAllOutgoing(long nowNs) throws IOException {
         lastNowNs = nowNs;
+        registerIfDue(nowNs);
         for (int i = 0; i < peerBySeat.length; i++) {
             Peer peer = peerBySeat[i];
             if (peer == null) continue;
@@ -230,6 +299,8 @@ public final class UdpServer implements AutoCloseable {
     }
 
     private void sendRaw(InetSocketAddress to, byte[] data, int len) {
+        NatFilter n = nat;
+        if (n != null) n.onSend(to);
         sendBuf.clear();
         sendBuf.put(data, 0, len);
         sendBuf.flip();

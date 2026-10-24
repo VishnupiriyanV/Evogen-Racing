@@ -8,6 +8,7 @@
 - [x] E-NET-9 Path MTU discovery
 - [x] E-NET-11 IPv6
 - [x] E-NET-13 LAN discovery
+- [x] E-NET-12 NAT hole punching with a rendezvous helper
 
 ## Log
 
@@ -17,6 +18,7 @@
 - 2026-10-24 E-NET-9 — `Connection` probes PINGs padded to 1200/1400/1472 B (one in flight, 250 ms apart, 1 s timeout, 3 attempts per size), tracks the largest acked probe as per-connection `pmtu` (start 1200), `maxUnreliablePayload()` = pmtu − 20; probe losses excluded from the congestion loss count. `PmtuTest`: a path dropping > 1280 B settles at the acked 1200 probe after 1 + 3 probes, sends nothing over 1200 afterwards, refuses a larger body, 0 congestion losses; a 1472 path reaches 1472 in 3 probes. A 16-car full snapshot (210 B) is one packet at any of these sizes.
 - 2026-10-24 E-NET-11 — `UdpServer` opens an INET6 `DatagramChannel` (fallback INET) bound to the wildcard = `::` dual-stack; `TcpLobbyServer` binds `::` (fallback 0.0.0.0). `JoinLink` parses/prints bracketed IPv6 (`evogen://[fd7a::1]:47001`, `[v6]`, bare `fe80::1%eth0`, mixed `v4,[v6]:port`), `isIpv6()`; codes stay IPv4-only. New `ClientServerIT.botsJoinOverIpv6Loopback`: two bots join over `::1` and reach the race in 10.6 s; the IPv4 ITs on the same dual-stack server still pass.
 - 2026-10-24 E-NET-13 — `Ports.DISCOVERY` 47002; `DiscoveryCodec` (magic 0xA7 + `0x5A DISCOVER proto u8` / `0x5B ANNOUNCE tcpPort u16, players, maxPlayers, phase, hostName str8, trackId`); `DiscoveryResponder` (own thread + SO_REUSEADDR socket, ≤ 10 replies/s, only answers our protocol version, reads a volatile `Session.LobbyInfo` the loop thread updates in `broadcastLobbyState`); `LanBrowser` (broadcast to 255.255.255.255 + each interface broadcast + 127.0.0.1, 1 s window, background rescan every 3 s); `ServerMain.startInBackground(config, discoveryPort)` + `--discovery-port`; ConnectScreen "Games on this network" column (right of the panel, up to 6 rows, click fills the address box); install script opens UDP 47002. `DiscoveryCodecTest` round-trips; `LanBrowserIT` finds a server on 127.0.0.1 (1005 ms scan, 0/16 players, lobby, Spa).
+- 2026-10-24 E-NET-12 — new module `rendezvous` (`RendezvousServer`/`RendezvousMain`, UDP + TCP on one port, default 47010 = `Ports.RENDEZVOUS`; registered in settings.gradle). `RendezvousCodec` (0x59 REGISTER, 0x5C LOOKUP, 0x5D PEER with roles self/host/joiner/not-found, 0x5E RELAY TCP frame, 0x5F PUNCH) + room codes. `UdpServer`: REGISTER from the game socket every 20 s, on the PUNCH notice (PEER role 2) 3 PUNCH datagrams to the joiner + `TcpLobbyServer.connectRelay` dials the relay so the lobby is spliced; `ClientSession`: online hosts (`online/<room>@rv`) look up, punch, relay the TCP lobby, then JOIN_REQ to the host's public mapping on the same UDP socket. `JoinLink.online`, `ON-…` codes and `evogen://online/…` links. `NatFilter` (port-restricted cone emulation) for tests. `ServerMain --rendezvous=…/--room=…/--rendezvous-only`; packaging: `evogen-rendezvous.service`, `WITH_RENDEZVOUS=1` in install-server.sh (opens 47010 udp/tcp). Tests: `RendezvousCodecTest`; `HolePunchIT` on localhost with both ends behind fake NATs — direct join fails, rendezvous join succeeds in 40 ms (3 host punches, 1 relay), unknown room fails at once. Live (lane ports): rendezvous 47123 + server 47120/47121 + 2 `runBot` bots via `online/0EVGEN1@127.0.0.1`: both punched and bound, qualifying and race ran.
 
 ## Decisions
 
@@ -37,6 +39,11 @@
 - E-NET-13: discovery port kept **out of `ServerConfig`** (other lanes add fields there): `ServerMain.main` strips `--discovery-port=N`; `startInBackground(config)` binds 47002 unless the config's UDP port is 0 (tests), so test servers never answer real LAN scans; a game hosted from the client does announce.
 - E-NET-13: framing `0xA7, type, payload` (the card gives only the payloads); servers reply only to DISCOVERs with their own `PROTO_VERSION`, so incompatible servers are not listed. De-dup by `hostName:tcpPort` (one server answering on loopback and LAN appears once). IPv4 broadcast only, no multicast/IPv6.
 - E-NET-13: files beyond the card: `Ports`, `MsgType` (names), `Session` (volatile `LobbyInfo`, 6 lines), `ServerMain` (start/stop the responder), `tools/evogen.lua` (names).
+- E-NET-12: **the TCP lobby is relayed by the rendezvous** (RV_RELAY splice; the host dials out on each PUNCH notice). The card only covers UDP, but HELLO/WELCOME run over TCP and TCP cannot be hole-punched portably from Java; the lobby is a few hundred bytes, game traffic still goes peer-to-peer. F6 TCP mode over an online join also goes through the relay.
+- E-NET-12: the "3 empty PINGs" are 2-byte RV_PUNCH datagrams, not Connection PINGs: a PING with a header would enter the joiner's AckTracker before the real connection exists (same poisoning problem as E-NET-8's stale JOIN_REQs).
+- E-NET-12: the fake NATs filter (port-restricted cone: only endpoints we sent to get in) but do not rewrite addresses — on loopback private = public, and filtering is what makes a direct join fail. Implemented as `NatFilter` hooks in `UdpServer`/`ClientSession` (null in normal runs) rather than inside `Conditioner`, which has no addresses.
+- E-NET-12: online links are a JoinLink with host `online/<room7>@<rv>` and the rendezvous port, so `EvogenGame`, `ConnectScreen` and `BotClient` needed no change (`ClientSession.connect` recognises the host form). Room codes are 7 base32 chars ≤ 2^32 (first char 0–3); a mistyped one is a ConnectFailed, not a crash.
+- E-NET-12: files beyond the card: `Ports`, `MsgType`, `NatFilter`, `RendezvousCodec`, `ServerMain`, `TcpLobbyServer` (relay dial-out), `server/build.gradle` (depends on `rendezvous` so the server zip can run it), `netclient/build.gradle` (test dependency), `tools/evogen.lua`.
 
 ## Measurements
 
@@ -47,6 +54,7 @@
 - E-NET-10: 1000 × 4096 B + 1000 small on CH_SESSION, 30 % loss, 5 % dup, 20–60 ms one way: 86.2 s simulated, 4908 resends, 4000 fragments, 1000 reassembled. 16-player SESSION_START 594 B (1 packet).
 - E-NET-9: simulated 1472-byte path: pmtu 1472 after 3 probes (≈ 0.8 s after the first ack), max unreliable body 1452 B; 1280-byte path: pmtu 1200 after 4 probes, the 3 × 1400 probes the only drops. 16-car full snapshot 210 B → 1 packet.
 - E-NET-13: loopback scan 1005 ms (the 1 s collection window), reply received well inside it.
+- E-NET-12: localhost through two fake NATs: online join 40 ms from connect to Joined (lookup + punch + relayed HELLO/WELCOME + challenge + JOIN_ACK).
 
 ## Human checks
 
@@ -54,3 +62,4 @@
 - E-NET-9 🧑 Real LAN: two machines, confirm with Wireshark that the 1400/1472-byte PINGs (0x04, mostly zeros) are acked and no IP fragments appear; then a 16-car race still uses one packet per snapshot.
 - E-NET-11 🧑 Two machines join over IPv6 link-local or Tailscale IPv6 with a link like `evogen://[fd7a:115c:a1e0::1]:47001` (link-local needs the zone: `[fe80::1%wlan0]`).
 - E-NET-13 🧑 Second machine on the same Wi-Fi: the connect screen lists the host under "Games on this network" within 3 s (client-isolated / guest networks will not); also look at the column's layout next to the panel.
+- E-NET-12 🧑 Two home networks: run the rendezvous on a public VM (`WITH_RENDEZVOUS=1 sudo ./install-server.sh`), host with `--rendezvous=<vm ip>`, join with the printed `ON-…` code; record which NAT types worked (symmetric NAT is expected to fail → use Tailscale).

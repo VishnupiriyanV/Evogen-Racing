@@ -195,6 +195,31 @@ repeats every 3 s while the connect screen is open. Servers answer at most 10 DI
 The server binds 47002 with SO_REUSEADDR so several servers on one machine all answer; servers
 started on port 0 (tests) do not bind it; `--discovery-port=N` overrides (−1 off). IPv4 only.
 
+### 5.4 Rendezvous and hole punching (UDP + TCP 47010, E-NET-12)
+
+`rendezvous` module (`RendezvousServer`; also `EvogenRacingServer --rendezvous-only[=port]`) on a
+machine with a public address. Datagrams = `magic u8 (0xA7), type u8, payload`; addresses are
+`family u8 (4|6), addr bytes[4|16], port u16`.
+
+| Code | Name | Where | Payload |
+|---|---|---|---|
+| 0x59 | RV_REGISTER | host → rv (from the **game** UDP socket, every 20 s) | `room u32` |
+| 0x5C | RV_LOOKUP | joiner → rv (from its game UDP socket, every 0.5 s, ≤ 3 s) | `room u32` |
+| 0x5D | RV_PEER | rv → host / joiner | `role u8, ticket u32, address`: role 0 = your public address (REGISTER answer), 1 = the host (to the joiner), 2 = the joiner (to the host: the PUNCH notice), 3 = no such room |
+| 0x5F | RV_PUNCH | host ↔ joiner | empty (2-byte datagram): opens the sender's NAT towards the peer; receivers drop it |
+| 0x5E | RV_RELAY | first TCP frame to rv:47010 | `ticket u32, role u8 (1 joiner, 2 host)` — then rv splices the two sockets |
+
+Flow: the host registers its room; the joiner looks it up and gets the host's public UDP address +
+a ticket, while the host gets the joiner's public address; each sends 3 PUNCHes to the other; the
+joiner opens TCP to the rendezvous with RELAY(ticket, 1), the host dials out with RELAY(ticket, 2),
+and the rendezvous pipes the two: the lobby (HELLO, WELCOME…) is relayed, all game UDP goes direct,
+JOIN_REQ to the host's public address with the usual cookie/AUTH handshake. Rooms live 60 s after the
+last REGISTER, tickets 15 s. Symmetric NATs (a new mapping per destination) defeat this; use Tailscale.
+
+Online links: `evogen://online/<room7>@<rendezvous>[:47010]`; online invite codes
+`ON-XXXXX-XXXXX-RRRRRRR` (rendezvous IPv4 + port, then the room, all Crockford base32). The host starts
+with `--rendezvous=host[:port] [--room=ABCDEFG]` and logs its link.
+
 Server REJECT reasons: `"Game full"`, `"Game in progress"`, `"Bad protocol version"`, `"Bad name"`.
 
 ## 6. Snapshots, deltas and acks (generic rules)

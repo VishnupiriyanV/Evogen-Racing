@@ -33,6 +33,13 @@ public final class MsgType {
     public static final int DISCOVER = 0x5A;
     public static final int ANNOUNCE = 0x5B;
 
+    /** E-NET-12 rendezvous (RendezvousCodec): UDP 47010 datagrams, plus the first frame on its TCP relay. */
+    public static final int RV_REGISTER = 0x59;
+    public static final int RV_LOOKUP = 0x5C;
+    public static final int RV_PEER = 0x5D;
+    public static final int RV_RELAY = 0x5E;
+    public static final int RV_PUNCH = 0x5F;
+
     private MsgType() {}
 
     public static String name(int code) {
@@ -62,6 +69,11 @@ public final class MsgType {
             case TUNNEL -> "TUNNEL";
             case DISCOVER -> "DISCOVER";
             case ANNOUNCE -> "ANNOUNCE";
+            case RV_REGISTER -> "RV_REGISTER";
+            case RV_LOOKUP -> "RV_LOOKUP";
+            case RV_PEER -> "RV_PEER";
+            case RV_RELAY -> "RV_RELAY";
+            case RV_PUNCH -> "RV_PUNCH";
             default -> String.format("0x%02x?", code);
         };
     }

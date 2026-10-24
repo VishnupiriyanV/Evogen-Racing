@@ -2,6 +2,8 @@ package evogen.netclient;
 
 import java.util.List;
 import java.util.Locale;
+import evogen.common.net.Ports;
+import evogen.common.net.RendezvousCodec;
 
 public record JoinLink(String host, int port, String alt) {
     public static final String SCHEME = "evogen://";
@@ -13,12 +15,35 @@ public record JoinLink(String host, int port, String alt) {
         this(host, port, null);
     }
 
+    // E-NET-12 "online" links: host = "online/<room7>@<rendezvous host>", port = rendezvous port
+    public static final String ONLINE = "online/";
+    private static final String ONLINE_CODE = "ON";
+
+    public static JoinLink online(String rendezvousHost, int rendezvousPort, long room) {
+        return new JoinLink(ONLINE + RendezvousCodec.roomCode(room) + "@" + rendezvousHost, rendezvousPort);
+    }
+
+    public boolean isOnline() { return isOnlineHost(host); }
+
+    public static boolean isOnlineHost(String h) {
+        return h != null && h.startsWith(ONLINE) && h.indexOf('@') == ONLINE.length() + RendezvousCodec.ROOM_CHARS;
+    }
+
+    public static long roomOf(String onlineHost) {
+        return RendezvousCodec.parseRoom(onlineHost.substring(ONLINE.length(), ONLINE.length() + RendezvousCodec.ROOM_CHARS));
+    }
+
+    public static String rendezvousHostOf(String onlineHost) {
+        return onlineHost.substring(onlineHost.indexOf('@') + 1);
+    }
+
     public List<String> hosts() {
         return alt == null ? List.of(host) : List.of(host, alt);
     }
 
     /** IPv6 literals are bracketed, as in URLs: {@code evogen://[fd7a::1]:47001}. */
     public String link() {
+        if (isOnline()) return SCHEME + ONLINE + RendezvousCodec.roomCode(roomOf(host)) + "@" + bracket(rendezvousHostOf(host)) + ":" + port;
         return SCHEME + bracket(host) + (alt != null ? "," + bracket(alt) : "") + ":" + port;
     }
 
@@ -31,6 +56,12 @@ public record JoinLink(String host, int port, String alt) {
     }
 
     public String code() {
+        if (isOnline()) {
+            long rv = ipv4(rendezvousHostOf(host));
+            if (rv < 0) return null;
+            String s = base32((rv << 16) | (port & 0xFFFF), CODE_CHARS);
+            return ONLINE_CODE + "-" + s.substring(0, 5) + "-" + s.substring(5) + "-" + RendezvousCodec.roomCode(roomOf(host));
+        }
         long ip = ipv4(host);
         if (ip < 0) return null;
         String s = base32((ip << 16) | (port & 0xFFFF), CODE_CHARS);
@@ -76,6 +107,13 @@ public record JoinLink(String host, int port, String alt) {
         if (t.isEmpty()) throw new IllegalArgumentException("Type an address or an invite code");
         if (t.toLowerCase(Locale.ROOT).startsWith(SCHEME)) t = t.substring(SCHEME.length());
         while (t.endsWith("/")) t = t.substring(0, t.length() - 1);
+        if (t.toLowerCase(Locale.ROOT).startsWith(ONLINE)) return parseOnline(t.substring(ONLINE.length()));
+        String onlineCompact = t.replace("-", "").replace(" ", "").toUpperCase(Locale.ROOT);
+        if (onlineCompact.startsWith(ONLINE_CODE) && onlineCompact.length() == ONLINE_CODE.length() + CODE_CHARS + RendezvousCodec.ROOM_CHARS
+                && !t.contains(".") && !t.contains(":")) {
+            JoinLink rv = decodeCode(onlineCompact.substring(ONLINE_CODE.length(), ONLINE_CODE.length() + CODE_CHARS));
+            return online(rv.host, rv.port, RendezvousCodec.parseRoom(onlineCompact.substring(ONLINE_CODE.length() + CODE_CHARS)));
+        }
         if (t.startsWith("[") || (t.indexOf(',') > 0 && t.indexOf('[') > 0)) return parseBracketed(t, defaultPort);
         String compact = t.replace("-", "").replace(" ", "").toUpperCase(Locale.ROOT);
         boolean plain = !t.contains(".") && !t.contains(":");
@@ -95,6 +133,16 @@ public record JoinLink(String host, int port, String alt) {
             }
         }
         return withHosts(t, defaultPort);
+    }
+
+    /** {@code ROOM7@rendezvous[:port]} (port defaults to {@link Ports#RENDEZVOUS}). */
+    private static JoinLink parseOnline(String rest) {
+        int at = rest.indexOf('@');
+        if (at < 0) throw new IllegalArgumentException("Online link needs room@rendezvous: " + rest);
+        long room = RendezvousCodec.parseRoom(rest.substring(0, at));
+        JoinLink rv = rest.substring(at + 1).startsWith("[") ? parseBracketed(rest.substring(at + 1), Ports.RENDEZVOUS)
+                : parse(rest.substring(at + 1), Ports.RENDEZVOUS);
+        return online(rv.host, rv.port, room);
     }
 
     /** {@code [v6]:port}, {@code [v6]}, {@code [v6],other:port}, {@code v4,[v6]:port}. */
