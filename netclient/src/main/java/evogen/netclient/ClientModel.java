@@ -129,7 +129,7 @@ public final class ClientModel {
                 SessionCodec.PlayerStatus s = SessionCodec.decodePlayerStatus(b);
                 PlayerInfo p = players.get(s.id());
                 if (p != null) {
-                    players.put(p.id(), new PlayerInfo(p.id(), p.name(), p.avatarIdx(), p.colorIdx(), p.bot(), s.connected()));
+                    players.put(p.id(), p.withConnected(s.connected()));
                 }
             }
             default -> { }

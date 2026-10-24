@@ -27,6 +27,8 @@ public final class MsgType {
     public static final int BYE = 0x56;
     public static final int SET_TRANSPORT = 0x57;
     public static final int TUNNEL = 0x58;
+    /** TCP lobby, C→S: pick a team (E-GAME-9). From the lane's assigned 0x18–0x1B block. */
+    public static final int SET_TEAM = 0x18;
 
     private MsgType() {}
 
@@ -54,6 +56,7 @@ public final class MsgType {
             case BYE -> "BYE";
             case SET_TRANSPORT -> "SET_TRANSPORT";
             case TUNNEL -> "TUNNEL";
+            case SET_TEAM -> "SET_TEAM";
             default -> String.format("0x%02x?", code);
         };
     }

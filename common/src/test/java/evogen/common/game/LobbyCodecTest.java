@@ -73,4 +73,18 @@ class LobbyCodecTest {
     private void assertDone() {
         assertFalse(b.hasRemaining(), "decoder left bytes unread");
     }
+
+    @Test void setTeam() {
+        LobbyCodec.encodeSetTeam(b, 3);
+        assertEquals(3, LobbyCodec.decodeSetTeam(flipped()));
+        assertDone();
+    }
+
+    @Test void lobbyStateKeepsTeams() {
+        var m = new LobbyCodec.LobbyState(LobbyCodec.PHASE_LOBBY, 0, List.of(
+                new LobbyCodec.LobbySeat(new PlayerInfo(0, "Ana", 3, 0, false, true, 1), true),
+                new LobbyCodec.LobbySeat(new PlayerInfo(1, "Ben", 1, 1, true, true, 3), false)));
+        LobbyCodec.encodeLobbyState(b, m);
+        assertEquals(m, LobbyCodec.decodeLobbyState(flipped()));
+    }
 }

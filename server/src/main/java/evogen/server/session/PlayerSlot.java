@@ -15,9 +15,11 @@ public final class PlayerSlot {
     public int score;
     public int lastDelta;
     public boolean inSession;
+    public int team;
 
     public PlayerSlot(int id) {
         this.id = id;
+        this.team = PlayerInfo.defaultTeam(id);
     }
 
     public void clear() {
@@ -32,6 +34,7 @@ public final class PlayerSlot {
         score = 0;
         lastDelta = 0;
         inSession = false;
+        team = PlayerInfo.defaultTeam(id);
     }
 
     public boolean connected() {
@@ -39,6 +42,6 @@ public final class PlayerSlot {
     }
 
     public PlayerInfo info() {
-        return new PlayerInfo(id, name, avatarIdx, id, bot, connected());
+        return new PlayerInfo(id, name, avatarIdx, id, bot, connected(), team);
     }
 }

@@ -91,6 +91,14 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 
 `Scoring.pointsFor`. Points are added at the race classification.
 
+**Teams and the constructors' championship (E-GAME-9).** Every driver is in one of four teams
+(`PlayerInfo.team`, 0–3, sent in the PlayerInfo flags bits 2–3). The server deals seats round the
+teams (seat % 4); in the lobby a driver may pick another team (`SET_TEAM`, ignored once the
+championship has started). A team's total is the sum of its drivers' points
+(`Scoring.teamTotals`, `Session.teamTotals()`); the standings screen shows the constructors' table
+when at least one team has two drivers. Team totals are derived from driver points, so no new
+message carries them. Car colours stay per seat.
+
 **Fastest lap (E-GAME-1).** The driver with the fastest completed race lap scores **+1**
 (`Scoring.FASTEST_LAP_BONUS`) if classified in the top 10 (`FASTEST_LAP_MAX_PLACE`); otherwise
 nobody gets it. Equal best laps go to the better-placed driver, then the lower id

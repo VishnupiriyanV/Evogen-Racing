@@ -117,6 +117,7 @@ public final class Session implements UdpServer.Handler {
             case LobbyEvent.Hello h -> onHello(h.connId(), h.hello());
             case LobbyEvent.SetReady r -> onSetReady(r.connId(), r.ready());
             case LobbyEvent.SetAvatar a -> onSetAvatar(a.connId(), a.avatarIdx());
+            case LobbyEvent.SetTeam t -> onSetTeam(t.connId(), t.team());
             case LobbyEvent.SetTransport t -> onSetTransport(t.connId(), t.mode());
             case LobbyEvent.Tunnel t -> {
                 PlayerSlot s = slotByConn.get(t.connId());
@@ -189,6 +190,28 @@ public final class Session implements UdpServer.Handler {
         if (s == null) return;
         s.avatarIdx = avatarIdx;
         broadcastLobbyState();
+    }
+
+    /** Teams can be changed only in the lobby; out-of-range values are ignored. */
+    private void onSetTeam(int connId, int team) {
+        PlayerSlot s = slotByConn.get(connId);
+        if (s == null || inSession() || team < 0 || team >= PlayerInfo.TEAMS) {
+            invalidMessages++;
+            return;
+        }
+        s.team = team;
+        broadcastLobbyState();
+    }
+
+    /** Constructors' championship: points per team over the drivers in this session. */
+    public Map<Integer, Integer> teamTotals() {
+        Map<Integer, Integer> scores = new HashMap<>(), teams = new HashMap<>();
+        for (PlayerSlot s : slots) {
+            if (!s.inSession) continue;
+            scores.put(s.id, s.score);
+            teams.put(s.id, s.team);
+        }
+        return Scoring.teamTotals(scores, teams);
     }
 
     private void onClosed(int connId) {
@@ -606,7 +629,7 @@ public final class Session implements UdpServer.Handler {
             if (s.inSession) entries.add(new SessionCodec.FinalEntry(s.id, s.score, places.get(s.id)));
         }
         lastFinal = entries;
-        Log.info("championship standings: %s", places);
+        Log.info("championship standings: %s, constructors %s", places, teamTotals());
         scratch.clear();
         SessionCodec.encodeSessionEnd(scratch, new SessionCodec.SessionEnd(FINAL_TICKS, entries));
         broadcastSession(MsgType.SESSION_END);

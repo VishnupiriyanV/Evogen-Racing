@@ -126,4 +126,15 @@ class SessionCodecTest {
     private void assertDone() {
         assertFalse(b.hasRemaining(), "decoder left bytes unread");
     }
+
+    @Test void playerInfoCarriesTheTeamInFlagBits2And3() {
+        new PlayerInfo(3, "Ab", 7, 1, true, true, 2).write(b);
+        assertArrayEquals(new byte[] {3, 2, 'A', 'b', 7, 1, 3 | (2 << 2)}, written());
+        for (int team = 0; team < PlayerInfo.TEAMS; team++) {
+            b.clear();
+            var p = new PlayerInfo(15, "Zed", 0, 15, false, true, team);
+            p.write(b);
+            assertEquals(p, PlayerInfo.read(flipped()));
+        }
+    }
 }

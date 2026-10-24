@@ -6,7 +6,8 @@ import java.util.List;
 import evogen.common.net.ByteIO;
 
 public final class LobbyCodec {
-    public static final int PROTO_VERSION = 1;
+    /** 2: PlayerInfo flags carry the team (E-GAME-9), SET_TEAM. */
+    public static final int PROTO_VERSION = 2;
 
     public static final int PHASE_LOBBY = 0;
     public static final int PHASE_COUNTDOWN = 1;
@@ -80,6 +81,9 @@ public final class LobbyCodec {
 
     public static void encodeSetAvatar(ByteBuffer b, int avatarIdx) { ByteIO.putU8(b, avatarIdx); }
     public static int decodeSetAvatar(ByteBuffer b) { return ByteIO.getU8(b); }
+
+    public static void encodeSetTeam(ByteBuffer b, int team) { ByteIO.putU8(b, team); }
+    public static int decodeSetTeam(ByteBuffer b) { return ByteIO.getU8(b); }
 
     public static void encodeReject(ByteBuffer b, String reason) {
         ByteIO.putString(b, reason, ByteIO.MAX_STRING_BYTES);

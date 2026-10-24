@@ -25,6 +25,10 @@ public final class LobbyScreen extends BaseScreen {
     private static final float STAMP_SECONDS = 0.35f;
 
     private final TextButton readyButton;
+    private final TextButton teamButton;
+    private static final float TEAM_BTN_X = 648, TEAM_BTN_Y = 52, TEAM_BTN_W = 190, TEAM_BTN_H = 40;
+    private static final float TEAM_TAG = 14;
+    private int shownTeam = -1;
     private final TextButton[] addBot = new TextButton[GameConstants.MAX_PLAYERS];
     private static final float INVITE_X = 450, INVITE_Y = 432, INVITE_W = 480, INVITE_H = 92;
     private final JoinLink invite;
@@ -45,6 +49,9 @@ public final class LobbyScreen extends BaseScreen {
         readyButton = game.ui.button("I'M READY", "default", this::toggleReady);
         readyButton.setBounds(330, 40, 300, 64);
         stage.addActor(readyButton);
+        teamButton = game.ui.button("TEAM", "small", this::nextTeam);
+        teamButton.setBounds(TEAM_BTN_X, TEAM_BTN_Y, TEAM_BTN_W, TEAM_BTN_H);
+        stage.addActor(teamButton);
         TextButton leave = game.ui.button("Leave", "small", game::leave);
         leave.setPosition(40, 448);
         stage.addActor(leave);
@@ -84,6 +91,15 @@ public final class LobbyScreen extends BaseScreen {
         s.setReady(!isReady());
     }
 
+    /** Cycles my team; the server checks the value and echoes it in LOBBY_STATE. */
+    private void nextTeam() {
+        ClientSession s = game.session();
+        PlayerInfo me = game.model.me();
+        if (s == null || me == null || game.model.phase != ClientModel.Phase.LOBBY) return;
+        s.setTeam((me.team() + 1) % PlayerInfo.TEAMS);
+        game.audio.play(Sfx.SELECT);
+    }
+
     private boolean isReady() {
         Boolean r = game.model.ready.get(game.model.myId);
         return r != null && r;
@@ -93,6 +109,10 @@ public final class LobbyScreen extends BaseScreen {
     protected boolean onKey(int keycode) {
         if (keycode == com.badlogic.gdx.Input.Keys.ENTER || keycode == com.badlogic.gdx.Input.Keys.SPACE) {
             toggleReady();
+            return true;
+        }
+        if (keycode == com.badlogic.gdx.Input.Keys.T) {
+            nextTeam();
             return true;
         }
         return super.onKey(keycode);
@@ -144,6 +164,12 @@ public final class LobbyScreen extends BaseScreen {
         readyButton.setOrigin(Align.center);
         if (stampT < 1f) readyButton.setScale(scale);
         readyButton.setVisible(game.model.myId >= 0);
+        PlayerInfo me = game.model.me();
+        teamButton.setVisible(me != null && game.model.phase == ClientModel.Phase.LOBBY);
+        if (me != null && me.team() != shownTeam) {
+            shownTeam = me.team();
+            teamButton.setText("TEAM " + Palette.teamName(shownTeam) + "  [T]");
+        }
 
         game.particles.update(delta);
         for (int i = 0; i < seatTaken.length; i++) {
@@ -226,6 +252,10 @@ public final class LobbyScreen extends BaseScreen {
         float pop = joinAt[i] < 0 ? 1f : Interpolation.swingOut.apply(MathUtils.clamp((time - joinAt[i]) / 0.4f, 0, 1));
         game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), x + 34, y + CARD_H / 2 + hop, PORTRAIT * pop, alpha);
         BadgeRenderer.draw(b, game.tex, p.colorIdx(), x + CARD_W - 16, y + CARD_H - 15, 14, tmp().set(seat).mul(1, 1, 1, alpha));
+        b.setColor(tmp().set(Palette.team(p.team())).mul(1, 1, 1, alpha));
+        game.tex.roundedPatch(5).draw(b, x + CARD_W - 40 - TEAM_TAG / 2, y + CARD_H - 15 - TEAM_TAG / 2, TEAM_TAG, TEAM_TAG);
+        b.setColor(Color.WHITE);
+        game.fonts.drawCentered(b, FontStyle.MONO_14, Palette.teamName(p.team()).substring(0, 1), x + CARD_W - 40, y + CARD_H - 15, Palette.BG_DEEP);
         String name = p.id() == game.model.myId ? p.name() + " (you)" : p.name();
         game.fonts.draw(b, FontStyle.BODY_16, name, x + 64, y + CARD_H - 14, tmp().set(Palette.TEXT).mul(1, 1, 1, alpha), Align.left);
 

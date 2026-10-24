@@ -46,7 +46,7 @@ class SessionTest {
     }
 
     private LobbyCodec.Welcome hello(int connId, String name, long prevToken) {
-        lobby(new LobbyEvent.Hello(connId, new LobbyCodec.Hello(1, prevToken, name, 0, false)));
+        lobby(new LobbyEvent.Hello(connId, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, prevToken, name, 0, false)));
         RecordingOutbox.Sent w = out.last(MsgType.WELCOME);
         assertNotNull(w);
         assertEquals(connId, w.target());
@@ -111,7 +111,7 @@ class SessionTest {
         int seats = evogen.common.game.GameConstants.MAX_PLAYERS;
         for (int i = 1; i <= seats; i++) assertEquals(i - 1, hello(i, "P" + i).playerId());
         int late = seats + 1;
-        lobby(new LobbyEvent.Hello(late, new LobbyCodec.Hello(1, 0, "Late", 0, false)));
+        lobby(new LobbyEvent.Hello(late, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Late", 0, false)));
         RecordingOutbox.Sent r = out.last(MsgType.REJECT);
         assertEquals(late, r.target());
         assertEquals("Game full", LobbyCodec.decodeReject(r.buf()));
@@ -121,7 +121,7 @@ class SessionTest {
     @Test void badVersionAndBadNameAreRejected() {
         lobby(new LobbyEvent.Hello(1, new LobbyCodec.Hello(9, 0, "Ana", 0, false)));
         assertEquals("Bad protocol version", LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()));
-        lobby(new LobbyEvent.Hello(2, new LobbyCodec.Hello(1, 0, "  ", 0, false)));
+        lobby(new LobbyEvent.Hello(2, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "  ", 0, false)));
         assertEquals("Bad name", LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()));
     }
 
@@ -227,7 +227,7 @@ class SessionTest {
     @Test void newPlayerCannotJoinMidSession() {
         twoReady();
         ticks(Session.COUNTDOWN_TICKS);
-        lobby(new LobbyEvent.Hello(3, new LobbyCodec.Hello(1, 0, "Late", 0, false)));
+        lobby(new LobbyEvent.Hello(3, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "Late", 0, false)));
         assertEquals("Game in progress", LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()));
     }
 
@@ -425,5 +425,33 @@ class SessionTest {
         assertEquals(WeekendPart.SPRINT, session.part());
         assertEquals(List.of(1, 0), session.grid());
         assertEquals(1, SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf()).laps(), "never fewer than one lap");
+    }
+
+    @Test void constructorsChampionshipSumsTeammates() {
+        session = newSession("--calendar=neon,monza", "--quali-seconds=0", "--laps=1", "--seed=1");
+        LobbyCodec.Welcome a = hello(1, "Ana"), b = hello(2, "Ben"), c = hello(3, "Cy");
+        join(a);
+        join(b);
+        join(c);
+        assertEquals(List.of(0, 1, 2), LobbyCodec.decodeLobbyState(out.last(MsgType.LOBBY_STATE).buf()).seats().stream()
+                .map(seat -> seat.player().team()).toList(), "seats are dealt round the teams");
+        lobby(new LobbyEvent.SetTeam(3, 0));
+        lobby(new LobbyEvent.SetTeam(2, 9));
+        assertEquals(1, session.invalidMessages, "team 9 does not exist");
+        LobbyCodec.LobbyState ls = LobbyCodec.decodeLobbyState(out.last(MsgType.LOBBY_STATE).buf());
+        assertEquals(List.of(0, 1, 0), ls.seats().stream().map(seat -> seat.player().team()).toList());
+        for (int conn = 1; conn <= 3; conn++) lobby(new LobbyEvent.SetReady(conn, true));
+        ticks(Session.COUNTDOWN_TICKS);
+        lobby(new LobbyEvent.SetTeam(2, 0));
+        assertEquals(2, session.invalidMessages, "no team changes once the championship runs");
+        SessionCodec.SessionStart start = SessionCodec.decodeSessionStart(out.last(MsgType.SESSION_START).buf());
+        assertEquals(List.of(0, 1, 0), start.players().stream().map(evogen.common.game.PlayerInfo::team).toList());
+
+        tickUntil(Session.State.FINAL);
+        SessionCodec.SessionEnd fin = SessionCodec.decodeSessionEnd(out.last(MsgType.SESSION_END).buf());
+        int[] total = new int[3];
+        for (SessionCodec.FinalEntry e : fin.entries()) total[e.id()] = e.total();
+        assertTrue(total[0] + total[1] + total[2] > 0);
+        assertEquals(java.util.Map.of(0, total[0] + total[2], 1, total[1]), session.teamTotals());
     }
 }

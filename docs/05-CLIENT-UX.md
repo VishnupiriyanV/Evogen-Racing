@@ -174,6 +174,9 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 - Four seat cards: seat-colour stripe and badge, the driver's 3D Cube Pet on a ring, name, READY /
   NOT READY chip, BOT tag, OFFLINE when disconnected. Empty seat: "Waiting for player…" + **Add bot**.
 - **I'M READY** toggle (Enter / Space). LOBBY_STATE countdown shows a big 3-2-1.
+- Team picker (E-GAME-9): **TEAM <NAME> [T]** button (190 × 40 at 648, 52; key **T**) cycles my team
+  AMBER → SKY → MINT → LILAC (`Palette.team`/`teamName`: the first four seat colours). Each seat card
+  shows a 14 px team tag with the team's initial left of the badge. Lobby only.
 
 ### 8.5 Standings (`StandingsScreen`, 6 s)
 - "ROUND n OF N" with calendar dots (played rounds lit cyan); "DRIVERS' CHAMPIONSHIP".
@@ -182,6 +185,9 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 - Next-round card (330 × 310, cyan border): track name in `RACE_24`, "QUALIFYING · RACE", and the
   circuit drawn as a chain of dots scaled into the card with a lit "car" running round it and a gold
   start/finish tick. "Qualifying in n" below.
+- Constructors' table (E-GAME-9), only when some team has two or more drivers: "CONSTRUCTORS" at
+  (600, 528) and up to four 159 × 26 chips in two columns ("1  AMBER   43", team-colour stripe,
+  leader in gold), totals from `Scoring.teamTotals(scores, teams)`.
 
 ### 8.6 Game (`GameScreen` + `RaceView`)
 `GameScreen` owns the 30 Hz accumulator and the pause overlay (**Esc**: Resume, volume, Leave game);

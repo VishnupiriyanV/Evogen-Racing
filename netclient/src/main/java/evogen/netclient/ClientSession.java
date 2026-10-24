@@ -102,6 +102,10 @@ public final class ClientSession {
         commands.add(() -> sendLobby(MsgType.SET_AVATAR, b -> LobbyCodec.encodeSetAvatar(b, avatarIdx)));
     }
 
+    public void setTeam(int team) {
+        commands.add(() -> sendLobby(MsgType.SET_TEAM, b -> LobbyCodec.encodeSetTeam(b, team)));
+    }
+
     public void setPreset(ConditionerProfile p) {
         condIn.setProfile(p);
         condOut.setProfile(p);
