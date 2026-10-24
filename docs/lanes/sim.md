@@ -64,6 +64,12 @@ into `docs/STATUS.md` (this lane does not edit it).
 - E-GAME-4: tuning to make a 1-stop pay over 5 laps: wear 12/tick at top speed, linear grip −60 % and
   traction −50 % at full wear, pit lane ≤ 400 px each way at 4 px/tick. `RaceGame.maxDurationTicks`
   scales with laps when a race is longer than the track's default (also for `--laps`).
+- E-GAME-4: four pit stalls instead of one box, and cars in the pit lane are ghosts
+  (`CarCollisions` skips them), because a 4-bot race with one box queued and the stationary car was
+  pushed out by the next one (found by the tyres variant of `BotInputAuditTest`).
+- E-GAME-4 / merge: `ReplayFile` has an optional trailing `rules u8` (bit0 tyres) and
+  `ReplayFile.track()`; `ReplaySim` uses it, so replays and the cheat check re-simulate tyre races.
+  `BotInputAuditTest.botsPitWithTyresOnAndTheReplayStillVerifies` (4 bots, Neon, 4 laps, all pit).
 - E-GAME-4: `ServerConfig` gained a `tyres` record component (last) and `--tyres=on|off`; files
   outside the card: `PitLane` (new), `RaceDriver`/`RaceBotBrain` (pit strategy), `RaceScene3D`,
   `05-CLIENT-UX`, README/02-ARCHITECTURE option tables.
@@ -85,6 +91,9 @@ into `docs/STATUS.md` (this lane does not edit it).
   the velocity), fewer trips onto the grass. Full throttle without braking on Monza: 2261 ticks off track.
 - E-GAME-4 `TyreStrategyTest` (RaceDriver alone, 5 laps): Hungaroring 0-stop 404.2 s vs 1-stop
   391.2 s; Monza 282.6 s vs 276.0 s; the 0-stop car reaches 100 % wear.
+- E-GAME-3 live (`--calendar=all --quali-seconds=15`, 3 bots, after the handling change): every bot
+  finished all 9 races (27/27), 1593 s for the weekend; bot max correction per race 0.50–1.43 px
+  (median 1.2 px), steady state 0.00 px.
 
 ## Human checks
 - E-GAME-3 🧑: on Monza/Spa, enter a corner too fast: the nose turns in, the car slides wide with the

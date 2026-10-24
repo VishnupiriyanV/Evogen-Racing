@@ -16,6 +16,8 @@ public final class TextureFactory implements Disposable {
     private static final int GLOW_SIZE = 128;
     private static final int CIRCLE_SIZE = 128;
     private static final int BADGE_SIZE = 64;
+    private static final int HELMET_SIZE = 128;
+    public static final int HELMET_PATTERNS = 8;
     private static final int SUPERSAMPLE = 4;
 
     private final List<Texture> owned = new ArrayList<>();
@@ -29,6 +31,9 @@ public final class TextureFactory implements Disposable {
     public final Texture burst;
     public final Texture iris;
     public final Texture[] badges = new Texture[4];
+    /** Side-view racing helmet facing right, in white masks to tint: shell, visor, gloss, 8 stripe patterns. */
+    public final Texture helmetShell, helmetVisor, helmetShine;
+    public final Texture[] helmetStripes = new Texture[HELMET_PATTERNS];
 
     public TextureFactory() {
         Pixmap px = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
@@ -48,6 +53,14 @@ public final class TextureFactory implements Disposable {
         badges[1] = own(shapePixmap(BADGE_SIZE, (x, y) -> Math.abs(x) <= 0.8f && Math.abs(y) <= 0.8f));
         badges[2] = own(shapePixmap(BADGE_SIZE, (x, y) -> x * x + y * y <= 0.85f));
         badges[3] = own(shapePixmap(BADGE_SIZE, (x, y) -> Math.abs(x) + Math.abs(y) <= 0.95f));
+        helmetShell = own(shapePixmap(HELMET_SIZE, TextureFactory::inShell));
+        helmetVisor = own(shapePixmap(HELMET_SIZE, TextureFactory::inVisor));
+        helmetShine = own(shapePixmap(HELMET_SIZE, (x, y) -> inShell(x, y) && !inVisor(x, y)
+                && sq((x + 0.12f) / 0.55f) + sq((y - 0.52f) / 0.16f) <= 1));
+        for (int i = 0; i < HELMET_PATTERNS; i++) {
+            int pattern = i;
+            helmetStripes[i] = own(shapePixmap(HELMET_SIZE, (x, y) -> inShell(x, y) && !inVisor(x, y) && inStripe(pattern, x, y)));
+        }
     }
 
     public NinePatch roundedPatch(int radius) {
@@ -134,6 +147,37 @@ public final class TextureFactory implements Disposable {
             }
         }
         return pm;
+    }
+
+    private static float sq(float v) { return v * v; }
+
+    /** Dome with a flat rear rim plus a chin bar jutting forward; x points forward (right), y up, both in -1..1. */
+    private static boolean inShell(float x, float y) {
+        boolean dome = sq((x + 0.06f) / 0.82f) + sq((y - 0.10f) / 0.74f) <= 1 && y >= -0.40f;
+        float cx = (x - 0.26f) / 0.52f, cy = (y + 0.33f) / 0.31f;
+        boolean chin = x >= -0.20f && cx * cx * cx * cx + cy * cy * cy * cy <= 1;
+        return dome || chin;
+    }
+
+    /** Wide visor opening on the front of the dome. */
+    private static boolean inVisor(float x, float y) {
+        float dx = (x - 0.48f) / 0.40f, dy = (y - 0.08f) / 0.19f;
+        return dx * dx * dx * dx + dy * dy * dy * dy <= 1 && sq((x + 0.06f) / 0.76f) + sq((y - 0.10f) / 0.68f) <= 1;
+    }
+
+    /** The avatar index picks one of eight livery patterns; each reads differently at 24 px. */
+    private static boolean inStripe(int pattern, float x, float y) {
+        return switch (pattern) {
+            case 0 -> y >= 0.30f && y <= 0.46f;
+            case 1 -> (y >= 0.24f && y <= 0.32f) || (y >= 0.42f && y <= 0.50f);
+            case 2 -> Math.abs(x + y * 0.9f + 0.05f) <= 0.15f;
+            case 3 -> Math.abs(y - 0.30f + Math.abs(x + 0.15f) * 0.7f) <= 0.10f;
+            case 4 -> y >= 0.40f;
+            case 5 -> y <= -0.24f;
+            case 6 -> x <= -0.42f;
+            default -> sq(x + 0.40f) + sq(y - 0.30f) <= 0.016f || sq(x + 0.02f) + sq(y - 0.52f) <= 0.012f
+                    || sq(x - 0.30f) + sq(y - 0.40f) <= 0.010f || sq(x + 0.62f) + sq(y + 0.02f) <= 0.010f;
+        };
     }
 
     private interface Inside { boolean test(float x, float y); }

@@ -16,6 +16,7 @@ import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.RemoteCar;
+import evogen.common.game.race.ReplayFile;
 import evogen.common.game.race.Slipstream;
 import evogen.common.game.race.Track;
 import evogen.common.game.race.Tracks;
@@ -31,6 +32,8 @@ public final class RaceGame {
     public static final int HISTORY = 64;
     public static final int DELTA_WINDOW = 32;
     public static final int INPUT_CAPACITY = 32;
+    /** Ranks every eliminated car behind every running one (progress keys stay below 2^41). */
+    private static final long ELIMINATED_KEY = 1L << 44;
     private static final int NO_INPUT = 0xFFFF;
     private static final int BUTTON_MASK = 0x1F;
 
@@ -97,12 +100,19 @@ public final class RaceGame {
     /** Car-ticks spent in a slipstream this part. */
     public long towTicks;
     private int durationTicks;
+    /** Non-null in elimination mode (races and sprints). */
+    private Elimination elimination;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
     private int phaseTick;
     private int countdownTicks;
     private int tick;
 
     public long skipped, starved;
+
+    // Replay: the value each car was stepped with, per tick (E-TOOL-5).
+    private ReplayFile.Recorder recorder;
+    private final int[] recordRow = new int[GameConstants.MAX_PLAYERS];
+    private int startTick;
 
     public RaceGame(WeekendPart part, int trackId) {
         this.part = part;
@@ -123,9 +133,9 @@ public final class RaceGame {
         this.countdownTicks = countdownTicks;
         this.durationTicks = durationTicks;
         Track base = Tracks.byId(trackId);
-        int raceLaps = ctx.config().laps() > 0 ? ctx.config().laps()
+        int laps = qualifying() ? QUALI_LAPS : ctx.config().laps() > 0 ? ctx.config().laps()
                 : ctx.config().tyres() ? evogen.server.ServerConfig.TYRE_LAPS : base.laps;
-        int laps = qualifying() ? QUALI_LAPS : raceLaps;
+        if (part == WeekendPart.SPRINT) laps = Math.max(1, laps / 2);
         track = laps == base.laps ? base : base.withLaps(laps);
         if (ctx.config().tyres()) track = track.withTyres();
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
@@ -151,8 +161,17 @@ public final class RaceGame {
             baselineTick[id] = -1;
             bestLap[id] = SessionCodec.NO_LAP;
         }
+        if (!qualifying() && ctx.config().elimination()) elimination = new Elimination();
         storeHistory(tick);
+        startTick = tick;
+        int[] gridIds = new int[seats.size()];
+        for (int s = 0; s < gridIds.length; s++) gridIds[s] = seats.get(s).id();
+        recorder = new ReplayFile.Recorder(gridIds);
         sendTrack(-1);
+    }
+
+    private boolean isOut(int id) {
+        return elimination != null && elimination.isOut(id);
     }
 
     private void sendTrack(int playerId) {
@@ -230,7 +249,7 @@ public final class RaceGame {
     private double gapToCarAhead(int id) {
         double mine = progress(cars[id]), best = Double.MAX_VALUE;
         for (PlayerInfo p : seats) {
-            if (p.id() == id || cars[p.id()].finished) continue;
+            if (p.id() == id || cars[p.id()].finished || isOut(p.id())) continue;
             double d = progress(cars[p.id()]) - mine;
             if (d > 0 && d < best) best = d;
         }
@@ -260,11 +279,15 @@ public final class RaceGame {
         updateDrs();
         boolean frozen = phase == RaceSnapshot.PHASE_COUNTDOWN;
         updateTow();
+        int slot = 0;
         for (PlayerInfo p : seats) {
             int id = p.id();
             int b = consume(id);
             int lapBefore = cars[id].lap, wearBefore = cars[id].tyreWear;
-            CarSim.step(cars[id], b, frozen, track, drsAllowed(id), tow[id]);
+            boolean drs = drsAllowed(id);
+            recordRow[slot++] = b | (drs ? ReplayFile.DRS_ALLOWED : 0);
+            if (isOut(id)) continue;
+            CarSim.step(cars[id], b, frozen, track, drs, tow[id]);
             if (wearBefore > 0 && cars[id].tyreWear == 0) pitStop(id, wearBefore);
             if (cars[id].lap > lapBefore) completedLap(id, t);
             if (cars[id].finished && finishTick[id] < 0) {
@@ -272,6 +295,7 @@ public final class RaceGame {
                 ctx.log("player " + id + " finished at tick " + t);
             }
         }
+        recorder.tick(recordRow);
         if (!frozen && !qualifying()) collide();
         switch (phase) {
             case RaceSnapshot.PHASE_COUNTDOWN -> { if (t - phaseTick >= countdownTicks) startRunning(); }
@@ -323,6 +347,38 @@ public final class RaceGame {
         scratch.put((byte) part.code);
         RaceCodec.writeLap(scratch, id, Math.min(255, lapsDone[id]), lapTicks, bestLap[id]);
         ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
+        if (elimination != null && elimination.leaderCompleted(lapsDone[id])) eliminateLastCar(lapsDone[id]);
+    }
+
+    /** The slowest car still running (not finished, not out) is out, if at least two cars are still in. */
+    private void eliminateLastCar(int leaderLap) {
+        int in = 0, last = -1;
+        long worst = Long.MIN_VALUE;
+        for (PlayerInfo p : seats) {
+            int id = p.id();
+            if (isOut(id)) continue;
+            in++;
+            if (cars[id].finished) continue;
+            long key = rankKey(id);
+            if (key > worst || (key == worst && id > last)) {
+                worst = key;
+                last = id;
+            }
+        }
+        if (in < 2 || last < 0) return;
+        elimination.eliminate(last);
+        cars[last].speed = 0;
+        cars[last].drsOpen = false;
+        ctx.log("player " + last + " eliminated after lap " + leaderLap);
+        sendEliminated(-1, last, leaderLap);
+    }
+
+    private void sendEliminated(int to, int id, int leaderLap) {
+        scratch.clear();
+        scratch.put((byte) part.code);
+        RaceCodec.writeEliminated(scratch, id, Math.min(255, leaderLap), seats.size() - elimination.index(id));
+        if (to < 0) ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
+        else ctx.sendTo(to, Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
     }
 
     /** Fastest completed lap in ticks, or {@link SessionCodec#NO_LAP}. */
@@ -330,7 +386,7 @@ public final class RaceGame {
 
     private void collide() {
         for (int id = 0; id < colliding.length; id++) {
-            colliding[id] = seated[id] && !cars[id].finished ? cars[id] : null;
+            colliding[id] = seated[id] && !cars[id].finished && !isOut(id) ? cars[id] : null;
         }
         CarCollisions.resolve(colliding, track);
     }
@@ -347,14 +403,14 @@ public final class RaceGame {
     }
 
     private boolean allFinished() {
-        for (PlayerInfo p : seats) if (finishTick[p.id()] < 0) return false;
+        for (PlayerInfo p : seats) if (finishTick[p.id()] < 0 && !isOut(p.id())) return false;
         return true;
     }
 
     private void storeHistory(int t) {
         RemoteCar[] row = history[t & (HISTORY - 1)];
         for (int id = 0; id < GameConstants.MAX_PLAYERS; id++) {
-            if (seated[id]) row[id].set(cars[id]);
+            if (seated[id] && !isOut(id)) row[id].set(cars[id]);
             else row[id].present = false;
         }
         historyTick[t & (HISTORY - 1)] = t;
@@ -387,7 +443,10 @@ public final class RaceGame {
 
     public void onConnectionChanged(int playerId, boolean connected) {
         if (playerId < baselineTick.length) baselineTick[playerId] = -1;
-        if (connected) sendTrack(playerId);
+        if (connected) {
+            sendTrack(playerId);
+            if (elimination != null) for (int id : elimination.order()) sendEliminated(playerId, id, 0);
+        }
     }
 
     public boolean isComplete() {
@@ -408,6 +467,7 @@ public final class RaceGame {
 
     private long rankKey(int id) {
         if (qualifying()) return bestLap[id] != SessionCodec.NO_LAP ? bestLap[id] : (1L << 50) + progressKey(id);
+        if (isOut(id)) return ELIMINATED_KEY - elimination.index(id);
         if (finishTick[id] >= 0) return finishTick[id];
         return progressKey(id);
     }
@@ -428,7 +488,41 @@ public final class RaceGame {
         return track != null && track.laps > base.laps ? MAX_DURATION_TICKS * track.laps / base.laps : MAX_DURATION_TICKS;
     }
 
+    /** The part so far as a replay, with the current classification (finish ticks relative to the start). */
+    public ReplayFile replay() {
+        Map<Integer, Integer> places = placements();
+        ReplayFile.Result[] results = new ReplayFile.Result[seats.size()];
+        for (int s = 0; s < results.length; s++) {
+            int id = seats.get(s).id();
+            results[s] = new ReplayFile.Result(id, places.get(id), finishTick[id] < 0 ? -1 : finishTick[id] - startTick,
+                    bestLap[id], cars[id].hash());
+        }
+        return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results,
+                ReplayFile.rulesOf(track));
+    }
+
+    /** Writes replays/<date>-<track>-<part>.evr when the config names a replay folder; returns the file or null. */
+    public java.nio.file.Path saveReplay() {
+        String dir = ctx.config().replayDir();
+        if (dir == null || dir.isEmpty()) return null;
+        String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        String name = stamp + "-" + track.name.toLowerCase().replace(' ', '-') + "-" + part.name().toLowerCase()
+                + ReplayFile.EXTENSION;
+        try {
+            java.nio.file.Path file = java.nio.file.Path.of(dir).resolve(name);
+            java.nio.file.Files.createDirectories(file.getParent());
+            byte[] bytes = replay().toBytes();
+            java.nio.file.Files.write(file, bytes);
+            ctx.log("replay " + file + " (" + bytes.length + " bytes, " + recorder.ticks() + " ticks)");
+            return file;
+        } catch (java.io.IOException | RuntimeException e) {
+            ctx.log("replay not saved: " + e);
+            return null;
+        }
+    }
+
     CarState car(int id) { return cars[id]; }
+    boolean eliminated(int id) { return isOut(id); }
     int phase() { return phase; }
     int lastProcessed(int id) { return lastProcessed[id]; }
 }

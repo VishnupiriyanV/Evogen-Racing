@@ -11,8 +11,8 @@ public final class CsvLogger {
     public static final String HEADER = "t_ms,tick,game,preset,transport,snapshot_mode,interp_delay_ms,"
             + "rtt_ms,rttvar_ms,jitter_ms,loss_out_pct,loss_in_pct,"
             + "bytes_in_s,bytes_out_s,pkts_in_s,pkts_out_s,resends,dupes,ooo,undecodable,"
-            + "pred_err_px,max_corr_px,pending_inputs,snap_buffer,extrapolating,snapshot_bytes";
-    public static final int COLUMNS = 26;
+            + "pred_err_px,max_corr_px,pending_inputs,snap_buffer,extrapolating,snapshot_bytes,prediction";
+    public static final int COLUMNS = 27;
     private static final int FLUSH_EVERY = 30;
 
     private BufferedWriter out;

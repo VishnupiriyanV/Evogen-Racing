@@ -144,7 +144,11 @@ class TracksTest {
             assertTrue(m >= 10, t.name + " pit lane has " + m + " points");
             assertTrue(t.isOnRoad(t.pitXs[0], t.pitYs[0]) && t.isOnRoad(t.pitXs[m - 1], t.pitYs[m - 1]),
                     t.name + ": the lane leaves and rejoins the road");
-            assertTrue(t.inPitLane(t.pitBoxX, t.pitBoxY), t.name + ": the box is in the lane, off the road");
+            assertEquals(PitLane.STALLS, t.pitStallX.length);
+            for (int k = 0; k < PitLane.STALLS; k++) {
+                assertTrue(t.inPitLane(t.pitStallX[k], t.pitStallY[k]), t.name + ": stall " + k + " is in the lane, off the road");
+                assertTrue(t.inPitBox(t.pitStallX[k], t.pitStallY[k]));
+            }
             assertFalse(base.isOnTrack(t.pitBoxX, t.pitBoxY), t.name + ": without tyres the lane does not exist");
             boolean passesLine = false;
             for (int k = 0; k < m; k++) {
@@ -158,8 +162,10 @@ class TracksTest {
             }
             assertTrue(passesLine, t.name + ": a pitting car still crosses the finish line");
             for (int s = 0; s < t.startX.length; s++) {
-                long dx = t.startX[s] - t.pitBoxX, dy = t.startY[s] - t.pitBoxY;
-                assertTrue(dx * dx + dy * dy > 4L * CarCollisions.RADIUS * CarCollisions.RADIUS, t.name + ": box clear of slot " + s);
+                for (int k = 0; k < PitLane.STALLS; k++) {
+                    long dx = t.startX[s] - t.pitStallX[k], dy = t.startY[s] - t.pitStallY[k];
+                    assertTrue(dx * dx + dy * dy > 4L * CarCollisions.RADIUS * CarCollisions.RADIUS, t.name + ": stall " + k + " clear of slot " + s);
+                }
             }
         }
     }

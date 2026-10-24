@@ -176,4 +176,16 @@ class RaceCodecTest {
     private static final class SnapshotHeading {
         static int diff(int a, int b) { return ((a - b + 128) & 255) - 128; }
     }
+
+    @Test void eliminatedEventRoundTrip() {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(8);
+        RaceCodec.writeEliminated(b, 15, 200, 16);
+        b.flip();
+        assertEquals(RaceCodec.EV_ELIMINATED, b.get());
+        assertArrayEquals(new int[] {15, 200, 16}, RaceCodec.readEliminated(b));
+        assertFalse(b.hasRemaining());
+        b.clear();
+        RaceCodec.writeEliminated(b, 1, 2, 3);
+        assertArrayEquals(new byte[] {5, 1, 2, 3}, java.util.Arrays.copyOf(b.array(), b.position()), "golden bytes");
+    }
 }

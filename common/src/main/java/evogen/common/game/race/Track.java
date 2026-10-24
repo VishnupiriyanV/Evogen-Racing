@@ -14,9 +14,11 @@ public final class Track {
     public final boolean gripLimited;
     /** Tyre wear and pit stops are on (E-GAME-4); only then does the track have a pit lane. */
     public final boolean tyres;
-    /** Pit lane centreline (empty without tyres), its half-width, and the pit box centre. */
+    /** Pit lane centreline (empty without tyres), its half-width, and the pit stalls (the box). */
     public final int[] pitXs, pitYs;
     public final int pitHalfWidth;
+    /** Stall centres along the lane ({@link PitLane#STALLS} of them); stall 0 is also pitBoxX/Y. */
+    public final int[] pitStallX, pitStallY;
     public final int pitBoxX, pitBoxY;
     private static final int[] NONE = new int[0];
 
@@ -36,6 +38,8 @@ public final class Track {
         this.pitXs = NONE;
         this.pitYs = NONE;
         this.pitHalfWidth = 0;
+        this.pitStallX = NONE;
+        this.pitStallY = NONE;
         this.pitBoxX = 0;
         this.pitBoxY = 0;
     }
@@ -54,18 +58,21 @@ public final class Track {
                  int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
                  boolean gripLimited) {
         this(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, drsFrom,
-                drsTo, gripLimited, false, NONE, NONE, 0, 0, 0);
+                drsTo, gripLimited, false, NONE, NONE, 0, NONE, NONE);
     }
 
     private Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
                   int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
-                  boolean gripLimited, boolean tyres, int[] pitXs, int[] pitYs, int pitHalfWidth, int pitBoxX, int pitBoxY) {
+                  boolean gripLimited, boolean tyres, int[] pitXs, int[] pitYs, int pitHalfWidth, int[] pitStallX,
+                  int[] pitStallY) {
         this.tyres = tyres;
         this.pitXs = pitXs;
         this.pitYs = pitYs;
         this.pitHalfWidth = pitHalfWidth;
-        this.pitBoxX = pitBoxX;
-        this.pitBoxY = pitBoxY;
+        this.pitStallX = pitStallX;
+        this.pitStallY = pitStallY;
+        this.pitBoxX = pitStallX.length > 0 ? pitStallX[0] : 0;
+        this.pitBoxY = pitStallY.length > 0 ? pitStallY[0] : 0;
         this.xs = xs; this.ys = ys; this.halfWidth = halfWidth;
         this.cpX = cpX; this.cpY = cpY; this.cpRadius = cpRadius;
         this.startX = startX; this.startY = startY; this.startHeading = startHeading;
@@ -80,12 +87,12 @@ public final class Track {
 
     public Track withStartSlots(int[] sx, int[] sy) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, sx, sy, startHeading, laps, drsFrom,
-                drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitBoxX, pitBoxY);
+                drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY);
     }
 
     public Track withDrsZones(int[] from, int[] to) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from,
-                to, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitBoxX, pitBoxY);
+                to, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY);
     }
 
     /** This track with tyre wear on and a pit lane alongside the start/finish straight ({@link PitLane}). */
@@ -93,7 +100,7 @@ public final class Track {
         if (tyres) return this;
         int[][] pit = PitLane.build(this);
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                drsFrom, drsTo, gripLimited, true, pit[0], pit[1], PitLane.HALF_WIDTH, pit[2][0], pit[2][1]);
+                drsFrom, drsTo, gripLimited, true, pit[0], pit[1], PitLane.HALF_WIDTH, pit[2], pit[3]);
     }
 
     /** True on the main road (the pit lane does not count). */
@@ -120,11 +127,13 @@ public final class Track {
         return false;
     }
 
-    /** True when the point is inside the pit box (where a stationary car gets new tyres). */
+    /** True when the point is inside a pit stall (where a stationary car gets new tyres). */
     public boolean inPitBox(int px, int py) {
-        if (!tyres) return false;
-        long dx = px - pitBoxX, dy = py - pitBoxY;
-        return dx * dx + dy * dy <= (long) PitLane.BOX_RADIUS * PitLane.BOX_RADIUS;
+        for (int k = 0; k < pitStallX.length; k++) {
+            long dx = px - pitStallX[k], dy = py - pitStallY[k];
+            if (dx * dx + dy * dy <= (long) PitLane.BOX_RADIUS * PitLane.BOX_RADIUS) return true;
+        }
+        return false;
     }
 
     public int nearestSegment(int px, int py) {
@@ -150,7 +159,7 @@ public final class Track {
 
     public Track withLaps(int newLaps) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps,
-                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitBoxX, pitBoxY);
+                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY);
     }
 
     public int checkpointCount() { return cpX.length; }

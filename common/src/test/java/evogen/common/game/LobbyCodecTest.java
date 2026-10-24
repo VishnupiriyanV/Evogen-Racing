@@ -27,7 +27,7 @@ class LobbyCodecTest {
     }
 
     @Test void welcome() {
-        var m = new LobbyCodec.Welcome(255, 0xFFFFFFFFL, 65535, 255, true);
+        var m = new LobbyCodec.Welcome(255, 0xFFFFFFFFL, 65535, 255, true, 0x0123456789ABCDEFL, -2L);
         LobbyCodec.encodeWelcome(b, m);
         assertEquals(m, LobbyCodec.decodeWelcome(flipped()));
         assertDone();

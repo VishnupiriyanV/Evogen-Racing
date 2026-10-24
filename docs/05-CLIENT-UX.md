@@ -160,7 +160,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 
 ### 8.3 Connect (`ConnectScreen`)
 - Brand logo above a 560 × 328 panel at (200, 82):
-  - "Your name" + `TextField` (max 16); avatar row of 8 portraits.
+  - "Your name" + `TextField` (max 16); avatar row of 8 helmet liveries.
   - "Address or invite" + `TextField` (IP, IP:port, `evogen://` link or invite code).
   - **Calendar (host)**: nine toggle chips in two rows of five — Neon Loop, Monza, Spa, Silverstone, Spielberg, Hungaroring, Barcelona, Melbourne, Austin. Lit = on the
     calendar; at least one stays lit; saved in `Settings.hostCalendar`. Only used when you host.
@@ -191,8 +191,8 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 |---|---|---|
 | Banner on load | "QUALIFYING" | track name |
 | Tower header | `TIME m:ss` (session clock from `ticksLeft`) | `LAP n / N` (leader's lap) |
-| Tower rows | sorted by best lap; best lap time or `NO TIME` | position order; LEADER / +gap / +n LAP / FIN |
-| Lower thirds | PROVISIONAL POLE, PERSONAL BEST, LAP TIME, CHEQUERED FLAG | LAP n, FINAL LAP, FASTEST LAP, NAME FINISHES Pn |
+| Tower rows | sorted by best lap; best lap time or `NO TIME` | position order; LEADER / +gap / +n LAP / FIN; elimination mode: out cars at the bottom with `OUT` |
+| Lower thirds | PROVISIONAL POLE, PERSONAL BEST, LAP TIME, CHEQUERED FLAG | LAP n, FINAL LAP, FASTEST LAP, NAME FINISHES Pn; elimination: NAME OUT / YOU ARE OUT (live red, "ELIMINATED · Pn") |
 | Start lights | five lights during the countdown | same |
 | DRS box | AVAILABLE in any zone once running | AVAILABLE within 1 s of the car ahead |
 
@@ -210,7 +210,10 @@ is drawn in 3D as dark asphalt with white edge lines and an amber translucent bo
   Banner "CHEQUERED FLAG". Footer "Lights out in n".
 - After the race: "RACE · <TRACK>", "CLASSIFICATION", medal circles 1–3, best lap, "+25" flying into
   the points total, win/lose jingle for you. Banner "FINISH!". Footer "Next in n".
-- The fastest lap of the session is printed in violet.
+- After a sprint: "SPRINT · <TRACK>", "CLASSIFICATION", laid out like the race (points fly in).
+- The fastest lap of the session is printed in violet. After the race, the driver who scored the
+  fastest-lap point (`Scoring.fastestLapBonusHolder` on the entries) gets a violet "+1 FL" chip
+  (58 × 22, `roundedPatch(10)`, `BODY_16`; 46 × 16 in compact rows) right of the name.
 
 ### 8.8 Final (`FinalScreen`, 10 s)
 Championship podium: blocks 2nd / 1st / 3rd, each driver's Cube Pet drops on and hops, crown on the
@@ -262,9 +265,27 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | F11 | fullscreen | |
 | `[` / `]` | interpolation delay −/+ 1 tick | on track; shown in netgraph |
 | C | chase cam ↔ TV cameras | on track |
+| P | prediction on/off (experiment 1) | on track; off = draw and follow the last server car, inputs still predicted and sent; pink toast; CSV `prediction` column |
 | Esc | pause overlay | on track; back on menus; closes help first |
 
 Driving keys: **W / ↑** throttle, **SPACE / S / ↓** brake, **A D / ← →** steer, **E / Shift** DRS.
+
+**Gamepad** (`GamepadInput`, gdx-controllers; task E-PLAT-1). Every connected pad is merged with the
+keyboard in single-player (`DriverInput.merge(KeyboardDriver.ALL, gamepad.any)`); the pad still produces
+digital `Buttons` bits (analogue steering is E-GAME-3).
+
+| Pad | On track | In menus |
+|---|---|---|
+| Right trigger (> 0.3) or A / Cross | throttle | A / Cross clicks the focused widget |
+| Left trigger (> 0.3) or B / Circle or X / Square | brake | B / Circle = Esc (back, closes pause) |
+| Left stick X (deadzone 0.25) or D-pad ← → | steer | D-pad moves the focus ring (repeat after 0.4 s, every 0.15 s) |
+| Right bumper or Y / Triangle | DRS | — |
+| Start | Esc (pause menu) | — |
+
+The focus ring is a 2 px pulsing `NEON_CYAN` outline drawn over the stage, 4 px outside the focused
+actor; candidates are visible, touchable actors with a `ClickListener` (buttons, avatar picker, text
+fields). A click is a real stage touch at the actor's centre. With no pad or no controller natives the
+game logs `gamepads unavailable` once and plays with the keyboard.
 
 **Netgraph** (`NetGraphOverlay`): panel 300 × 196 at (10, 10), `PANEL` α 0.85, pink 1 px border.
 Rows (each 40 px high, 120-sample sparklines updated every frame from `NetSnapshot` history; text
@@ -278,21 +299,26 @@ refreshed at 4 Hz with a reused `StringBuilder`):
 **Toasts**: top-centre, max 3 stacked, rounded `PANEL` with a coloured left bar, slide down 0.2 s,
 stay 2.5 s, fade.
 
-## 12. Avatars (driver portraits)
+## 12. Avatars (driver helmets)
 
-Each driver picks a portrait; on the podium and in the lobby it appears as the matching Kenney Cube
-Pet. (Racing helmets would fit the theme better — see `docs/06-ASSETS.md`, suggested downloads.)
+Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
+procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat
+colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on light shells) and the
+seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
+still colour + shape; the avatar index only changes the stripes. The helmet sits on a dark disc inside
+a ring of the seat colour (6 px). Shown in the lobby, connect-screen picker, standings, classification
+and next to each name on the podium; the 3D podium/menu mascots are still the Kenney Cube Pets.
 
-| `avatarIdx` | Animal | File | Fallback |
-|---|---|---|---|
-| 0 | Duck | `avatars/avatar_0.png` | circle in seat colour + "D" |
-| 1 | Penguin | `avatar_1.png` | "P" |
-| 2 | Frog | `avatar_2.png` | "F" |
-| 3 | Panda | `avatar_3.png` | "P" |
-| 4 | Pig | `avatar_4.png` | "P" |
-| 5 | Rabbit | `avatar_5.png` | "R" |
-| 6 | Monkey | `avatar_6.png` | "M" |
-| 7 | Bear | `avatar_7.png` | "B" |
+| `avatarIdx` | Stripe pattern | Optional file (white art, tinted) |
+|---|---|---|
+| 0 | single crown band | `avatars/helmet_0.png` |
+| 1 | twin pinstripes | `helmet_1.png` |
+| 2 | diagonal sash | `helmet_2.png` |
+| 3 | chevron | `helmet_3.png` |
+| 4 | contrasting top cap | `helmet_4.png` |
+| 5 | contrasting chin / lower rim | `helmet_5.png` |
+| 6 | contrasting rear block | `helmet_6.png` |
+| 7 | spots | `helmet_7.png` |
 
-Avatars are drawn inside a circle of the seat colour (ring 6 px) so identity always follows the seat,
-not the animal. Bots pick a random free animal.
+If `avatars/helmet_<i>.png` exists it replaces the procedural helmet, tinted in the seat colour, with the
+badge still drawn on top. Bots pick a random free livery.

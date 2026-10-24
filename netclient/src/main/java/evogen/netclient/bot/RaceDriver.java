@@ -28,7 +28,7 @@ public final class RaceDriver {
     private int pitPoints;
     private int pitSpanFrom = -1, pitSpanTo = -1;
     private double boxAlong;
-    private int pitLap = -1;
+    private int pitLap = -1, stallIdx;
     private boolean pitting, served;
     private double wearKeep = 1;
     private final double baseLane;
@@ -51,7 +51,16 @@ public final class RaceDriver {
 
     /** Pit once, while on lap {@code lap} (0-based; the pit lane is at the line). -1 = never. */
     public void planPitStop(int lap) {
+        planPitStop(lap, 0);
+    }
+
+    /** As above, stopping in pit stall {@code stall} (so team-mates pitting on the same lap do not queue). */
+    public void planPitStop(int lap, int stall) {
         pitLap = pitRouteX == null ? -1 : lap;
+        if (pitRouteX != null) {
+            stallIdx = Math.floorMod(stall, track.pitStallX.length);
+            boxAlong = alongPitRoute(track.pitStallX[stallIdx], track.pitStallY[stallIdx]);
+        }
     }
 
     public boolean pitting() { return pitting; }
@@ -61,7 +70,7 @@ public final class RaceDriver {
         double speed = s.speed / 65536.0;
         wearKeep = 1 - (double) s.tyreWear / CarSim.WEAR_MAX * CarSim.WEAR_GRIP_LOSS / 65536.0;
         managePit(s, px, py);
-        if (pitting && !served && Math.hypot(px - track.pitBoxX, py - track.pitBoxY) <= PitLane.BOX_RADIUS - BOX_SLACK) {
+        if (pitting && !served && Math.hypot(px - track.pitStallX[stallIdx], py - track.pitStallY[stallIdx]) <= PitLane.BOX_RADIUS - BOX_SLACK) {
             return 0; // coast to a stop in the box and wait for new tyres
         }
         follow(px, py);
@@ -90,7 +99,7 @@ public final class RaceDriver {
             pitting = true;
         }
         if (pitting && !served && s.tyreWear == 0 && s.pitTicks == 0 && s.speed == 0
-                && Math.hypot(px - track.pitBoxX, py - track.pitBoxY) <= PitLane.BOX_RADIUS) {
+                && Math.hypot(px - track.pitStallX[stallIdx], py - track.pitStallY[stallIdx]) <= PitLane.BOX_RADIUS) {
             served = true;
         }
         if (pitting && served && seg >= pitPoints) {
@@ -131,10 +140,15 @@ public final class RaceDriver {
         pitPoints = m;
         pitSpanFrom = from;
         pitSpanTo = to;
-        int box = nearest(pitRouteX, pitRouteY, track.pitBoxX, track.pitBoxY);
+        boxAlong = alongPitRoute(track.pitBoxX, track.pitBoxY);
+    }
+
+    private double alongPitRoute(int x, int y) {
+        int i = nearest(pitRouteX, pitRouteY, x, y);
         double along = 0;
-        for (int k = 0; k < box; k++) along += Math.hypot(pitRouteX[k + 1] - pitRouteX[k], pitRouteY[k + 1] - pitRouteY[k]);
-        boxAlong = along;
+        for (int k = 0; k < i; k++) along += Math.hypot(pitRouteX[k + 1] - pitRouteX[k], pitRouteY[k + 1] - pitRouteY[k]);
+        double dx = pitRouteX[i + 1] - pitRouteX[i], dy = pitRouteY[i + 1] - pitRouteY[i], len = Math.hypot(dx, dy);
+        return along + (len == 0 ? 0 : Math.max(0, ((x - pitRouteX[i]) * dx + (y - pitRouteY[i]) * dy) / len));
     }
 
     private static int nearest(int[] xs, int[] ys, double px, double py) {

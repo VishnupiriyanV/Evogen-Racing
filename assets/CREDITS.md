@@ -28,7 +28,9 @@
 
 ## Audio
 - Engine — domasx2, "Racing car engine sound loops" (opengameart.org/content/racing-car-engine-sound-loops),
-  CC0 1.0; sfx/engine.ogg is loop_2, converted to Ogg Vorbis. Pitch follows the car's speed in code.
+  CC0 1.0; sfx/engine.ogg is loop_2, converted to Ogg Vorbis (single-loop fallback); the layered engine uses
+  sfx/engine_low.ogg (loop_0), engine_mid.ogg (loop_2) and engine_high.ogg (loop_5), converted to Ogg Vorbis q5
+  with ffmpeg and crossfaded by speed in code.
 - Tyres — BigSoundBank #0500 "Tire squeal" (bigsoundbank.com/tire-squeal-s0500.html), CC0 1.0;
   sfx/tyre.ogg is 1.5 s cut from 4.05 s with 40 ms fades, played as a loop when cornering hard.
 - Kenney (kenney.nl), CC0 1.0: UI Audio — hover (rollover2); Interface Sounds — select (select_002),

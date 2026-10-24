@@ -303,10 +303,13 @@ public final class RaceScene3D implements Disposable {
             }
         }
         float r = PitLane.BOX_RADIUS * 2 * U;
-        ModelInstance box = new ModelInstance(models.box("race-pit-box", r, 0.03f, r, Models.translucent(PIT_BOX, 0.55f)));
-        box.transform.setToTranslation(track.pitBoxX * U, PIT_Y + 0.01f, -track.pitBoxY * U)
-                .rotate(Vector3.Y, roadDegAt(track.pitBoxX, track.pitBoxY));
-        world.add(box);
+        Model pad = models.box("race-pit-box", r, 0.03f, r, Models.translucent(PIT_BOX, 0.55f));
+        for (int k = 0; k < track.pitStallX.length; k++) {
+            ModelInstance box = new ModelInstance(pad);
+            box.transform.setToTranslation(track.pitStallX[k] * U, PIT_Y + 0.01f, -track.pitStallY[k] * U)
+                    .rotate(Vector3.Y, roadDegAt(track.pitStallX[k], track.pitStallY[k]));
+            world.add(box);
+        }
     }
 
     private void buildCheckpoints(float hw) {

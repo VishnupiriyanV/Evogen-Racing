@@ -10,7 +10,7 @@ import evogen.common.util.Log;
 
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
-                           boolean tyres) {
+                           String replayDir, boolean sprint, String mode, boolean tyres) {
 
     /** Race length when tyres are on and --laps is not given (long enough for a pit stop to pay). */
     public static final int TYRE_LAPS = 5;
@@ -19,6 +19,13 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public static final int AUTO_QUALI = -1;
     /** The real circuits; the short Neon Loop is opt-in (--calendar=neon or the host's chips). */
     public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
+    /** Replays are off unless a folder is given; ServerMain defaults it to "replays" (tests write nothing). */
+    public static final String NO_REPLAYS = "", DEFAULT_REPLAY_DIR = "replays";
+
+    /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
+    public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
+
+    public boolean elimination() { return MODE_ELIMINATION.equals(mode); }
 
     public static ServerConfig defaults() {
         return parse(new String[0]);
@@ -28,7 +35,9 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         int udpPort = Ports.UDP, tcpPort = Ports.TCP, laps = TRACK_LAPS, qualiSeconds = AUTO_QUALI, bots = 0;
         String calendar = DEFAULT_CALENDAR;
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
-        String snapshotMode = "delta", logDir = "logs";
+        String snapshotMode = "delta", logDir = "logs", replayDir = NO_REPLAYS;
+        boolean sprint = false;
+        String mode = MODE_RACE;
         long seed = System.nanoTime();
         boolean tyres = false;
 
@@ -50,21 +59,25 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--snapshot-mode" -> snapshotMode = value;
                 case "--seed" -> seed = Long.parseLong(value);
                 case "--log-dir" -> logDir = value;
+                case "--replay-dir" -> replayDir = value;
+                case "--sprint" -> sprint = onOff(key, value);
+                case "--mode" -> mode = value.toLowerCase();
                 case "--tyres" -> tyres = onOff(arg, value);
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
+        if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION)) throw new IllegalArgumentException("mode must be race or elimination");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, tyres);
+                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, tyres);
     }
 
-    private static boolean onOff(String arg, String value) {
+    private static boolean onOff(String key, String value) {
         return switch (value.toLowerCase()) {
             case "on", "true", "1", "" -> true;
             case "off", "false", "0" -> false;
-            default -> throw new IllegalArgumentException(arg + ": expected on or off");
+            default -> throw new IllegalArgumentException(key + " must be on or off");
         };
     }
 
@@ -93,6 +106,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     }
 
     public ServerConfig withPorts(int udp, int tcp) {
-        return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir, tyres);
+        return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
+                replayDir, sprint, mode, tyres);
     }
 }

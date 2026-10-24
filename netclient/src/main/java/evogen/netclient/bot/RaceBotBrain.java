@@ -54,7 +54,7 @@ public final class RaceBotBrain {
             driver = new RaceDriver(track, act.random().nextDouble(-MAX_LANE, MAX_LANE),
                     act.random().nextDouble(MIN_NERVE, MAX_NERVE));
             delayLine = new int[1 + act.random().nextInt(MAX_DELAY)];
-            if (track.tyres && track.laps >= MIN_LAPS_FOR_STOP && track.laps < QUALI_LAPS) driver.planPitStop(track.laps / 2);
+            if (track.tyres && track.laps >= MIN_LAPS_FOR_STOP && track.laps < QUALI_LAPS) driver.planPitStop(track.laps / 2, seat);
         }
         RaceSnapshot s = RaceCodec.read(body, snapshots);
         if (s == null) return;

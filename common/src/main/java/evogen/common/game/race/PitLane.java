@@ -15,6 +15,8 @@ public final class PitLane {
     private static final int CHECKPOINT_MARGIN = 4;
     public static final int HALF_WIDTH = 12;
     public static final int BOX_RADIUS = 14;
+    /** Stalls in the box, {@link #STALL_SPACING} px apart, so several cars can stop on the same lap. */
+    public static final int STALLS = 4, STALL_SPACING = 30;
     static final int MAX_REACH = 400;
     static final int MAX_RAMP = 160;
     static final int STEP = 20;
@@ -24,7 +26,7 @@ public final class PitLane {
     /** Segments this close (in index) to the straight are the straight itself, not other road. */
     private static final int NEIGHBOUR_SEGMENTS = 2;
 
-    /** Returns {pitXs, pitYs, {boxX, boxY}}. */
+    /** Returns {pitXs, pitYs, stallXs, stallYs}. */
     static int[][] build(Track t) {
         int n = t.xs.length;
         long[] len = new long[n];
@@ -76,9 +78,15 @@ public final class PitLane {
             }
             if (clear > bestClear) {
                 bestClear = clear;
-                long boxAt = (Math.max(0, -back + rampIn) + fwd - rampOut) / 2;
-                int[] box = pointAt(t, len, seg0, along0, boxAt, offset * side);
-                best = new int[][] {px, py, box};
+                long mid = (Math.max(0, -back + rampIn) + fwd - rampOut) / 2;
+                int[] sx = new int[STALLS], sy = new int[STALLS];
+                for (int k = 0; k < STALLS; k++) {
+                    long at0 = mid + (2L * k - (STALLS - 1)) * STALL_SPACING / 2;
+                    int[] stall = pointAt(t, len, seg0, along0, at0, offset * side);
+                    sx[k] = stall[0];
+                    sy[k] = stall[1];
+                }
+                best = new int[][] {px, py, sx, sy};
             }
         }
         return best;

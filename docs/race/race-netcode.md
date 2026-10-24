@@ -384,7 +384,9 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
   start/finish straight, as far as the road stays within 25° of the line's direction (≤ 400 px each
   way), offset `min(46, cpRadius − 4)` px to the side with more room, half-width 12 px, ramping in and
   out over ≤ 160 px. It passes through the finish-line checkpoint, so a pitting car still completes
-  its lap. The pit box (radius 14 px) is in the middle of the full-offset part. The lane is tarmac
+  its lap. The pit box is a row of `PitLane.STALLS` = 4 stalls (radius 14 px, 30 px apart) in the
+  middle of the full-offset part; bots use stall `seat % 4`. Cars in the pit lane (off the road) are
+  ghosts (`CarCollisions` skips them), so a car can drive past others stopped in their stalls. The lane is tarmac
   (`isOnTrack`), off the main road it has a 4 px/tick speed limit (`CarSim.PIT_MAX_SPEED`).
   Without tyres there is no lane and `Track.isOnTrack` is exactly the old road test.
 - **Wear** (`CarState.tyreWear`, 0..65535): every tick `|speed| >> 15` (12 at top speed) plus
@@ -396,7 +398,9 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
 - **Wire.** The own-car extension (§15) grows to `len u8 = 7: lat i32, tyreWear u16, pitTicks u8`.
   `tyreWear` is u16, not u8, so the predictor reproduces the server's wear bit for bit.
   `hash()` includes the tyre fields only when non-zero, so `CarSimTest`'s hash is unaffected.
-- **Bot.** `RaceDriver.planPitStop(lap)`: on that lap it switches to a pit route (the centreline with
+- **Replays.** `ReplayFile` gains an optional trailing `rules u8` (bit0 tyres); `ReplayFile.track()`
+  rebuilds the track with `withTyres()`, so `ReplaySim` re-simulates wear and stops exactly.
+- **Bot.** `RaceDriver.planPitStop(lap, stall)`: on that lap it switches to a pit route (the centreline with
   the pit lane in place of the straight), stays on the lane's centre, keeps the pit limit, crawls
   into the box, coasts to a stop, waits for new tyres and rejoins. Corner speeds use the worn grip.
   `RaceBotBrain` plans one stop at half distance when tyres are on and the race has ≥ 4 laps.

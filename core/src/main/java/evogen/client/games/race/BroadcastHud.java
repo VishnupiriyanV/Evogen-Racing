@@ -118,6 +118,12 @@ final class BroadcastHud {
         else appendSeconds(s.append('+'), seconds);
     }
 
+    /** Elimination mode: the row of a car that is out. */
+    void setOut(int row) {
+        gap[row].setLength(0);
+        gap[row].append("OUT");
+    }
+
     static StringBuilder appendSeconds(StringBuilder s, float seconds) {
         int ms = Math.max(0, Math.round(seconds * 1000));
         s.append(ms / 1000).append('.');
