@@ -4,7 +4,8 @@ tasks.withType(JavaCompile).configureEach { options.release = 25; options.encodi
 
 dependencies {
     api project(':common')
-    testImplementation project(':server')
+    // ExperimentMain starts an in-process server (no cycle: server depends only on common)
+    implementation project(':server')
     testImplementation platform('org.junit:junit-bom:5.11.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -15,5 +16,13 @@ tasks.register('runBot', JavaExec) {
     group = 'application'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'evogen.netclient.bot.BotMain'
+    workingDir = rootProject.projectDir
+}
+
+tasks.register('runExperiment', JavaExec) {
+    group = 'application'
+    description = 'Headless experiment: in-process server + N bots, one race, per-bot CSV (E-TOOL-2)'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'evogen.netclient.bot.ExperimentMain'
     workingDir = rootProject.projectDir
 }
