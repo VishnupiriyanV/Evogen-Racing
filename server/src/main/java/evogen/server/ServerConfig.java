@@ -46,6 +46,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--snapshot-mode" -> snapshotMode = value;
                 case "--seed" -> seed = Long.parseLong(value);
                 case "--log-dir" -> logDir = value;
+                case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }

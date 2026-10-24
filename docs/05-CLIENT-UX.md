@@ -301,7 +301,21 @@ refreshed at 4 Hz with a reused `StringBuilder`):
 **Toasts**: top-centre, max 3 stacked, rounded `PANEL` with a coloured left bar, slide down 0.2 s,
 stay 2.5 s, fade.
 
-## 12. Avatars (driver helmets)
+## 12. Browser spectator page (E-PLAT-4)
+
+Served by the dedicated server when started with `--spectator-port=N` (`server/.../web/SpectatorBridge`,
+page `server/src/main/resources/spectator/index.html`, no build step, no libraries). `GET /` returns the
+page; `/ws` upgrades to a WebSocket (RFC 6455 by hand: `Sec-WebSocket-Accept` = base64(SHA-1(key +
+GUID)), unmasked server text frames, ping/close answered, other client frames ignored, max 32 viewers).
+`SpectatorFeed` builds JSON on the server loop thread every 3 ticks (10 Hz): a `track` message (name,
+world size, half width, centre-line points) once per track per viewer, then `state` messages (session
+phase, part, 1-based round, laps, cars with x / y / heading / lap / finished / best lap, and `order`).
+The page: header with a red LIVE chip and phase/track/round; a timing tower (best lap in qualifying,
+lap or FIN in the race) in team colours (same 16 as `Palette`); a canvas with the circuit (cyan glow
+under dark asphalt, start dot) and arrow-shaped cars with three-letter codes, drawn 100 ms behind
+and blended between the two newest states. Below 640 px wide the tower moves under the map.
+
+## 13. Avatars (driver helmets)
 
 Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
 procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat
