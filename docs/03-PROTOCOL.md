@@ -68,6 +68,15 @@ One message per packet. If FLAGS.RELIABLE, the payload starts with `msgId u16` (
 11. **Loss estimate (E-NET-7):** a sent packet still un-acked when a packet sent 3 or more SEQs later
     has been acked is declared lost (`Connection.packetsLost`); if its ack turns up later it is
     taken back (`spuriousLosses`). No wire change — it is read from ACK/ACK_BITS.
+13. **Path MTU discovery (E-NET-9, RFC 8899 simplified):** once the peer has acked anything, each side
+    probes with a PING padded with zeros to a whole datagram of 1200, then 1400, then 1472 bytes
+    (the receiver ignores a PING's body), one probe in flight, 250 ms apart. An acked probe raises the
+    connection's `pmtu` (start 1200) and moves to the next size; 3 probes unacked for 1 s each end the
+    search at the last good size. Probe losses are not counted as loss for congestion control.
+    Unreliable bodies may use up to `pmtu − 20` bytes (`maxUnreliablePayload()`); reliable messages and
+    fragments stay sized for 1200 so a retransmission never depends on the probe result. Java cannot
+    set DF portably, so on a real path the kernel decides whether an oversized probe is fragmented
+    (Linux sets DF on UDP by default) — on a path that fragments, probes succeed and nothing breaks.
 12. **Congestion control (E-NET-7, `RateController`):** an AIMD send-rate budget per connection,
     decided once per max(SRTT, 50 ms) with at least 8 acked-or-lost packets: loss < 2 % → +5 %
     (never past 2× the bytes actually offered), loss ≥ 5 % or SRTT ≥ 1.5 × its minimum (and ≥ 20 ms
