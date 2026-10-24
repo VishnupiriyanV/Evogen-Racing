@@ -6,6 +6,7 @@ public enum Sfx {
     COIN("coin"), THUD("thud"),
     FINISH("finish"), CHECKPOINT("checkpoint"),
     ENGINE("engine"), TYRE("tyre"),
+    ENGINE_LOW("engine_low"), ENGINE_MID("engine_mid"), ENGINE_HIGH("engine_high"),
     WIN("win_jingle"), LOSE("lose_jingle");
 
     public final String path;
