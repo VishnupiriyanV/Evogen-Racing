@@ -50,7 +50,7 @@ public final class RaceView {
     private static final float KMH_PER_PX_S = 1.75f;
     private static final int BRAKE_DECEL_QS = 90;
     private static final float BRAKE_LIGHT_HOLD = 0.3f;
-    private static final float ENGINE_IDLE_PITCH = 0.6f, ENGINE_PITCH_RANGE = 1.25f, ENGINE_IDLE_VOLUME = 0.55f, ENGINE_VOLUME = 1f;
+    private static final float ENGINE_IDLE_VOLUME = 0.55f, ENGINE_VOLUME = 1f;
     private static final float TYRE_VOLUME = 0.9f, TYRE_MIN_SPEED = 0.55f, SOUND_SMOOTHING = 8f;
 
     private final GameRenderContext ctx;
@@ -82,8 +82,9 @@ public final class RaceView {
     private int partCode;
     private int fastestLap = SessionCodec.NO_LAP;
     private boolean chequeredShown;
-    private long engineId = -1, tyreId = -1;
-    private float enginePitch = ENGINE_IDLE_PITCH, tyreLevel;
+    private long tyreId = -1;
+    private float tyreLevel;
+    private final EngineSound engine;
 
     private ClientModel model;
     private int myId;
@@ -127,6 +128,7 @@ public final class RaceView {
     public RaceView(GameRenderContext ctx) {
         this.ctx = ctx;
         this.hud = new BroadcastHud(ctx.fonts, ctx.tex);
+        this.engine = new EngineSound(ctx.audio);
         java.util.Arrays.fill(bestLap, SessionCodec.NO_LAP);
     }
 
@@ -329,21 +331,19 @@ public final class RaceView {
         return modes[id] != null && modes[id] != SnapshotBuffer.Mode.NONE;
     }
 
-    /** Engine note follows speed; the tyres squeal when steering hard at speed or sliding off the tarmac. */
+    /** Engine layers crossfade with speed (EngineSound); the tyres squeal when steering hard at speed or sliding off the tarmac. */
     private void updateEngineSound(float delta) {
-        if (engineId < 0) engineId = ctx.audio.loop(Sfx.ENGINE);
         if (tyreId < 0) tyreId = ctx.audio.loop(Sfx.TYRE);
         CarState p = predictor.predicted;
         float speed = Math.min(1.5f, Math.abs(p.speed) / (float) CarSim.MAX_SPEED);
         float k = Math.min(1f, delta * SOUND_SMOOTHING);
-        enginePitch += (ENGINE_IDLE_PITCH + ENGINE_PITCH_RANGE * speed - enginePitch) * k;
         boolean steering = (lastButtons & (Buttons.LEFT | Buttons.RIGHT)) != 0;
         boolean offTrack = !track.isOnTrack(p.x >> 16, p.y >> 16);
         float wantTyre = !p.finished && speed > TYRE_MIN_SPEED && (steering || offTrack) ? speed : 0;
         tyreLevel += (wantTyre - tyreLevel) * k;
         float engineVolume = ENGINE_IDLE_VOLUME + (ENGINE_VOLUME - ENGINE_IDLE_VOLUME) * Math.min(1f, speed);
         if (p.finished) engineVolume *= 0.4f;
-        ctx.audio.shapeLoop(Sfx.ENGINE, engineId, engineVolume, enginePitch);
+        engine.update(speed, engineVolume, k);
         ctx.audio.shapeLoop(Sfx.TYRE, tyreId, TYRE_VOLUME * tyreLevel, 0.9f + 0.2f * speed);
     }
 
@@ -740,7 +740,7 @@ public final class RaceView {
     }
 
     public void dispose() {
-        ctx.audio.stopLoop(Sfx.ENGINE, engineId);
+        engine.stop();
         ctx.audio.stopLoop(Sfx.TYRE, tyreId);
         if (trackRenderer != null) trackRenderer.dispose();
         if (scene3d != null) scene3d.dispose();
