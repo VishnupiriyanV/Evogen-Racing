@@ -6,13 +6,16 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Align;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import evogen.client.EvogenGame;
 import evogen.client.services.FontStyle;
 import evogen.client.services.Palette;
 import evogen.client.services.Sfx;
 import evogen.common.game.GameConstants;
 import evogen.common.game.PlayerInfo;
+import evogen.common.game.Scoring;
 import evogen.common.game.SessionCodec;
 import evogen.common.game.WeekendPart;
 import evogen.common.game.race.Tracks;
@@ -23,12 +26,16 @@ public final class ClassificationScreen extends BaseScreen {
     private static final float ROWS_IN = 0.9f, ROW_SLIDE = 0.45f;
     private static final float FLY_DELAY = 1.8f, FLY = 0.6f, ROW_STAGGER = 0.15f;
     private static final float LAP_X = 640, TOTAL_X = 860;
+    private static final float FL_CHIP_W = 58, FL_CHIP_H = 22, FL_CHIP_W_COMPACT = 46, FL_CHIP_H_COMPACT = 16;
+    private static final String FL_CHIP = "+1 FL";
 
     private final List<SessionCodec.ResultEntry> entries = new ArrayList<>();
     private final boolean race;
     private final String title, subtitle;
     private final boolean[] landed;
     private final int fastest;
+    /** Who scored the fastest-lap point (same rule as the server), or -1. */
+    private final int fastestLapPoint;
     private final float rowH, scale;
     private final boolean compact;
 
@@ -50,6 +57,12 @@ public final class ClassificationScreen extends BaseScreen {
             if (race && e.id() == game.model.myId) game.audio.play(e.placement() == 1 ? Sfx.WIN : Sfx.LOSE);
         }
         fastest = who;
+        Map<Integer, Integer> places = new HashMap<>(), laps = new HashMap<>();
+        for (SessionCodec.ResultEntry e : entries) {
+            places.put(e.id(), e.placement());
+            laps.put(e.id(), e.bestLapTicks());
+        }
+        fastestLapPoint = race ? Scoring.fastestLapBonusHolder(places, laps) : -1;
         rowH = Math.min(ROW_H, LIST_H / Math.max(1, entries.size()));
         scale = rowH / ROW_H;
         compact = scale < 0.7f;
@@ -106,6 +119,7 @@ public final class ClassificationScreen extends BaseScreen {
                 race && e.placement() <= 3 ? Palette.BG_DEEP : Palette.TEXT);
         if (p != null) game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), 230, y, 52 * Math.max(scale, 0.4f), p.connected() ? 1f : 0.4f);
         game.fonts.draw(b, compact ? FontStyle.BODY_16 : FontStyle.BODY_20, name, 274, y + (compact ? 7 : 10), Palette.TEXT, Align.left);
+        if (e.id() == fastestLapPoint) drawFastestLapChip(b, 274 + game.fonts.width(compact ? FontStyle.BODY_16 : FontStyle.BODY_20, name) + 10, y);
 
         boolean timed = e.bestLapTicks() != SessionCodec.NO_LAP;
         String lap = timed ? lapTime(e.bestLapTicks()) : "NO TIME";
@@ -126,6 +140,14 @@ public final class ClassificationScreen extends BaseScreen {
             game.fonts.draw(b, big, "+" + e.points(), x, textY, Palette.GOLD, Align.left);
         }
         game.fonts.draw(b, big, String.valueOf(shownTotal), TOTAL_X, textY, Palette.TEXT, Align.right);
+    }
+
+    private void drawFastestLapChip(Batch b, float x, float y) {
+        float w = compact ? FL_CHIP_W_COMPACT : FL_CHIP_W, h = compact ? FL_CHIP_H_COMPACT : FL_CHIP_H;
+        b.setColor(Palette.VIOLET);
+        game.tex.roundedPatch(compact ? 7 : 10).draw(b, x, y - h / 2, w, h);
+        b.setColor(Color.WHITE);
+        game.fonts.drawCentered(b, compact ? FontStyle.MONO_14 : FontStyle.BODY_16, FL_CHIP, x + w / 2, y, Palette.TEXT);
     }
 
     private static String lapTime(int ticks) {

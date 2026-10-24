@@ -33,4 +33,18 @@ class ScoringTest {
         assertEquals(Map.of(0, 1, 1, 1, 2, 1, 3, 1),
                 Scoring.placementsFromScores(Map.of(0, 0, 1, 0, 2, 0, 3, 0)));
     }
+
+    @Test void fastestLapBonusGoesToTheQuickestLapInsideTheTopTen() {
+        assertEquals(1, Scoring.fastestLapBonusHolder(Map.of(0, 1, 1, 2), Map.of(0, 300, 1, 290)));
+        assertEquals(0, Scoring.fastestLapBonusHolder(Map.of(0, 1, 1, 2), Map.of(0, 290, 1, 290)), "tie: better placed");
+        assertEquals(-1, Scoring.fastestLapBonusHolder(Map.of(0, 1, 1, 2), Map.of(0, 0xFFFF, 1, 0xFFFF)), "no laps");
+        java.util.Map<Integer, Integer> places = new java.util.HashMap<>(), laps = new java.util.HashMap<>();
+        for (int id = 0; id < 11; id++) {
+            places.put(id, id + 1);
+            laps.put(id, 400 - id);
+        }
+        assertEquals(-1, Scoring.fastestLapBonusHolder(places, laps), "11th place sets the fastest lap: no bonus for anyone");
+        laps.put(9, 100);
+        assertEquals(9, Scoring.fastestLapBonusHolder(places, laps), "10th place still scores it");
+    }
 }

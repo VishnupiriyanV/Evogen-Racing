@@ -53,7 +53,7 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 - DRS: within 1 s of the car ahead at a DRS zone's entry, from lap 2.
 - When the first car finishes, the others have 20 s (`FINISHING_TICKS = 600`). Hard cap 150 s.
 - **Classification:** finished cars by finish tick; unfinished by progress. Lap times are also timed
-  and the fastest lap is shown in violet on the classification screen (no bonus point — see E-GAME-1).
+  and the fastest lap is shown in violet on the classification screen; it scores a bonus point (§5).
 
 ## 5. Points and the championship
 
@@ -61,7 +61,14 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 |---|---|---|---|---|---|---|---|---|---|---|
 | Points | 25 | 18 | 15 | 12 | 10 | 8 | 6 | 4 | 2 | 1 |
 
-`Scoring.pointsFor`. Points are added at the race classification. The champion is the highest total
+`Scoring.pointsFor`. Points are added at the race classification.
+
+**Fastest lap (E-GAME-1).** The driver with the fastest completed race lap scores **+1**
+(`Scoring.FASTEST_LAP_BONUS`) if classified in the top 10 (`FASTEST_LAP_MAX_PLACE`); otherwise
+nobody gets it. Equal best laps go to the better-placed driver, then the lower id
+(`Scoring.fastestLapBonusHolder`, shared by server and client). The bonus is already inside the
+`points` field of `PART_END` (wire unchanged); the classification shows a violet "+1 FL" chip.
+Qualifying laps never score it. The champion is the highest total
 after the last round; equal totals share the place (`Scoring.placementsFromScores`, competition
 ranking 1, 1, 3).
 

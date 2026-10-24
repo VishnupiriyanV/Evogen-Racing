@@ -507,15 +507,19 @@ public final class Session implements UdpServer.Handler {
         Map<Integer, Integer> placements = safePlacements();
         List<SessionCodec.ResultEntry> entries = new ArrayList<>();
         boolean scores = part == WeekendPart.RACE;
+        Map<Integer, Integer> bestLaps = new HashMap<>();
+        for (PlayerSlot s : slots) if (s.inSession) bestLaps.put(s.id, safeBestLap(s.id));
+        int fastestLap = scores ? Scoring.fastestLapBonusHolder(placements, bestLaps) : -1;
+        if (fastestLap >= 0) Log.info("fastest lap point: player %d (%d ticks)", fastestLap, bestLaps.get(fastestLap));
         for (PlayerSlot s : slots) {
             if (!s.inSession) continue;
             int placement = placements.get(s.id);
-            int points = scores ? Scoring.pointsFor(placement) : 0;
+            int points = scores ? Scoring.pointsFor(placement) + (s.id == fastestLap ? Scoring.FASTEST_LAP_BONUS : 0) : 0;
             if (scores) {
                 s.score += points;
                 s.lastDelta = points;
             }
-            entries.add(new SessionCodec.ResultEntry(s.id, placement, points, s.score, safeBestLap(s.id)));
+            entries.add(new SessionCodec.ResultEntry(s.id, placement, points, s.score, bestLaps.get(s.id)));
         }
         entries.sort((a, b) -> a.placement() != b.placement() ? Integer.compare(a.placement(), b.placement()) : Integer.compare(a.id(), b.id()));
         if (part == WeekendPart.QUALIFYING) {
