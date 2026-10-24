@@ -395,6 +395,7 @@ public final class Session implements UdpServer.Handler {
         scratch.clear();
         SessionCodec.encodeSessionStart(scratch, sessionStart());
         broadcastSession(MsgType.SESSION_START);
+        sendCustomTracks(-1);
         enterStandings();
         broadcastLobbyState();
     }
@@ -646,6 +647,7 @@ public final class Session implements UdpServer.Handler {
         scratch.clear();
         SessionCodec.encodeSessionStart(scratch, sessionStart());
         sendSession(s.id, MsgType.SESSION_START);
+        sendCustomTracks(s.id);
 
         int remaining;
         scratch.clear();
@@ -677,6 +679,19 @@ public final class Session implements UdpServer.Handler {
                 sendSession(s.id, MsgType.SESSION_END);
             }
             default -> { }
+        }
+    }
+
+    /** TRACK_DATA for every custom circuit on the calendar (E-GAME-6), so screens can name it; -1 = everyone. */
+    private void sendCustomTracks(int playerId) {
+        for (int id : config.calendar().stream().distinct().toList()) {
+            if (!evogen.common.game.race.Tracks.isCustom(id)) continue;
+            byte[] data = evogen.common.game.race.TrackFile.message(id);
+            for (PlayerSlot s : slots) {
+                if (s.inSession && s.udpConnected && (playerId < 0 || s.id == playerId)) {
+                    out.reliable(s.id, Connection.CH_SESSION, MsgType.TRACK_DATA, data, data.length);
+                }
+            }
         }
     }
 

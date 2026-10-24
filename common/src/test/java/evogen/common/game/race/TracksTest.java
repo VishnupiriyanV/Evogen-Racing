@@ -4,8 +4,23 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TracksTest {
+    /** The built-ins plus every custom circuit shipped in the repo's tracks/ folder (E-GAME-6): same rules. */
+    static Track[] everyTrack() {
+        java.util.List<Track> all = new java.util.ArrayList<>(java.util.List.of(Tracks.ALL));
+        java.nio.file.Path dir = java.nio.file.Path.of("..", "tracks");
+        try (var files = java.nio.file.Files.list(dir)) {
+            for (var f : files.filter(p -> p.toString().endsWith(TrackFile.EXTENSION)).sorted().toList()) {
+                all.add(TrackFile.build(TrackFile.parse(java.nio.file.Files.readString(f))));
+            }
+        } catch (java.io.IOException e) {
+            throw new AssertionError("cannot read " + dir.toAbsolutePath(), e);
+        }
+        assertTrue(all.size() > Tracks.ALL.length, "tracks/ ships at least one custom circuit");
+        return all.toArray(new Track[0]);
+    }
+
     @Test void noShortcutsBetweenRoadSegments() {
-        for (Track t : Tracks.ALL) {
+        for (Track t : everyTrack()) {
             int n = t.xs.length;
             long minGap = 2L * t.halfWidth + 8;
             double[] at = new double[n + 1];
@@ -29,7 +44,7 @@ class TracksTest {
     }
 
     @Test void startSlotsAndCheckpointsAreOnTheRoad() {
-        for (Track t : Tracks.ALL) {
+        for (Track t : everyTrack()) {
             assertEquals(Tracks.GRID_SLOTS, t.startX.length, t.name + " grid size");
             for (int s = 0; s < Tracks.GRID_SLOTS; s++) {
                 assertTrue(t.isOnTrack(t.startX[s], t.startY[s]), t.name + " slot " + s);
@@ -46,7 +61,7 @@ class TracksTest {
     }
 
     @Test void autopilotFinishesEveryTrack() {
-        for (Track t : Tracks.ALL) {
+        for (Track t : everyTrack()) {
             CarState s = new CarState();
             s.reset(t, 0);
             int target = 1, ticks = 0;
@@ -118,7 +133,7 @@ class TracksTest {
     }
 
     @Test void drsZonesLieOnStraightsAndOpenTheFlap() {
-        for (Track t : Tracks.ALL) {
+        for (Track t : everyTrack()) {
             assertTrue(t.drsFrom.length > 0, t.name + " has a DRS zone");
             for (int z = 0; z < t.drsFrom.length; z++) {
                 int span = Math.floorMod(t.drsTo[z] - t.drsFrom[z], t.xs.length);
@@ -138,7 +153,7 @@ class TracksTest {
     }
 
     @Test void everyTrackGetsAPitLaneThatCannotBeUsedAsAShortcut() {
-        for (Track base : Tracks.ALL) {
+        for (Track base : everyTrack()) {
             Track t = base.withTyres();
             int m = t.pitXs.length;
             assertTrue(m >= 10, t.name + " pit lane has " + m + " points");

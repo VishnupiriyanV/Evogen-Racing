@@ -125,6 +125,13 @@ public final class ClientModel {
                 phaseDurationTicks = s.durationTicks();
                 setPhase(Phase.FINAL);
             }
+            case MsgType.TRACK_DATA -> {
+                try {
+                    evogen.common.game.race.TrackFile.receive(b);
+                } catch (IllegalArgumentException e) {
+                    evogen.common.util.Log.warn("bad TRACK_DATA: %s", e.getMessage());
+                }
+            }
             case MsgType.PLAYER_STATUS -> {
                 SessionCodec.PlayerStatus s = SessionCodec.decodePlayerStatus(b);
                 PlayerInfo p = players.get(s.id());

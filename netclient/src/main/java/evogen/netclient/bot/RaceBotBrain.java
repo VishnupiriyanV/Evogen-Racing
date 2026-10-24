@@ -32,6 +32,7 @@ public final class RaceBotBrain {
     private int[] delayLine;
     private int delayPos;
     private final int partCode;
+    private int[] pendingTrack;
 
     public RaceBotBrain(int partCode) {
         this.partCode = partCode;
@@ -44,11 +45,11 @@ public final class RaceBotBrain {
 
     public void onMessage(int type, ByteBuffer body, BotActions act) {
         if (type == MsgType.EVENT && body.get() == RaceCodec.EV_TRACK) {
-            int[] info = RaceCodec.readTrack(body);
-            track = RaceCodec.trackOf(info);
-            predictor = new RacePredictor(track, seat);
+            pendingTrack = RaceCodec.readTrack(body);
+            tryTrack();
             return;
         }
+        if (predictor == null) tryTrack();
         if (type != MsgType.SNAPSHOT || predictor == null) return;
         if (delayLine == null) {
             driver = new RaceDriver(track, act.random().nextDouble(-MAX_LANE, MAX_LANE),
@@ -96,7 +97,18 @@ public final class RaceBotBrain {
                 predictor.maxCorrectionPx, predictor.lastCorrectionPx, predictor.towedTicks);
     }
 
+    /** A custom track's TRACK_DATA (channel 1) may arrive after the TRACK event (channel 2): wait for it. */
+    private void tryTrack() {
+        if (pendingTrack == null || predictor != null) return;
+        Track t = RaceCodec.trackOf(pendingTrack);
+        if (t == null) return;
+        track = t;
+        predictor = new RacePredictor(track, seat);
+        pendingTrack = null;
+    }
+
     public void onTick(BotActions act) {
+        if (predictor == null) tryTrack();
         if (predictor == null || delayLine == null) return;
         int wanted = driver.drive(predictor.predicted, others, otherCount);
         int b = delayLine[delayPos];

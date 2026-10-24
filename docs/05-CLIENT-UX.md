@@ -205,6 +205,13 @@ loop pitched by speed, tyre squeal when cornering hard (see `docs/race/race-netc
 the pit lane "PIT LANE", in the box "PIT STOP" with the bar filling over the 3 s stop. The pit lane
 is drawn in 3D as dark asphalt with white edge lines and an amber translucent box pad.
 
+**Track editor (`TrackEditorScreen`, E-GAME-6).** From the menu's TRACK EDITOR button (bottom right,
+left of REPLAYS). Dark background, the world as a panel at (20, 40) scaled to 920 × 440; road in
+muted grey at its real width, points as 4.5 px dots (cyan selected, green the first = finish line),
+checkpoints gold. Title top left (`RACE_24`), name / points / width top right, status line bottom
+left, key hints bottom right (`MONO_14`). Test-drive draws the car as a player-colour arrow with
+LAP and km/h.
+
 ### 8.7 Classification (`ClassificationScreen`, 6 s)
 - After qualifying: "QUALIFYING · <TRACK>", "STARTING GRID", rows P1… with best lap; no points.
   Banner "CHEQUERED FLAG". Footer "Lights out in n".

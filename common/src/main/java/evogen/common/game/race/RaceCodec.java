@@ -206,8 +206,12 @@ public final class RaceCodec {
         return new int[] {id, laps, b.hasRemaining() ? b.get() & 0xFF : 0};
     }
 
-    /** The track a TRACK event describes, with the laps and rules it carries. */
+    /**
+     * The track a TRACK event describes, with the laps and rules it carries; null while a custom
+     * track's TRACK_DATA has not arrived yet (keep the event and try again).
+     */
     public static Track trackOf(int[] info) {
+        if (!Tracks.known(info[0])) return null;
         Track t = Tracks.byId(info[0]);
         if (t.laps != info[1]) t = t.withLaps(info[1]);
         if (info.length > 2 && (info[2] & TRACK_TYRES) != 0) t = t.withTyres();

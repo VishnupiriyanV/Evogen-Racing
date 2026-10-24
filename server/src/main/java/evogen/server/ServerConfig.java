@@ -22,6 +22,9 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     /** Replays are off unless a folder is given; ServerMain defaults it to "replays" (tests write nothing). */
     public static final String NO_REPLAYS = "", DEFAULT_REPLAY_DIR = "replays";
 
+    /** Folder of custom {@code *.trk} circuits (E-GAME-6), relative to the working directory. */
+    public static final String DEFAULT_TRACKS_DIR = "tracks";
+
     /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
     public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
 
@@ -40,6 +43,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         String mode = MODE_RACE;
         long seed = System.nanoTime();
         boolean tyres = false;
+        String tracksDir = DEFAULT_TRACKS_DIR;
 
         for (String arg : args) {
             String key = arg, value = "";
@@ -63,9 +67,12 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--sprint" -> sprint = onOff(key, value);
                 case "--mode" -> mode = value.toLowerCase();
                 case "--tyres" -> tyres = onOff(arg, value);
+                case "--tracks-dir" -> tracksDir = value;
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
+        // custom circuits (E-GAME-6) must be registered before the calendar names them
+        for (String problem : Tracks.loadDirectory(java.nio.file.Path.of(tracksDir))) Log.warn("track file skipped: %s", problem);
         if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION)) throw new IllegalArgumentException("mode must be race or elimination");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
@@ -101,7 +108,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     }
 
     private static int checkedId(int id) {
-        if (id < 0 || id >= Tracks.ALL.length) throw new IllegalArgumentException("unknown track id " + id);
+        if (!Tracks.known(id)) throw new IllegalArgumentException("unknown track id " + id);
         return id;
     }
 

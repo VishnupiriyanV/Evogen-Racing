@@ -19,7 +19,7 @@ local pl = Proto("evogen_lobby", "Evogen Racing lobby (TCP)")
 local types = {
   [0x01]="JOIN_REQ", [0x02]="JOIN_ACK", [0x03]="DISCONNECT", [0x04]="PING",
   [0x10]="SESSION_START", [0x11]="STANDINGS", [0x13]="PART_START", [0x14]="PART_END",
-  [0x15]="SESSION_END", [0x16]="PLAYER_STATUS",
+  [0x15]="SESSION_END", [0x16]="PLAYER_STATUS", [0x17]="TRACK_DATA",
   [0x25]="EVENT", [0x30]="INPUT_CMD", [0x31]="SNAPSHOT"
 }
 local lobby_types = {

@@ -98,6 +98,7 @@ public final class RaceView {
     private RacePredictor predictor;
     private DriverInput input = KeyboardDriver.ALL;
     private boolean built;
+    private int[] pendingTrack;
     private float time;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
     private int ticksLeft;
@@ -256,7 +257,13 @@ public final class RaceView {
 
     private void onTrack(int[] info) {
         if (track != null) return;
-        track = RaceCodec.trackOf(info);
+        Track t = RaceCodec.trackOf(info);
+        if (t == null) {
+            pendingTrack = info; // custom circuit: its TRACK_DATA is still on the way (channel 1)
+            return;
+        }
+        pendingTrack = null;
+        track = t;
         trackRenderer = new TrackRenderer(track);
         scene3d = new RaceScene3D(track, ctx.scene, ctx.models);
         timing = new RaceTiming(track, seats);
@@ -317,6 +324,7 @@ public final class RaceView {
     public void update(float delta) {
         time += delta;
         hudDelta = delta;
+        if (track == null && pendingTrack != null) onTrack(pendingTrack);
         if (track == null) return;
         if (!built) {
             trackRenderer.build(ctx.shapes);

@@ -13,6 +13,8 @@ public final class MsgType {
     public static final int PART_END = 0x14;
     public static final int SESSION_END = 0x15;
     public static final int PLAYER_STATUS = 0x16;
+    /** A custom circuit's data (E-GAME-6): sent before anything names its track id. */
+    public static final int TRACK_DATA = 0x17;
 
     public static final int EVENT = 0x25;
 
@@ -44,6 +46,7 @@ public final class MsgType {
             case PART_END -> "PART_END";
             case SESSION_END -> "SESSION_END";
             case PLAYER_STATUS -> "PLAYER_STATUS";
+            case TRACK_DATA -> "TRACK_DATA";
             case EVENT -> "EVENT";
             case INPUT_CMD -> "INPUT_CMD";
             case SNAPSHOT -> "SNAPSHOT";

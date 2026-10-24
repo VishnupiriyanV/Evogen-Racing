@@ -1,0 +1,21 @@
+# Evogen Racing track (docs/race/race-netcode.md §17)
+# An example custom circuit: load it with --calendar=kidney (the server reads tracks/*.trk).
+name Kidney
+world 1600 1100
+halfwidth 36
+laps 3
+start 500 225
+point 300 250
+point 700 200
+point 1100 250
+point 1350 400
+point 1400 650
+point 1250 850
+point 950 900
+point 800 750
+point 650 750
+point 500 900
+point 250 850
+point 150 600
+point 180 380
+drs 0 2

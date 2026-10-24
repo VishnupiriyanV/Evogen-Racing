@@ -298,4 +298,22 @@ class RaceGameTest {
         }
         assertTrue(ctx.ofType(MsgType.EVENT).stream().noneMatch(x -> x.body()[1] == RaceCodec.EV_ELIMINATED));
     }
+
+    @Test void customTrackDataIsSentBeforeTheTrackEvent() throws Exception {
+        evogen.common.game.race.TrackFile.Data d = evogen.common.game.race.TrackFile.parse(
+                java.nio.file.Files.readString(java.nio.file.Path.of("..", "tracks", "kidney.trk")));
+        int id = evogen.common.game.race.Tracks.registerNew(d);
+        ctx = new FakeContext();
+        game = new RaceGame(WeekendPart.RACE, id);
+        game.onStart(ctx, List.of(new PlayerInfo(0, "P0", 0, 0, false, true)), COUNTDOWN, 0);
+        assertEquals(MsgType.TRACK_DATA, ctx.sent.get(0).type(), "data first");
+        assertEquals(evogen.common.net.Connection.CH_SESSION, ctx.sent.get(0).channel());
+        Object[] r = evogen.common.game.race.TrackFile.decode(ByteBuffer.wrap(ctx.sent.get(0).body()));
+        assertEquals(id, r[0]);
+        assertTrue(((evogen.common.game.race.TrackFile.Data) r[1]).sameAs(d));
+        assertEquals(MsgType.EVENT, ctx.sent.get(1).type());
+        game.onConnectionChanged(0, true);
+        assertEquals(MsgType.TRACK_DATA, ctx.sent.get(2).type(), "a reconnecting driver gets the data again");
+        assertEquals(d.laps(), game.laps());
+    }
 }

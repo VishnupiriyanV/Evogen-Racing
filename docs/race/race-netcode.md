@@ -406,3 +406,33 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
   `RaceBotBrain` plans one stop at half distance when tyres are on and the race has ≥ 4 laps.
 - **Client.** Tyre gauge above the DRS box (`BroadcastHud.drawTyres`: life %, amber < 50 %,
   red < 25 %, PIT LANE / PIT STOP progress); `RaceScene3D` draws the lane and an amber box pad.
+
+## 17. Custom tracks: file format, TRACK_DATA, editor (E-GAME-6)
+
+- **File** `tracks/<name>.trk` (`TrackFile`, text, `#` comments): `name` (1–24 chars), `world W H`
+  (≤ 4000), `halfwidth` (20–60, default 36), `laps` (default 3), `start x y` (the finish line,
+  default point 0), `point x y` × 4–250 in driving order (y-up), optional `checkpoint x y` × ≥ 2 (in
+  order after the line; default at ¼, ½, ¾ of the lap), optional `drs from to` (raw point indices;
+  default the longest straight). `tracks/kidney.trk` is the shipped example.
+- **Build** (`TrackFile.build`, integer only, identical on every machine): the points are smoothed
+  like the imported circuits (`Tracks.smooth`, `gripLimited`), the checkpoints are snapped onto the
+  smoothed centreline, grid slots 0–3 sit 30/70 px behind the line ±16 px and `Tracks.grid` extends
+  them to 16, the start heading is found by scanning `FixedTrig`. `TracksTest`'s rules (no
+  shortcuts, slots/checkpoints on the road, autopilot finishes, DRS, pit lane) run on every file in
+  `tracks/` as well as the built-ins.
+- **Registry.** The server loads `--tracks-dir` (default `tracks`) before parsing the calendar, so
+  `--calendar=kidney` works; custom ids start at `Tracks.FIRST_CUSTOM_ID` = 32 (built-ins keep 0–8;
+  the same name keeps its id). A built-in name cannot be reused.
+- **Wire.** `0x17 TRACK_DATA` (reliable, CH_SESSION): `trackId u8, name str8, worldW u16, worldH u16,
+  halfWidth u8, laps u8, startX i16, startY i16, n u16, {x i16, y i16}[n], ncp u8, {x, y}[ncp],
+  ndrs u8, {from u16, to u16}[ndrs]` — the file's raw data, ≤ 1102 bytes for 250 points so it fits
+  one reliable message without fragmentation (more points need E-NET-10). Sent for every custom
+  calendar track after SESSION_START (and in a reconnect catch-up), and by `RaceGame` before
+  `EVENT 1 TRACK` (and again to a reconnecting driver). `ClientModel` registers it
+  (`TrackFile.receive`). Because channels 1 and 2 are ordered separately, `RaceCodec.trackOf`
+  returns null for an id that is not registered yet; `RaceView` and `RaceBotBrain` keep the TRACK
+  event and retry every frame / tick until the data is there.
+- **Editor** (`TrackEditorScreen`, menu → TRACK EDITOR): 2400 × 1500 world drawn top-down; click to
+  add a point after the selected one or drag one, right click / Delete removes, +/- road width, N name,
+  S saves `tracks/<name>.trk`, L loads the next file, T test-drives the built track with the real
+  `CarSim` (W A S D). A hosted server (HOST on this machine) loads the same folder at start-up.

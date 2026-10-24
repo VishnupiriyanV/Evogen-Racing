@@ -19,6 +19,7 @@ import evogen.common.game.race.RemoteCar;
 import evogen.common.game.race.ReplayFile;
 import evogen.common.game.race.Slipstream;
 import evogen.common.game.race.Track;
+import evogen.common.game.race.TrackFile;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Connection;
 import evogen.common.net.MsgType;
@@ -175,6 +176,12 @@ public final class RaceGame {
     }
 
     private void sendTrack(int playerId) {
+        if (Tracks.isCustom(trackId)) {
+            // a custom circuit's data first, so the client can build it before the event names it (E-GAME-6)
+            byte[] data = TrackFile.message(trackId);
+            if (playerId < 0) ctx.broadcast(Connection.CH_SESSION, MsgType.TRACK_DATA, data, data.length);
+            else ctx.sendTo(playerId, Connection.CH_SESSION, MsgType.TRACK_DATA, data, data.length);
+        }
         scratch.clear();
         scratch.put((byte) part.code);
         RaceCodec.writeTrack(scratch, trackId, track.laps, track.tyres ? RaceCodec.TRACK_TYRES : 0);

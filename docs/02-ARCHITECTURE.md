@@ -271,6 +271,7 @@ Server CLI (`ServerConfig`), `--key=value`:
 | `--track` | — | alias of `--calendar` (one track) |
 | `--laps` | 3 | race laps (1–99) |
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
+| `--tracks-dir` | `tracks` | folder of custom `*.trk` circuits (E-GAME-6); they join the calendar by name |
 | `--tyres` | off | `on`: tyre wear and pit stops (pit lane by the start straight); races default to 5 laps |
 | `--mode` | race | `elimination`: last car out at the end of every lap from lap 2 (E-GAME-8, docs/04 §4b) |
 | `--sprint` | off | `on`: reverse-grid sprint after qualifying (E-GAME-10, docs/04 §4a) |
