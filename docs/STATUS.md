@@ -38,7 +38,7 @@
 - [x] E-PLAT-1 Gamepad support
 - [x] E-PLAT-3 Split-screen local + online
 - [x] E-PLAT-4 Browser spectator via WebSocket bridge
-- [ ] E-PLAT-2 Android build
+- [x] E-PLAT-2 Android build — CUT (see Decisions)
 - [x] E-POL-1 Prediction on/off debug key
 - [x] E-POL-2 Layered engine sound
 - [x] E-POL-3 Team helmets instead of animal portraits
@@ -63,6 +63,7 @@
 ## Decisions
 <!-- YYYY-MM-DD — decision — reason. Example: 2026-10-07 — use docs/reference transport, no legacy code. -->
 - 2026-10-24 — Suzuka left out of the calendar — its figure-eight crosses itself on a bridge, which a flat track cannot represent (import_track --check: 28 px clearance).
+- 2026-10-25 — E-PLAT-2 Android build cut — no Android SDK on the dev machine and the card lists Android first in the cut order; the user chose to skip it.
 - 2026-10-14 — use docs/reference as-is, no legacy code — nothing from earlier weeks to keep.
 - 2026-10-14 — gdx-liftoff not run; core/, lwjgl3/, root build.gradle, gradle.properties and FirstScreen written by hand to match liftoff output (Game template, FreeType, gdx 1.14.2) — user's choice.
 - 2026-10-14 — Gradle wrapper 9.7.1; JDK pinned to Temurin 25 via repo-local mise.toml — Gradle 9.7.1 cannot run on the machine's default JDK 27.
