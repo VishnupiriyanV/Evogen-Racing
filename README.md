@@ -121,6 +121,7 @@ use the `linux-arm64` zip on Arm machines, then install as above.
 | F6 | UDP ↔ TCP transport (head-of-line blocking demo) |
 | F7 | CSV capture on/off → `logs/client-*.csv` |
 | F8 | add a bot (lobby) |
+| F9 | split-screen: add / remove a second local driver (lobby; WASD vs arrows or two pads) |
 | F11 | fullscreen |
 | `[` `]` | interpolation delay |
 | P | prediction on/off (on track; experiment 1) |

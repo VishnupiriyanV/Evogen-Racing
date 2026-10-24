@@ -254,6 +254,7 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | F6 | toggle UDP ↔ TCP transport | toast; netgraph shows "TCP" in `DANGER` colour |
 | F7 | CSV capture on/off | toast with file path |
 | F8 | add a bot to a free seat | lobby only; toast if full |
+| F9 | add / remove a second local driver (split-screen) | lobby only; launch option `--split` does it on joining |
 | F11 | fullscreen | |
 | `[` / `]` | interpolation delay −/+ 1 tick | on track; shown in netgraph |
 | C | chase cam ↔ TV cameras | on track |
@@ -261,6 +262,15 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | Esc | pause overlay | on track; back on menus; closes help first |
 
 Driving keys: **W / ↑** throttle, **SPACE / S / ↓** brake, **A D / ← →** steer, **E / Shift** DRS.
+
+**Split-screen** (task E-PLAT-3). F9 in the lobby opens a second `ClientSession` from this machine
+(`LocalSeat`, name "<you> 2", next avatar) to the same server, so the server sees an ordinary extra
+player (local + online players mix freely). Its ready flag mirrors yours. On track `GameScreen` shows two
+full 960×540 `RaceView`s side by side, each letterboxed 16:9 into half of the game's letterbox
+(`SplitScreenViews`: own viewport, 3D scene, particles, shake, flash, banner). Left = you: **WASD**,
+Space/S brake, E / left Shift DRS, or pad 1. Right = driver 2: **arrows**, right Shift / right Ctrl DRS,
+or pad 2. Until driver 2's own PART_START arrives the right half says "WAITING FOR DRIVER 2…". The
+pause menu, F-keys and C (camera, left view) stay shared.
 
 **Gamepad** (`GamepadInput`, gdx-controllers; task E-PLAT-1). Every connected pad is merged with the
 keyboard in single-player (`DriverInput.merge(KeyboardDriver.ALL, gamepad.any)`); the pad still produces
