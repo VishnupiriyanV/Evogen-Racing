@@ -485,7 +485,8 @@ public final class RaceGame {
             results[s] = new ReplayFile.Result(id, places.get(id), finishTick[id] < 0 ? -1 : finishTick[id] - startTick,
                     bestLap[id], cars[id].hash());
         }
-        return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results);
+        return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results)
+                .withFlags(elimination != null ? ReplayFile.FLAG_ELIMINATION : 0);
     }
 
     /** Writes replays/<date>-<track>-<part>.evr when the config names a replay folder; returns the file or null. */

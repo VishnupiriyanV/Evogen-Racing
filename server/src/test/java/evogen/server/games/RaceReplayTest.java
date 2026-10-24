@@ -50,6 +50,32 @@ class RaceReplayTest {
                 race.game.replay().encodedSize());
     }
 
+    @Test void eliminationRaceReplaysExactly() {
+        RecordedRace race = new RecordedRace(WeekendPart.RACE, 0, 4, 0, "--laps=4", "--mode=elimination");
+        race.run(RaceGame.MAX_DURATION_TICKS);
+        ReplayFile f = race.game.replay();
+        assertTrue(f.elimination());
+        ReplaySim sim = replayAndCheck(race);
+        int out = 0;
+        for (int id = 0; id < 4; id++) if (sim.isOut(id)) out++;
+        assertTrue(out >= 1, "cars were eliminated");
+        for (int id = 0; id < 4; id++) assertEquals(race.game.eliminated(id), sim.isOut(id), "car " + id);
+    }
+
+    @Test void versionOneFilesStillLoad() {
+        RecordedRace race = new RecordedRace(WeekendPart.RACE, 0, 2, 0, "--laps=1");
+        race.run(RaceGame.MAX_DURATION_TICKS);
+        byte[] v2 = race.game.replay().toBytes();
+        // a version 1 file is the same bytes without the flags byte after durationTicks (offset 14)
+        byte[] v1 = new byte[v2.length - 1];
+        System.arraycopy(v2, 0, v1, 0, 14);
+        System.arraycopy(v2, 15, v1, 14, v2.length - 15);
+        v1[4] = 1;
+        ReplayFile f = ReplayFile.read(ByteBuffer.wrap(v1));
+        assertFalse(f.elimination());
+        assertEquals(race.game.replay().ticks, f.ticks);
+    }
+
     @Test void qualifyingReplaysBestLapsAndGrid() {
         RecordedRace race = new RecordedRace(WeekendPart.QUALIFYING, 0, 4, 30 * 60);
         race.run(race.game.maxDurationTicks());
