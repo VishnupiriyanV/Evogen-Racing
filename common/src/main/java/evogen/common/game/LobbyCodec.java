@@ -6,7 +6,13 @@ import java.util.List;
 import evogen.common.net.ByteIO;
 
 public final class LobbyCodec {
-    public static final int PROTO_VERSION = 2;   // 2: E-NET-8 session key in WELCOME, cookie in JOIN_REQ, AUTH trailer
+    /**
+     * 2: E-NET-8 session key in WELCOME, cookie in JOIN_REQ, AUTH trailer.
+     * 3: PlayerInfo flags carry the team, SET_TEAM (E-GAME-9); HELLO flags byte gains bit1 spectator,
+     *    LOBBY_STATE ends with the spectator count (E-GAME-11).
+     */
+    public static final int PROTO_VERSION = 3;
+    public static final int HELLO_BOT = 1, HELLO_SPECTATOR = 1 << 1;
 
     public static final int PHASE_LOBBY = 0;
     public static final int PHASE_COUNTDOWN = 1;
@@ -19,8 +25,13 @@ public final class LobbyCodec {
     public static final String REJECT_IN_PROGRESS = "Game in progress";
     public static final String REJECT_BAD_VERSION = "Bad protocol version";
     public static final String REJECT_BAD_NAME = "Bad name";
+    public static final String REJECT_SPECTATORS_FULL = "Spectators full";
 
-    public record Hello(int protoVersion, long prevToken, String name, int avatarIdx, boolean bot) {}
+    public record Hello(int protoVersion, long prevToken, String name, int avatarIdx, boolean bot, boolean spectator) {
+        public Hello(int protoVersion, long prevToken, String name, int avatarIdx, boolean bot) {
+            this(protoVersion, prevToken, name, avatarIdx, bot, false);
+        }
+    }
 
     /** sessionKey (16 bytes as two u64 halves) keys the HMAC trailer on every UDP packet (E-NET-8). */
     public record Welcome(int playerId, long token, int udpPort, int tickHz, boolean inSession, long keyHi, long keyLo) {
@@ -31,7 +42,11 @@ public final class LobbyCodec {
 
     public record LobbySeat(PlayerInfo player, boolean ready) {}
 
-    public record LobbyState(int phase, int countdownTicks, List<LobbySeat> seats) {}
+    public record LobbyState(int phase, int countdownTicks, List<LobbySeat> seats, int spectators) {
+        public LobbyState(int phase, int countdownTicks, List<LobbySeat> seats) {
+            this(phase, countdownTicks, seats, 0);
+        }
+    }
 
     private LobbyCodec() {}
 
@@ -40,11 +55,16 @@ public final class LobbyCodec {
         ByteIO.putU32(b, m.prevToken());
         ByteIO.putString(b, m.name(), PlayerInfo.MAX_NAME_BYTES);
         ByteIO.putU8(b, m.avatarIdx());
-        putBool(b, m.bot());
+        ByteIO.putU8(b, (m.bot() ? HELLO_BOT : 0) | (m.spectator() ? HELLO_SPECTATOR : 0));
     }
 
     public static Hello decodeHello(ByteBuffer b) {
-        return new Hello(ByteIO.getU8(b), ByteIO.getU32(b), ByteIO.getString(b), ByteIO.getU8(b), getBool(b));
+        int version = ByteIO.getU8(b);
+        long prevToken = ByteIO.getU32(b);
+        String name = ByteIO.getString(b);
+        int avatarIdx = ByteIO.getU8(b);
+        int flags = ByteIO.getU8(b);
+        return new Hello(version, prevToken, name, avatarIdx, (flags & HELLO_BOT) != 0, (flags & HELLO_SPECTATOR) != 0);
     }
 
     public static void encodeWelcome(ByteBuffer b, Welcome m) {
@@ -70,6 +90,7 @@ public final class LobbyCodec {
             seat.player().write(b);
             putBool(b, seat.ready());
         }
+        ByteIO.putU8(b, m.spectators());
     }
 
     public static LobbyState decodeLobbyState(ByteBuffer b) {
@@ -80,7 +101,7 @@ public final class LobbyCodec {
         for (int i = 0; i < count; i++) {
             seats.add(new LobbySeat(PlayerInfo.read(b), getBool(b)));
         }
-        return new LobbyState(phase, countdownTicks, seats);
+        return new LobbyState(phase, countdownTicks, seats, ByteIO.getU8(b));
     }
 
     public static void encodeSetReady(ByteBuffer b, boolean ready) { putBool(b, ready); }
@@ -88,6 +109,9 @@ public final class LobbyCodec {
 
     public static void encodeSetAvatar(ByteBuffer b, int avatarIdx) { ByteIO.putU8(b, avatarIdx); }
     public static int decodeSetAvatar(ByteBuffer b) { return ByteIO.getU8(b); }
+
+    public static void encodeSetTeam(ByteBuffer b, int team) { ByteIO.putU8(b, team); }
+    public static int decodeSetTeam(ByteBuffer b) { return ByteIO.getU8(b); }
 
     public static void encodeReject(ByteBuffer b, String reason) {
         ByteIO.putString(b, reason, ByteIO.MAX_STRING_BYTES);

@@ -32,6 +32,8 @@ public final class ClientModel {
     public int phaseDurationTicks;
     public int partDurationTicks;
     public int lobbyCountdownTicks;
+    /** Spectators connected to the server (LOBBY_STATE). */
+    public int spectators;
     public int[] grid = new int[0];
     public SessionCodec.PartEnd lastResults;
     public List<SessionCodec.FinalEntry> finalStandings = List.of();
@@ -68,6 +70,7 @@ public final class ClientModel {
             ready.put(seat.player().id(), seat.ready());
         }
         lobbyCountdownTicks = s.countdownTicks();
+        spectators = s.spectators();
         if (s.phase() == LobbyCodec.PHASE_LOBBY) setPhase(Phase.LOBBY);
         else if (s.phase() == LobbyCodec.PHASE_COUNTDOWN) setPhase(Phase.COUNTDOWN);
     }
@@ -129,7 +132,7 @@ public final class ClientModel {
                 SessionCodec.PlayerStatus s = SessionCodec.decodePlayerStatus(b);
                 PlayerInfo p = players.get(s.id());
                 if (p != null) {
-                    players.put(p.id(), new PlayerInfo(p.id(), p.name(), p.avatarIdx(), p.colorIdx(), p.bot(), s.connected()));
+                    players.put(p.id(), p.withConnected(s.connected()));
                 }
             }
             default -> { }
@@ -151,6 +154,8 @@ public final class ClientModel {
     }
 
     public PlayerInfo me() { return players.get(myId); }
+
+    public boolean isSpectator() { return evogen.common.game.GameConstants.isSpectatorId(myId); }
 
     public boolean isInSession() {
         return switch (phase) {

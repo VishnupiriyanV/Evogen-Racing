@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import evogen.common.game.GameConstants;
 import evogen.common.net.Conditioner;
 import evogen.common.net.ConditionerProfile;
 import evogen.common.net.Connection;
@@ -81,7 +80,9 @@ public final class UdpServer implements AutoCloseable {
     private final byte[] inScratch = new byte[RECEIVE_SIZE];
     private final byte[] outScratch = new byte[RECEIVE_SIZE];
     private final Map<SocketAddress, Peer> peers = new HashMap<>();
-    private final Peer[] peerBySeat = new Peer[GameConstants.MAX_PLAYERS];
+    /** Indexed by player id: seats 0..15 and spectators 100..107 (ids are u8 on the wire). */
+    private static final int PEER_IDS = 256;
+    private final Peer[] peerBySeat = new Peer[PEER_IDS];
     private final List<Peer> timedOut = new ArrayList<>();
     private ConditionerProfile profile;
     private TunnelSink tunnel;
