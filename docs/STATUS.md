@@ -9,7 +9,7 @@
 - [ ] E-NET-2 Priority snapshots with a byte budget
 - [ ] E-NET-3 Redundant inputs: measure and tune
 - [ ] E-NET-4 Adaptive interpolation delay
-- [ ] E-NET-13 LAN discovery
+- [x] E-NET-13 LAN discovery
 - [x] E-TOOL-1 Wireshark dissector polish
 - [ ] E-NET-5 Server input buffer and client time dilation
 - [ ] E-NET-6 Predicting car-to-car contact
@@ -23,7 +23,7 @@
 - [x] E-GAME-2 Slipstream
 - [x] E-GAME-11 Spectator mode
 - [x] E-NET-10 Fragmentation for large reliable messages
-- [ ] E-NET-9 Path MTU discovery
+- [x] E-NET-9 Path MTU discovery
 - [ ] E-TOOL-4 Live web dashboard for the server
 - [x] E-GAME-10 Reverse-grid sprint option
 - [x] E-GAME-8 Elimination mode
@@ -33,8 +33,8 @@
 - [ ] E-GAME-6 Track loader and editor
 - [ ] E-GAME-5 Weather
 - [ ] E-GAME-7 Kart mode with server-decided item boxes
-- [ ] E-NET-11 IPv6
-- [ ] E-NET-12 NAT hole punching with a rendezvous helper
+- [x] E-NET-11 IPv6
+- [x] E-NET-12 NAT hole punching with a rendezvous helper
 - [x] E-PLAT-1 Gamepad support
 - [x] E-PLAT-3 Split-screen local + online
 - [x] E-PLAT-4 Browser spectator via WebSocket bridge
@@ -157,3 +157,4 @@
 2026-10-24 merge — parallel lanes merged into evogen-racing (lane notes in docs/lanes/*.md): E-GAME-1, E-GAME-10, E-GAME-2, E-GAME-3, E-GAME-8, E-NET-10, E-NET-7, E-NET-8, E-PLAT-1, E-POL-1, E-POL-2, E-POL-3, E-TOOL-1, E-TOOL-5, E-TOOL-7. Conflicts resolved in ServerConfig (replay dir + sprint + mode), RaceGame step loop (replay recording + elimination + slipstream tow), dissector (rewrite + AUTH tag), 03-PROTOCOL. Integration fixes: ReplaySim applies slipstream tow (cheat check matched the server again), elimination stops the layered engine. ./gradlew build green.
 2026-10-24 merge — client lane merged: E-PLAT-3 split-screen, E-PLAT-4 browser spectator; E-PLAT-2 Android blocked (no Android SDK on this machine). Also fixes a freeze on long circuits (TrackDressing kerb loop stepped a float by 1e-5 and stalled at ~344 px on Monza; now integer-counted, TrackDressingKerbTest). SpectatorFeedTest updated to the protocol v2 join. ./gradlew build green.
 2026-10-24 merge — rules lane merged: E-GAME-9 team racing, E-GAME-11 spectator mode (protocol 3: team bits in PlayerInfo flags, HELLO flags byte with spectator bit, spectator count in LOBBY_STATE; SET_TEAM 0x18 on the TCP lobby; EV_ELIMINATED 5). Clean merge, ./gradlew build green.
+2026-10-25 merge — transport lane merged: E-NET-9 path MTU discovery, E-NET-11 IPv6 (dual-stack server), E-NET-13 LAN discovery (UDP 47002), E-NET-12 NAT hole punching via the new rendezvous module (UDP/TCP 47010). New codes 0x05 CHALLENGE, 0x59-0x5F discovery/rendezvous. Clean merge, ./gradlew build green. A stuck `git pull --rebase` (from 22:26) in the main checkout was aborted first; it had flattened the lane merges.
