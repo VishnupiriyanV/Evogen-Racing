@@ -10,7 +10,7 @@ import evogen.common.game.WeekendPart;
 
 /**
  * Re-runs a {@link ReplayFile} tick by tick with the same steps the server's RaceGame takes:
- * frozen during the countdown, CarSim per car, CarCollisions in a race (qualifying cars are ghosts),
+ * frozen during the countdown, slipstream tow, CarSim per car, CarCollisions in a race (qualifying cars are ghosts),
  * lap times from the moment the lights go out, and the same classification rules.
  * Integer only, so the result is bit-identical on every machine.
  */
@@ -29,6 +29,7 @@ public final class ReplaySim {
     private final int[] bestLap = new int[MAX];
     private final int[] lastLap = new int[MAX];
     private final int[] lapsDone = new int[MAX];
+    private final int[] tow = new int[MAX];
     private int tick;
     private boolean running;
 
@@ -79,13 +80,15 @@ public final class ReplaySim {
         int index = tick;
         tick++;
         boolean frozen = !running;
+        // RaceGame decides every car's tow from the positions before anyone moves (E-GAME-2)
+        for (int id : file.grid) tow[id] = Slipstream.towFactor(cars[id], cars);
         for (int s = 0; s < file.grid.length; s++) {
             int id = file.grid[s];
             int v = file.value(s, index);
             CarState c = cars[id];
             previous[id].copyFrom(c);
             int lapBefore = c.lap;
-            CarSim.step(c, v & ReplayFile.BUTTON_BITS, frozen, track, (v & ReplayFile.DRS_ALLOWED) != 0);
+            CarSim.step(c, v & ReplayFile.BUTTON_BITS, frozen, track, (v & ReplayFile.DRS_ALLOWED) != 0, tow[id]);
             if (c.lap > lapBefore) completedLap(id);
             if (c.finished && finishTick[id] < 0) finishTick[id] = tick;
         }

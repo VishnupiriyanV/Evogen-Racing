@@ -230,9 +230,8 @@ public final class RaceView {
             myPlace = position;
             predictor = null;
             tvCameras = true;
-            ctx.audio.stopLoop(Sfx.ENGINE, engineId);
+            engine.stop();
             ctx.audio.stopLoop(Sfx.TYRE, tyreId);
-            engineId = -1;
             tyreId = -1;
             ctx.audio.play(Sfx.LOSE);
         } else {
