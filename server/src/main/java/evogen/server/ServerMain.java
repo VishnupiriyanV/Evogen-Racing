@@ -54,7 +54,7 @@ public final class ServerMain {
     }
 
     public static void main(String[] args) throws Exception {
-        ServerConfig config = ServerConfig.parse(args);
+        ServerConfig config = ServerConfig.parse(withDefault(args, "--replay-dir=", ServerConfig.DEFAULT_REPLAY_DIR));
         String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
         Log.toFile(Path.of(config.logDir(), "server-" + stamp + ".log"));
         if (config.bots() > 0) {
@@ -63,6 +63,14 @@ public final class ServerMain {
         ServerHandle handle = startInBackground(config);
         Runtime.getRuntime().addShutdownHook(new Thread(handle::stop, "shutdown"));
         handle.join();
+    }
+
+    /** args plus {@code prefix + value} unless an argument already starts with prefix. */
+    static String[] withDefault(String[] args, String prefix, String value) {
+        for (String a : args) if (a.startsWith(prefix)) return args;
+        String[] out = java.util.Arrays.copyOf(args, args.length + 1);
+        out[args.length] = prefix + value;
+        return out;
     }
 
     public static ServerHandle startInBackground(ServerConfig config) throws IOException {

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Re-run replays and compare them with the classification the server logged (E-TOOL-7).
+# usage: tools/verify-replay [file.evr | folder]...   (default: replays/)
+# exit 0 OK, 1 mismatch, 2 inputs flagged by InputAudit, 3 unreadable file
+cd "$(dirname "$0")/.." || exit 3
+args="${*:-replays}"
+exec ./gradlew -q :server:verifyReplay --args="$args"

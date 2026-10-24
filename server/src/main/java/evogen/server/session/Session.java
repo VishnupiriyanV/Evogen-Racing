@@ -535,6 +535,7 @@ public final class Session implements UdpServer.Handler {
             grid = List.copyOf(order);
         }
         int trackId = race.trackId();
+        if (!raceFailed) race.saveReplay();
         race = null;
         setState(State.CLASSIFICATION);
         Log.info("%s classification: %s", part.displayName, placements);

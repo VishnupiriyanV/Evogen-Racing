@@ -16,6 +16,7 @@ import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.RemoteCar;
+import evogen.common.game.race.ReplayFile;
 import evogen.common.game.race.Track;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Connection;
@@ -99,6 +100,11 @@ public final class RaceGame {
 
     public long skipped, starved;
 
+    // Replay: the value each car was stepped with, per tick (E-TOOL-5).
+    private ReplayFile.Recorder recorder;
+    private final int[] recordRow = new int[GameConstants.MAX_PLAYERS];
+    private int startTick;
+
     public RaceGame(WeekendPart part, int trackId) {
         this.part = part;
         this.trackId = trackId;
@@ -144,6 +150,10 @@ public final class RaceGame {
             bestLap[id] = SessionCodec.NO_LAP;
         }
         storeHistory(tick);
+        startTick = tick;
+        int[] gridIds = new int[seats.size()];
+        for (int s = 0; s < gridIds.length; s++) gridIds[s] = seats.get(s).id();
+        recorder = new ReplayFile.Recorder(gridIds);
         sendTrack(-1);
     }
 
@@ -251,17 +261,21 @@ public final class RaceGame {
         tick = t;
         updateDrs();
         boolean frozen = phase == RaceSnapshot.PHASE_COUNTDOWN;
+        int slot = 0;
         for (PlayerInfo p : seats) {
             int id = p.id();
             int b = consume(id);
             int lapBefore = cars[id].lap;
-            CarSim.step(cars[id], b, frozen, track, drsAllowed(id));
+            boolean drs = drsAllowed(id);
+            recordRow[slot++] = b | (drs ? ReplayFile.DRS_ALLOWED : 0);
+            CarSim.step(cars[id], b, frozen, track, drs);
             if (cars[id].lap > lapBefore) completedLap(id, t);
             if (cars[id].finished && finishTick[id] < 0) {
                 finishTick[id] = t;
                 ctx.log("player " + id + " finished at tick " + t);
             }
         }
+        recorder.tick(recordRow);
         if (!frozen && !qualifying()) collide();
         switch (phase) {
             case RaceSnapshot.PHASE_COUNTDOWN -> { if (t - phaseTick >= countdownTicks) startRunning(); }
@@ -391,6 +405,38 @@ public final class RaceGame {
 
     public int maxDurationTicks() {
         return qualifying() ? countdownTicks + durationTicks + DONE_TICKS + GameConstants.TICK_HZ : MAX_DURATION_TICKS;
+    }
+
+    /** The part so far as a replay, with the current classification (finish ticks relative to the start). */
+    public ReplayFile replay() {
+        Map<Integer, Integer> places = placements();
+        ReplayFile.Result[] results = new ReplayFile.Result[seats.size()];
+        for (int s = 0; s < results.length; s++) {
+            int id = seats.get(s).id();
+            results[s] = new ReplayFile.Result(id, places.get(id), finishTick[id] < 0 ? -1 : finishTick[id] - startTick,
+                    bestLap[id], cars[id].hash());
+        }
+        return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results);
+    }
+
+    /** Writes replays/<date>-<track>-<part>.evr when the config names a replay folder; returns the file or null. */
+    public java.nio.file.Path saveReplay() {
+        String dir = ctx.config().replayDir();
+        if (dir == null || dir.isEmpty()) return null;
+        String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        String name = stamp + "-" + track.name.toLowerCase().replace(' ', '-') + "-" + part.name().toLowerCase()
+                + ReplayFile.EXTENSION;
+        try {
+            java.nio.file.Path file = java.nio.file.Path.of(dir).resolve(name);
+            java.nio.file.Files.createDirectories(file.getParent());
+            byte[] bytes = replay().toBytes();
+            java.nio.file.Files.write(file, bytes);
+            ctx.log("replay " + file + " (" + bytes.length + " bytes, " + recorder.ticks() + " ticks)");
+            return file;
+        } catch (java.io.IOException | RuntimeException e) {
+            ctx.log("replay not saved: " + e);
+            return null;
+        }
     }
 
     CarState car(int id) { return cars[id]; }
