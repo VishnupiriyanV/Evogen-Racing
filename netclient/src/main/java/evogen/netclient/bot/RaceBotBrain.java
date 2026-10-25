@@ -45,7 +45,6 @@ public final class RaceBotBrain {
     private final int partCode;
     private int interpDelayTicks = DEFAULT_INTERP_DELAY_TICKS;
     private int lastSnapshotBytes;
-    private int undecodable;
     /** Remote cars within this distance of my car count as near for the jump statistics (E-NET-2). */
     public static final double NEAR_PX = 600;
     private final float[] beforeX = new float[RaceCodec.MAX_PLAYERS], beforeY = new float[RaceCodec.MAX_PLAYERS];
