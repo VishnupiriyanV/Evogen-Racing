@@ -51,7 +51,6 @@ public final class ServerMain {
         public UdpServer udp() { return udp; }
         public int tcpPort() { return tcpPort; }
         /** Test access to the UDP side (NAT emulation, public address). */
-        public UdpServer udp() { return udp; }
 
         /**
          * E-NET-12: register this game as {@code room} with the rendezvous at {@code rv} (UDP and TCP,
