@@ -45,6 +45,7 @@ public final class BotClient {
     private volatile ConditionerProfile preset = ConditionerProfile.PERFECT;
     private volatile String trackPart = "";
     private volatile Object[] csvExtras;
+    private volatile boolean adaptiveDelay;
     private volatile int inputRedundancy = evogen.common.game.race.RaceCodec.DEFAULT_INPUT_REDUNDANCY;
     private final java.util.ArrayDeque<NetEvent.Message> early = new java.util.ArrayDeque<>();
 
@@ -91,6 +92,9 @@ public final class BotClient {
 
     /** INPUT_CMD redundancy for every brain this bot starts (E-NET-3). */
     public void setInputRedundancy(int n) { inputRedundancy = n; }
+
+    /** Adaptive interpolation delay for every brain this bot starts (E-NET-4). */
+    public void setAdaptiveDelay(boolean on) { adaptiveDelay = on; }
 
     /** The weekend part this bot is driving ("QUALIFYING" / "RACE"), or "" when not on track. */
     public String onTrackPart() { return trackPart; }
@@ -139,7 +143,10 @@ public final class BotClient {
         }
         onPhase(now);
         boolean onTrack = brain != null && model.phase == ClientModel.Phase.ON_TRACK;
-        if (onTrack) brain.onTick(actions);
+        if (onTrack) {
+            brain.setTransportLossPct(session.metrics().lossInPct());
+            brain.onTick(actions);
+        }
         trackPart = onTrack && model.part != null ? model.part.name() : "";
         csvExtras = onTrack ? brain.csvExtras() : null;
     }
@@ -192,6 +199,7 @@ public final class BotClient {
         brainPart = model.part != null ? model.part.code : -1;
         brain = new RaceBotBrain(brainPart);
         brain.setInputRedundancy(inputRedundancy);
+        brain.setAdaptiveDelay(adaptiveDelay);
         brain.begin(model.myId, model.grid);
         // snapshots and the TRACK event can overtake PART_START on a lossy, reordering network
         for (NetEvent.Message m; (m = early.poll()) != null; ) routeToBrain(m);

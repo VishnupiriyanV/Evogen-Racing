@@ -10,6 +10,7 @@ import evogen.common.game.race.Tracks;
 import evogen.common.net.Header;
 import evogen.common.net.MsgType;
 import evogen.netclient.ServerClock;
+import evogen.netclient.race.InterpDelayController;
 import evogen.netclient.race.RacePredictor;
 import evogen.netclient.race.SnapshotBuffer;
 
@@ -44,6 +45,8 @@ public final class RaceBotBrain {
     private int delayPos;
     private final int partCode;
     private int interpDelayTicks = DEFAULT_INTERP_DELAY_TICKS;
+    /** E-NET-4: null = fixed delay (default, like a client after [ / ]); set = adaptive. */
+    private InterpDelayController delayController;
     private int lastSnapshotBytes;
     /** Remote cars within this distance of my car count as near for the jump statistics (E-NET-2). */
     public static final double NEAR_PX = 600;
@@ -55,6 +58,16 @@ public final class RaceBotBrain {
 
     public RaceBotBrain(int partCode) {
         this.partCode = partCode;
+    }
+
+    /** Adaptive interpolation delay (E-NET-4) instead of the fixed 3 ticks. */
+    /** Inbound loss from the bot's connection, for the adaptive delay (gaps from skipped snapshots are not loss). */
+    public void setTransportLossPct(double pct) {
+        if (delayController != null) delayController.setTransportLossPct(pct);
+    }
+
+    public void setAdaptiveDelay(boolean on) {
+        delayController = on ? new InterpDelayController(DEFAULT_INTERP_DELAY_TICKS) : null;
     }
 
     /** How many of the newest inputs each INPUT_CMD repeats (E-NET-3), 1..RaceCodec.MAX_INPUTS. */
@@ -100,6 +113,7 @@ public final class RaceBotBrain {
         snapshots.add(s.serverTick(), s.remotes());
         if (!Double.isNaN(renderTick)) jumpsAfter(s, renderTick);
         clock.onSnapshot(s.serverTick(), now);
+        if (delayController != null) delayController.onSnapshot(s.serverTick(), now);
         if (s.serverTick() > lastTick) {
             lastTick = s.serverTick();
             phase = s.phase();
@@ -183,6 +197,7 @@ public final class RaceBotBrain {
 
     public void onTick(BotActions act) {
         if (predictor == null) tryTrack();
+        if (delayController != null) interpDelayTicks = delayController.update(System.nanoTime());
         if (predictor == null || delayLine == null) return;
         int wanted = driver.drive(predictor.predicted, others, otherCount);
         int b = delayLine[delayPos];

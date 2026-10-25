@@ -32,7 +32,8 @@ public final class ExperimentMain {
 
     /** Every option of one run. */
     public record Options(int bots, ConditionerProfile preset, String snapshotMode, int laps, String track,
-                          int redundancy, int rep, Path out, int timeoutS, List<String> serverExtra, String tag) {
+                          int redundancy, int rep, Path out, int timeoutS, List<String> serverExtra, String tag,
+                          boolean adaptiveDelay) {
         /** preset_mode_r3[_tag]_repK_botI — tools/plot.py groups by everything before _rep. */
         public String fileStem(int bot) {
             return preset.name() + "_" + snapshotMode + "_r" + redundancy + (tag.isEmpty() ? "" : "_" + tag)
@@ -50,7 +51,7 @@ public final class ExperimentMain {
             System.err.println("ExperimentMain: " + e.getMessage());
             System.err.println("usage: --bots=N --preset=perfect|lan|wifi|bad --snapshot-mode=naive|quant|delta --laps=L"
                     + " [--loss=PCT instead of --preset]"
-                    + " --track=monza --redundancy=3 --rep=K --out=DIR --timeout-s=170 [--tag=name] [--server=--opt=value ...]");
+                    + " --track=monza --redundancy=3 --rep=K --out=DIR --timeout-s=170 [--tag=name] [--interp=fixed|adaptive] [--server=--opt=value ...]");
             System.exit(1);
             return;
         }
@@ -68,6 +69,7 @@ public final class ExperimentMain {
         int bots = DEFAULT_BOTS, laps = DEFAULT_LAPS, redundancy = RaceCodec.DEFAULT_INPUT_REDUNDANCY, rep = 1, timeoutS = DEFAULT_TIMEOUT_S;
         ConditionerProfile preset = ConditionerProfile.PERFECT;
         String mode = "delta", track = "monza", tag = "";
+        boolean adaptive = false;
         Path out = Path.of("reports", "experiments", LocalDate.now().toString());
         List<String> serverExtra = new ArrayList<>();
         for (String arg : args) {
@@ -86,6 +88,11 @@ public final class ExperimentMain {
                 case "--timeout-s" -> timeoutS = Integer.parseInt(value);
                 case "--server" -> serverExtra.add(value);
                 case "--tag" -> tag = value;
+                case "--interp" -> adaptive = switch (value) {
+                    case "adaptive" -> true;
+                    case "fixed" -> false;
+                    default -> throw new IllegalArgumentException("interp must be fixed or adaptive");
+                };
                 default -> throw new IllegalArgumentException("unknown option " + arg);
             }
         }
@@ -97,7 +104,7 @@ public final class ExperimentMain {
             throw new IllegalArgumentException("redundancy must be 1.." + RaceCodec.MAX_INPUTS);
         }
         if (laps < 1 || timeoutS < 1) throw new IllegalArgumentException("laps and timeout-s must be positive");
-        return new Options(bots, preset, mode, laps, track, redundancy, rep, out, timeoutS, List.copyOf(serverExtra), tag);
+        return new Options(bots, preset, mode, laps, track, redundancy, rep, out, timeoutS, List.copyOf(serverExtra), tag, adaptive);
     }
 
     /** LAN-like delay (25 ms one way, 5 ms jitter) with the given loss in both directions, named loss<pct>. */
@@ -125,6 +132,7 @@ public final class ExperimentMain {
                 BotClient bot = new BotClient(HOST, server.tcpPort(), "Bot " + (i + 1), o.rep() * BOT_SEED_STRIDE + i);
                 bot.setPreset(o.preset());
                 bot.setInputRedundancy(o.redundancy());
+                bot.setAdaptiveDelay(o.adaptiveDelay());
                 bot.start();
                 bots.add(bot);
             }

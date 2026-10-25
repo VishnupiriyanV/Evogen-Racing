@@ -34,6 +34,7 @@ import evogen.common.net.MsgType;
 import evogen.netclient.ClientModel;
 import evogen.netclient.ServerClock;
 import evogen.netclient.race.RacePredictor;
+import evogen.netclient.race.InterpDelayController;
 import evogen.netclient.race.SnapshotBuffer;
 
 public final class RaceView {
@@ -111,6 +112,9 @@ public final class RaceView {
     private int ticksLeft;
     private int lastAppliedTick = Integer.MIN_VALUE;
     private int interpDelay = DEFAULT_DELAY_TICKS;
+    /** E-NET-4: the delay follows snapshot jitter and loss until [ or ] is pressed (manual override). */
+    private final InterpDelayController delayController = new InterpDelayController(DEFAULT_DELAY_TICKS);
+    private boolean manualDelay;
     private int undecodable;
     private int lastSnapshotBytes;
     private float countdownTotal = 3f, countdownEnd = -1, raceStart = -1, raceEnd = -1;
@@ -163,6 +167,7 @@ public final class RaceView {
         spectator = model.isSpectator();
         if (spectator) {
             interpDelay = SPECTATOR_DELAY_TICKS;
+            manualDelay = true;
             tvCameras = true;
         }
         partCode = model.part != null ? model.part.code : WeekendPart.RACE.code;
@@ -203,6 +208,7 @@ public final class RaceView {
         snapshots.add(s.serverTick(), s.remotes());
         long now = System.nanoTime();
         clock.onSnapshot(s.serverTick(), now);
+        delayController.onSnapshot(s.serverTick(), now);
         if (s.serverTick() <= lastAppliedTick) return;
         lastAppliedTick = s.serverTick();
         remoteBrakes(s);
@@ -339,7 +345,8 @@ public final class RaceView {
         if (keycode == Input.Keys.LEFT_BRACKET) interpDelay = Math.max(0, interpDelay - 1);
         else if (keycode == Input.Keys.RIGHT_BRACKET) interpDelay = Math.min(MAX_DELAY_TICKS, interpDelay + 1);
         else return false;
-        ctx.toasts.show("Interpolation delay " + Math.round(interpDelay * MS_PER_TICK) + " ms", Palette.DIAGNOSTIC);
+        manualDelay = true;
+        ctx.toasts.show("Interpolation delay " + Math.round(interpDelay * MS_PER_TICK) + " ms (manual)", Palette.DIAGNOSTIC);
         return true;
     }
 
@@ -351,6 +358,10 @@ public final class RaceView {
         if (!built) {
             trackRenderer.build(ctx.shapes);
             built = true;
+        }
+        if (!manualDelay) {
+            if (ctx.session() != null) delayController.setTransportLossPct(ctx.session().metrics().lossInPct());
+            interpDelay = delayController.update(System.nanoTime());
         }
         startLightSounds();
         sampleRemotes();
@@ -819,7 +830,7 @@ public final class RaceView {
                     .append("  in x").append(ctx.debug.inputRedundancy);
         }
         line3.append("buf ").append(minBufferDepth()).append("  delay ").append(Math.round(interpDelay * MS_PER_TICK))
-                .append(" ms  extrap ").append(extrapolatingCount()).append("  undec ").append(undecodable);
+                .append(manualDelay ? " ms manual" : " ms auto").append("  extrap ").append(extrapolatingCount()).append("  undec ").append(undecodable);
         return true;
     }
 

@@ -8,7 +8,7 @@
 - [x] E-TOOL-2 Automated experiment runner and graphs
 - [x] E-NET-2 Priority snapshots with a byte budget
 - [x] E-NET-3 Redundant inputs: measure and tune
-- [ ] E-NET-4 Adaptive interpolation delay
+- [x] E-NET-4 Adaptive interpolation delay
 - [x] E-NET-13 LAN discovery
 - [x] E-TOOL-1 Wireshark dissector polish
 - [ ] E-NET-5 Server input buffer and client time dilation
@@ -64,6 +64,7 @@
 <!-- YYYY-MM-DD — decision — reason. Example: 2026-10-07 — use docs/reference transport, no legacy code. -->
 - 2026-10-24 — Suzuka left out of the calendar — its figure-eight crosses itself on a bridge, which a flat track cannot represent (import_track --check: 28 px clearance).
 - 2026-10-25 — E-PLAT-2 Android build cut — no Android SDK on the dev machine and the card lists Android first in the cut order; the user chose to skip it.
+- 2026-10-25 — E-NET-4 jitter = peak |D| over the last 60 snapshots (not the RFC 3550 mean, which would not reach 5 ticks at ±40 ms); loss = the transport's ack-based lossInPct, not server-tick gaps, because E-NET-7 skips snapshots on purpose (at wifi 5 % loss it backs off to ~12 snapshots/s and the gaps read as 60 % loss: delay sat at 11 ticks).
 - 2026-10-14 — use docs/reference as-is, no legacy code — nothing from earlier weeks to keep.
 - 2026-10-14 — gdx-liftoff not run; core/, lwjgl3/, root build.gradle, gradle.properties and FirstScreen written by hand to match liftoff output (Game template, FreeType, gdx 1.14.2) — user's choice.
 - 2026-10-14 — Gradle wrapper 9.7.1; JDK pinned to Temurin 25 via repo-local mise.toml — Gradle 9.7.1 cannot run on the machine's default JDK 27.
@@ -161,3 +162,4 @@
 2026-10-25 merge — transport lane merged: E-NET-9 path MTU discovery, E-NET-11 IPv6 (dual-stack server), E-NET-13 LAN discovery (UDP 47002), E-NET-12 NAT hole punching via the new rendezvous module (UDP/TCP 47010). New codes 0x05 CHALLENGE, 0x59-0x5F discovery/rendezvous. Clean merge, ./gradlew build green. A stuck `git pull --rebase` (from 22:26) in the main checkout was aborted first; it had flattened the lane merges.
 2026-10-25 merge — tools lane merged: E-TOOL-6 time trial + ghost car, E-TOOL-4 live web dashboard (JDK HttpServer, --dashboard-port), E-TOOL-3 one-hour soak test (SoakIT, separate soakTest task, not in build); replays now model elimination mode (ReplayFile v2). Conflicts in ServerMain (discovery + dashboard + rendezvous options) and the dissector resolved; ./gradlew build green.
 2026-10-25 merge — netsnap lane (E-TOOL-2 experiment runner, E-NET-2 priority snapshots with byte budget, E-NET-3 input redundancy 1..8) and sim lane (E-GAME-4 tyres + pit stops, E-GAME-6 track files + editor + TRACK_DATA 0x17, E-GAME-5 weather) merged; numbers in docs/lanes/netsnap.md and sim.md. Conflicts in ServerConfig (budget/priority + tyres/weather), bot early-snapshot buffering (both lanes fixed it), 03-PROTOCOL, RaceGameTest resolved; ./gradlew build green. Remaining work continued without subagents (user request).
+2026-10-25 E-NET-4 — InterpDelayController (target 1 tick + 2 × peak inter-arrival deviation + 1 tick per 5 % loss, ±1 tick/s, 1..12) in RaceView (auto until [ ] pressed, netgraph "auto/manual"; spectators stay manual) and in bots (ExperimentMain --interp=fixed|adaptive). Tests: steady → 1 tick; ±40 ms jitter → ≥ 5 ticks within 5 s, back within 15 s; loss 10 % → +2. Experiment (4 bots, Monza 1 lap): wifi fixed 100 ms 1.6 % frames extrapolating vs adaptive avg 152 ms 0.3 %; bad fixed 7.5 % vs adaptive 237 ms 0.1 %. Found: congestion control holds wifi/bad at ~12 snapshots/s.
