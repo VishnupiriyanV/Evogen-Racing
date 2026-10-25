@@ -22,20 +22,25 @@ public final class CarSim {
     public static final int MIN_X = 8 << 16, MAX_X = 952 << 16;
     public static final int MIN_Y = 8 << 16, MAX_Y = 532 << 16;
 
-    /** Old turn clamp (speed x turn <= K, i.e. 0.2 px/tick^2 sideways); kept for the bot's corner-speed maths. */
-    public static final long GRIP_TURN_K = 136_713_000L;
+    /** Turn clamp equivalent of GRIP (speed x turn <= K, i.e. 0.15 px/tick^2 sideways); the bot's corner-speed maths. */
+    public static final long GRIP_TURN_K = 102_534_750L;
 
     /**
      * Sideways grip in px/tick per tick (Q16.16): how much sideways velocity the tyres can cancel each
-     * tick. 0.2 px/tick^2 = the old turn clamp's limit, so the racing line through a corner is the same;
-     * above it the nose still turns and the car slides. The arcade grip of tracks without a grip limit
+     * tick. 0.15 px/tick^2 (was 0.2): corners need more braking and a car carried in too fast slides wide;
+     * above the limit the nose still turns and the car slides. The arcade grip of tracks without a grip limit
      * (Neon Loop) exceeds the most a full-lock turn can ask for (6 px/tick x 0.07 rad = 0.42), so they never slide.
      */
-    public static final int GRIP = 13107;
-    public static final int OFFTRACK_GRIP = 9830;
+    public static final int GRIP = 9830;
+    public static final int OFFTRACK_GRIP = 6554;
     public static final int ARCADE_GRIP = 1 << 16;
-    /** Speed lost per tick while sliding (tyre scrub). */
-    public static final int SLIDE_SCRUB = 1966;
+    /** Speed lost per tick while sliding (tyre scrub); small, so a slide keeps going. */
+    public static final int SLIDE_SCRUB = 1311;
+
+    /** The car's centre stays this far inside the barrier face (half a car's width). */
+    public static final int BARRIER_CLEARANCE_PX = 6;
+    /** Velocity kept per tick of barrier contact (as car-to-car contact: a scrape slows, it does not stop). */
+    public static final int BARRIER_KEEP_NUM = 15, BARRIER_KEEP_DEN = 16;
 
     public static final int DRS_MAX_SPEED = 471859;
 
@@ -51,7 +56,7 @@ public final class CarSim {
     public static final int PIT_MAX_SPEED = 4 << 16;
 
     // Weather (E-GAME-5, Track.withWeather(Track.WET)): Q16.16 multipliers on grip and traction.
-    public static final int WET_GRIP = 39322, WET_TRACTION = 42598;
+    public static final int WET_GRIP = 45875, WET_TRACTION = 42598;   // grip 0.70 (was 0.60 before the dry grip dropped to 0.15)
 
     /** Tyre grip available this tick. */
     public static int gripOf(Track t, boolean onTrack) {
@@ -159,6 +164,8 @@ public final class CarSim {
         s.x += (int) (((long) FixedTrig.cos(s.heading) * s.speed - (long) FixedTrig.sin(s.heading) * s.lat) >> 16);
         s.y += (int) (((long) FixedTrig.sin(s.heading) * s.speed + (long) FixedTrig.cos(s.heading) * s.lat) >> 16);
 
+        barrier(s, t);
+
         int maxX = (t.worldW - 8) << 16, maxY = (t.worldH - 8) << 16;
         if (s.x < MIN_X || s.x > maxX || s.y < MIN_Y || s.y > maxY) {
             s.x = Fixed.clamp(s.x, MIN_X, maxX);
@@ -175,5 +182,36 @@ public final class CarSim {
             }
             s.nextCp = (s.nextCp + 1) % t.checkpointCount();
         }
+    }
+
+    /**
+     * The barriers: a car whose centre ends a tick past {@link Track#barrierDistance()} (less half a car)
+     * from the centreline is put back on the barrier line, loses the part of its velocity going into
+     * the barrier (it scrapes along it) and 1/16 of the rest. Returns true on a hit.
+     */
+    static boolean barrier(CarState s, Track t) {
+        if (t.inPitArea(s.x >> 16, s.y >> 16)) return false;
+        long[] c = new long[2];
+        t.nearestCentrelinePoint(s.x, s.y, c);
+        long dx = s.x - c[0], dy = s.y - c[1];
+        long lim = (long) (t.barrierDistance() - BARRIER_CLEARANCE_PX) << 16;
+        long d2 = dx * dx + dy * dy;
+        if (d2 <= lim * lim) return false;
+        long d = CarCollisions.isqrt(d2);
+        s.x = (int) (c[0] + dx * lim / d);
+        s.y = (int) (c[1] + dy * lim / d);
+        long nx = (dx << 16) / d, ny = (dy << 16) / d;
+        long cos = FixedTrig.cos(s.heading), sin = FixedTrig.sin(s.heading);
+        long vx = (cos * s.speed - sin * s.lat) >> 16, vy = (sin * s.speed + cos * s.lat) >> 16;
+        long vn = (vx * nx + vy * ny) >> 16;
+        if (vn > 0) {
+            vx -= (vn * nx) >> 16;
+            vy -= (vn * ny) >> 16;
+        }
+        vx = vx * BARRIER_KEEP_NUM / BARRIER_KEEP_DEN;
+        vy = vy * BARRIER_KEEP_NUM / BARRIER_KEEP_DEN;
+        s.speed = (int) ((vx * cos + vy * sin) >> 16);
+        s.lat = t.gripLimited ? (int) ((vy * cos - vx * sin) >> 16) : 0;   // arcade tracks never slide
+        return true;
     }
 }

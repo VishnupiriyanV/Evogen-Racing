@@ -87,12 +87,16 @@ class TracksTest {
         }
     }
 
+    /** Sideways speed (Q16.16 px/tick) above which the test autopilot stops pushing. */
+    private static final int SLIDE_LIFT = 3 << 15;
+
     static int pedals(Track t, CarState s, int target, double heading) {
         int far = (target + Math.max(3, 120 * t.xs.length / 2400)) % t.xs.length;
         double fx = t.xs[far] - s.x / 65536.0, fy = t.ys[far] - s.y / 65536.0;
         double want = Math.atan2(fy, fx);
         double bend = Math.abs(Math.atan2(Math.sin(want - heading), Math.cos(want - heading)));
         double speed = s.speed / 65536.0;
+        if (Math.abs(s.lat) > SLIDE_LIFT) return Buttons.BRAKE;   // sliding hard: lift and brake until the tyres bite
         double limit = bend > 0.8 ? 2.6 : bend > 0.5 ? 3.4 : bend > 0.3 ? 4.6 : 9;
         if (speed > limit + 0.2) return Buttons.BRAKE;
         return Buttons.THROTTLE;
@@ -126,10 +130,27 @@ class TracksTest {
         a.speed = b.speed = 4 << 16;
         int mask = CarCollisions.resolve(new CarState[] {a, b, null, null}, t);
         assertEquals(0b11, mask);
-        long dx = (long) b.x - a.x, dy = (long) b.y - a.y;
-        assertTrue(Math.sqrt(dx * dx + dy * dy) / 65536.0 >= 2 * CarCollisions.RADIUS - 0.01);
+        assertFalse(CarCollisions.overlap(a, b), "pushed apart");
         assertEquals((4 << 16) * 15 / 16, a.speed);
         assertEquals(0, CarCollisions.resolve(new CarState[] {a, b}, t), "already apart");
+    }
+
+    @Test void carsCollideNoseToTailWhereTheBodiesMeet() {
+        Track t = Tracks.MONZA;
+        CarState a = new CarState(), b = new CarState();
+        a.reset(t, 0);
+        b.copyFrom(a);
+        int back = 26;                                             // 26 px apart along the heading: bodies (30 px) overlap
+        b.x -= (int) (((long) evogen.common.math.FixedTrig.cos(a.heading) * back));
+        b.y -= (int) (((long) evogen.common.math.FixedTrig.sin(a.heading) * back));
+        assertTrue(CarCollisions.overlap(a, b), "a 22 px circle would have missed this rear-end hit");
+        CarCollisions.resolve(new CarState[] {a, b}, t);
+        assertFalse(CarCollisions.overlap(a, b));
+        b.copyFrom(a);
+        int side = 13;                                             // side by side, 13 px apart: no contact (12 px wide)
+        b.x -= (int) (((long) evogen.common.math.FixedTrig.sin(a.heading) * side));
+        b.y += (int) (((long) evogen.common.math.FixedTrig.cos(a.heading) * side));
+        assertFalse(CarCollisions.overlap(a, b));
     }
 
     @Test void drsZonesLieOnStraightsAndOpenTheFlap() {

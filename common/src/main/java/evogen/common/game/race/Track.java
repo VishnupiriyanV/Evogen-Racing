@@ -162,6 +162,43 @@ public final class Track {
         return false;
     }
 
+    /**
+     * Barriers stand this far beyond the road edge on both sides of the whole lap (the 3D walls are drawn
+     * here and CarSim keeps cars inside them). The pit lane is the only way past.
+     */
+    public static final int BARRIER_GAP_PX = 44;
+
+    /** Distance from the centreline to the inner face of the barriers, in px. */
+    public int barrierDistance() { return halfWidth + BARRIER_GAP_PX; }
+
+    /** True in the pit lane polyline (cars there are not held by the barriers). */
+    public boolean inPitArea(int px, int py) {
+        return pitXs.length > 1 && onPitPolyline(px, py);
+    }
+
+    /**
+     * Closest point of the centreline to a Q16.16 position, written to {@code out} as Q16.16 x, y.
+     * Integer only, so every machine pushes a car off the barrier to the same spot.
+     */
+    public void nearestCentrelinePoint(int qx, int qy, long[] out) {
+        int n = xs.length;
+        long best = Long.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            long ax = (long) xs[i] << 16, ay = (long) ys[i] << 16;
+            long dx = xs[j] - xs[i], dy = ys[j] - ys[i];
+            long len2 = dx * dx + dy * dy;
+            long t = (qx - ax) * dx + (qy - ay) * dy;
+            long cx, cy;
+            if (len2 == 0 || t <= 0) { cx = ax; cy = ay; }
+            else if (t >= len2 << 16) { cx = (long) xs[j] << 16; cy = (long) ys[j] << 16; }
+            else { cx = ax + dx * t / len2; cy = ay + dy * t / len2; }
+            long ex = (qx - cx) >> 4, ey = (qy - cy) >> 4;
+            long d = ex * ex + ey * ey;
+            if (d < best) { best = d; out[0] = cx; out[1] = cy; }
+        }
+    }
+
     public int nearestSegment(int px, int py) {
         int n = xs.length, best = 0;
         long bestD = Long.MAX_VALUE;

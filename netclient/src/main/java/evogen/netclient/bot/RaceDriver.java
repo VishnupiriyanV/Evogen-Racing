@@ -72,7 +72,8 @@ public final class RaceDriver {
         if (track.wet()) wearKeep *= CarSim.WET_GRIP / 65536.0;
         managePit(s, px, py);
         if (pitting && !served && Math.hypot(px - track.pitStallX[stallIdx], py - track.pitStallY[stallIdx]) <= PitLane.BOX_RADIUS - BOX_SLACK) {
-            return 0; // coast to a stop in the box and wait for new tyres
+            // brake to a stop in the box (coasting at crawl speed could roll past the stall) and wait for new tyres
+            return s.speed > 0 ? Buttons.BRAKE : 0;
         }
         follow(px, py);
         double along = projection(px, py);

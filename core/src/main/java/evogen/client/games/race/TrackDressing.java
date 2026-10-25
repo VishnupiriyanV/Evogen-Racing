@@ -13,6 +13,8 @@ import com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import evogen.client.services.Palette;
 import evogen.client.three.Models;
+import evogen.client.three.Scene3D;
+import evogen.common.game.race.Track;
 
 final class TrackDressing {
     private static final long UV_ATTRS = VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal
@@ -22,11 +24,11 @@ final class TrackDressing {
     private static final float PHOTO_GRASS_TILE = 2.2f, PHOTO_ASPHALT_TILE = 1.6f, PHOTO_GRAVEL_TILE = 1.2f;
     private static final float GROUND_MARGIN = 60f;
     private static final float KERB_RADIUS = 14f, GRAVEL_RADIUS = 9f;
-    private static final int KERB_DILATE = 2, GRAVEL_DILATE = 4, BARRIER_SMOOTH = 4;
+    private static final int KERB_DILATE = 2, GRAVEL_DILATE = 4;
     private static final float LINE_IN = 0.24f, LINE_OUT = 0.12f;
     private static final float KERB_OUT = 0.5f, KERB_BLOCK = 0.9f, KERB_RISE = 0.03f;
-    private static final float GRAVEL_W = 3.2f;
-    private static final float BARRIER_GAP = 1.6f, BARRIER_PAST_GRAVEL = 0.5f;
+    /** Gravel fits between the kerb and the barriers (Track.BARRIER_GAP_PX = 2.2 units past the road edge). */
+    private static final float GRAVEL_W = 1.5f;
     private static final float WALL_H = 0.42f, WALL_T = 0.18f, LED_LO = 0.27f, LED_HI = 0.35f, LED_GLOW_W = 0.7f;
     private static final float Y_ROAD = 0.02f, Y_LINE = 0.026f, Y_KERB = 0.03f, Y_GRAVEL = 0.012f, Y_POOL = 0.07f;
     private static final Color CONCRETE = Color.valueOf("5D6070");
@@ -80,23 +82,10 @@ final class TrackDressing {
         return Math.floorMod(i, g.n);
     }
 
+    /** The walls stand exactly where CarSim holds the cars: Track.barrierDistance() from the centreline. */
     private float[] barrierOffsets(int side) {
-        int n = g.n;
-        float[] want = new float[n];
-        for (int i = 0; i < n; i++) {
-            want[i] = g.hw + (gravel[i] == side ? KERB_OUT + GRAVEL_W + BARRIER_PAST_GRAVEL : BARRIER_GAP);
-        }
-        float[] dilated = new float[n], out = new float[n];
-        for (int i = 0; i < n; i++) {
-            float m = 0;
-            for (int k = -BARRIER_SMOOTH; k <= BARRIER_SMOOTH; k++) m = Math.max(m, want[wrap(i + k)]);
-            dilated[i] = m;
-        }
-        for (int i = 0; i < n; i++) {
-            float s = 0;
-            for (int k = -BARRIER_SMOOTH; k <= BARRIER_SMOOTH; k++) s += dilated[wrap(i + k)];
-            out[i] = s / (2 * BARRIER_SMOOTH + 1);
-        }
+        float[] out = new float[g.n];
+        java.util.Arrays.fill(out, g.hw + Track.BARRIER_GAP_PX * Scene3D.UNIT);
         return out;
     }
 

@@ -80,17 +80,42 @@ class HandlingTest {
         assertEquals(0, s.lat);
     }
 
-    @Test void hittingTheWorldEdgeStopsTheSlide() {
-        Track t = Tracks.NEON_LOOP;
+    /** Distance in px from the centreline to the car's centre. */
+    private static double offCentre(Track t, CarState s) {
+        long[] c = new long[2];
+        t.nearestCentrelinePoint(s.x, s.y, c);
+        return Math.hypot(s.x - c[0], s.y - c[1]) / 65536.0;
+    }
+
+    @Test void barriersHoldACarDrivenStraightAtThem() {
+        for (Track t : new Track[] {Tracks.NEON_LOOP, Tracks.MONZA, Tracks.SPA}) {
+            CarState s = new CarState();
+            s.reset(t, 0);
+            s.heading = (s.heading + 16384) & 0xFFFF;              // square to the road, flat out
+            s.speed = CarSim.MAX_SPEED;
+            double limit = t.barrierDistance() - CarSim.BARRIER_CLEARANCE_PX + 1;
+            for (int i = 0; i < 120; i++) {
+                CarSim.step(s, Buttons.THROTTLE, false, t);
+                assertTrue(offCentre(t, s) <= limit, t.name + " tick " + i + ": " + offCentre(t, s) + " px from the centreline");
+            }
+        }
+    }
+
+    @Test void aGlancingHitScrapesAlongTheBarrier() {
+        Track t = Tracks.MONZA;
         CarState s = new CarState();
         s.reset(t, 0);
-        s.x = CarSim.MIN_X + (1 << 16);
-        s.heading = 32768;
-        s.speed = 4 << 16;
-        s.lat = 1 << 16;
-        CarSim.step(s, 0, false, t);
-        assertEquals(0, s.speed);
-        assertEquals(0, s.lat);
+        s.heading = (s.heading + 2048) & 0xFFFF;                   // 11 degrees off the straight
+        s.speed = 5 << 16;
+        boolean hit = false;
+        for (int i = 0; i < 150 && !hit; i++) {
+            CarSim.step(s, Buttons.THROTTLE, false, t);
+            hit = offCentre(t, s) >= t.barrierDistance() - CarSim.BARRIER_CLEARANCE_PX - 0.5;
+        }
+        assertTrue(hit, "the car reached the barrier");
+        for (int i = 0; i < 30; i++) CarSim.step(s, Buttons.THROTTLE, false, t);   // keep leaning on it
+        assertTrue(s.speed >= CarSim.OFFTRACK_MAX_SPEED * 9 / 10,
+                "scraping along keeps (grass) speed: " + s.speed / 65536.0);
     }
 
     @Test void slidingStateReplaysExactly() {
