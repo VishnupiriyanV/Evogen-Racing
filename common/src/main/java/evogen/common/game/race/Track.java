@@ -23,8 +23,6 @@ public final class Track {
     /** Weather (E-GAME-5): {@link #DRY} or {@link #WET}; a wet track has less grip and traction ({@link CarSim}). */
     public final int weather;
     public static final int DRY = 0, WET = 1;
-    /** Kart mode (E-GAME-7): ACTION uses the item in hand instead of opening DRS; see {@link KartItems}. */
-    public final boolean kart;
     private static final int[] NONE = new int[0];
 
     public Track(int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY, int cpRadius,
@@ -48,7 +46,6 @@ public final class Track {
         this.pitBoxX = 0;
         this.pitBoxY = 0;
         this.weather = DRY;
-        this.kart = false;
     }
 
     public Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
@@ -65,15 +62,14 @@ public final class Track {
                  int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
                  boolean gripLimited) {
         this(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, drsFrom,
-                drsTo, gripLimited, false, NONE, NONE, 0, NONE, NONE, DRY, false);
+                drsTo, gripLimited, false, NONE, NONE, 0, NONE, NONE, DRY);
     }
 
     private Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
                   int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
                   boolean gripLimited, boolean tyres, int[] pitXs, int[] pitYs, int pitHalfWidth, int[] pitStallX,
-                  int[] pitStallY, int weather, boolean kart) {
+                  int[] pitStallY, int weather) {
         this.weather = weather;
-        this.kart = kart;
         this.tyres = tyres;
         this.pitXs = pitXs;
         this.pitYs = pitYs;
@@ -96,12 +92,12 @@ public final class Track {
 
     public Track withStartSlots(int[] sx, int[] sy) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, sx, sy, startHeading, laps, drsFrom,
-                drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather, kart);
+                drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather);
     }
 
     public Track withDrsZones(int[] from, int[] to) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from,
-                to, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather, kart);
+                to, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather);
     }
 
     /** This track with tyre wear on and a pit lane alongside the start/finish straight ({@link PitLane}). */
@@ -109,7 +105,7 @@ public final class Track {
         if (tyres) return this;
         int[][] pit = PitLane.build(this);
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                drsFrom, drsTo, gripLimited, true, pit[0], pit[1], PitLane.HALF_WIDTH, pit[2], pit[3], weather, kart);
+                drsFrom, drsTo, gripLimited, true, pit[0], pit[1], PitLane.HALF_WIDTH, pit[2], pit[3], weather);
     }
 
     /** This track in the given weather ({@link #DRY} or {@link #WET}). */
@@ -117,17 +113,10 @@ public final class Track {
         if (w == weather) return this;
         if (w != DRY && w != WET) throw new IllegalArgumentException("weather " + w);
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, w, kart);
+                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, w);
     }
 
     public boolean wet() { return weather == WET; }
-
-    /** This track with kart rules (item boxes, ACTION = use item). */
-    public Track withKart() {
-        if (kart) return this;
-        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather, true);
-    }
 
     /** True on the main road (the pit lane does not count). */
     public boolean isOnRoad(int px, int py) {
@@ -222,7 +211,7 @@ public final class Track {
 
     public Track withLaps(int newLaps) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps,
-                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather, kart);
+                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather);
     }
 
     public int checkpointCount() { return cpX.length; }

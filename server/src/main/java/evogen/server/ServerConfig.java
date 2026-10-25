@@ -55,10 +55,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
     public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
-    /** --mode=kart (E-GAME-7): server-decided item boxes; ACTION uses the item instead of DRS. */
-    public static final String MODE_KART = "kart";
-
-    public boolean kart() { return MODE_KART.equals(mode); }
 
     public boolean elimination() { return MODE_ELIMINATION.equals(mode); }
 
@@ -117,8 +113,8 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         // custom circuits (E-GAME-6) must be registered before the calendar names them
         for (String problem : Tracks.loadDirectory(java.nio.file.Path.of(tracksDir))) Log.warn("track file skipped: %s", problem);
         if (!List.of(WEATHER_DRY, WEATHER_WET, WEATHER_RANDOM).contains(weather)) throw new IllegalArgumentException("weather must be dry, wet or random");
-        if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION) && !mode.equals(MODE_TIME_TRIAL) && !mode.equals(MODE_KART)) {
-            throw new IllegalArgumentException("mode must be race, elimination, timetrial or kart");
+        if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION) && !mode.equals(MODE_TIME_TRIAL)) {
+            throw new IllegalArgumentException("mode must be race, elimination or timetrial");
         }
         if (ttMinutes < 1 || ttMinutes > MAX_TT_MINUTES) throw new IllegalArgumentException("tt-minutes must be 1..30");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");

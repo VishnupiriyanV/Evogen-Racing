@@ -32,7 +32,7 @@
 - [x] E-GAME-4 Tyre wear and pit stops
 - [x] E-GAME-6 Track loader and editor
 - [x] E-GAME-5 Weather
-- [ ] E-GAME-7 Kart mode with server-decided item boxes
+- [x] E-GAME-7 Kart mode with server-decided item boxes — CUT (see Decisions)
 - [x] E-NET-11 IPv6
 - [x] E-NET-12 NAT hole punching with a rendezvous helper
 - [x] E-PLAT-1 Gamepad support
@@ -68,6 +68,7 @@
 - 2026-10-25 — Barriers are real (user request): CarSim holds a car's centre within Track.barrierDistance() - 6 px (halfWidth + 44 px wall face; pit lane exempt), removes the velocity into the wall (scrape along) and 1/16 of the rest per tick; TrackDressing draws every wall at that distance (gravel 1.5 units to fit). Harder, slipperier handling (user request): grip 0.20 → 0.15 px/tick², grass grip 0.15 → 0.10, slide scrub 1966 → 1311, wet grip 0.60 → 0.70 to keep wet ≈ 8 % slower. Car body for collisions = 3 circles r 6 px, 9 px apart (30 × 12 px like the model) instead of one 11 px circle. CarSim hash changed on purpose (CarSimTest).
 - 2026-10-25 — E-NET-6 remote cars in prediction: taken once per snapshot at the authoritative tick, then moved straight on one tick per predicted tick and pushed by contacts (persist across the replay). Re-fetching them each tick made a bump push my car again every tick (1.99 px vs 1.14 without prediction); turning them on an arc from the 8-bit heading was worse than straight.
 - 2026-10-25 — E-NET-5 buffer target 3, not the card's 2: at wifi (4 bots, 3 laps × 2) target 2 cut starvation only 39 % (0.67 → 0.41 per driver-minute); target 3 cuts it 94 % (0.04) for +0.82 tick average buffer (2.08 → 2.90), inside the card's ≤ 1 tick. Starvation is counted only after the countdown (inputs there are zeros and the first ones are still in flight; it made up most of the old count). New shared class netclient/race/TimeDilation (client + bots).
+- 2026-10-26 — E-GAME-7 kart mode cut at the user's request: commit f3f0fb4 reverted and the earlier kart pieces removed (KartItems, CarState item/boost/shield, Track.kart, ReplayFile kart flag — bit 3 now unused, --mode=kart).
 - 2026-10-14 — use docs/reference as-is, no legacy code — nothing from earlier weeks to keep.
 - 2026-10-14 — gdx-liftoff not run; core/, lwjgl3/, root build.gradle, gradle.properties and FirstScreen written by hand to match liftoff output (Game template, FreeType, gdx 1.14.2) — user's choice.
 - 2026-10-14 — Gradle wrapper 9.7.1; JDK pinned to Temurin 25 via repo-local mise.toml — Gradle 9.7.1 cannot run on the machine's default JDK 27.

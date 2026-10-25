@@ -26,9 +26,9 @@ public final class ReplayFile {
     public static final int FIRST_VERSION = 1;
     /** Elimination mode: the last car is out each time the leader completes a lap from lap 2 (E-GAME-8). */
     public static final int FLAG_ELIMINATION = 1;
-    /** Track rules in the flags byte (sim lane): tyres (E-GAME-4), wet (E-GAME-5), kart (E-GAME-7). */
-    public static final int FLAG_TYRES = 1 << 1, FLAG_WET = 1 << 2, FLAG_KART = 1 << 3;
-    public static final int RULE_TYRES = FLAG_TYRES, RULE_WET = FLAG_WET, RULE_KART = FLAG_KART;
+    /** Track rules in the flags byte (sim lane): tyres (E-GAME-4), wet (E-GAME-5). Bit 3 is unused (kart mode was cut). */
+    public static final int FLAG_TYRES = 1 << 1, FLAG_WET = 1 << 2;
+    public static final int RULE_TYRES = FLAG_TYRES, RULE_WET = FLAG_WET;
     public static final int BUTTON_BITS = 0x1F;
     public static final int DRS_ALLOWED = 1 << 5;
     public static final int MAX_RUN = 0xFFFF;
@@ -95,13 +95,12 @@ public final class ReplayFile {
         Track t = base.laps == laps ? base : base.withLaps(laps);
         if ((flags & FLAG_TYRES) != 0) t = t.withTyres();
         if ((flags & FLAG_WET) != 0) t = t.withWeather(Track.WET);
-        if ((flags & FLAG_KART) != 0) t = t.withKart();
         return t;
     }
 
     /** The flag bits that describe a track's rules. */
     public static int rulesOf(Track t) {
-        return (t.tyres ? FLAG_TYRES : 0) | (t.wet() ? FLAG_WET : 0) | (t.kart ? FLAG_KART : 0);
+        return (t.tyres ? FLAG_TYRES : 0) | (t.wet() ? FLAG_WET : 0);
     }
 
     /**
