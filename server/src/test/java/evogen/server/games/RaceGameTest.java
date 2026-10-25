@@ -401,47 +401,4 @@ class RaceGameTest {
         assertTrue(wetSeeds > 40 && wetSeeds < 100, "about 35 % wet: " + wetSeeds + " / 200");
         assertThrows(IllegalArgumentException.class, () -> evogen.server.ServerConfig.parse(new String[] {"--weather=snow"}));
     }
-
-    // --- E-GAME-7: kart mode, server-decided items ---
-
-    @Test void nobodyLearnsAnotherDriversItemBeforeItIsUsed() {
-        int cars = 4;
-        start(cars, "--mode=kart", "--laps=3", "--seed=3");
-        ByteBuffer snap = ByteBuffer.allocate(2048), again = ByteBuffer.allocate(2048);
-        int checkedFrom = 0;
-        for (int t = 0; t < 30 * 150 && !game.isComplete(); t++) {
-            for (int p = 0; p < cars; p++) send(p, autopilot(p) | (ctx.tick % 45 == p ? Buttons.ACTION : 0));
-            game.tick(++ctx.tick);
-            // every EVENT sent this tick: ITEM_GOT only ever goes to the driver who picked the item up
-            for (int i = checkedFrom; i < ctx.sent.size(); i++) {
-                FakeContext.Sent s = ctx.sent.get(i);
-                if (s.type() != MsgType.EVENT) continue;
-                ByteBuffer ev = s.payload();
-                if (ev.get() != RaceCodec.EV_ITEM_GOT) continue;
-                int owner = ev.get() & 0xFF;
-                assertNotEquals(FakeContext.BROADCAST, s.to(), "ITEM_GOT is never broadcast");
-                assertEquals(owner, s.to(), "ITEM_GOT goes to its owner only");
-            }
-            checkedFrom = ctx.sent.size();
-            // a snapshot for one viewer is byte-for-byte the same whatever item a rival holds
-            if (t % 15 != 0) continue;
-            for (int rival = 0; rival < cars; rival++) {
-                CarState r = game.car(rival);
-                int real = r.item;
-                for (int viewer = 0; viewer < cars; viewer++) {
-                    if (viewer == rival) continue;
-                    snap.clear();
-                    game.writeSnapshotFor(viewer, ctx.tick, snap);
-                    r.item = real == evogen.common.game.race.KartItems.OIL ? evogen.common.game.race.KartItems.SHIELD
-                            : evogen.common.game.race.KartItems.OIL;
-                    again.clear();
-                    game.writeSnapshotFor(viewer, ctx.tick, again);
-                    r.item = real;
-                    assertEquals(snap.flip(), again.flip(), "viewer " + viewer + " cannot see what car " + rival + " holds");
-                }
-            }
-        }
-        assertTrue(game.itemsGot() > 0, "boxes were driven through");
-        assertTrue(game.itemsUsed() > 0, "and items used");
-    }
 }

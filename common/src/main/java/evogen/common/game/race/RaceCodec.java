@@ -83,20 +83,16 @@ public final class RaceCodec {
      * block has no room for. Written only when some field is non-zero, so a snapshot of a car that is
      * not sliding is byte-for-byte the old layout; a reader that finds no bytes left leaves them 0.
      * Layout: {@code len u8} then, in order, as many fields as fit in {@code len}:
-     * {@code lat i32} (sideways velocity, E-GAME-3), {@code tyreWear u16, pitTicks u8} (E-GAME-4),
-     * {@code item u8, boostTicks u8, shieldTicks u8} (E-GAME-7; the item is private to this viewer).
+     * {@code lat i32} (sideways velocity, E-GAME-3), {@code tyreWear u16, pitTicks u8} (E-GAME-4).
      */
-    public static final int OWN_EXT_LEN = 10;
+    public static final int OWN_EXT_LEN = 7;
 
     private static void writeOwnExtension(ByteBuffer b, CarState s) {
-        if (s.lat == 0 && s.tyreWear == 0 && s.pitTicks == 0 && s.item == 0 && s.boostTicks == 0 && s.shieldTicks == 0) return;
+        if (s.lat == 0 && s.tyreWear == 0 && s.pitTicks == 0) return;
         b.put((byte) OWN_EXT_LEN);
         b.putInt(s.lat);
         b.putShort((short) s.tyreWear);
         b.put((byte) s.pitTicks);
-        b.put((byte) s.item);
-        b.put((byte) s.boostTicks);
-        b.put((byte) s.shieldTicks);
     }
 
     private static void readOwnExtension(ByteBuffer b, CarState s) {
@@ -106,11 +102,6 @@ public final class RaceCodec {
         if (end - start >= 4) s.lat = b.getInt();
         if (end - start >= 6) s.tyreWear = b.getShort() & 0xFFFF;
         if (end - start >= 7) s.pitTicks = b.get() & 0xFF;
-        if (end - start >= 10) {
-            s.item = b.get() & 0xFF;
-            s.boostTicks = b.get() & 0xFF;
-            s.shieldTicks = b.get() & 0xFF;
-        }
         b.position(end);
     }
 
@@ -251,12 +242,10 @@ public final class RaceCodec {
     public static final int TRACK_TYRES = 1;
     /** EVENT 1 TRACK flags bit1: the track is wet (E-GAME-5). */
     public static final int TRACK_WET = 1 << 1;
-    /** EVENT 1 TRACK flags bit2: kart mode (E-GAME-7). */
-    public static final int TRACK_KART = 1 << 2;
 
     /** The flags byte that describes a track's rules. */
     public static int trackFlags(Track t) {
-        return (t.tyres ? TRACK_TYRES : 0) | (t.wet() ? TRACK_WET : 0) | (t.kart ? TRACK_KART : 0);
+        return (t.tyres ? TRACK_TYRES : 0) | (t.wet() ? TRACK_WET : 0);
     }
 
     public static void writeTrack(ByteBuffer b, int trackId, int laps) {
@@ -286,7 +275,6 @@ public final class RaceCodec {
         if (t.laps != info[1]) t = t.withLaps(info[1]);
         if (info.length > 2 && (info[2] & TRACK_TYRES) != 0) t = t.withTyres();
         if (info.length > 2 && (info[2] & TRACK_WET) != 0) t = t.withWeather(Track.WET);
-        if (info.length > 2 && (info[2] & TRACK_KART) != 0) t = t.withKart();
         return t;
     }
 
@@ -306,57 +294,6 @@ public final class RaceCodec {
 
     /** Elimination mode: {@code playerId} is out after the leader's lap {@code lap}; classified {@code position}. */
     public static final int EV_ELIMINATED = 5;
-
-    // Kart events (E-GAME-7). ITEM_GOT goes only to the driver (ctx.sendTo); the rest are public.
-    public static final int EV_ITEM_GOT = 3, EV_ITEM_USED = 4, EV_OIL_HIT = 20, EV_BOX_TAKEN = 21;
-
-    public static void writeItemGot(ByteBuffer b, int playerId, int item) {
-        b.put((byte) EV_ITEM_GOT);
-        b.put((byte) playerId);
-        b.put((byte) item);
-    }
-
-    /** {playerId, item}. */
-    public static int[] readItemGot(ByteBuffer b) {
-        return new int[] {b.get() & 0xFF, b.get() & 0xFF};
-    }
-
-    /** x, y: where it was used (for oil: where the slick lies), px. */
-    public static void writeItemUsed(ByteBuffer b, int playerId, int item, int x, int y) {
-        b.put((byte) EV_ITEM_USED);
-        b.put((byte) playerId);
-        b.put((byte) item);
-        b.putShort((short) x);
-        b.putShort((short) y);
-    }
-
-    /** {playerId, item, x, y}. */
-    public static int[] readItemUsed(ByteBuffer b) {
-        return new int[] {b.get() & 0xFF, b.get() & 0xFF, b.getShort(), b.getShort()};
-    }
-
-    public static void writeOilHit(ByteBuffer b, int playerId, int x, int y) {
-        b.put((byte) EV_OIL_HIT);
-        b.put((byte) playerId);
-        b.putShort((short) x);
-        b.putShort((short) y);
-    }
-
-    /** {playerId, x, y} of the slick that was hit (it is gone now). */
-    public static int[] readOilHit(ByteBuffer b) {
-        return new int[] {b.get() & 0xFF, b.getShort(), b.getShort()};
-    }
-
-    public static void writeBoxTaken(ByteBuffer b, int box, int respawnTicks) {
-        b.put((byte) EV_BOX_TAKEN);
-        b.put((byte) box);
-        b.putShort((short) respawnTicks);
-    }
-
-    /** {box, respawnTicks}: who took it is not said. */
-    public static int[] readBoxTaken(ByteBuffer b) {
-        return new int[] {b.get() & 0xFF, b.getShort() & 0xFFFF};
-    }
 
     public static void writeEliminated(ByteBuffer b, int playerId, int lap, int position) {
         b.put((byte) EV_ELIMINATED);

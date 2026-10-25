@@ -491,39 +491,6 @@ public final class RaceScene3D implements Disposable {
         frame.add(checkpointRing);
     }
 
-    // Kart mode (E-GAME-7): item boxes and oil slicks, added to this frame only (they come and go).
-    private static final Color ITEM_BOX = Color.valueOf("FFB000"), OIL = Color.valueOf("101014");
-    private static final float BOX_SIZE = 0.7f, BOX_Y = 0.55f, OIL_Y = 0.025f;
-    private ModelInstance[] boxInstances = new ModelInstance[0];
-    private final Array<ModelInstance> oilPool = new Array<>();
-    private int oilUsed;
-
-    /** Draws item box {@code i} at a world position this frame, spinning by {@code deg}. */
-    public void showItemBox(int i, int simX, int simY, float deg) {
-        if (i >= boxInstances.length) {
-            ModelInstance[] grown = java.util.Arrays.copyOf(boxInstances, i + 1);
-            Model m = models.box("race-item-box", BOX_SIZE, BOX_SIZE, BOX_SIZE, Models.translucent(ITEM_BOX, 0.75f));
-            for (int k = boxInstances.length; k <= i; k++) grown[k] = new ModelInstance(m);
-            boxInstances = grown;
-        }
-        ModelInstance b = boxInstances[i];
-        b.transform.setToTranslation(simX * U, BOX_Y, -simY * U).rotate(Vector3.Y, deg).rotate(Vector3.X, 35);
-        frame.add(b);
-    }
-
-    /** Call before the first {@link #showOil} of a frame. */
-    public void beginOil() { oilUsed = 0; }
-
-    public void showOil(int simX, int simY) {
-        if (oilUsed == oilPool.size) {
-            float d = evogen.common.game.race.KartItems.OIL_RADIUS * 2 * U;
-            oilPool.add(new ModelInstance(models.cylinder("race-oil", d, 0.02f, d, 20, Models.translucent(OIL, 0.85f))));
-        }
-        ModelInstance o = oilPool.get(oilUsed++);
-        o.transform.setToTranslation(simX * U, OIL_Y, -simY * U);
-        frame.add(o);
-    }
-
     public Shot shot() { return shot; }
 
     private void cutTo(Shot s) {

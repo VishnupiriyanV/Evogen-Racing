@@ -274,7 +274,7 @@ Server CLI (`ServerConfig`), `--key=value`:
 | `--tracks-dir` | `tracks` | folder of custom `*.trk` circuits (E-GAME-6); they join the calendar by name |
 | `--weather` | `dry` | `wet`, or `random` (35 % wet per track, from the seed): rain cuts grip and traction |
 | `--tyres` | off | `on`: tyre wear and pit stops (pit lane by the start straight); races default to 5 laps |
-| `--mode` | race | `elimination`: last car out at the end of every lap from lap 2 (E-GAME-8, docs/04 §4b); `kart`: server-decided item boxes (boost, oil, shield), ACTION uses the item (E-GAME-7) |
+| `--mode` | race | `elimination`: last car out at the end of every lap from lap 2 (E-GAME-8, docs/04 §4b) |
 | `--sprint` | off | `on`: reverse-grid sprint after qualifying (E-GAME-10, docs/04 §4a) |
 | `--bots` | 0 | parsed but ignored by the headless server; use `:netclient:runBot` |
 | `--conditioner` | `perfect` | server-side preset (client has its own, F5) |

@@ -76,20 +76,6 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 - **The race grid is still the qualifying order**, not the sprint result.
 - The standings' "+N" chip before the next round shows sprint + race points of that weekend.
 
-## 4a. Kart mode (`--mode=kart`, E-GAME-7)
-
-- Nine item boxes per track (three rows of three across the road at 30 %, 60 % and 85 % of the lap);
-  driving through a live box gives an item if the car holds none; the box respawns after 3 s.
-- Items: **boost** (1.5 s at +30 % top speed), **oil** (a slick dropped behind the car; a car that hits it
-  slows to a third and spins; the dropper is safe from its own oil for 1 s), **shield** (5 s, soaks up one
-  oil hit). Odds depend on race position: back-markers get more boosts, leaders more oil.
-- The server alone decides boxes and items (`server/.../games/ItemBoxes.java`, `common/.../KartItems.java`,
-  `SplittableRandom` seeded per part and track). ACTION uses the item instead of opening DRS (no DRS in kart mode).
-- **Hidden information:** what a driver holds is sent only to that driver (`EVENT 3 ITEM_GOT` with
-  `ctx.sendTo`, and the `item` field of its own-car block); everyone learns it from the public
-  `EVENT 4 ITEM_USED` when it is used. `RaceGameTest.nobodyLearnsAnotherDriversItemBeforeItIsUsed` scans
-  every message.
-
 ## 4b. Elimination mode (`--mode=elimination`, E-GAME-8)
 
 - Applies to the race and the sprint; qualifying is unchanged.

@@ -265,23 +265,6 @@ final class BroadcastHud {
         b.setColor(Color.WHITE);
     }
 
-    private static final float ITEM_X = 794, ITEM_Y = 448, ITEM_W = 154, ITEM_H = 48;
-
-    /**
-     * Kart item slot (E-GAME-7), top right under the LIVE bug: the item in hand (empty frame when
-     * none), and bars for a running boost / shield. ACTION (E / Shift) uses it.
-     */
-    void drawItem(Batch b, String item, float boost, float shield) {
-        rect(b, ITEM_X, ITEM_Y, ITEM_W, ITEM_H, PANEL, 0.9f);
-        outline(b, ITEM_X, ITEM_Y, ITEM_W, ITEM_H, item.isEmpty() ? GREY : TYRE_AMBER);
-        fonts.draw(b, FontStyle.MONO_14, "ITEM", ITEM_X + 8, ITEM_Y + ITEM_H - 6, GREY, Align.left);
-        fonts.draw(b, FontStyle.RACE_24, item.isEmpty() ? "—" : item, ITEM_X + ITEM_W / 2, ITEM_Y + 22,
-                item.isEmpty() ? GREY : Palette.TEXT, Align.center);
-        if (boost > 0) rect(b, ITEM_X + 4, ITEM_Y + 3, (ITEM_W - 8) * MathUtils.clamp(boost, 0, 1), 4, DRS_GREEN, 1f);
-        if (shield > 0) rect(b, ITEM_X + 4, ITEM_Y + 8, (ITEM_W - 8) * MathUtils.clamp(shield, 0, 1), 3, Palette.NEON_CYAN, 1f);
-        b.setColor(Color.WHITE);
-    }
-
     private void outline(Batch b, float x, float y, float w, float h, Color c) {
         rect(b, x, y, w, 2, c, 1f);
         rect(b, x, y + h - 2, w, 2, c, 1f);

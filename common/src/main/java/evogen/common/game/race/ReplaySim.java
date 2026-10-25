@@ -39,22 +39,6 @@ public final class ReplaySim {
     private int lapsJudged;
     private int tick;
     private boolean running;
-    private KartItems items;
-    private final CarState[] racing = new CarState[MAX];
-    private static final KartItems.Listener KART_SILENT = new KartItems.Listener() {
-        @Override public void got(int id, int item) { }
-        @Override public void used(int id, int item, int x, int y) { }
-        @Override public void oilHit(int id, int x, int y) { }
-        @Override public void boxTaken(int box, int respawnTicks) { }
-    };
-
-    /** Kart mode's items in the re-simulation (null otherwise). */
-    public KartItems items() { return items; }
-
-    private boolean isRacing(int id) {
-        for (int g : file.grid) if (g == id) return true;
-        return false;
-    }
 
     public ReplaySim(ReplayFile file) {
         this.file = file;
@@ -83,7 +67,6 @@ public final class ReplaySim {
     public int currentLapTicks(int id) { return running ? tick - lapStartTick[id] : 0; }
 
     public void reset() {
-        items = track.kart ? new KartItems(track, KartItems.seedFor(file.seed, file.part, file.trackId)) : null;
         tick = 0;
         running = false;
         java.util.Arrays.fill(out, false);
@@ -123,11 +106,6 @@ public final class ReplaySim {
             if (c.finished && finishTick[id] < 0) finishTick[id] = tick;
         }
         if (!frozen && !qualifying) collide();
-        if (!frozen && items != null) {
-            // kart mode (E-GAME-7): the same boxes, draws and oil as RaceGame's ItemBoxes, from the same seed
-            for (int id = 0; id < MAX; id++) racing[id] = cars[id] != null && !cars[id].finished && isRacing(id) ? cars[id] : null;
-            items.tick(tick, racing, KART_SILENT);
-        }
         if (!running && tick >= file.countdownTicks) {
             running = true;
             for (int id : file.grid) lapStartTick[id] = tick;
