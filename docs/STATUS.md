@@ -15,16 +15,16 @@
 - [ ] E-NET-6 Predicting car-to-car contact
 - [x] E-NET-7 Congestion control
 - [x] E-NET-8 HMAC packet authentication and challenge handshake
-- [ ] E-TOOL-3 One-hour soak test
+- [x] E-TOOL-3 One-hour soak test
 - [x] E-TOOL-5 Replays from inputs
 - [x] E-TOOL-7 Cheat check by re-simulation
-- [ ] E-TOOL-6 Ghost car and time trial
+- [x] E-TOOL-6 Ghost car and time trial
 - [x] E-GAME-1 Fastest-lap bonus point
 - [x] E-GAME-2 Slipstream
 - [x] E-GAME-11 Spectator mode
 - [x] E-NET-10 Fragmentation for large reliable messages
 - [x] E-NET-9 Path MTU discovery
-- [ ] E-TOOL-4 Live web dashboard for the server
+- [x] E-TOOL-4 Live web dashboard for the server
 - [x] E-GAME-10 Reverse-grid sprint option
 - [x] E-GAME-8 Elimination mode
 - [x] E-GAME-9 Team racing
@@ -159,3 +159,4 @@
 2026-10-24 merge — client lane merged: E-PLAT-3 split-screen, E-PLAT-4 browser spectator; E-PLAT-2 Android blocked (no Android SDK on this machine). Also fixes a freeze on long circuits (TrackDressing kerb loop stepped a float by 1e-5 and stalled at ~344 px on Monza; now integer-counted, TrackDressingKerbTest). SpectatorFeedTest updated to the protocol v2 join. ./gradlew build green.
 2026-10-24 merge — rules lane merged: E-GAME-9 team racing, E-GAME-11 spectator mode (protocol 3: team bits in PlayerInfo flags, HELLO flags byte with spectator bit, spectator count in LOBBY_STATE; SET_TEAM 0x18 on the TCP lobby; EV_ELIMINATED 5). Clean merge, ./gradlew build green.
 2026-10-25 merge — transport lane merged: E-NET-9 path MTU discovery, E-NET-11 IPv6 (dual-stack server), E-NET-13 LAN discovery (UDP 47002), E-NET-12 NAT hole punching via the new rendezvous module (UDP/TCP 47010). New codes 0x05 CHALLENGE, 0x59-0x5F discovery/rendezvous. Clean merge, ./gradlew build green. A stuck `git pull --rebase` (from 22:26) in the main checkout was aborted first; it had flattened the lane merges.
+2026-10-25 merge — tools lane merged: E-TOOL-6 time trial + ghost car, E-TOOL-4 live web dashboard (JDK HttpServer, --dashboard-port), E-TOOL-3 one-hour soak test (SoakIT, separate soakTest task, not in build); replays now model elimination mode (ReplayFile v2). Conflicts in ServerMain (discovery + dashboard + rendezvous options) and the dissector resolved; ./gradlew build green.
