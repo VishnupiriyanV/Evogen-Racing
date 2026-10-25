@@ -89,3 +89,15 @@ licence on the page before adding a file, add it to `assets/CREDITS.md`, and kee
 | Collision and kerb sounds | Kenney **Impact Sounds** (kenney.nl/assets/impact-sounds), already the source of `thud` | CC0 | `sfx/kerb.ogg`, `sfx/crash.ogg` |
 
 Fallbacks still apply to everything added later: a missing or broken file must never stop the game.
+
+## Custom tracks (E-GAME-6)
+
+`tracks/*.trk` are plain-text circuit files (format in `docs/race/race-netcode.md` §17), not assets:
+the server reads them at start-up and sends them to clients as TRACK_DATA. `tracks/kidney.trk` is
+the shipped example; the folder may be empty or missing.
+
+## Rain loop (E-GAME-5)
+
+`sfx/rain.ogg` (6 s, mono, 44.1 kHz) was generated for this project with ffmpeg from pink + white
+noise (`anoisesrc`, high-pass 350 Hz, low-pass 7 kHz): no third-party material, CC0. Played as a loop
+on wet tracks; if it is missing the game is silent there, like every other sound.

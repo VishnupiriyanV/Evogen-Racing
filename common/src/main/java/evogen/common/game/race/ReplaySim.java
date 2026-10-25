@@ -10,7 +10,7 @@ import evogen.common.game.WeekendPart;
 
 /**
  * Re-runs a {@link ReplayFile} tick by tick with the same steps the server's RaceGame takes:
- * frozen during the countdown, slipstream tow, CarSim per car, CarCollisions in a race (qualifying cars are ghosts),
+ * frozen during the countdown, slipstream tow, tyre wear and pit stops (in CarSim, on {@code file.track()}), CarSim per car, CarCollisions in a race (qualifying cars are ghosts),
  * lap times from the moment the lights go out, and the same classification rules.
  * Integer only, so the result is bit-identical on every machine.
  */
@@ -42,8 +42,7 @@ public final class ReplaySim {
 
     public ReplaySim(ReplayFile file) {
         this.file = file;
-        Track base = Tracks.byId(file.trackId);
-        track = base.laps == file.laps ? base : base.withLaps(file.laps);
+        track = file.track();
         qualifying = file.part == WeekendPart.QUALIFYING.code;
         elimination = file.elimination() && !qualifying;
         reset();

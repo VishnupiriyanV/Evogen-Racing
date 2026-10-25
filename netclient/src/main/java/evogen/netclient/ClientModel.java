@@ -29,6 +29,8 @@ public final class ClientModel {
     public int trackId = -1;
     public int nextTrackId = -1;
     public int laps;
+    /** Weather of the part on track: 0 dry, 1 wet (E-GAME-5). */
+    public int weather;
     public int phaseDurationTicks;
     public int partDurationTicks;
     public int lobbyCountdownTicks;
@@ -104,6 +106,7 @@ public final class ClientModel {
                 part = partOrNull(s.part());
                 trackId = s.trackId();
                 laps = s.laps();
+                weather = s.weather();
                 grid = s.grid().stream().mapToInt(Integer::intValue).toArray();
                 phaseDurationTicks = s.countdownTicks();
                 partDurationTicks = s.durationTicks();
@@ -127,6 +130,13 @@ public final class ClientModel {
                 for (SessionCodec.FinalEntry en : s.entries()) scores.put(en.id(), en.total());
                 phaseDurationTicks = s.durationTicks();
                 setPhase(Phase.FINAL);
+            }
+            case MsgType.TRACK_DATA -> {
+                try {
+                    evogen.common.game.race.TrackFile.receive(b);
+                } catch (IllegalArgumentException e) {
+                    evogen.common.util.Log.warn("bad TRACK_DATA: %s", e.getMessage());
+                }
             }
             case MsgType.PLAYER_STATUS -> {
                 SessionCodec.PlayerStatus s = SessionCodec.decodePlayerStatus(b);

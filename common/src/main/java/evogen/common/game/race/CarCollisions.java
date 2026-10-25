@@ -14,6 +14,8 @@ public final class CarCollisions {
             for (int j = i + 1; j < cars.length; j++) {
                 CarState a = cars[i], b = cars[j];
                 if (a == null || b == null) continue;
+                // the pit lane is single file past the stalls: cars in it are ghosts (E-GAME-4)
+                if (t.pitXs.length > 0 && (t.inPitLane(a.x >> 16, a.y >> 16) || t.inPitLane(b.x >> 16, b.y >> 16))) continue;
                 long dx = (long) b.x - a.x, dy = (long) b.y - a.y;
                 long d2 = dx * dx + dy * dy;
                 if (d2 >= MIN_DIST * MIN_DIST) continue;

@@ -19,6 +19,7 @@ import evogen.common.game.race.RemoteCar;
 import evogen.common.game.race.ReplayFile;
 import evogen.common.game.race.Slipstream;
 import evogen.common.game.race.Track;
+import evogen.common.game.race.TrackFile;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Connection;
 import evogen.common.net.MsgType;
@@ -98,6 +99,7 @@ public final class RaceGame {
     private final int[] bestLap = new int[GameConstants.MAX_PLAYERS];
     private final int[] lapsDone = new int[GameConstants.MAX_PLAYERS];
     private final int[] tow = new int[GameConstants.MAX_PLAYERS];
+    private final int[] pitStops = new int[GameConstants.MAX_PLAYERS];
     /** Car-ticks spent in a slipstream this part. */
     public long towTicks;
     private int durationTicks;
@@ -145,6 +147,8 @@ public final class RaceGame {
     public WeekendPart part() { return part; }
     public int trackId() { return trackId; }
     public int laps() { return track.laps; }
+    /** Track.DRY or Track.WET for this part (E-GAME-5). */
+    public int weather() { return track.weather; }
 
     private boolean qualifying() { return part == WeekendPart.QUALIFYING; }
 
@@ -155,9 +159,12 @@ public final class RaceGame {
         this.countdownTicks = countdownTicks;
         this.durationTicks = durationTicks;
         Track base = Tracks.byId(trackId);
-        int laps = qualifying() ? QUALI_LAPS : ctx.config().laps() > 0 ? ctx.config().laps() : base.laps;
+        int laps = qualifying() ? QUALI_LAPS : ctx.config().laps() > 0 ? ctx.config().laps()
+                : ctx.config().tyres() ? evogen.server.ServerConfig.TYRE_LAPS : base.laps;
         if (part == WeekendPart.SPRINT) laps = Math.max(1, laps / 2);
         track = laps == base.laps ? base : base.withLaps(laps);
+        if (ctx.config().tyres()) track = track.withTyres();
+        track = track.withWeather(ctx.config().weatherFor(trackId));
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
         mode = switch (ctx.config().snapshotMode()) {
             case "naive" -> Mode.NAIVE;
@@ -198,9 +205,15 @@ public final class RaceGame {
     }
 
     private void sendTrack(int playerId) {
+        if (Tracks.isCustom(trackId)) {
+            // a custom circuit's data first, so the client can build it before the event names it (E-GAME-6)
+            byte[] data = TrackFile.message(trackId);
+            if (playerId < 0) ctx.broadcast(Connection.CH_SESSION, MsgType.TRACK_DATA, data, data.length);
+            else ctx.sendTo(playerId, Connection.CH_SESSION, MsgType.TRACK_DATA, data, data.length);
+        }
         scratch.clear();
         scratch.put((byte) part.code);
-        RaceCodec.writeTrack(scratch, trackId, track.laps);
+        RaceCodec.writeTrack(scratch, trackId, track.laps, RaceCodec.trackFlags(track));
         if (playerId < 0) ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
         else ctx.sendTo(playerId, Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
     }
@@ -308,11 +321,12 @@ public final class RaceGame {
         for (PlayerInfo p : seats) {
             int id = p.id();
             int b = consume(id);
-            int lapBefore = cars[id].lap;
+            int lapBefore = cars[id].lap, wearBefore = cars[id].tyreWear;
             boolean drs = drsAllowed(id);
             recordRow[slot++] = b | (drs ? ReplayFile.DRS_ALLOWED : 0);
             if (isOut(id)) continue;
             CarSim.step(cars[id], b, frozen, track, drs, tow[id]);
+            if (wearBefore > 0 && cars[id].tyreWear == 0) pitStop(id, wearBefore);
             if (cars[id].lap > lapBefore) completedLap(id, t);
             if (cars[id].finished && finishTick[id] < 0) {
                 finishTick[id] = t;
@@ -345,6 +359,15 @@ public final class RaceGame {
             if (tow[id] != Slipstream.NONE) towTicks++;
         }
     }
+
+    private void pitStop(int id, int wear) {
+        pitStops[id]++;
+        ctx.log("player " + id + " pit stop " + pitStops[id] + " on lap " + (cars[id].lap + 1) + ", tyres were "
+                + wear * 100 / CarSim.WEAR_MAX + " % worn");
+    }
+
+    /** Completed pit stops (new tyres fitted) of this car this part. */
+    public int pitStops(int id) { return pitStops[id]; }
 
     /** The tow factor this car drove with on the last tick (for tests and logs). */
     int towOf(int id) { return tow[id]; }
@@ -604,7 +627,10 @@ public final class RaceGame {
     }
 
     public int maxDurationTicks() {
-        return qualifying() ? countdownTicks + durationTicks + DONE_TICKS + GameConstants.TICK_HZ : MAX_DURATION_TICKS;
+        if (qualifying()) return countdownTicks + durationTicks + DONE_TICKS + GameConstants.TICK_HZ;
+        // a longer tyre race gets the same time per lap as the track's normal distance
+        Track base = Tracks.byId(trackId);
+        return track != null && track.laps > base.laps ? MAX_DURATION_TICKS * track.laps / base.laps : MAX_DURATION_TICKS;
     }
 
     /** The part so far as a replay, with the current classification (finish ticks relative to the start). */
@@ -617,7 +643,7 @@ public final class RaceGame {
                     bestLap[id], cars[id].hash());
         }
         return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results)
-                .withFlags(elimination != null ? ReplayFile.FLAG_ELIMINATION : 0);
+                .withFlags((elimination != null ? ReplayFile.FLAG_ELIMINATION : 0) | ReplayFile.rulesOf(track));
     }
 
     /** Writes replays/<date>-<track>-<part>.evr when the config names a replay folder; returns the file or null. */

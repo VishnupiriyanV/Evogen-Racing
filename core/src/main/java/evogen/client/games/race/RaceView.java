@@ -101,6 +101,11 @@ public final class RaceView {
     private GhostView ghostView;
     private DriverInput input = KeyboardDriver.ALL;
     private boolean built;
+    private long rainId = -1;
+    private static final int RAIN_DROPS = 160;
+    private static final float RAIN_SPEED = 900f, RAIN_LEN = 16f, RAIN_W = 1.2f, RAIN_SLANT = 0.12f, RAIN_VOLUME = 0.45f;
+    private static final Color RAIN_COLOR = new Color(0.72f, 0.80f, 0.92f, 0.32f);
+    private int[] pendingTrack;
     private float time;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
     private int ticksLeft;
@@ -265,12 +270,24 @@ public final class RaceView {
 
     private void onTrack(int[] info) {
         if (track != null) return;
-        Track t = Tracks.byId(info[0]);
-        track = t.laps == info[1] ? t : t.withLaps(info[1]);
+        Track t = RaceCodec.trackOf(info);
+        if (t == null) {
+            pendingTrack = info; // custom circuit: its TRACK_DATA is still on the way (channel 1)
+            return;
+        }
+        pendingTrack = null;
+        track = t;
         trackRenderer = new TrackRenderer(track);
         scene3d = new RaceScene3D(track, ctx.scene, ctx.models);
         timing = new RaceTiming(track, seats);
-        ctx.scene.setMood(new Color(0.30f, 0.30f, 0.42f, 1f), new Color(0.78f, 0.78f, 0.86f, 1f));
+        if (track.wet()) {
+            // rain (E-GAME-5): a darker, bluer night and a dimmer sun; the road gets a wet sheen in RaceScene3D
+            ctx.scene.setMood(new Color(0.22f, 0.24f, 0.32f, 1f), new Color(0.52f, 0.56f, 0.66f, 1f));
+            rainId = ctx.audio.loop(Sfx.RAIN);
+            ctx.audio.shapeLoop(Sfx.RAIN, rainId, RAIN_VOLUME, 1f);
+        } else {
+            ctx.scene.setMood(new Color(0.30f, 0.30f, 0.42f, 1f), new Color(0.78f, 0.78f, 0.86f, 1f));
+        }
         ctx.scene.setSunDirection(-0.25f, -1f, -0.4f);
         ctx.scene.enableShadows(50);
         int seat = seatOf(myId);
@@ -329,6 +346,7 @@ public final class RaceView {
     public void update(float delta) {
         time += delta;
         hudDelta = delta;
+        if (track == null && pendingTrack != null) onTrack(pendingTrack);
         if (track == null) return;
         if (!built) {
             trackRenderer.build(ctx.shapes);
@@ -611,6 +629,7 @@ public final class RaceView {
             return;
         }
         b.setColor(Color.WHITE);
+        if (track.wet()) drawRain(b, r);
         b.draw(r.tex.vignette, 0, 0, VIEW_W, VIEW_H);
         if (track.worldW > VIEW_W || track.worldH > VIEW_H) drawMinimap(b);
         drawTower(b);
@@ -620,6 +639,11 @@ public final class RaceView {
         if (predictor != null) {
             hud.drawTelemetry(b, hudDelta, (lastButtons & Buttons.THROTTLE) != 0, (lastButtons & Buttons.BRAKE) != 0);
             hud.drawDrs(b, drsState());
+            if (track.tyres) {
+                CarState p = predictor.predicted;
+                hud.drawTyres(b, 1f - p.tyreWear / (float) CarSim.WEAR_MAX, p.pitTicks / (float) CarSim.PIT_STOP_TICKS,
+                        track.inPitLane(p.x >> 16, p.y >> 16));
+            }
             if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());
         }
         if (phase == RaceSnapshot.PHASE_FINISHING && ticksLeft > 0 && (predictor == null || !predictor.predicted.finished)) {
@@ -808,7 +832,21 @@ public final class RaceView {
                 Math.round(interpDelay * MS_PER_TICK)};
     }
 
+    /** Screen-space rain streaks: each drop falls on its own fixed column and phase, so nothing is allocated. */
+    private void drawRain(Batch b, GameRenderContext r) {
+        b.setColor(RAIN_COLOR);
+        for (int i = 0; i < RAIN_DROPS; i++) {
+            float col = (i * 97.31f) % VIEW_W, phase = (i * 0.618f) % 1f, speed = RAIN_SPEED * (0.75f + (i % 5) * 0.08f);
+            float y = VIEW_H - ((time * speed + phase * (VIEW_H + RAIN_LEN)) % (VIEW_H + RAIN_LEN));
+            float x = col - (VIEW_H - y) * RAIN_SLANT;
+            if (x < 0) x += VIEW_W;
+            b.draw(r.tex.white, x, y, RAIN_W, RAIN_LEN);
+        }
+        b.setColor(Color.WHITE);
+    }
+
     public void dispose() {
+        if (rainId >= 0) ctx.audio.stopLoop(Sfx.RAIN, rainId);
         engine.stop();
         ctx.audio.stopLoop(Sfx.TYRE, tyreId);
         if (trackRenderer != null) trackRenderer.dispose();

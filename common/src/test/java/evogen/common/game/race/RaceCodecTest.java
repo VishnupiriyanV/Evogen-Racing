@@ -110,6 +110,7 @@ class RaceCodecTest {
         RaceCodec.writeSnapshot(b, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, remotes(own), null);
         int lenAt = b.position() - 1 - RaceCodec.OWN_EXT_LEN;
         b.put(lenAt, (byte) (RaceCodec.OWN_EXT_LEN + 3)).put((byte) 1).put((byte) 2).put((byte) 3);
+        assertEquals(1 + RaceCodec.OWN_EXT_LEN + 3, b.position() - lenAt);
         b.flip();
         ByteBuffer in = withTick(4, b);
         RaceSnapshot s = RaceCodec.read(in, t -> null);

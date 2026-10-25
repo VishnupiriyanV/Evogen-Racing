@@ -488,6 +488,7 @@ public final class Session implements UdpServer.Handler {
         scratch.clear();
         SessionCodec.encodeSessionStart(scratch, sessionStart());
         broadcastSession(MsgType.SESSION_START);
+        sendCustomTracks(-1);
         enterStandings();
         broadcastLobbyState();
     }
@@ -579,7 +580,7 @@ public final class Session implements UdpServer.Handler {
             raceCrashed("onStart", e);
         }
         lastStart = new SessionCodec.PartStart(p.code, race.trackId(), raceFailed ? 0 : race.laps(),
-                START_COUNTDOWN_TICKS, duration, grid);
+                START_COUNTDOWN_TICKS, duration, grid, raceFailed ? 0 : race.weather());
         Log.info("%s starts, grid %s", p.displayName, grid);
         scratch.clear();
         SessionCodec.encodePartStart(scratch, lastStart);
@@ -751,6 +752,7 @@ public final class Session implements UdpServer.Handler {
         scratch.clear();
         SessionCodec.encodeSessionStart(scratch, sessionStart());
         sendSession(id, MsgType.SESSION_START);
+        sendCustomTracks(id);
 
         int remaining;
         scratch.clear();
@@ -763,7 +765,7 @@ public final class Session implements UdpServer.Handler {
             case ON_TRACK -> {
                 remaining = Math.max(0, START_COUNTDOWN_TICKS - ticksInState());
                 SessionCodec.encodePartStart(scratch, new SessionCodec.PartStart(lastStart.part(), lastStart.trackId(),
-                        lastStart.laps(), remaining, lastStart.durationTicks(), lastStart.grid()));
+                        lastStart.laps(), remaining, lastStart.durationTicks(), lastStart.grid(), lastStart.weather()));
                 sendSession(id, MsgType.PART_START);
                 try {
                     race.onConnectionChanged(id, true);
@@ -782,6 +784,21 @@ public final class Session implements UdpServer.Handler {
                 sendSession(id, MsgType.SESSION_END);
             }
             default -> { }
+        }
+    }
+
+    /** TRACK_DATA for every custom circuit on the calendar (E-GAME-6), so screens can name it; -1 = everyone. */
+    private void sendCustomTracks(int playerId) {
+        for (int id : config.calendar().stream().distinct().toList()) {
+            if (!evogen.common.game.race.Tracks.isCustom(id)) continue;
+            byte[] data = evogen.common.game.race.TrackFile.message(id);
+            if (playerId >= 0) {
+                out.reliable(playerId, Connection.CH_SESSION, MsgType.TRACK_DATA, data, data.length);
+                continue;
+            }
+            for (PlayerSlot s : slots) {
+                if (s.inSession && s.udpConnected) out.reliable(s.id, Connection.CH_SESSION, MsgType.TRACK_DATA, data, data.length);
+            }
         }
     }
 

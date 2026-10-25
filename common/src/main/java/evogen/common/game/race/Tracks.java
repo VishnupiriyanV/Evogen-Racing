@@ -224,13 +224,79 @@ public final class Tracks {
             AUSTIN};
 
     public static Track byId(int id) {
-        return id >= 0 && id < ALL.length ? ALL[id] : NEON_LOOP;
+        if (id >= 0 && id < ALL.length) return ALL[id];
+        Track custom = CUSTOM.get(id);
+        return custom != null ? custom : NEON_LOOP;
+    }
+
+    /** True for a built-in id or a custom track that is registered here (a client learns them from TRACK_DATA). */
+    public static boolean known(int id) {
+        return (id >= 0 && id < ALL.length) || CUSTOM.containsKey(id);
     }
 
     public static int idOf(String name) {
         for (int i = 0; i < ALL.length; i++) {
             if (ALL[i].name.equalsIgnoreCase(name) || (i == 0 && name.equalsIgnoreCase("neon"))) return i;
         }
+        for (var e : CUSTOM.entrySet()) if (e.getValue().name.equalsIgnoreCase(name)) return e.getKey();
         throw new IllegalArgumentException("unknown track " + name);
+    }
+
+    // ---- custom tracks (E-GAME-6) ----
+
+    /** Ids from {@link #FIRST_CUSTOM_ID}; never iterated inside a simulation step. */
+    private static final java.util.Map<Integer, Track> CUSTOM = new java.util.concurrent.ConcurrentSkipListMap<>();
+    private static final java.util.Map<Integer, TrackFile.Data> CUSTOM_DATA = new java.util.concurrent.ConcurrentSkipListMap<>();
+    public static final int FIRST_CUSTOM_ID = 32, MAX_ID = 255;
+
+    /** Registers (or replaces) a custom track under the id the server gave it. */
+    public static Track register(int id, TrackFile.Data data) {
+        if (id < FIRST_CUSTOM_ID || id > MAX_ID) throw new IllegalArgumentException("custom track id " + id);
+        Track t = TrackFile.build(data);
+        CUSTOM.put(id, t);
+        CUSTOM_DATA.put(id, data);
+        return t;
+    }
+
+    /** Registers a custom track under a new id (or its old one if the name is already registered); returns the id. */
+    public static synchronized int registerNew(TrackFile.Data data) {
+        for (int i = 0; i < ALL.length; i++) {
+            if (ALL[i].name.equalsIgnoreCase(data.name())) throw new IllegalArgumentException(data.name() + " is a built-in track");
+        }
+        int id = FIRST_CUSTOM_ID;
+        for (var e : CUSTOM.entrySet()) {
+            if (e.getValue().name.equalsIgnoreCase(data.name())) { id = e.getKey(); break; }
+            id = Math.max(id, e.getKey() + 1);
+        }
+        if (id > MAX_ID) throw new IllegalArgumentException("too many custom tracks");
+        register(id, data);
+        return id;
+    }
+
+    /** The file data of a custom track (null for built-ins): what TRACK_DATA carries. */
+    public static TrackFile.Data customData(int id) {
+        return CUSTOM_DATA.get(id);
+    }
+
+    public static boolean isCustom(int id) {
+        return id >= FIRST_CUSTOM_ID && CUSTOM.containsKey(id);
+    }
+
+    /** Loads every {@code *.trk} in {@code dir} (sorted by file name); bad files are skipped and reported. */
+    public static java.util.List<String> loadDirectory(java.nio.file.Path dir) {
+        java.util.List<String> problems = new java.util.ArrayList<>();
+        if (!java.nio.file.Files.isDirectory(dir)) return problems;
+        try (var files = java.nio.file.Files.list(dir)) {
+            for (java.nio.file.Path f : files.filter(p -> p.toString().endsWith(TrackFile.EXTENSION)).sorted().toList()) {
+                try {
+                    registerNew(TrackFile.parse(java.nio.file.Files.readString(f)));
+                } catch (RuntimeException | java.io.IOException e) {
+                    problems.add(f.getFileName() + ": " + e.getMessage());
+                }
+            }
+        } catch (java.io.IOException e) {
+            problems.add(dir + ": " + e.getMessage());
+        }
+        return problems;
     }
 }

@@ -19,6 +19,8 @@ public final class RaceBotBrain {
     /** Same default as the client's RaceView, so bot CSVs are comparable with a human client's. */
     public static final int DEFAULT_INTERP_DELAY_TICKS = 3;
     private static final double MS_PER_TICK = 1000.0 / GameConstants.TICK_HZ;
+    /** With tyres on, races this long get one stop at half distance (qualifying has 255 laps: no stop). */
+    private static final int MIN_LAPS_FOR_STOP = 4, QUALI_LAPS = 255;
 
     private Track track;
     private int seat;
@@ -50,6 +52,7 @@ public final class RaceBotBrain {
     private final boolean[] hadPose = new boolean[RaceCodec.MAX_PLAYERS];
     private double jumpNearSum, jumpFarSum;
     private int jumpNearCount, jumpFarCount;
+    private int[] pendingTrack;
 
     public RaceBotBrain(int partCode) {
         this.partCode = partCode;
@@ -69,12 +72,11 @@ public final class RaceBotBrain {
 
     public void onMessage(int type, ByteBuffer body, BotActions act) {
         if (type == MsgType.EVENT && body.get() == RaceCodec.EV_TRACK) {
-            int[] info = RaceCodec.readTrack(body);
-            Track t = Tracks.byId(info[0]);
-            track = t.laps == info[1] ? t : t.withLaps(info[1]);
-            predictor = new RacePredictor(track, seat);
+            pendingTrack = RaceCodec.readTrack(body);
+            tryTrack();
             return;
         }
+        if (predictor == null) tryTrack();
         if (type != MsgType.SNAPSHOT) return;
         // store every snapshot, even before the TRACK event: the server may use any acked tick as a baseline
         lastSnapshotBytes = body.limit() + Header.SIZE;
@@ -91,6 +93,7 @@ public final class RaceBotBrain {
             driver = new RaceDriver(track, act.random().nextDouble(-MAX_LANE, MAX_LANE),
                     act.random().nextDouble(MIN_NERVE, MAX_NERVE));
             delayLine = new int[1 + act.random().nextInt(MAX_DELAY)];
+            if (track.tyres && track.laps >= MIN_LAPS_FOR_STOP && track.laps < QUALI_LAPS) driver.planPitStop(track.laps / 2, seat);
         }
         long now = System.nanoTime();
         double renderTick = clock.isSynced() ? clock.estimateTick(now) - interpDelayTicks : Double.NaN;
@@ -169,7 +172,18 @@ public final class RaceBotBrain {
                 predictor.maxCorrectionPx, predictor.lastCorrectionPx, predictor.towedTicks);
     }
 
+    /** A custom track's TRACK_DATA (channel 1) may arrive after the TRACK event (channel 2): wait for it. */
+    private void tryTrack() {
+        if (pendingTrack == null || predictor != null) return;
+        Track t = RaceCodec.trackOf(pendingTrack);
+        if (t == null) return;
+        track = t;
+        predictor = new RacePredictor(track, seat);
+        pendingTrack = null;
+    }
+
     public void onTick(BotActions act) {
+        if (predictor == null) tryTrack();
         if (predictor == null || delayLine == null) return;
         int wanted = driver.drive(predictor.predicted, others, otherCount);
         int b = delayLine[delayPos];

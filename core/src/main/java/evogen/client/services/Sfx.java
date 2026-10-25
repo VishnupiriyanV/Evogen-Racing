@@ -7,7 +7,8 @@ public enum Sfx {
     FINISH("finish"), CHECKPOINT("checkpoint"),
     ENGINE("engine"), TYRE("tyre"),
     ENGINE_LOW("engine_low"), ENGINE_MID("engine_mid"), ENGINE_HIGH("engine_high"),
-    WIN("win_jingle"), LOSE("lose_jingle");
+    WIN("win_jingle"), LOSE("lose_jingle"),
+    RAIN("rain");
 
     public final String path;
 

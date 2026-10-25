@@ -389,3 +389,83 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
 - **Wire.** The predictor needs `lat`, so the own car gains an extension after the remote cars
   (`03-PROTOCOL.md` §10): `len u8, lat i32`, written only while sliding.
 - **Client.** The tyre loop also squeals in proportion to the slide.
+
+## 16. Tyre wear and pit stops (E-GAME-4, `--tyres=on`)
+
+- **Opt-in per server.** With `--tyres=on` the server plays `track.withTyres()` and races default to
+  `ServerConfig.TYRE_LAPS` = 5 laps (`--laps` still wins). `EVENT 1 TRACK` gains a trailing
+  `flags u8` (bit0 = tyres; omitted when 0, so the old 3-byte body is unchanged); clients rebuild the
+  same track with `RaceCodec.trackOf(info)`. A longer race gets a proportionally longer time cap.
+- **Pit lane** (`PitLane`, integer only, built identically on every machine): beside the
+  start/finish straight, as far as the road stays within 25° of the line's direction (≤ 400 px each
+  way), offset `min(46, cpRadius − 4)` px to the side with more room, half-width 12 px, ramping in and
+  out over ≤ 160 px. It passes through the finish-line checkpoint, so a pitting car still completes
+  its lap. The pit box is a row of `PitLane.STALLS` = 4 stalls (radius 14 px, 30 px apart) in the
+  middle of the full-offset part; bots use stall `seat % 4`. Cars in the pit lane (off the road) are
+  ghosts (`CarCollisions` skips them), so a car can drive past others stopped in their stalls. The lane is tarmac
+  (`isOnTrack`), off the main road it has a 4 px/tick speed limit (`CarSim.PIT_MAX_SPEED`).
+  Without tyres there is no lane and `Track.isOnTrack` is exactly the old road test.
+- **Wear** (`CarState.tyreWear`, 0..65535): every tick `|speed| >> 15` (12 at top speed) plus
+  `|lat| >> 12` while sliding. Worn tyres lose grip and traction linearly: at full wear 60 % of the
+  grip (`WEAR_GRIP_LOSS`) and 50 % of `ACCEL` (`WEAR_ACCEL_LOSS`). A full tyre lasts ≈ 3–4 laps.
+- **Pit stop** (in the sim, so the predictor agrees): standing still (`speed == 0 && lat == 0`) in
+  the box counts `CarState.pitTicks`; at 90 ticks (3 s) the wear resets to 0. Moving off early
+  restarts the count. `RaceGame` only logs and counts stops (`pitStops(id)`).
+- **Wire.** The own-car extension (§15) grows to `len u8 = 7: lat i32, tyreWear u16, pitTicks u8`.
+  `tyreWear` is u16, not u8, so the predictor reproduces the server's wear bit for bit.
+  `hash()` includes the tyre fields only when non-zero, so `CarSimTest`'s hash is unaffected.
+- **Replays.** `ReplayFile` gains an optional trailing `rules u8` (bit0 tyres); `ReplayFile.track()`
+  rebuilds the track with `withTyres()`, so `ReplaySim` re-simulates wear and stops exactly.
+- **Bot.** `RaceDriver.planPitStop(lap, stall)`: on that lap it switches to a pit route (the centreline with
+  the pit lane in place of the straight), stays on the lane's centre, keeps the pit limit, crawls
+  into the box, coasts to a stop, waits for new tyres and rejoins. Corner speeds use the worn grip.
+  `RaceBotBrain` plans one stop at half distance when tyres are on and the race has ≥ 4 laps.
+- **Client.** Tyre gauge above the DRS box (`BroadcastHud.drawTyres`: life %, amber < 50 %,
+  red < 25 %, PIT LANE / PIT STOP progress); `RaceScene3D` draws the lane and an amber box pad.
+
+## 17. Custom tracks: file format, TRACK_DATA, editor (E-GAME-6)
+
+- **File** `tracks/<name>.trk` (`TrackFile`, text, `#` comments): `name` (1–24 chars), `world W H`
+  (≤ 4000), `halfwidth` (20–60, default 36), `laps` (default 3), `start x y` (the finish line,
+  default point 0), `point x y` × 4–250 in driving order (y-up), optional `checkpoint x y` × ≥ 2 (in
+  order after the line; default at ¼, ½, ¾ of the lap), optional `drs from to` (raw point indices;
+  default the longest straight). `tracks/kidney.trk` is the shipped example.
+- **Build** (`TrackFile.build`, integer only, identical on every machine): the points are smoothed
+  like the imported circuits (`Tracks.smooth`, `gripLimited`), the checkpoints are snapped onto the
+  smoothed centreline, grid slots 0–3 sit 30/70 px behind the line ±16 px and `Tracks.grid` extends
+  them to 16, the start heading is found by scanning `FixedTrig`. `TracksTest`'s rules (no
+  shortcuts, slots/checkpoints on the road, autopilot finishes, DRS, pit lane) run on every file in
+  `tracks/` as well as the built-ins.
+- **Registry.** The server loads `--tracks-dir` (default `tracks`) before parsing the calendar, so
+  `--calendar=kidney` works; custom ids start at `Tracks.FIRST_CUSTOM_ID` = 32 (built-ins keep 0–8;
+  the same name keeps its id). A built-in name cannot be reused.
+- **Wire.** `0x17 TRACK_DATA` (reliable, CH_SESSION): `trackId u8, name str8, worldW u16, worldH u16,
+  halfWidth u8, laps u8, startX i16, startY i16, n u16, {x i16, y i16}[n], ncp u8, {x, y}[ncp],
+  ndrs u8, {from u16, to u16}[ndrs]` — the file's raw data, ≤ 1102 bytes for 250 points so it fits
+  one reliable message without fragmentation (more points need E-NET-10). Sent for every custom
+  calendar track after SESSION_START (and in a reconnect catch-up), and by `RaceGame` before
+  `EVENT 1 TRACK` (and again to a reconnecting driver). `ClientModel` registers it
+  (`TrackFile.receive`). Because channels 1 and 2 are ordered separately, `RaceCodec.trackOf`
+  returns null for an id that is not registered yet; `RaceView` and `RaceBotBrain` keep the TRACK
+  event and retry every frame / tick until the data is there.
+- **Editor** (`TrackEditorScreen`, menu → TRACK EDITOR): 2400 × 1500 world drawn top-down; click to
+  add a point after the selected one or drag one, right click / Delete removes, +/- road width, N name,
+  S saves `tracks/<name>.trk`, L loads the next file, T test-drives the built track with the real
+  `CarSim` (W A S D). A hosted server (HOST on this machine) loads the same folder at start-up.
+
+## 18. Weather (E-GAME-5, `--weather=dry|wet|random`)
+
+- **Choice.** The server decides: `dry` (default), `wet`, or `random` = wet with 35 % chance per
+  track from `SplittableRandom(seed × 31 + trackId)` (`ServerConfig.weatherFor`), so qualifying and
+  the race of a round share it and a seed reproduces it.
+- **Sim.** `Track.weather` (`DRY`/`WET`, `withWeather`). On a wet track `CarSim` multiplies the
+  sideways grip by `WET_GRIP` = 0.60 and the traction (`ACCEL`) by `WET_TRACTION` = 0.65 (Q16.16,
+  after tyre wear). Braking and top speed are unchanged. The bot's corner speeds use the wet grip.
+  Measured (`WetLapTimeTest`, RaceDriver alone, 2 laps): +4.9 % (Neon Loop) to +12.6 % (Austin),
+  mean +8.9 % over the nine circuits.
+- **Wire.** `PART_START` gains a trailing `weather u8` (0 dry, 1 wet), written only when wet so a
+  dry message is unchanged; older messages decode as dry. The sim learns it from `EVENT 1 TRACK`
+  flags bit1 (`RaceCodec.TRACK_WET`), the same byte as tyres; `ReplayFile.rules` bit1 for replays.
+- **Client.** Wet tracks get a darker, bluer mood, a translucent blue-grey glaze over the road in
+  `RaceScene3D` (the wet sheen), 160 screen-space rain streaks drawn before the HUD vignette, and
+  the `Sfx.RAIN` loop (`sfx/rain.ogg`, generated filtered noise; silence if the file is missing).

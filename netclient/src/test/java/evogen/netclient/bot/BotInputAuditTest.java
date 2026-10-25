@@ -25,7 +25,8 @@ class BotInputAuditTest {
 
     private static final class Ctx implements GameContext {
         int tick;
-        final ServerConfig config = ServerConfig.parse(new String[] {"--laps=3", "--seed=1"});
+        final ServerConfig config;
+        Ctx(String... args) { config = ServerConfig.parse(args); }
         final SplittableRandom random = new SplittableRandom(1);
         @Override public int tick() { return tick; }
         @Override public void sendTo(int playerId, int channel, int type, byte[] body, int len) { }
@@ -38,10 +39,20 @@ class BotInputAuditTest {
     }
 
     private static ReplayFile race(String trackName) {
-        Ctx ctx = new Ctx();
+        return race(trackName, 3, false);
+    }
+
+    private static ReplayFile race(String trackName, int laps, boolean tyres) {
+        return race(trackName, laps, tyres, false);
+    }
+
+    private static ReplayFile race(String trackName, int laps, boolean tyres, boolean wet) {
+        Ctx ctx = new Ctx("--laps=" + laps, "--seed=1", "--tyres=" + (tyres ? "on" : "off"), "--weather=" + (wet ? "wet" : "dry"));
         int trackId = Tracks.idOf(trackName);
         Track base = Tracks.byId(trackId);
-        Track track = base.withLaps(3);
+        Track track = base.withLaps(laps);
+        if (tyres) track = track.withTyres();
+        if (wet) track = track.withWeather(Track.WET);
         final RaceGame game = new RaceGame(WeekendPart.RACE, trackId);
         List<PlayerInfo> seats = new ArrayList<>();
         for (int i = 0; i < CARS; i++) seats.add(new PlayerInfo(i, "Bot " + i, 0, i, true, true));
@@ -64,11 +75,11 @@ class BotInputAuditTest {
                 @Override public SplittableRandom random() { return rnd; }
             };
             ByteBuffer ev = ByteBuffer.allocate(8);
-            RaceCodec.writeTrack(ev, trackId, track.laps);
+            RaceCodec.writeTrack(ev, trackId, track.laps, RaceCodec.trackFlags(track));
             ev.flip();
             brains[i].onMessage(MsgType.EVENT, ev, acts[i]);
         }
-        for (int t = 0; t < RaceGame.MAX_DURATION_TICKS && !game.isComplete(); t++) {
+        for (int t = 0; t < game.maxDurationTicks() && !game.isComplete(); t++) {
             for (int p = 0; p < CARS; p++) {
                 snap.clear();
                 snap.putInt(ctx.tick);
@@ -80,6 +91,7 @@ class BotInputAuditTest {
             game.tick(++ctx.tick);
         }
         assertTrue(game.isComplete(), trackName + " race completes");
+        if (tyres) for (int i = 0; i < CARS; i++) assertEquals(1, game.pitStops(i), "bot " + i + " made its pit stop");
         return game.replay();
     }
 
@@ -98,5 +110,21 @@ class BotInputAuditTest {
             System.out.printf("bots %s: %d ticks, busiest second %d changes (limit %d sustained)%n", track, f.ticks, worst,
                     InputAudit.MAX_CHANGES_PER_SECOND);
         }
+    }
+
+    @Test void botsPitWithTyresOnAndTheReplayStillVerifies() {
+        ReplayFile f = race("neon", 4, true);
+        assertEquals(ReplayFile.RULE_TYRES, f.flags);
+        ReplayFile back = ReplayFile.read(ByteBuffer.wrap(f.toBytes()));
+        ReplayVerifier.Report r = ReplayVerifier.verify(back);
+        assertTrue(r.matches(), "tyres: " + r.mismatches());
+        assertTrue(r.flags().isEmpty(), "tyres: " + r.flags());
+    }
+
+    @Test void wetRaceReplayStillVerifies() {
+        ReplayFile f = race("monza", 2, false, true);
+        assertEquals(ReplayFile.RULE_WET, f.flags);
+        ReplayVerifier.Report r = ReplayVerifier.verify(ReplayFile.read(ByteBuffer.wrap(f.toBytes())));
+        assertTrue(r.matches(), "wet: " + r.mismatches());
     }
 }

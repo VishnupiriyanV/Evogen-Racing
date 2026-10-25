@@ -74,6 +74,9 @@ Server options (`--key=value`):
 | `--calendar` | `monza,spa,silverstone` | tracks in order: `neon`, `monza`, `spa`, `silverstone`, `spielberg`, `hungaroring`, `barcelona`, `melbourne`, `austin` or ids 0–8, comma separated; `all`; `random`. `--track` is an alias |
 | `--laps` | 3 | race laps (1–99) |
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
+| `--tracks-dir` | `tracks` | folder of custom `*.trk` circuits (E-GAME-6); they join the calendar by name |
+| `--weather` | `dry` | `wet`, or `random` (35 % wet per track, from the seed): rain cuts grip and traction |
+| `--tyres` | off | `on`: tyre wear and pit stops (pit lane by the start straight); races default to 5 laps |
 | `--mode` | race | `elimination`: the last car is out at the end of every lap from lap 2 |
 | `--sprint` | off | `on`: a reverse-grid sprint (half the laps, points 8…1) between qualifying and the race |
 | `--conditioner` | `perfect` | server-side network preset: `perfect`, `lan`, `wifi`, `bad` |

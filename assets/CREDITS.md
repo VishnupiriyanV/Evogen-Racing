@@ -50,3 +50,5 @@
 ## Circuit layouts (LGPL-3.0)
 - TUMFTM racetrack-database (github.com/TUMFTM/racetrack-database): real centrelines of Monza, Spa,
   Silverstone, Spielberg, Budapest (Hungaroring), Catalunya (Barcelona), Melbourne and Austin, resampled and scaled by tools/import_track.py into Tracks.java (the data keeps its LGPL-3.0 licence)
+
+- sfx/rain.ogg — generated for Evogen Racing with ffmpeg (filtered pink/white noise), CC0.

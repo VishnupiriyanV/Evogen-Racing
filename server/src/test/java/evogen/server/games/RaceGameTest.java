@@ -223,6 +223,39 @@ class RaceGameTest {
         assertTrue(delta < full, "delta " + delta + " vs full " + full);
     }
 
+    @Test void tyresRaceIsFiveLapsAnnouncesTyresAndServesPitStops() {
+        start(1, "--tyres=on");
+        assertEquals(evogen.server.ServerConfig.TYRE_LAPS, game.laps());
+        FakeContext.Sent trackEvent = ctx.last(MsgType.EVENT);
+        ByteBuffer ev = trackEvent.payload();
+        assertEquals(RaceCodec.EV_TRACK, ev.get());
+        int[] info = RaceCodec.readTrack(ev);
+        assertEquals(RaceCodec.TRACK_TYRES, info[2] & RaceCodec.TRACK_TYRES);
+        Track t = RaceCodec.trackOf(info);
+        assertTrue(game.maxDurationTicks() > RaceGame.MAX_DURATION_TICKS, "a longer race gets more time");
+        for (int k = 0; k < COUNTDOWN + 1; k++) {
+            send(0, 0);
+            game.tick(++ctx.tick);
+        }
+        CarState c = game.car(0);
+        c.x = t.pitBoxX << 16;
+        c.y = t.pitBoxY << 16;
+        c.speed = 0;
+        c.tyreWear = 30_000;
+        for (int k = 0; k < evogen.common.game.race.CarSim.PIT_STOP_TICKS; k++) {
+            send(0, 0);
+            game.tick(++ctx.tick);
+        }
+        assertEquals(0, game.car(0).tyreWear, "new tyres");
+        assertEquals(1, game.pitStops(0));
+        assertTrue(ctx.log.stream().anyMatch(l -> l.contains("pit stop 1")), ctx.log.toString());
+    }
+
+    @Test void withoutTyresTheTrackEventIsUnchanged() {
+        start(1);
+        assertEquals(4, ctx.last(MsgType.EVENT).body().length, "part, code, track, laps: no flags byte");
+    }
+
     @Test void eliminationRemovesLastCarEachLap() {
         start(4, "--mode=elimination", "--laps=4");
         run(4, 30 * 200);
@@ -320,5 +353,50 @@ class RaceGameTest {
         int[] os = new int[RaceCodec.MAX_INPUTS], ob = new int[RaceCodec.MAX_INPUTS];
         assertEquals(8, RaceCodec.readInput(b, os, ob));
         assertEquals(0, os[7]);
+    }
+
+    @Test void customTrackDataIsSentBeforeTheTrackEvent() throws Exception {
+        evogen.common.game.race.TrackFile.Data d = evogen.common.game.race.TrackFile.parse(
+                java.nio.file.Files.readString(java.nio.file.Path.of("..", "tracks", "kidney.trk")));
+        int id = evogen.common.game.race.Tracks.registerNew(d);
+        ctx = new FakeContext();
+        game = new RaceGame(WeekendPart.RACE, id);
+        game.onStart(ctx, List.of(new PlayerInfo(0, "P0", 0, 0, false, true)), COUNTDOWN, 0);
+        assertEquals(MsgType.TRACK_DATA, ctx.sent.get(0).type(), "data first");
+        assertEquals(evogen.common.net.Connection.CH_SESSION, ctx.sent.get(0).channel());
+        Object[] r = evogen.common.game.race.TrackFile.decode(ByteBuffer.wrap(ctx.sent.get(0).body()));
+        assertEquals(id, r[0]);
+        assertTrue(((evogen.common.game.race.TrackFile.Data) r[1]).sameAs(d));
+        assertEquals(MsgType.EVENT, ctx.sent.get(1).type());
+        game.onConnectionChanged(0, true);
+        assertEquals(MsgType.TRACK_DATA, ctx.sent.get(2).type(), "a reconnecting driver gets the data again");
+        assertEquals(d.laps(), game.laps());
+    }
+
+    @Test void wetWeatherIsAnnouncedAndUsed() {
+        start(1, "--weather=wet");
+        assertEquals(Track.WET, game.weather());
+        ByteBuffer ev = ctx.last(MsgType.EVENT).payload();
+        assertEquals(RaceCodec.EV_TRACK, ev.get());
+        Track t = RaceCodec.trackOf(RaceCodec.readTrack(ev));
+        assertTrue(t.wet(), "the client builds the wet track");
+        start(1);
+        assertEquals(Track.DRY, game.weather(), "dry by default");
+    }
+
+    @Test void randomWeatherIsPerTrackAndReproducible() {
+        evogen.server.ServerConfig a = evogen.server.ServerConfig.parse(new String[] {"--weather=random", "--seed=5"});
+        evogen.server.ServerConfig b = evogen.server.ServerConfig.parse(new String[] {"--weather=random", "--seed=5"});
+        int wet = 0;
+        for (int id = 0; id < 9; id++) {
+            assertEquals(a.weatherFor(id), b.weatherFor(id), "same seed, same weather");
+            wet += a.weatherFor(id);
+        }
+        int wetSeeds = 0;
+        for (long seed = 0; seed < 200; seed++) {
+            wetSeeds += evogen.server.ServerConfig.parse(new String[] {"--weather=random", "--seed=" + seed}).weatherFor(1);
+        }
+        assertTrue(wetSeeds > 40 && wetSeeds < 100, "about 35 % wet: " + wetSeeds + " / 200");
+        assertThrows(IllegalArgumentException.class, () -> evogen.server.ServerConfig.parse(new String[] {"--weather=snow"}));
     }
 }
