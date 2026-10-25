@@ -58,6 +58,19 @@ public final class CarSim {
     // Weather (E-GAME-5, Track.withWeather(Track.WET)): Q16.16 multipliers on grip and traction.
     public static final int WET_GRIP = 45875, WET_TRACTION = 42598;   // grip 0.70 (was 0.60 before the dry grip dropped to 0.15)
 
+    // Kart mode (E-GAME-7, Track.withKart()): boost lasts 1.5 s (top speed x 1.3, double throttle), shield 5 s.
+    public static final int BOOST_TICKS = 45, SHIELD_TICKS = 150, BOOST_TOP = 85197;
+
+    /** Kart: ACTION with an item in hand uses it (boost and shield act here; KartItems drops the oil). */
+    static void useItem(CarState s, int buttons) {
+        s.usedItem = KartItems.NONE;
+        if ((buttons & Buttons.ACTION) == 0 || s.item == KartItems.NONE || s.finished) return;
+        if (s.item == KartItems.BOOST) s.boostTicks = BOOST_TICKS;
+        else if (s.item == KartItems.SHIELD) s.shieldTicks = SHIELD_TICKS;
+        s.usedItem = s.item;
+        s.item = KartItems.NONE;
+    }
+
     /** Tyre grip available this tick. */
     public static int gripOf(Track t, boolean onTrack) {
         if (!t.gripLimited) return ARCADE_GRIP;
@@ -129,10 +142,15 @@ public final class CarSim {
         if (s.finished) { thr = false; brk = false; steer = 0; }
 
         boolean onTrack = t.isOnTrack(s.x >> 16, s.y >> 16);
+        if (t.kart) {
+            drsAllowed = false; // ACTION is the item button in kart mode
+            useItem(s, buttons);
+        }
 
         if (thr && !brk) {
             int accel = t.tyres ? wearScaled(ACCEL, s.tyreWear, WEAR_ACCEL_LOSS) : ACCEL;
             if (t.weather == Track.WET) accel = (int) (((long) accel * WET_TRACTION) >> 16);
+            if (s.boostTicks > 0) accel *= 2;
             s.speed += accel;
         } else if (brk && !thr) {
             s.speed -= (s.speed > 0) ? BRAKE : ACCEL;
@@ -143,6 +161,11 @@ public final class CarSim {
         else if ((buttons & Buttons.ACTION) != 0) s.drsOpen = true;
         int top = s.drsOpen ? DRS_MAX_SPEED : MAX_SPEED;
         if (towFactor != Slipstream.NONE) top = (int) (((long) top * towFactor) >> 16);
+        if (s.boostTicks > 0) {
+            top = (int) (((long) top * BOOST_TOP) >> 16);
+            s.boostTicks--;
+        }
+        if (s.shieldTicks > 0) s.shieldTicks--;
         if (t.tyres && t.inPitLane(s.x >> 16, s.y >> 16)) top = Math.min(top, PIT_MAX_SPEED);
         int maxF = onTrack ? top : OFFTRACK_MAX_SPEED;
         if (s.speed > maxF) s.speed = Math.max(maxF, s.speed - (onTrack ? ACCEL : OFFTRACK_DRAG));

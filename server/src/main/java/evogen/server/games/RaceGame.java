@@ -165,6 +165,10 @@ public final class RaceGame {
         track = laps == base.laps ? base : base.withLaps(laps);
         if (ctx.config().tyres()) track = track.withTyres();
         track = track.withWeather(ctx.config().weatherFor(trackId));
+        if (ctx.config().kart()) {
+            track = track.withKart();
+            items = new ItemBoxes(ctx, part, track, trackId);
+        }
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
         mode = switch (ctx.config().snapshotMode()) {
             case "naive" -> Mode.NAIVE;
@@ -273,7 +277,7 @@ public final class RaceGame {
     private static final double PX_PER_SECOND = (CarSim.MAX_SPEED / 65536.0) * GameConstants.TICK_HZ;
 
     private boolean drsAllowed(int id) {
-        return drsEligible[id] && drsZone[id] >= 0;
+        return !track.kart && drsEligible[id] && drsZone[id] >= 0;
     }
 
     private void updateDrs() {
@@ -342,6 +346,7 @@ public final class RaceGame {
             if (++statsTicks % STATS_LOG_TICKS == 0) logInputStats();
         }
         if (!frozen && !qualifying()) collide();
+        if (!frozen && items != null) itemsTick(t);
         switch (phase) {
             case RaceSnapshot.PHASE_COUNTDOWN -> { if (t - phaseTick >= countdownTicks) startRunning(); }
             case RaceSnapshot.PHASE_RUNNING -> {
@@ -432,6 +437,22 @@ public final class RaceGame {
     /** Fastest completed lap in ticks, or {@link SessionCodec#NO_LAP}. */
     public int bestLapTicks(int id) { return bestLap[id]; }
 
+    private ItemBoxes items;
+    private final CarState[] racing = new CarState[GameConstants.MAX_PLAYERS];
+
+    /** Kart mode: after the cars moved and collided, the item boxes and oil (same order in ReplaySim). */
+    private void itemsTick(int t) {
+        for (int id = 0; id < racing.length; id++) racing[id] = seated[id] && !cars[id].finished && !isOut(id) ? cars[id] : null;
+        items.tick(t, racing);
+    }
+
+    /** Kart mode: items used / picked up so far this part (0 otherwise). */
+    public long itemsUsed() { return items != null ? items.used : 0; }
+    public long itemsGot() { return items != null ? items.got : 0; }
+
+    /** Kart mode's items (null otherwise), for tests. */
+    ItemBoxes itemBoxes() { return items; }
+
     private void collide() {
         for (int id = 0; id < colliding.length; id++) {
             colliding[id] = seated[id] && !cars[id].finished && !isOut(id) ? cars[id] : null;
@@ -443,7 +464,8 @@ public final class RaceGame {
         phase = p;
         phaseTick = tick;
         if (p == RaceSnapshot.PHASE_DONE) {
-            ctx.log(part.displayName + " done: " + towTicks + " car-ticks in a slipstream");
+            ctx.log(part.displayName + " done: " + towTicks + " car-ticks in a slipstream"
+                    + (items != null ? ", items got " + items.got + " used " + items.used + " oil hits " + items.oilHits : ""));
             logInputStats();
         }
     }

@@ -65,6 +65,11 @@ public final class RaceDriver {
 
     public boolean pitting() { return pitting; }
 
+    private double lastTarget;
+
+    /** The speed (px/tick) the driver aimed for on the last tick: at or above top speed means a straight ahead. */
+    public double lastTargetSpeed() { return lastTarget; }
+
     public int drive(CarState s, double[] others, int otherCount) {
         double px = s.x / 65536.0, py = s.y / 65536.0;
         double speed = s.speed / 65536.0;
@@ -89,6 +94,7 @@ public final class RaceDriver {
         if (Math.abs(err) > oneTick * 1.5) b |= err > 0 ? Buttons.LEFT : Buttons.RIGHT;
 
         double target = safeSpeed(along, Math.max(0, speed));
+        lastTarget = target;
         if (speed > target + SPEED_SLACK) b |= Buttons.BRAKE;
         else if (speed < target) b |= Buttons.THROTTLE | Buttons.ACTION;
         return b;

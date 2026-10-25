@@ -8,7 +8,8 @@ import evogen.common.math.FixedTrig;
  * have stepped and collided, by the server ({@code ItemBoxes}) and by {@link ReplaySim} with the
  * same seed, so a replay re-draws exactly the same items. Using an item is part of {@link CarSim}
  * (ACTION with an item in hand), so the driver's own client predicts it; picking one up and
- * hitting oil are decided here and reach the client in the next snapshot.
+ * hitting oil are decided here and reach the client in the next snapshot. Only tick differences
+ * are used (respawn, slick age), so the server's absolute tick and a replay's tick from 0 agree.
  *
  * <p>Hidden information: only the server (and a replay) knows what a box gave. The item is part of
  * the driver's own-car snapshot block and of a private ITEM_GOT event; other drivers learn it only
@@ -46,6 +47,11 @@ public final class KartItems {
     private final SplittableRandom random;
     private final Track track;
     private final long[] rankKey = new long[RaceCodec.MAX_PLAYERS];
+
+    /** The item draw's seed for one part: from the server seed, the part and the track (a replay has all three). */
+    public static long seedFor(long seed, int part, int trackId) {
+        return seed * 1_000_003L + part * 257L + trackId;
+    }
 
     public KartItems(Track t, long seed) {
         this.track = t;
@@ -121,7 +127,9 @@ public final class KartItems {
             } else {
                 int v = c.speed;
                 c.speed = v / OIL_KEEP_DIV;
-                c.lat += (tick & 1) == 0 ? v / OIL_SPIN_DIV : -v / OIL_SPIN_DIV;
+                // thrown away from the slick: to the right when it lies to the car's left (state only, no clock)
+                long cross = (long) FixedTrig.cos(c.heading) * (oilY[i] - (c.y >> 16)) - (long) FixedTrig.sin(c.heading) * (oilX[i] - (c.x >> 16));
+                c.lat += cross >= 0 ? -v / OIL_SPIN_DIV : v / OIL_SPIN_DIV;
             }
             l.oilHit(hit, oilX[i], oilY[i]);
             removeSlick(i);

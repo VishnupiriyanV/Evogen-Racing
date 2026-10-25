@@ -3,6 +3,9 @@ package evogen.netclient.bot;
 import java.nio.ByteBuffer;
 import evogen.common.game.GameConstants;
 import evogen.common.game.race.CarState;
+import evogen.common.game.race.Buttons;
+import evogen.common.game.race.CarSim;
+import evogen.common.game.race.KartItems;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.RemoteCar;
@@ -195,8 +198,43 @@ public final class RaceBotBrain {
 
     public String summary() {
         if (predictor == null) return "no track";
-        return String.format("max correction %.2f px, last %.2f px, towed %d ticks",
-                predictor.maxCorrectionPx, predictor.lastCorrectionPx, predictor.towedTicks);
+        return String.format("max correction %.2f px, last %.2f px, towed %d ticks%s",
+                predictor.maxCorrectionPx, predictor.lastCorrectionPx, predictor.towedTicks,
+                track.kart ? ", items used " + itemsUsed : "");
+    }
+
+    private int heldTicks;
+    /** Bots in kart mode: shield at once, boost on a straight, oil when someone is close behind (or after 5 s). */
+    private static final int OIL_HOLD_TICKS = 150;
+    private static final double OIL_BEHIND_PX = 120, OIL_SIDE_PX = 30;
+    public long itemsUsed;
+
+    private int useItems(int wanted, evogen.common.game.race.CarState me) {
+        int b = wanted & ~Buttons.ACTION; // ACTION would open DRS elsewhere; in kart mode it is the item button
+        if (me.item == KartItems.NONE) {
+            heldTicks = 0;
+            return b;
+        }
+        heldTicks++;
+        boolean use = switch (me.item) {
+            case KartItems.SHIELD -> true;
+            case KartItems.BOOST -> driver.lastTargetSpeed() >= CarSim.MAX_SPEED / 65536.0;
+            case KartItems.OIL -> heldTicks > OIL_HOLD_TICKS || someoneBehind(me);
+            default -> false;
+        };
+        if (use) itemsUsed++;
+        return use ? b | Buttons.ACTION : b;
+    }
+
+    private boolean someoneBehind(evogen.common.game.race.CarState me) {
+        double px = me.x / 65536.0, py = me.y / 65536.0, h = me.heading / 65536.0 * 2 * Math.PI;
+        double hx = Math.cos(h), hy = Math.sin(h);
+        for (int i = 0; i < otherCount; i++) {
+            double dx = others[2 * i] - px, dy = others[2 * i + 1] - py;
+            double ahead = dx * hx + dy * hy, side = -dx * hy + dy * hx;
+            if (ahead < 0 && ahead > -OIL_BEHIND_PX && Math.abs(side) < OIL_SIDE_PX) return true;
+        }
+        return false;
     }
 
     /** A custom track's TRACK_DATA (channel 1) may arrive after the TRACK event (channel 2): wait for it. */
@@ -224,6 +262,7 @@ public final class RaceBotBrain {
         if (delayController != null) interpDelayTicks = delayController.update(System.nanoTime());
         if (predictor == null || delayLine == null) return;
         int wanted = driver.drive(predictor.predicted, others, otherCount);
+        if (track.kart) wanted = useItems(wanted, predictor.predicted);
         int b = delayLine[delayPos];
         delayLine[delayPos] = wanted;
         delayPos = (delayPos + 1) % delayLine.length;

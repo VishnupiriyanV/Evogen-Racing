@@ -26,6 +26,7 @@ import evogen.common.game.race.CarSim;
 import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RaceSnapshot;
+import evogen.common.game.race.KartItems;
 import evogen.common.game.race.RemoteCar;
 import evogen.common.game.race.Track;
 import evogen.common.game.race.Tracks;
@@ -198,6 +199,10 @@ public final class RaceView {
             if (ev == RaceCodec.EV_TRACK) onTrack(RaceCodec.readTrack(body));
             else if (ev == RaceCodec.EV_LAP) onLap(RaceCodec.readLap(body));
             else if (ev == RaceCodec.EV_ELIMINATED) onEliminated(RaceCodec.readEliminated(body));
+            else if (ev == RaceCodec.EV_ITEM_GOT) onItemGot(RaceCodec.readItemGot(body));
+            else if (ev == RaceCodec.EV_ITEM_USED) onItemUsed(RaceCodec.readItemUsed(body));
+            else if (ev == RaceCodec.EV_OIL_HIT) onOilHit(RaceCodec.readOilHit(body));
+            else if (ev == RaceCodec.EV_BOX_TAKEN) onBoxTaken(RaceCodec.readBoxTaken(body));
             return;
         }
         if (type != MsgType.SNAPSHOT) return;
@@ -223,6 +228,68 @@ public final class RaceView {
             predictor.drsEligible = s.drsEligible();
             predictor.reconcile(s.own(), s.lastProcessed(), s.serverTick());
         }
+    }
+
+    // ---- kart mode (E-GAME-7): the view only animates what the server said ----
+    private static final int MAX_OIL = KartItems.MAX_SLICKS;
+    private final int[] oilX = new int[MAX_OIL], oilY = new int[MAX_OIL];
+    private int oilCount;
+    private int[] boxX = new int[0], boxY = new int[0];
+    private float[] boxBackAt = new float[0];
+    private static final float BOX_SPIN_DEG_S = 90f;
+
+    private void onItemGot(int[] e) {
+        if (e[0] == myId) hud.lowerThird("ITEM", KartItems.NAMES[Math.min(e[1], KartItems.NAMES.length - 1)], Palette.GOLD);
+    }
+
+    private void onItemUsed(int[] e) {
+        int id = e[0], item = e[1];
+        if (item == KartItems.OIL) {
+            if (oilCount == MAX_OIL) removeOil(0);
+            oilX[oilCount] = e[2];
+            oilY[oilCount++] = e[3];
+        }
+        if (id != myId && item >= 0 && item < KartItems.NAMES.length) {
+            hud.lowerThird(nameOf(id).toUpperCase(), KartItems.NAMES[item], Palette.GOLD);
+        }
+    }
+
+    private void onOilHit(int[] e) {
+        for (int i = 0; i < oilCount; i++) {
+            if (oilX[i] == e[1] && oilY[i] == e[2]) {
+                removeOil(i);
+                break;
+            }
+        }
+        if (e[0] == myId) {
+            hud.lowerThird("OIL!", null, BroadcastHud.liveRed());
+            ctx.audio.play(Sfx.THUD);
+        }
+    }
+
+    private void removeOil(int i) {
+        for (int k = i + 1; k < oilCount; k++) {
+            oilX[k - 1] = oilX[k];
+            oilY[k - 1] = oilY[k];
+        }
+        oilCount--;
+    }
+
+    private void onBoxTaken(int[] e) {
+        if (e[0] < boxBackAt.length) boxBackAt[e[0]] = time + e[1] * TICK_SECONDS;
+    }
+
+    private void showKartItems() {
+        if (track == null || !track.kart || scene3d == null) return;
+        if (boxX.length == 0) {
+            int[][] b = KartItems.boxPositions(track);
+            boxX = b[0];
+            boxY = b[1];
+            boxBackAt = new float[boxX.length];
+        }
+        for (int i = 0; i < boxX.length; i++) if (time >= boxBackAt[i]) scene3d.showItemBox(i, boxX[i], boxY[i], time * BOX_SPIN_DEG_S + i * 40);
+        scene3d.beginOil();
+        for (int i = 0; i < oilCount; i++) scene3d.showOil(oilX[i], oilY[i]);
     }
 
     private void onLap(int[] lap) {
@@ -552,6 +619,7 @@ public final class RaceView {
             }
         }
         aimCamera(alpha);
+        showKartItems();
         scene3d.render(0, 0);
     }
 
@@ -655,6 +723,11 @@ public final class RaceView {
         if (predictor != null) {
             hud.drawTelemetry(b, hudDelta, (lastButtons & Buttons.THROTTLE) != 0, (lastButtons & Buttons.BRAKE) != 0);
             hud.drawDrs(b, drsState());
+            if (track.kart) {
+                CarState p = predictor.predicted;
+                hud.drawItem(b, KartItems.NAMES[Math.min(p.item, KartItems.NAMES.length - 1)],
+                        p.boostTicks / (float) CarSim.BOOST_TICKS, p.shieldTicks / (float) CarSim.SHIELD_TICKS);
+            }
             if (track.tyres) {
                 CarState p = predictor.predicted;
                 hud.drawTyres(b, 1f - p.tyreWear / (float) CarSim.WEAR_MAX, p.pitTicks / (float) CarSim.PIT_STOP_TICKS,
