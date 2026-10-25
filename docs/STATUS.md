@@ -5,9 +5,9 @@
 ### Phase 2 — Evogen Racing (branch `evogen-racing`; cards in docs/07-TASKS.md)
 - [x] E00 Evogen pivot: race only, race-weekend championship, rename, assets
 - [x] E-NET-1 Up to 16 cars
-- [ ] E-TOOL-2 Automated experiment runner and graphs
-- [ ] E-NET-2 Priority snapshots with a byte budget
-- [ ] E-NET-3 Redundant inputs: measure and tune
+- [x] E-TOOL-2 Automated experiment runner and graphs
+- [x] E-NET-2 Priority snapshots with a byte budget
+- [x] E-NET-3 Redundant inputs: measure and tune
 - [ ] E-NET-4 Adaptive interpolation delay
 - [x] E-NET-13 LAN discovery
 - [x] E-TOOL-1 Wireshark dissector polish
@@ -29,9 +29,9 @@
 - [x] E-GAME-8 Elimination mode
 - [x] E-GAME-9 Team racing
 - [x] E-GAME-3 Better handling and drift
-- [ ] E-GAME-4 Tyre wear and pit stops
-- [ ] E-GAME-6 Track loader and editor
-- [ ] E-GAME-5 Weather
+- [x] E-GAME-4 Tyre wear and pit stops
+- [x] E-GAME-6 Track loader and editor
+- [x] E-GAME-5 Weather
 - [ ] E-GAME-7 Kart mode with server-decided item boxes
 - [x] E-NET-11 IPv6
 - [x] E-NET-12 NAT hole punching with a rendezvous helper
@@ -160,3 +160,4 @@
 2026-10-24 merge — rules lane merged: E-GAME-9 team racing, E-GAME-11 spectator mode (protocol 3: team bits in PlayerInfo flags, HELLO flags byte with spectator bit, spectator count in LOBBY_STATE; SET_TEAM 0x18 on the TCP lobby; EV_ELIMINATED 5). Clean merge, ./gradlew build green.
 2026-10-25 merge — transport lane merged: E-NET-9 path MTU discovery, E-NET-11 IPv6 (dual-stack server), E-NET-13 LAN discovery (UDP 47002), E-NET-12 NAT hole punching via the new rendezvous module (UDP/TCP 47010). New codes 0x05 CHALLENGE, 0x59-0x5F discovery/rendezvous. Clean merge, ./gradlew build green. A stuck `git pull --rebase` (from 22:26) in the main checkout was aborted first; it had flattened the lane merges.
 2026-10-25 merge — tools lane merged: E-TOOL-6 time trial + ghost car, E-TOOL-4 live web dashboard (JDK HttpServer, --dashboard-port), E-TOOL-3 one-hour soak test (SoakIT, separate soakTest task, not in build); replays now model elimination mode (ReplayFile v2). Conflicts in ServerMain (discovery + dashboard + rendezvous options) and the dissector resolved; ./gradlew build green.
+2026-10-25 merge — netsnap lane (E-TOOL-2 experiment runner, E-NET-2 priority snapshots with byte budget, E-NET-3 input redundancy 1..8) and sim lane (E-GAME-4 tyres + pit stops, E-GAME-6 track files + editor + TRACK_DATA 0x17, E-GAME-5 weather) merged; numbers in docs/lanes/netsnap.md and sim.md. Conflicts in ServerConfig (budget/priority + tyres/weather), bot early-snapshot buffering (both lanes fixed it), 03-PROTOCOL, RaceGameTest resolved; ./gradlew build green. Remaining work continued without subagents (user request).
