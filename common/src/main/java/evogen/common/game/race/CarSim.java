@@ -22,20 +22,20 @@ public final class CarSim {
     public static final int MIN_X = 8 << 16, MAX_X = 952 << 16;
     public static final int MIN_Y = 8 << 16, MAX_Y = 532 << 16;
 
-    /** Turn clamp equivalent of GRIP (speed x turn <= K, i.e. 0.15 px/tick^2 sideways); the bot's corner-speed maths. */
-    public static final long GRIP_TURN_K = 102_534_750L;
+    /** Turn clamp equivalent of GRIP (speed x turn <= K, i.e. 0.25 px/tick^2 sideways); the bot's corner-speed maths. */
+    public static final long GRIP_TURN_K = 170_891_250L;
 
     /**
      * Sideways grip in px/tick per tick (Q16.16): how much sideways velocity the tyres can cancel each
-     * tick. 0.15 px/tick^2 (was 0.2): corners need more braking and a car carried in too fast slides wide;
-     * above the limit the nose still turns and the car slides. The arcade grip of tracks without a grip limit
+     * tick. 0.25 px/tick^2 (0.2 at first, 0.15 for a day: players found it too slippery): the car holds its
+     * line through most corners; only a full-lock turn at top speed asks for more and slides a little. The arcade grip of tracks without a grip limit
      * (Neon Loop) exceeds the most a full-lock turn can ask for (6 px/tick x 0.07 rad = 0.42), so they never slide.
      */
-    public static final int GRIP = 9830;
-    public static final int OFFTRACK_GRIP = 6554;
+    public static final int GRIP = 16384;
+    public static final int OFFTRACK_GRIP = 11796;
     public static final int ARCADE_GRIP = 1 << 16;
-    /** Speed lost per tick while sliding (tyre scrub); small, so a slide keeps going. */
-    public static final int SLIDE_SCRUB = 1311;
+    /** Speed lost per tick while sliding (tyre scrub). */
+    public static final int SLIDE_SCRUB = 1966;
 
     /** The car's centre stays this far inside the barrier face (half a car's width). */
     public static final int BARRIER_CLEARANCE_PX = 6;

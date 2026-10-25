@@ -118,7 +118,8 @@ class TracksTest {
             if (!t.isOnTrack(s.x >> 16, s.y >> 16)) offTrack++;
             ticks++;
         }
-        assertTrue(offTrack > 30 * 5, "without braking you spend seconds on the grass: " + offTrack + " ticks");
+        // grip 0.25 (2026-10-26): flat out you still run wide for over a second (57 ticks on this lap)
+        assertTrue(offTrack > 30, "without braking you end up on the grass: " + offTrack + " ticks");
     }
 
     @Test void collisionsPushCarsApartAndSlowThem() {
