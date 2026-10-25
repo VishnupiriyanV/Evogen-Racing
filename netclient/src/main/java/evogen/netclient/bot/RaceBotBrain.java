@@ -77,6 +77,13 @@ public final class RaceBotBrain {
     }
 
     private boolean contactPrediction = true;
+    private final evogen.netclient.race.TimeDilation dilation = new evogen.netclient.race.TimeDilation();
+
+    /** E-NET-5 time dilation (on by default, off for the before/after experiment). */
+    public void setTimeDilation(boolean on) { dilation.setEnabled(on); }
+
+    /** Tick length multiplier for the bot's 30 Hz loop. */
+    public double tickLengthFactor() { return predictor == null ? 1 : dilation.factor(); }
 
     /** Predict bumps with the other cars in a race (E-NET-6); on by default, off for the before/after experiment. */
     public void setContactPrediction(boolean on) { contactPrediction = on; }
@@ -120,6 +127,7 @@ public final class RaceBotBrain {
         if (!Double.isNaN(renderTick)) jumpsAfter(s, renderTick);
         clock.onSnapshot(s.serverTick(), now);
         if (delayController != null) delayController.onSnapshot(s.serverTick(), now);
+        dilation.onReport(s.inputBuffer());
         if (s.serverTick() > lastTick) {
             lastTick = s.serverTick();
             phase = s.phase();

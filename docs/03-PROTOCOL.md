@@ -308,7 +308,10 @@ A 16-player SESSION_START with 16-byte names and a 255-track calendar is 594 B, 
 
 Fixed part of every race snapshot: UDP-level header 12 + `part, serverTick, baselineTick` 9 +
 race header 6 (phase, ticksLeft, lastProcessedInput, format) + own car (full precision) 17 +
-remote count 1 = **45 bytes**.
+remote count 1 = **45 bytes**, plus 1 since E-NET-5: own-car flags bit3 `OWN_INPUT_BUFFER` announces an
+`inputBuffer u8` right after the own flags byte (how many of this driver's inputs wait on the server after
+the tick; the client's time dilation steers it to 3). The server always sends it to drivers (46 bytes);
+spectator views omit it.
 
 | Snapshot mode | Bytes per remote car (incl. id) | Snapshot total (3 remotes) | Per viewer at 30 Hz |
 |---|---|---|---|

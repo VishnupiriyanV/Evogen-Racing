@@ -21,6 +21,10 @@ public final class RaceCodec {
     }
 
     public static final int OWN_FINISHED = 1, OWN_DRS_ELIGIBLE = 1 << 1, OWN_DRS_OPEN = 1 << 2;
+    /** E-NET-5: an {@code inputBuffer u8} (this driver's inputs waiting on the server) follows the own flags byte. */
+    public static final int OWN_INPUT_BUFFER = 1 << 3;
+    /** No input-buffer report (spectator views, old writers). */
+    public static final int NO_INPUT_BUFFER = -1;
 
     public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
                                      int format, CarState own, int ownId, RemoteCar[] remotes, RemoteCar[] base,
@@ -30,8 +34,8 @@ public final class RaceCodec {
 
     /** Every car. */
     public static final int ALL_CARS = -1;
-    /** Bytes before the remote cars in a SNAPSHOT datagram: header 12 + part, serverTick, baselineTick 9 + 6 + own 17 + count 1. */
-    public static final int SNAPSHOT_FIXED_BYTES = 45;
+    /** Bytes before the remote cars in a SNAPSHOT datagram: header 12 + part, serverTick, baselineTick 9 + 6 + own 17 + inputBuffer 1 + count 1. */
+    public static final int SNAPSHOT_FIXED_BYTES = 46;   // + inputBuffer u8 (E-NET-5), always sent to drivers
 
     /**
      * Interest management (E-NET-2): only cars whose bit is set in sendMask are written; the others are left out
@@ -41,13 +45,21 @@ public final class RaceCodec {
     public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
                                      int format, CarState own, int ownId, RemoteCar[] remotes, RemoteCar[] base,
                                      boolean drsEligible, int sendMask) {
+        writeSnapshot(b, baselineTick, phase, ticksLeft, lastProcessed, format, own, ownId, remotes, base, drsEligible,
+                sendMask, NO_INPUT_BUFFER);
+    }
+
+    /** As above, reporting {@code inputBuffer} (0..255, or NO_INPUT_BUFFER) for the client's time dilation. */
+    public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
+                                     int format, CarState own, int ownId, RemoteCar[] remotes, RemoteCar[] base,
+                                     boolean drsEligible, int sendMask, int inputBuffer) {
         boolean delta = base != null;
         b.putInt(delta ? baselineTick : -1);
         b.put((byte) phase);
         b.putShort((short) ticksLeft);
         b.putShort((short) lastProcessed);
         b.put((byte) format);
-        writeOwn(b, own, drsEligible);
+        writeOwn(b, own, drsEligible, inputBuffer);
         int count = 0;
         for (int id = 0; id < remotes.length; id++) if (sends(id, ownId, remotes, sendMask)) count++;
         b.put((byte) count);
@@ -111,14 +123,17 @@ public final class RaceCodec {
         return n;
     }
 
-    private static void writeOwn(ByteBuffer b, CarState s, boolean drsEligible) {
+    private static void writeOwn(ByteBuffer b, CarState s, boolean drsEligible, int inputBuffer) {
         b.putInt(s.x);
         b.putInt(s.y);
         b.putShort((short) s.heading);
         b.putInt(s.speed);
         b.put((byte) s.lap);
         b.put((byte) s.nextCp);
-        b.put((byte) ((s.finished ? OWN_FINISHED : 0) | (drsEligible ? OWN_DRS_ELIGIBLE : 0) | (s.drsOpen ? OWN_DRS_OPEN : 0)));
+        boolean report = inputBuffer != NO_INPUT_BUFFER;
+        b.put((byte) ((s.finished ? OWN_FINISHED : 0) | (drsEligible ? OWN_DRS_ELIGIBLE : 0) | (s.drsOpen ? OWN_DRS_OPEN : 0)
+                | (report ? OWN_INPUT_BUFFER : 0)));
+        if (report) b.put((byte) Math.min(255, Math.max(0, inputBuffer)));
     }
 
     private static void writeRemote(ByteBuffer b, RemoteCar r, int mask, int format) {
@@ -155,6 +170,7 @@ public final class RaceCodec {
         int ownFlags = b.get() & 0xFF;
         own.finished = (ownFlags & OWN_FINISHED) != 0;
         own.drsOpen = (ownFlags & OWN_DRS_OPEN) != 0;
+        int inputBuffer = (ownFlags & OWN_INPUT_BUFFER) != 0 ? b.get() & 0xFF : NO_INPUT_BUFFER;
         RemoteCar[] base = null;
         if (baselineTick >= 0) {
             base = baselines.remotesAt(baselineTick);
@@ -176,7 +192,7 @@ public final class RaceCodec {
         }
         readOwnExtension(b, own);
         return new RaceSnapshot(serverTick, baselineTick, phase, ticksLeft, lastProcessed, own, remotes, format,
-                (ownFlags & OWN_DRS_ELIGIBLE) != 0);
+                (ownFlags & OWN_DRS_ELIGIBLE) != 0, inputBuffer);
     }
 
     private static void readRemote(ByteBuffer b, RemoteCar r, int mask, int format) {

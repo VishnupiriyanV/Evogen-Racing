@@ -254,8 +254,11 @@ public final class RaceGame {
             skippedBy[id]++;
         } else {
             b = lastButtons[id];
-            starved++;
-            starvedBy[id]++;
+            // during the countdown inputs are zeros and the first ones are still in flight: not a starved driver
+            if (phase != RaceSnapshot.PHASE_COUNTDOWN) {
+                starved++;
+                starvedBy[id]++;
+            }
         }
         if (!ctx.isConnected(id)) b = 0;
         lastButtons[id] = b;
@@ -334,7 +337,10 @@ public final class RaceGame {
             }
         }
         recorder.tick(recordRow);
-        if (phase != RaceSnapshot.PHASE_DONE && ++statsTicks % STATS_LOG_TICKS == 0) logInputStats();
+        if (phase != RaceSnapshot.PHASE_DONE) {
+            for (PlayerInfo p : seats) bufferedSum[p.id()] += inputs[p.id()].count;
+            if (++statsTicks % STATS_LOG_TICKS == 0) logInputStats();
+        }
         if (!frozen && !qualifying()) collide();
         switch (phase) {
             case RaceSnapshot.PHASE_COUNTDOWN -> { if (t - phaseTick >= countdownTicks) startRunning(); }
@@ -442,12 +448,20 @@ public final class RaceGame {
         }
     }
 
-    /** Cumulative for this part: "input stats 40.0 s: id=skipped/starved ...", parsed by experiment scripts. */
+    /** Inputs left waiting after each tick, summed per player (average = input latency the buffer adds, E-NET-5). */
+    private final long[] bufferedSum = new long[GameConstants.MAX_PLAYERS];
+
+    /** Cumulative for this part: "input stats 40.0 s: id=skipped/starved/avgBuffer ...", parsed by experiment scripts. */
     private void logInputStats() {
         StringBuilder sb = new StringBuilder("input stats ");
         sb.append(statsTicks / GameConstants.TICK_HZ).append('.').append(statsTicks % GameConstants.TICK_HZ * 10 / GameConstants.TICK_HZ)
                 .append(" s:");
-        for (PlayerInfo p : seats) sb.append(' ').append(p.id()).append('=').append(skippedBy[p.id()]).append('/').append(starvedBy[p.id()]);
+        for (PlayerInfo p : seats) {
+            int id = p.id();
+            long avg10 = statsTicks == 0 ? 0 : bufferedSum[id] * 10 / statsTicks;
+            sb.append(' ').append(id).append('=').append(skippedBy[id]).append('/').append(starvedBy[id])
+                    .append('/').append(avg10 / 10).append('.').append(avg10 % 10);
+        }
         ctx.log(sb.toString());
     }
 
@@ -497,7 +511,7 @@ public final class RaceGame {
         sentTick[viewerId][serverTick & (HISTORY - 1)] = serverTick;
         RaceCodec.writeSnapshot(out, base, phase, ticksLeft(), lastProcessed[viewerId], format,
                 cars[viewerId] != null ? cars[viewerId] : new CarState(), viewerId, cur,
-                baseRow, drsAllowed(viewerId), send);
+                baseRow, drsAllowed(viewerId), send, inputs[viewerId].count);
     }
 
     /** Weights from track distance and running order, sizes after delta encoding, then the accumulator picks. */

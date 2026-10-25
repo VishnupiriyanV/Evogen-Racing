@@ -113,6 +113,8 @@ class RaceGameTest {
 
     @Test void lostInputIsSkippedAndStarvationRepeats() {
         start(1);
+        for (int i = 0; i < COUNTDOWN; i++) game.tick(++ctx.tick);
+        assertEquals(0, game.starved, "no inputs during the countdown is not starvation (E-NET-5)");
         seq[0] = 0;
         send(0, 1);
         seq[0] = 2;

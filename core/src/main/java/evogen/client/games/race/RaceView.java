@@ -36,6 +36,7 @@ import evogen.netclient.ServerClock;
 import evogen.netclient.race.RacePredictor;
 import evogen.netclient.race.InterpDelayController;
 import evogen.netclient.race.SnapshotBuffer;
+import evogen.netclient.race.TimeDilation;
 
 public final class RaceView {
     private static final int TRAIL = 18;
@@ -115,6 +116,7 @@ public final class RaceView {
     /** E-NET-4: the delay follows snapshot jitter and loss until [ or ] is pressed (manual override). */
     private final InterpDelayController delayController = new InterpDelayController(DEFAULT_DELAY_TICKS);
     private boolean manualDelay;
+    private final TimeDilation dilation = new TimeDilation();
     private int undecodable;
     private int lastSnapshotBytes;
     private float countdownTotal = 3f, countdownEnd = -1, raceStart = -1, raceEnd = -1;
@@ -209,6 +211,7 @@ public final class RaceView {
         long now = System.nanoTime();
         clock.onSnapshot(s.serverTick(), now);
         delayController.onSnapshot(s.serverTick(), now);
+        dilation.onReport(s.inputBuffer());
         if (s.serverTick() <= lastAppliedTick) return;
         lastAppliedTick = s.serverTick();
         remoteBrakes(s);
@@ -831,10 +834,14 @@ public final class RaceView {
             line2.append("pred ").append(oneDecimal(predictor.lastCorrectionPx)).append(" px  max ").append(oneDecimal(predictor.maxCorrectionPx)).append(" px")
                     .append("  in x").append(ctx.debug.inputRedundancy);
         }
-        line3.append("buf ").append(minBufferDepth()).append("  delay ").append(Math.round(interpDelay * MS_PER_TICK))
+        line3.append("in ").append(Math.round(dilation.buffer() * 10) / 10f).append(" x").append(Math.round(dilation.factor() * 100) / 100f)
+                .append("  buf ").append(minBufferDepth()).append("  delay ").append(Math.round(interpDelay * MS_PER_TICK))
                 .append(manualDelay ? " ms manual" : " ms auto").append("  extrap ").append(extrapolatingCount()).append("  undec ").append(undecodable);
         return true;
     }
+
+    /** Tick length multiplier for the fixed-step loop (E-NET-5 time dilation). */
+    public float tickLengthFactor() { return predictor == null ? 1f : (float) dilation.factor(); }
 
     /** The other cars still racing on a server tick, for contact prediction. */
     private int remotesAt(int serverTick, CarState[] out) {

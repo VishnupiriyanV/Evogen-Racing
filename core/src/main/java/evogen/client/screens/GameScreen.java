@@ -110,12 +110,14 @@ public final class GameScreen extends BaseScreen {
         time += delta;
         acc += delta;
         if (split != null) feedSecondView();
-        while (acc >= TICK) {
+        // E-NET-5: the prediction clock runs up to 3 % fast or slow to keep ~2 of my inputs waiting on the server
+        float tick = TICK * view.tickLengthFactor();
+        while (acc >= tick) {
             view.fixedTick();
             if (view2 != null) view2.fixedTick();
-            acc -= TICK;
+            acc -= tick;
         }
-        float alpha = acc / TICK;
+        float alpha = acc / tick;
         view.update(delta);
         if (view2 != null) view2.update(delta);
         game.particles.update(delta);

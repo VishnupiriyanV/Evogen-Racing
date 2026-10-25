@@ -41,6 +41,26 @@ class RaceCodecTest {
         assertNull(s.remotes()[3]);
     }
 
+    @Test void inputBufferRoundTripsAndCostsOneByte() {
+        CarState own = car(0, 20, Buttons.THROTTLE);
+        RemoteCar[] rs = remotes(own, car(1, 20, Buttons.THROTTLE));
+        ByteBuffer without = ByteBuffer.allocate(512), with = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(without, -1, 1, 0, 5, RaceCodec.FORMAT_QUANT, own, 0, rs, null, false, -1);
+        RaceCodec.writeSnapshot(with, -1, 1, 0, 5, RaceCodec.FORMAT_QUANT, own, 0, rs, null, false, -1, 3);
+        assertEquals(without.position() + 1, with.position(), "inputBuffer u8");
+        for (int report : new int[] {0, 2, 3, 255}) {
+            ByteBuffer b = ByteBuffer.allocate(512);
+            RaceCodec.writeSnapshot(b, -1, 1, 0, 5, RaceCodec.FORMAT_QUANT, own, 0, rs, null, true, -1, report);
+            b.flip();
+            RaceSnapshot s = RaceCodec.read(withTick(4, b), x -> null);
+            assertEquals(report, s.inputBuffer());
+            assertTrue(s.drsEligible(), "the other own flags survive");
+            assertTrue(s.remotes()[1].sameAs(rs[1]), "the remote cars still line up");
+        }
+        without.flip();
+        assertEquals(RaceCodec.NO_INPUT_BUFFER, RaceCodec.read(withTick(4, without), x -> null).inputBuffer());
+    }
+
     @Test void fullQuantisedSnapshotIs45BytesWithThreeRemotesOnTheWire() {
         CarState own = car(0, 5, Buttons.THROTTLE);
         RemoteCar[] rs = remotes(own, car(1, 5, 1), car(2, 5, 1), car(3, 5, 1));

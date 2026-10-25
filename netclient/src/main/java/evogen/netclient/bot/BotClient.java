@@ -47,6 +47,7 @@ public final class BotClient {
     private volatile Object[] csvExtras;
     private volatile boolean adaptiveDelay;
     private volatile boolean contactPrediction = true;
+    private volatile boolean timeDilation = true;
     private volatile int inputRedundancy = evogen.common.game.race.RaceCodec.DEFAULT_INPUT_REDUNDANCY;
     private final java.util.ArrayDeque<NetEvent.Message> early = new java.util.ArrayDeque<>();
 
@@ -94,6 +95,9 @@ public final class BotClient {
     /** INPUT_CMD redundancy for every brain this bot starts (E-NET-3). */
     public void setInputRedundancy(int n) { inputRedundancy = n; }
 
+    /** Time dilation for every brain this bot starts (E-NET-5, on by default). */
+    public void setTimeDilation(boolean on) { timeDilation = on; }
+
     /** Contact prediction for every brain this bot starts (E-NET-6, on by default). */
     public void setContactPrediction(boolean on) { contactPrediction = on; }
 
@@ -130,7 +134,8 @@ public final class BotClient {
                 connect(model.token);
             }
             if (reconnectAtNs < 0) step(now);
-            next += GameConstants.TICK_NS;
+            RaceBotBrain b = brain;
+            next += b == null ? GameConstants.TICK_NS : (long) (GameConstants.TICK_NS * b.tickLengthFactor());
             long sleep = next - System.nanoTime();
             if (sleep > 0) LockSupport.parkNanos(sleep);
             else next = System.nanoTime();
@@ -205,6 +210,7 @@ public final class BotClient {
         brain.setInputRedundancy(inputRedundancy);
         brain.setAdaptiveDelay(adaptiveDelay);
         brain.setContactPrediction(contactPrediction);
+        brain.setTimeDilation(timeDilation);
         brain.begin(model.myId, model.grid);
         // snapshots and the TRACK event can overtake PART_START on a lossy, reordering network
         for (NetEvent.Message m; (m = early.poll()) != null; ) routeToBrain(m);
