@@ -6,15 +6,22 @@ import java.util.SplittableRandom;
 import java.util.concurrent.locks.LockSupport;
 import evogen.common.game.GameConstants;
 import evogen.common.game.PlayerInfo;
+import evogen.common.net.ConditionerProfile;
 import evogen.common.net.Connection;
 import evogen.common.util.Log;
 import evogen.netclient.ClientModel;
 import evogen.netclient.ClientSession;
 import evogen.netclient.NetEvent;
+import evogen.netclient.metrics.NetSnapshot;
 
 public final class BotClient {
     private static final long READY_MIN_NS = 500_000_000L;
     private static final long READY_MAX_NS = 1_500_000_000L;
+    /**
+     * Channel-2/3 messages that beat PART_START (another channel) under loss; replayed when the brain starts.
+     * Snapshots matter too: the transport acked them, so the server may already use them as delta baselines.
+     */
+    private static final int EARLY_CAPACITY = 128;
 
     private final String host;
     private final int tcpPort;
@@ -35,6 +42,11 @@ public final class BotClient {
     private boolean avatarChosen;
     private ClientModel.Phase lastPhase = ClientModel.Phase.CONNECTING;
     private long reconnectAtNs = -1;
+    private volatile ConditionerProfile preset = ConditionerProfile.PERFECT;
+    private volatile String trackPart = "";
+    private volatile Object[] csvExtras;
+    private volatile int inputRedundancy = evogen.common.game.race.RaceCodec.DEFAULT_INPUT_REDUNDANCY;
+    private final java.util.ArrayDeque<NetEvent.Message> early = new java.util.ArrayDeque<>();
 
     public BotClient(String host, int tcpPort, String name, long seed) {
         this.host = host;
@@ -68,6 +80,23 @@ public final class BotClient {
     public boolean isJoined() { return session.isJoined(); }
     public ClientModel.Phase phase() { return phase; }
     public String name() { return name; }
+    public NetSnapshot metrics() { return session.metrics(); }
+
+    /** Impairs both directions of this bot's link, like F5 on the client; kept across reconnects. */
+    public void setPreset(ConditionerProfile p) {
+        preset = p;
+        ClientSession s = session;
+        if (s != null) s.setPreset(p);
+    }
+
+    /** INPUT_CMD redundancy for every brain this bot starts (E-NET-3). */
+    public void setInputRedundancy(int n) { inputRedundancy = n; }
+
+    /** The weekend part this bot is driving ("QUALIFYING" / "RACE"), or "" when not on track. */
+    public String onTrackPart() { return trackPart; }
+
+    /** RaceBotBrain.csvExtras() as of the bot's last tick (published by the bot thread), or null off track. */
+    public Object[] csvExtras() { return csvExtras; }
 
     public void dropAndReconnect(long afterNs) {
         Log.info("%s: dropping connection for %d ms", name, afterNs / 1_000_000);
@@ -78,6 +107,7 @@ public final class BotClient {
     private void connect(long prevToken) {
         ClientSession s = new ClientSession(random.nextLong());
         session = s;
+        s.setPreset(preset);
         avatarChosen = prevToken != 0;
         s.connect(host, tcpPort, name, random.nextInt(GameConstants.AVATAR_COUNT), true, prevToken);
     }
@@ -108,7 +138,10 @@ public final class BotClient {
             if (e instanceof NetEvent.ConnectFailed f) Log.warn("%s: %s", name, f.reason());
         }
         onPhase(now);
-        if (brain != null && model.phase == ClientModel.Phase.ON_TRACK) brain.onTick(actions);
+        boolean onTrack = brain != null && model.phase == ClientModel.Phase.ON_TRACK;
+        if (onTrack) brain.onTick(actions);
+        trackPart = onTrack && model.part != null ? model.part.name() : "";
+        csvExtras = onTrack ? brain.csvExtras() : null;
     }
 
     private void onPhase(long now) {
@@ -116,11 +149,13 @@ public final class BotClient {
         if (p != lastPhase) {
             if (p == ClientModel.Phase.LOBBY && lastPhase == ClientModel.Phase.FINAL) sessionsCompleted++;
             if (p == ClientModel.Phase.ON_TRACK) startBrain();
-            if (p != ClientModel.Phase.ON_TRACK && brain != null) {
-                Log.info("%s part %d: %s", name, brainPart, brain.summary());
-                undecodableBefore += brain.undecodable;
-                earlyMessages.clear();
+            if (p != ClientModel.Phase.ON_TRACK) {
+                if (brain != null) {
+                    Log.info("%s part %d: %s", name, brainPart, brain.summary());
+                    undecodableBefore += brain.undecodable;
+                }
                 brain = null;
+                early.clear();
             }
             lastPhase = p;
             phase = p;
@@ -156,22 +191,20 @@ public final class BotClient {
     private void startBrain() {
         brainPart = model.part != null ? model.part.code : -1;
         brain = new RaceBotBrain(brainPart);
+        brain.setInputRedundancy(inputRedundancy);
         brain.begin(model.myId, model.grid);
         // snapshots and the TRACK event can overtake PART_START on a lossy, reordering network
-        for (NetEvent.Message early; (early = earlyMessages.poll()) != null; ) routeToBrain(early);
+        for (NetEvent.Message m; (m = early.poll()) != null; ) routeToBrain(m);
     }
-
-    /** Game messages received before this part's brain exists (bounded; E-TOOL-3 found these lost). */
-    private static final int EARLY_MAX = 64;
-    private final java.util.ArrayDeque<NetEvent.Message> earlyMessages = new java.util.ArrayDeque<>();
 
     private void routeToBrain(NetEvent.Message m) {
         if (m.channel() != Connection.CH_TURN && m.channel() != Connection.CH_REALTIME) return;
-        if (brain == null || brainPart < 0) {
-            if (earlyMessages.size() == EARLY_MAX) earlyMessages.poll();
-            earlyMessages.add(m);
+        if (brain == null) {
+            if (early.size() == EARLY_CAPACITY) early.poll();
+            early.add(m);
             return;
         }
+        if (brainPart < 0) return;
         ByteBuffer b = ByteBuffer.wrap(m.body());
         if (!b.hasRemaining() || (b.get() & 0xFF) != brainPart) return;
         brain.onMessage(m.type(), b, actions);

@@ -11,13 +11,16 @@ import evogen.common.util.Log;
 public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int laps, int qualiSeconds, int bots,
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
                            String replayDir, boolean sprint, String mode, int timeTrialMinutes, String ghostDir,
-                           int dashboardPort) {
+                           int dashboardPort, int snapshotBudget, boolean priority) {
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
     public static final int AUTO_QUALI = -1;
     /** The real circuits; the short Neon Loop is opt-in (--calendar=neon or the host's chips). */
     public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
+    /** Bytes per SNAPSHOT datagram (header included) that interest management aims for (E-NET-2). */
+    public static final int DEFAULT_SNAPSHOT_BUDGET = 400;
+    public static final int MIN_SNAPSHOT_BUDGET = 64;
     /** Replays are off unless a folder is given; ServerMain defaults it to "replays" (tests write nothing). */
     public static final String NO_REPLAYS = "", DEFAULT_REPLAY_DIR = "replays";
     /** --mode=timetrial: one driver, qualifying only, ghost of the best lap (E-TOOL-6). */
@@ -47,6 +50,8 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         String mode = MODE_RACE, ghostDir = DEFAULT_GHOST_DIR;
         int ttMinutes = DEFAULT_TT_MINUTES, dashboardPort = NO_DASHBOARD;
         long seed = System.nanoTime();
+        int snapshotBudget = DEFAULT_SNAPSHOT_BUDGET;
+        boolean priority = true;
 
         for (String arg : args) {
             String key = arg, value = "";
@@ -73,6 +78,8 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--ghost-dir" -> ghostDir = value;
                 case "--dashboard-port" -> dashboardPort = Integer.parseInt(value);
                 case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
+                case "--snapshot-budget" -> snapshotBudget = Integer.parseInt(value);
+                case "--priority" -> priority = onOff(key, value);
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
@@ -82,8 +89,12 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         if (ttMinutes < 1 || ttMinutes > MAX_TT_MINUTES) throw new IllegalArgumentException("tt-minutes must be 1..30");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
+        if (snapshotBudget < MIN_SNAPSHOT_BUDGET || snapshotBudget > 1200) {
+            throw new IllegalArgumentException("snapshot-budget must be " + MIN_SNAPSHOT_BUDGET + "..1200 bytes");
+        }
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
-                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, ttMinutes, ghostDir, dashboardPort);
+                conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, ttMinutes, ghostDir, dashboardPort,
+                snapshotBudget, priority);
     }
 
     /** "time-trial" and "TimeTrial" mean timetrial; "championship" is the normal race weekend. */
@@ -126,6 +137,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
-                replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort);
+                replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort, snapshotBudget, priority);
     }
 }

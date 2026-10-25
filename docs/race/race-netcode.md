@@ -105,6 +105,19 @@ remotes: for each other seat r: cur = history[tick & 63][r]
     if useDelta: base = history[baselineTick[v] & 63][r]; mask = diff(cur, base); put id, mask, changed fields
     else:        put id, all fields (naive floats or quantised)
 ```
+**Priority snapshots (E-NET-2, `SnapshotPriority`).** With `--priority=on` (default) the remotes are
+chosen per viewer inside `--snapshot-budget` bytes per datagram (default 400, header included; the fixed
+part is 45 B). Each tick each car's accumulator grows by its weight for this viewer — base 1, +4 within
+600 px of track distance, +2 up to 480 px ahead, +4 for the car directly ahead/behind in the running
+order — and cars are picked: the viewer's two nearest cars always, then any car not sent for 9 ticks
+(every car at least once in any 10 ticks, even over budget), then by highest accumulator while their
+size after delta encoding fits. Picked cars restart at 0. The server remembers which cars each viewer's
+snapshot for tick t carried (`sentMask`, ring of 64); in a delta a car that was **not** in the baseline
+snapshot is written in full (mask = all), so the client never needs a value it does not have. The remote
+count may be less than the number of cars; the client stores only the cars a snapshot carried, and
+`SnapshotBuffer` interpolates each car between its own samples. A car that arrives every k ticks may
+dead-reckon for k + 1 ticks (at least 7.5, at most 12) before it freezes. `--priority=off` sends every car.
+
 Set header FLAGS.DELTA when `useDelta` (pass a flag to `sendUnreliable`, or leave it — optional).
 `onSnapshotAcked(v, tick)`: if `tick > baselineTick[v]` then `baselineTick[v] = tick`.
 On reconnect: `baselineTick[v] = -1`.
@@ -117,9 +130,12 @@ tick as a baseline). Missing baseline → discard + `undecodable++`.
 
 ## 5. Input message (`RaceCodec.writeInput`)
 
-`INPUT_CMD` body after the part byte (`WeekendPart.code`): `count u8 (1..3)`, then `{inputSeq u16, buttons u8}` newest
-first — the newest three pending inputs. Redundancy recovers a lost packet with zero added latency
-for 6 extra bytes.
+`INPUT_CMD` body after the part byte (`WeekendPart.code`): `count u8 (1..8)`, then `{inputSeq u16, buttons u8}` newest
+first — the newest N pending inputs, N = `--input-redundancy` (default 3, `RaceCodec.DEFAULT_INPUT_REDUNDANCY`;
+the server accepts up to `RaceCodec.MAX_INPUTS` = 8). Redundancy recovers a lost packet with zero added
+latency for 3 bytes per extra input; an input is only skipped when every packet carrying it is lost.
+The server logs `input stats <s> s: id=skipped/starved ...` per player every 10 s and when a part ends
+(E-NET-3; measured table in `docs/STATUS.md` → Measurements).
 
 ## 6. Client prediction (`RacePredictor`, `netclient`)
 

@@ -6,7 +6,9 @@ import java.nio.ByteBuffer;
 public final class RaceCodec {
     public static final int FORMAT_NAIVE = 0, FORMAT_QUANT = 1;
     public static final int MAX_PLAYERS = GameConstants.MAX_PLAYERS;
-    public static final int MAX_INPUTS = 3;
+    /** INPUT_CMD redundancy (E-NET-3): each packet carries the newest 1..MAX_INPUTS inputs; the wire count is u8. */
+    public static final int MAX_INPUTS = 8;
+    public static final int DEFAULT_INPUT_REDUNDANCY = 3;
     private static final long TWO_PI_Q16 = 411775L;
 
     public interface Baselines { RemoteCar[] remotesAt(int tick); }
@@ -23,6 +25,22 @@ public final class RaceCodec {
     public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
                                      int format, CarState own, int ownId, RemoteCar[] remotes, RemoteCar[] base,
                                      boolean drsEligible) {
+        writeSnapshot(b, baselineTick, phase, ticksLeft, lastProcessed, format, own, ownId, remotes, base, drsEligible, ALL_CARS);
+    }
+
+    /** Every car. */
+    public static final int ALL_CARS = -1;
+    /** Bytes before the remote cars in a SNAPSHOT datagram: header 12 + part, serverTick, baselineTick 9 + 6 + own 17 + count 1. */
+    public static final int SNAPSHOT_FIXED_BYTES = 45;
+
+    /**
+     * Interest management (E-NET-2): only cars whose bit is set in sendMask are written; the others are left out
+     * of this snapshot (the remote count says how many follow) and the client keeps their previous value.
+     * In a delta snapshot a car whose base entry is null or not present is written in full (mask = all fields).
+     */
+    public static void writeSnapshot(ByteBuffer b, int baselineTick, int phase, int ticksLeft, int lastProcessed,
+                                     int format, CarState own, int ownId, RemoteCar[] remotes, RemoteCar[] base,
+                                     boolean drsEligible, int sendMask) {
         boolean delta = base != null;
         b.putInt(delta ? baselineTick : -1);
         b.put((byte) phase);
@@ -31,11 +49,11 @@ public final class RaceCodec {
         b.put((byte) format);
         writeOwn(b, own, drsEligible);
         int count = 0;
-        for (int id = 0; id < remotes.length; id++) if (id != ownId && remotes[id] != null && remotes[id].present) count++;
+        for (int id = 0; id < remotes.length; id++) if (sends(id, ownId, remotes, sendMask)) count++;
         b.put((byte) count);
         for (int id = 0; id < remotes.length; id++) {
             RemoteCar r = remotes[id];
-            if (id == ownId || r == null || !r.present) continue;
+            if (!sends(id, ownId, remotes, sendMask)) continue;
             b.put((byte) id);
             int mask = RemoteCar.ALL;
             if (delta) {
@@ -69,6 +87,24 @@ public final class RaceCodec {
         int end = Math.min(b.limit(), b.position() + len);
         if (end - b.position() >= 4) s.lat = b.getInt();
         b.position(end);
+    }
+
+    private static boolean sends(int id, int ownId, RemoteCar[] remotes, int sendMask) {
+        return id != ownId && remotes[id] != null && remotes[id].present && (sendMask & (1 << id)) != 0;
+    }
+
+    /** Encoded size of one remote car entry (id, mask when delta, the masked fields). */
+    public static int remoteBytes(int mask, int format, boolean delta) {
+        int n = 1 + (delta ? 1 : 0);
+        int posBytes = format == FORMAT_NAIVE ? 4 : 2;
+        if ((mask & RemoteCar.F_X) != 0) n += posBytes;
+        if ((mask & RemoteCar.F_Y) != 0) n += posBytes;
+        if ((mask & RemoteCar.F_HEADING) != 0) n += format == FORMAT_NAIVE ? 4 : 1;
+        if ((mask & RemoteCar.F_SPEED) != 0) n += posBytes;
+        if ((mask & RemoteCar.F_LAP) != 0) n++;
+        if ((mask & RemoteCar.F_NEXT_CP) != 0) n++;
+        if ((mask & RemoteCar.F_FLAGS) != 0) n++;
+        return n;
     }
 
     private static void writeOwn(ByteBuffer b, CarState s, boolean drsEligible) {

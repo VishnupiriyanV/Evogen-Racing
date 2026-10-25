@@ -147,7 +147,7 @@ Client                                   Server
 | 0x15 | SESSION_END | 1 | S→C | `durationTicks u16, count u8, {id u8, total i16, finalPlace u8}[count]` — championship result |
 | 0x16 | PLAYER_STATUS | 1 | S→C | `id u8, connected u8` |
 | 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8`; 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16`; 5 ELIMINATED `playerId u8, lap u8 (leader's lap, 0 in a reconnect replay), position u8` (`--mode=elimination`; resent to a reconnecting driver for every car already out) |
-| 0x30 | INPUT_CMD | 3 | C→S | `part u8, count u8 (1..3), {inputSeq u16, buttons u8}[count]` newest first |
+| 0x30 | INPUT_CMD | 3 | C→S | `part u8, count u8 (1..8, default 3: `--input-redundancy`), {inputSeq u16, buttons u8}[count]` newest first |
 | 0x31 | SNAPSHOT | 3 | S→C | `part u8, serverTick u32, baselineTick i32 (−1 = full)` + race body (`docs/race/race-netcode.md` §4). Header FLAGS.DELTA set when baselineTick ≥ 0 |
 | 0x32 | (reserved) | — | — | SNAPSHOT_ACK is not used: receipt is learned from packet acks (tag = tick) |
 
@@ -242,6 +242,9 @@ with `--rendezvous=host[:port] [--room=ABCDEFG]` and logs its link.
 - **Delta rule:** if V's newest acked tick is within the last **32** ticks and still in the server's
   history ring (64 ticks), encode against it and put that tick in `baselineTick`; otherwise send a
   full snapshot (`baselineTick = −1`). This also gives the "full snapshot fallback" after a blackout.
+- **Priority rule (E-NET-2):** a snapshot may leave cars out. The server records which cars each
+  snapshot carried; a delta encodes a car against the baseline only if the baseline snapshot carried
+  it, otherwise the car's fields are all present.
 - **Client rule:** decode and store *every* received snapshot (ring of 64 by tick), even ones too old
   to render, because the server may use any acked tick as a baseline. If a delta's baseline is not in
   the ring, discard the snapshot and count `undecodable` (should stay 0).
@@ -328,6 +331,11 @@ Since E-NET-8 every packet also carries the 8-byte AUTH tag (+8 B, 3.8 % of the 
 `len u8`, then as many of these fields as `len` covers, in order: `lat i32` (sideways velocity,
 Q16.16 px/tick). A car that is not sliding sends nothing extra, so the sizes above hold; a slide
 costs 5 bytes. Readers skip any bytes beyond the fields they know (`race-netcode.md` §15).
+
+With interest management (E-NET-2, `--snapshot-budget`, `--priority`; `docs/race/race-netcode.md` §4)
+a snapshot carries only the remotes chosen for that viewer: the two nearest every tick, every car at
+least once in 10 ticks, the rest by priority inside the byte budget. Measured numbers are in
+`docs/STATUS.md` → Measurements.
 
 Even the naive 16-car snapshot is a third of the 1200-byte datagram, so one packet per tick always
 suffices; E-NET-2 (priority with a byte budget) is about bandwidth per viewer, not packet size.

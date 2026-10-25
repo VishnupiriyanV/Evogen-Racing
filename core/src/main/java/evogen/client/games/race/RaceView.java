@@ -68,8 +68,8 @@ public final class RaceView {
     private final SnapshotBuffer snapshots = new SnapshotBuffer();
     private final ServerClock clock = new ServerClock();
     private final SnapshotBuffer.Pose pose = new SnapshotBuffer.Pose();
-    private final ByteBuffer out = ByteBuffer.allocate(16);
-    private final int[] seqs = new int[3], buttons = new int[3];
+    private final ByteBuffer out = ByteBuffer.allocate(2 + 3 * RaceCodec.MAX_INPUTS);
+    private final int[] seqs = new int[RaceCodec.MAX_INPUTS], buttons = new int[RaceCodec.MAX_INPUTS];
     private final Color tmp = new Color();
     private final float[][] trailX = new float[MAX][TRAIL], trailY = new float[MAX][TRAIL];
     private final int[] trailHead = new int[MAX], trailCount = new int[MAX];
@@ -288,7 +288,7 @@ public final class RaceView {
         feedTowCars();
         predictor.predict(b, allowed);
         if (ghostView != null) ghostView.tick(predictor.predicted, allowed);
-        int n = predictor.recentInputs(seqs, buttons);
+        int n = predictor.recentInputs(seqs, buttons, ctx.debug.inputRedundancy);
         out.clear();
         out.put((byte) partCode);
         RaceCodec.writeInput(out, seqs, buttons, n);
@@ -791,7 +791,8 @@ public final class RaceView {
 
     public boolean netGraphLines(StringBuilder line2, StringBuilder line3) {
         if (predictor != null) {
-            line2.append("pred ").append(oneDecimal(predictor.lastCorrectionPx)).append(" px  max ").append(oneDecimal(predictor.maxCorrectionPx)).append(" px");
+            line2.append("pred ").append(oneDecimal(predictor.lastCorrectionPx)).append(" px  max ").append(oneDecimal(predictor.maxCorrectionPx)).append(" px")
+                    .append("  in x").append(ctx.debug.inputRedundancy);
         }
         line3.append("buf ").append(minBufferDepth()).append("  delay ").append(Math.round(interpDelay * MS_PER_TICK))
                 .append(" ms  extrap ").append(extrapolatingCount()).append("  undec ").append(undecodable);

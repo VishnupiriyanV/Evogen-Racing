@@ -184,6 +184,10 @@ public final class EvogenGame extends Game {
     private void applyLaunchArgs() {
         for (String a : launchArgs) {
             if (a.startsWith("--preset=")) preset = ConditionerProfile.byName(a.substring(9));
+            if (a.startsWith("--input-redundancy=")) {
+                debug.inputRedundancy = Math.max(1, Math.min(evogen.common.game.race.RaceCodec.MAX_INPUTS,
+                        Integer.parseInt(a.substring("--input-redundancy=".length()))));
+            }
             if (a.equals("--debug")) {
                 debug.netGraph = true;
                 debug.debug = true;

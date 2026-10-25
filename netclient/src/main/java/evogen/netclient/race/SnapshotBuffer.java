@@ -6,6 +6,11 @@ import evogen.common.game.race.RemoteCar;
 public final class SnapshotBuffer implements RaceCodec.Baselines {
     public static final int SIZE = 64;
     public static final float MAX_EXTRAPOLATION_TICKS = 7.5f;
+    /**
+     * With priority snapshots (E-NET-2) a far car may arrive only every few ticks; it may dead-reckon across its
+     * own update interval plus one tick before freezing, up to this cap.
+     */
+    public static final float MAX_ADAPTIVE_EXTRAPOLATION_TICKS = 12f;
     private static final float POS = RemoteCar.POS_SCALE;
 
     public enum Mode { INTERPOLATING, EXTRAPOLATING, FROZEN, NONE }
@@ -35,11 +40,16 @@ public final class SnapshotBuffer implements RaceCodec.Baselines {
     }
 
     public boolean sample(int playerId, double renderTick, Pose out) {
-        int a = Integer.MIN_VALUE, b = Integer.MAX_VALUE, oldest = Integer.MAX_VALUE;
+        int a = Integer.MIN_VALUE, a2 = Integer.MIN_VALUE, b = Integer.MAX_VALUE, oldest = Integer.MAX_VALUE;
         for (int i = 0; i < SIZE; i++) {
             int t = ticks[i];
             if (t == Integer.MIN_VALUE || !has(i, playerId)) continue;
-            if (t <= renderTick && t > a) a = t;
+            if (t <= renderTick && t > a) {
+                a2 = a;
+                a = t;
+            } else if (t <= renderTick && t > a2) {
+                a2 = t;
+            }
             if (t > renderTick && t < b) b = t;
             if (t < oldest) oldest = t;
         }
@@ -56,12 +66,13 @@ public final class SnapshotBuffer implements RaceCodec.Baselines {
         if (a != Integer.MIN_VALUE) {
             RemoteCar ca = remotesAt(a)[playerId];
             float dt = (float) (renderTick - a);
-            float dtc = Math.min(dt, MAX_EXTRAPOLATION_TICKS);
+            float limit = extrapolationLimit(a, a2);
+            float dtc = Math.min(dt, limit);
             out.heading = ca.qh * (float) (Math.PI * 2 / 256);
             float speed = ca.qs / 256f;
             out.x = ca.qx / POS + (float) Math.cos(out.heading) * speed * dtc;
             out.y = ca.qy / POS + (float) Math.sin(out.heading) * speed * dtc;
-            out.mode = dt <= MAX_EXTRAPOLATION_TICKS ? Mode.EXTRAPOLATING : Mode.FROZEN;
+            out.mode = dt <= limit ? Mode.EXTRAPOLATING : Mode.FROZEN;
             out.finished = ca.finished();
             return true;
         }
@@ -76,6 +87,12 @@ public final class SnapshotBuffer implements RaceCodec.Baselines {
         }
         out.mode = Mode.NONE;
         return false;
+    }
+
+    /** Cars are interpolated between their own samples; the dead-reckoning limit follows their own update rate. */
+    static float extrapolationLimit(int newest, int previous) {
+        if (previous == Integer.MIN_VALUE) return MAX_EXTRAPOLATION_TICKS;
+        return Math.max(MAX_EXTRAPOLATION_TICKS, Math.min(MAX_ADAPTIVE_EXTRAPOLATION_TICKS, newest - previous + 1f));
     }
 
     public int bufferDepth(int playerId, double renderTick) {

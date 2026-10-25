@@ -265,4 +265,60 @@ class RaceGameTest {
         }
         assertTrue(ctx.ofType(MsgType.EVENT).stream().noneMatch(x -> x.body()[1] == RaceCodec.EV_ELIMINATED));
     }
+
+    // --- E-NET-3: redundant inputs under loss ---
+
+    /** One car driven for 30 s with INPUT_CMD carrying the newest {@code redundancy} inputs; lost packets never arrive. */
+    private long skippedUnderLoss(int redundancy, java.util.function.IntPredicate lost) {
+        start(1);
+        int[] seqs = new int[RaceCodec.MAX_INPUTS], buttons = new int[RaceCodec.MAX_INPUTS];
+        int[] hist = new int[30 * 30];
+        ByteBuffer b = ByteBuffer.allocate(64);
+        for (int t = 0; t < hist.length; t++) {
+            hist[t] = autopilot(0);
+            if (!lost.test(t)) {
+                int n = Math.min(redundancy, t + 1);
+                for (int i = 0; i < n; i++) {
+                    seqs[i] = (t - i) & 0xFFFF;
+                    buttons[i] = hist[t - i];
+                }
+                b.clear();
+                RaceCodec.writeInput(b, seqs, buttons, n);
+                b.flip();
+                game.onMessage(0, MsgType.INPUT_CMD, b);
+            }
+            game.tick(++ctx.tick);
+        }
+        return game.skipped;
+    }
+
+    @Test void twentyPercentLossWithRedundancyThreeSkipsNothing() {
+        assertEquals(0, skippedUnderLoss(3, t -> t % 5 == 2), "every 5th packet lost (20 %)");
+        assertTrue(skippedUnderLoss(1, t -> t % 5 == 2) > 100, "without redundancy every loss is a skipped input");
+    }
+
+    @Test void randomTwentyPercentLossOnlySkipsWhenAllCopiesAreLost() {
+        java.util.SplittableRandom r = new java.util.SplittableRandom(20);
+        boolean[] lost = new boolean[30 * 30];
+        for (int i = 0; i < lost.length; i++) lost[i] = r.nextInt(100) < 20;
+        int allCopiesLost = 0;
+        for (int i = 0; i + 2 < lost.length; i++) if (lost[i] && lost[i + 1] && lost[i + 2]) allCopiesLost++;
+        long skipped3 = skippedUnderLoss(3, t -> lost[t]);
+        long skipped1 = skippedUnderLoss(1, t -> lost[t]);
+        System.out.printf("random 20 %% loss, 900 ticks: skipped %d with redundancy 3 (%d inputs lost in all 3 copies), %d with redundancy 1%n",
+                skipped3, allCopiesLost, skipped1);
+        assertTrue(skipped3 <= allCopiesLost, "a skip needs every copy of an input lost");
+        assertTrue(skipped1 > 10 * Math.max(1, skipped3));
+    }
+
+    @Test void inputCmdAcceptsUpToEightInputs() {
+        start(1);
+        ByteBuffer b = ByteBuffer.allocate(64);
+        int[] s = {7, 6, 5, 4, 3, 2, 1, 0}, bt = new int[8];
+        RaceCodec.writeInput(b, s, bt, 8);
+        b.flip();
+        int[] os = new int[RaceCodec.MAX_INPUTS], ob = new int[RaceCodec.MAX_INPUTS];
+        assertEquals(8, RaceCodec.readInput(b, os, ob));
+        assertEquals(0, os[7]);
+    }
 }

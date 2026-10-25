@@ -109,6 +109,25 @@ public final class RaceGame {
     private int tick;
 
     public long skipped, starved;
+    /** Per player (E-NET-3), logged every {@link #STATS_LOG_TICKS} and when the part ends. */
+    private final long[] skippedBy = new long[GameConstants.MAX_PLAYERS], starvedBy = new long[GameConstants.MAX_PLAYERS];
+    public static final int STATS_LOG_TICKS = 10 * GameConstants.TICK_HZ;
+    private int statsTicks;
+
+    // Interest management (E-NET-2)
+    private final SnapshotPriority priority = new SnapshotPriority(GameConstants.MAX_PLAYERS, GameConstants.MAX_PLAYERS);
+    private boolean priorityOn;
+    private int snapshotBudget;
+    /** Which cars each viewer's snapshot for tick t carried, so a later delta only uses a baseline the viewer has. */
+    private final int[][] sentMask = new int[GameConstants.MAX_PLAYERS][HISTORY];
+    private final int[][] sentTick = new int[GameConstants.MAX_PLAYERS][HISTORY];
+    private final RemoteCar[] baseView = new RemoteCar[GameConstants.MAX_PLAYERS];
+    private final double[] lapPos = new double[GameConstants.MAX_PLAYERS];
+    private final double[] raceProgress = new double[GameConstants.MAX_PLAYERS];
+    private int progressTick = Integer.MIN_VALUE;
+    private final int[] pWeight = new int[GameConstants.MAX_PLAYERS];
+    private final int[] pDist = new int[GameConstants.MAX_PLAYERS];
+    private final int[] pCost = new int[GameConstants.MAX_PLAYERS];
 
     // Replay: the value each car was stepped with, per tick (E-TOOL-5).
     private ReplayFile.Recorder recorder;
@@ -145,6 +164,9 @@ public final class RaceGame {
             case "quant" -> Mode.QUANT;
             default -> Mode.DELTA;
         };
+        priorityOn = ctx.config().priority();
+        snapshotBudget = ctx.config().snapshotBudget();
+        for (int[] row : sentTick) java.util.Arrays.fill(row, -1);
         tick = ctx.tick();
         phaseTick = tick;
         for (int i = 0; i < HISTORY; i++) {
@@ -216,9 +238,11 @@ public final class RaceGame {
             lastProcessed[id] = buf.seq[o];
             buf.removeAt(o);
             skipped++;
+            skippedBy[id]++;
         } else {
             b = lastButtons[id];
             starved++;
+            starvedBy[id]++;
         }
         if (!ctx.isConnected(id)) b = 0;
         lastButtons[id] = b;
@@ -296,6 +320,7 @@ public final class RaceGame {
             }
         }
         recorder.tick(recordRow);
+        if (phase != RaceSnapshot.PHASE_DONE && ++statsTicks % STATS_LOG_TICKS == 0) logInputStats();
         if (!frozen && !qualifying()) collide();
         switch (phase) {
             case RaceSnapshot.PHASE_COUNTDOWN -> { if (t - phaseTick >= countdownTicks) startRunning(); }
@@ -388,8 +413,23 @@ public final class RaceGame {
     private void setPhase(int p) {
         phase = p;
         phaseTick = tick;
-        if (p == RaceSnapshot.PHASE_DONE) ctx.log(part.displayName + " done: " + towTicks + " car-ticks in a slipstream");
+        if (p == RaceSnapshot.PHASE_DONE) {
+            ctx.log(part.displayName + " done: " + towTicks + " car-ticks in a slipstream");
+            logInputStats();
+        }
     }
+
+    /** Cumulative for this part: "input stats 40.0 s: id=skipped/starved ...", parsed by experiment scripts. */
+    private void logInputStats() {
+        StringBuilder sb = new StringBuilder("input stats ");
+        sb.append(statsTicks / GameConstants.TICK_HZ).append('.').append(statsTicks % GameConstants.TICK_HZ * 10 / GameConstants.TICK_HZ)
+                .append(" s:");
+        for (PlayerInfo p : seats) sb.append(' ').append(p.id()).append('=').append(skippedBy[p.id()]).append('/').append(starvedBy[p.id()]);
+        ctx.log(sb.toString());
+    }
+
+    long skippedBy(int id) { return skippedBy[id]; }
+    long starvedBy(int id) { return starvedBy[id]; }
 
     private boolean anyFinished() {
         for (PlayerInfo p : seats) if (finishTick[p.id()] >= 0) return true;
@@ -422,9 +462,57 @@ public final class RaceGame {
         RemoteCar[] cur = history[serverTick & (HISTORY - 1)];
         if (historyTick[serverTick & (HISTORY - 1)] != serverTick) storeHistory(serverTick);
         int format = mode == Mode.NAIVE ? RaceCodec.FORMAT_NAIVE : RaceCodec.FORMAT_QUANT;
+        RemoteCar[] baseRow = null;
+        if (useDelta) {
+            RemoteCar[] h = history[base & (HISTORY - 1)];
+            int had = sentTick[viewerId][base & (HISTORY - 1)] == base ? sentMask[viewerId][base & (HISTORY - 1)] : 0;
+            for (int id = 0; id < baseView.length; id++) baseView[id] = (had & (1 << id)) != 0 ? h[id] : null;
+            baseRow = baseView;
+        }
+        int send = priorityOn ? chooseRemotes(viewerId, cur, baseRow, format) : RaceCodec.ALL_CARS;
+        sentMask[viewerId][serverTick & (HISTORY - 1)] = send;
+        sentTick[viewerId][serverTick & (HISTORY - 1)] = serverTick;
         RaceCodec.writeSnapshot(out, base, phase, ticksLeft(), lastProcessed[viewerId], format,
                 cars[viewerId] != null ? cars[viewerId] : new CarState(), viewerId, cur,
-                useDelta ? history[base & (HISTORY - 1)] : null, drsAllowed(viewerId));
+                baseRow, drsAllowed(viewerId), send);
+    }
+
+    /** Weights from track distance and running order, sizes after delta encoding, then the accumulator picks. */
+    private int chooseRemotes(int viewerId, RemoteCar[] cur, RemoteCar[] baseRow, int format) {
+        updateProgress();
+        double lap = lapLength;
+        int ahead = -1, behind = -1;
+        double mine = raceProgress[viewerId];
+        for (PlayerInfo p : seats) {
+            int id = p.id();
+            if (id == viewerId) continue;
+            double d = raceProgress[id] - mine;
+            if (d > 0 && (ahead < 0 || d < raceProgress[ahead] - mine)) ahead = id;
+            if (d <= 0 && (behind < 0 || d > raceProgress[behind] - mine)) behind = id;
+        }
+        java.util.Arrays.fill(pWeight, 0);
+        for (PlayerInfo p : seats) {
+            int id = p.id();
+            if (id == viewerId || !cur[id].present) continue;
+            double fwd = ((lapPos[id] - lapPos[viewerId]) % lap + lap) % lap;
+            int dist = (int) Math.min(fwd, lap - fwd);
+            pDist[id] = dist;
+            pWeight[id] = SnapshotPriority.weight(dist, (int) fwd, id == ahead || id == behind);
+            RemoteCar b = baseRow != null ? baseRow[id] : null;
+            int mask = b != null && b.present ? cur[id].diff(b) : RemoteCar.ALL;
+            pCost[id] = RaceCodec.remoteBytes(mask, format, baseRow != null);
+        }
+        return priority.choose(viewerId, pWeight, pDist, pCost, snapshotBudget - RaceCodec.SNAPSHOT_FIXED_BYTES);
+    }
+
+    private void updateProgress() {
+        if (progressTick == tick) return;
+        progressTick = tick;
+        for (PlayerInfo p : seats) {
+            int id = p.id();
+            raceProgress[id] = progress(cars[id]);
+            lapPos[id] = raceProgress[id] - cars[id].lap * lapLength;
+        }
     }
 
     private final CarState noCar = new CarState();
@@ -473,7 +561,10 @@ public final class RaceGame {
     }
 
     public void onConnectionChanged(int playerId, boolean connected) {
-        if (playerId < baselineTick.length) baselineTick[playerId] = -1;
+        if (playerId < baselineTick.length) {
+            baselineTick[playerId] = -1;
+            priority.reset(playerId);
+        }
         if (connected) {
             sendTrack(playerId);
             if (elimination != null) for (int id : elimination.order()) sendEliminated(playerId, id, 0);
