@@ -3,7 +3,6 @@ package evogen.netclient.bot;
 import evogen.common.game.race.Buttons;
 import evogen.common.game.race.CarSim;
 import evogen.common.game.race.CarState;
-import evogen.common.game.race.PitLane;
 import evogen.common.game.race.Track;
 
 public final class RaceDriver {
@@ -16,21 +15,12 @@ public final class RaceDriver {
     private static final double SPEED_SLACK = 0.15;
     private static final double BLOCK_AHEAD = 70, BLOCK_SIDE = 18;
     private static final int LANE_HOLD_TICKS = 45;
-    private static final double BOX_APPROACH_PX = 24, BOX_CRAWL = 1.0, PIT_MARGIN = 0.2;
-    private static final int BOX_SLACK = 4;
 
     private final Track track;
-    /** The line being followed: the centreline, or the pit route (centreline with the pit lane in place of the straight). */
-    private int[] pathX, pathY;
-    private final int[] mainX, mainY;
-    private int[] pitRouteX, pitRouteY;
-    /** Pit route indices below this are the pit lane; the main-road part of the straight is cut out. */
-    private int pitPoints;
-    private int pitSpanFrom = -1, pitSpanTo = -1;
-    private double boxAlong;
-    private int pitLap = -1, stallIdx;
-    private boolean pitting, served;
-    private double wearKeep = 1;
+    /** The line being followed: the centreline. */
+    private final int[] pathX, pathY;
+    /** Grip left for cornering: 1, or the wet multiplier (E-GAME-5). */
+    private final double gripKeep;
     private final double baseLane;
     private final double nerve;
     private double lane;
@@ -39,42 +29,17 @@ public final class RaceDriver {
 
     public RaceDriver(Track track, double baseLane, double nerve) {
         this.track = track;
-        this.mainX = track.xs;
-        this.mainY = track.ys;
-        this.pathX = mainX;
-        this.pathY = mainY;
-        if (track.tyres && track.pitXs.length > 1) buildPitRoute();
+        this.pathX = track.xs;
+        this.pathY = track.ys;
+        this.gripKeep = track.wet() ? CarSim.WET_GRIP / 65536.0 : 1;
         this.baseLane = baseLane;
         this.lane = baseLane;
         this.nerve = nerve;
     }
 
-    /** Pit once, while on lap {@code lap} (0-based; the pit lane is at the line). -1 = never. */
-    public void planPitStop(int lap) {
-        planPitStop(lap, 0);
-    }
-
-    /** As above, stopping in pit stall {@code stall} (so team-mates pitting on the same lap do not queue). */
-    public void planPitStop(int lap, int stall) {
-        pitLap = pitRouteX == null ? -1 : lap;
-        if (pitRouteX != null) {
-            stallIdx = Math.floorMod(stall, track.pitStallX.length);
-            boxAlong = alongPitRoute(track.pitStallX[stallIdx], track.pitStallY[stallIdx]);
-        }
-    }
-
-    public boolean pitting() { return pitting; }
-
     public int drive(CarState s, double[] others, int otherCount) {
         double px = s.x / 65536.0, py = s.y / 65536.0;
         double speed = s.speed / 65536.0;
-        wearKeep = 1 - (double) s.tyreWear / CarSim.WEAR_MAX * CarSim.WEAR_GRIP_LOSS / 65536.0;
-        if (track.wet()) wearKeep *= CarSim.WET_GRIP / 65536.0;
-        managePit(s, px, py);
-        if (pitting && !served && Math.hypot(px - track.pitStallX[stallIdx], py - track.pitStallY[stallIdx]) <= PitLane.BOX_RADIUS - BOX_SLACK) {
-            // brake to a stop in the box (coasting at crawl speed could roll past the stall) and wait for new tyres
-            return s.speed > 0 ? Buttons.BRAKE : 0;
-        }
         follow(px, py);
         double along = projection(px, py);
         pickLane(px, py, s, others, otherCount, along);
@@ -92,65 +57,6 @@ public final class RaceDriver {
         if (speed > target + SPEED_SLACK) b |= Buttons.BRAKE;
         else if (speed < target) b |= Buttons.THROTTLE | Buttons.ACTION;
         return b;
-    }
-
-    private void managePit(CarState s, double px, double py) {
-        if (pitRouteX == null) return;
-        if (!pitting && !served && s.lap == pitLap && !onStraight(px, py)) {
-            usePath(pitRouteX, pitRouteY);
-            pitting = true;
-        }
-        if (pitting && !served && s.tyreWear == 0 && s.pitTicks == 0 && s.speed == 0
-                && Math.hypot(px - track.pitStallX[stallIdx], py - track.pitStallY[stallIdx]) <= PitLane.BOX_RADIUS) {
-            served = true;
-        }
-        if (pitting && served && seg >= pitPoints) {
-            usePath(mainX, mainY);
-            pitting = false;
-        }
-    }
-
-    /** Near the start/finish straight the pit route and the road overlap: only switch away from it. */
-    private boolean onStraight(double px, double py) {
-        int i = nearest(mainX, mainY, px, py);
-        int n = mainX.length, span = Math.floorMod(pitSpanTo - pitSpanFrom, n);
-        return Math.floorMod(i - pitSpanFrom, n) <= span + 1 || Math.floorMod(pitSpanFrom - i, n) <= 2;
-    }
-
-    private void usePath(int[] xs, int[] ys) {
-        pathX = xs;
-        pathY = ys;
-        starts = null;
-        seg = -1;
-    }
-
-    private void buildPitRoute() {
-        int n = mainX.length, m = track.pitXs.length;
-        int from = track.nearestSegment(track.pitXs[0], track.pitYs[0]);
-        int to = (track.nearestSegment(track.pitXs[m - 1], track.pitYs[m - 1]) + 1) % n;
-        int keep = Math.floorMod(from - to, n) + 1;
-        pitRouteX = new int[m + keep];
-        pitRouteY = new int[m + keep];
-        for (int k = 0; k < m; k++) {
-            pitRouteX[k] = track.pitXs[k];
-            pitRouteY[k] = track.pitYs[k];
-        }
-        for (int k = 0; k < keep; k++) {
-            pitRouteX[m + k] = mainX[(to + k) % n];
-            pitRouteY[m + k] = mainY[(to + k) % n];
-        }
-        pitPoints = m;
-        pitSpanFrom = from;
-        pitSpanTo = to;
-        boxAlong = alongPitRoute(track.pitBoxX, track.pitBoxY);
-    }
-
-    private double alongPitRoute(int x, int y) {
-        int i = nearest(pitRouteX, pitRouteY, x, y);
-        double along = 0;
-        for (int k = 0; k < i; k++) along += Math.hypot(pitRouteX[k + 1] - pitRouteX[k], pitRouteY[k + 1] - pitRouteY[k]);
-        double dx = pitRouteX[i + 1] - pitRouteX[i], dy = pitRouteY[i + 1] - pitRouteY[i], len = Math.hypot(dx, dy);
-        return along + (len == 0 ? 0 : Math.max(0, ((x - pitRouteX[i]) * dx + (y - pitRouteY[i]) * dy) / len));
     }
 
     private static int nearest(int[] xs, int[] ys, double px, double py) {
@@ -197,11 +103,6 @@ public final class RaceDriver {
     }
 
     private void pickLane(double px, double py, CarState s, double[] others, int count, double along) {
-        if (pitting) {
-            lane = 0; // the pit lane is narrow: stay on its centre line
-            laneHold = 0;
-            return;
-        }
         if (laneHold > 0) {
             laneHold--;
             return;
@@ -225,22 +126,11 @@ public final class RaceDriver {
         double reach = speed * speed / (2 * brake) + SCAN_MARGIN;
         double best = top;
         for (double d = 0; d <= reach; d += SCAN_STEP) {
-            double v = Math.min(cornerSpeed(along + d) * nerve, pitLimit(along + d));
+            double v = cornerSpeed(along + d) * nerve;
             // v^2 = u^2 - 2 a d  ->  the speed now that slows to v in d
             best = Math.min(best, Math.sqrt(v * v + 2 * brake * d));
         }
         return best;
-    }
-
-    /** On the pit route: the pit speed limit in the lane, and a crawl into the box until the stop is served. */
-    private double pitLimit(double at) {
-        if (!pitting) return Double.MAX_VALUE;
-        double total = startOf(pathX.length);
-        double d = ((at % total) + total) % total;
-        double laneEnd = startOf(pitPoints - 1);
-        if (!served && Math.abs(d - boxAlong) < BOX_APPROACH_PX) return BOX_CRAWL;
-        if (d <= laneEnd) return CarSim.PIT_MAX_SPEED / 65536.0 - PIT_MARGIN;
-        return Double.MAX_VALUE;
     }
 
     private double cornerSpeed(double at) {
@@ -250,7 +140,7 @@ public final class RaceDriver {
         // turn rate limit: omega = TURN_RATE (rad/tick) at speeds above TURN_FULL_SPEED, so v <= omega * r
         double v = CarSim.TURN_RATE * BINARY_TO_RAD * r;
         // grip limit: v * omega <= 0.2 px/tick^2 with omega = v / r  ->  v <= sqrt(0.2 r)
-        if (track.gripLimited) v = Math.min(v, Math.sqrt(CarSim.GRIP_TURN_K * BINARY_TO_RAD / 65536.0 * r * wearKeep));
+        if (track.gripLimited) v = Math.min(v, Math.sqrt(CarSim.GRIP_TURN_K * BINARY_TO_RAD / 65536.0 * r * gripKeep));
         return v;
     }
 

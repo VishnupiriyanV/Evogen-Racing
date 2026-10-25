@@ -29,7 +29,7 @@
 - [x] E-GAME-8 Elimination mode
 - [x] E-GAME-9 Team racing
 - [x] E-GAME-3 Better handling and drift
-- [x] E-GAME-4 Tyre wear and pit stops
+- [x] E-GAME-4 Tyre wear and pit stops — CUT (see Decisions)
 - [x] E-GAME-6 Track loader and editor
 - [x] E-GAME-5 Weather
 - [x] E-GAME-7 Kart mode with server-decided item boxes — CUT (see Decisions)
@@ -70,6 +70,7 @@
 - 2026-10-25 — E-NET-5 buffer target 3, not the card's 2: at wifi (4 bots, 3 laps × 2) target 2 cut starvation only 39 % (0.67 → 0.41 per driver-minute); target 3 cuts it 94 % (0.04) for +0.82 tick average buffer (2.08 → 2.90), inside the card's ≤ 1 tick. Starvation is counted only after the countdown (inputs there are zeros and the first ones are still in flight; it made up most of the old count). New shared class netclient/race/TimeDilation (client + bots).
 - 2026-10-26 — E-GAME-7 kart mode cut at the user's request: commit f3f0fb4 reverted and the earlier kart pieces removed (KartItems, CarState item/boost/shield, Track.kart, ReplayFile kart flag — bit 3 now unused, --mode=kart).
 - 2026-10-26 — Grip raised to 0.25 px/tick² (grass 0.18, slide scrub back to 1966): the 0.15 setting came from misreading the user's "driving is harder and slippery" as a request; it was a complaint. Bots corner faster (GRIP_TURN_K scaled).
+- 2026-10-26 — E-GAME-4 tyre wear, pit lane and pit stops cut at the user's request: PitLane, CarState tyreWear/pitTicks, Track pit fields/withTyres, --tyres, own-car extension tyre bytes (now lat only, len 4), TRACK flags bit0 and ReplayFile rules bit1 unused, bot pit route, tyre gauge, 3D pit lane, their tests and docs.
 - 2026-10-14 — use docs/reference as-is, no legacy code — nothing from earlier weeks to keep.
 - 2026-10-14 — gdx-liftoff not run; core/, lwjgl3/, root build.gradle, gradle.properties and FirstScreen written by hand to match liftoff output (Game template, FreeType, gdx 1.14.2) — user's choice.
 - 2026-10-14 — Gradle wrapper 9.7.1; JDK pinned to Temurin 25 via repo-local mise.toml — Gradle 9.7.1 cannot run on the machine's default JDK 27.

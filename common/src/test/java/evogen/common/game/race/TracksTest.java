@@ -174,39 +174,6 @@ class TracksTest {
         assertFalse(s.drsOpen, "leaving the allowance closes the flap");
     }
 
-    @Test void everyTrackGetsAPitLaneThatCannotBeUsedAsAShortcut() {
-        for (Track base : everyTrack()) {
-            Track t = base.withTyres();
-            int m = t.pitXs.length;
-            assertTrue(m >= 10, t.name + " pit lane has " + m + " points");
-            assertTrue(t.isOnRoad(t.pitXs[0], t.pitYs[0]) && t.isOnRoad(t.pitXs[m - 1], t.pitYs[m - 1]),
-                    t.name + ": the lane leaves and rejoins the road");
-            assertEquals(PitLane.STALLS, t.pitStallX.length);
-            for (int k = 0; k < PitLane.STALLS; k++) {
-                assertTrue(t.inPitLane(t.pitStallX[k], t.pitStallY[k]), t.name + ": stall " + k + " is in the lane, off the road");
-                assertTrue(t.inPitBox(t.pitStallX[k], t.pitStallY[k]));
-            }
-            assertFalse(base.isOnTrack(t.pitBoxX, t.pitBoxY), t.name + ": without tyres the lane does not exist");
-            boolean passesLine = false;
-            for (int k = 0; k < m; k++) {
-                assertTrue(t.pitXs[k] > PitLane.HALF_WIDTH && t.pitXs[k] < t.worldW - PitLane.HALF_WIDTH, t.name + " fits");
-                assertTrue(t.pitYs[k] > PitLane.HALF_WIDTH && t.pitYs[k] < t.worldH - PitLane.HALF_WIDTH, t.name + " fits");
-                if (t.inCheckpoint(0, t.pitXs[k], t.pitYs[k])) passesLine = true;
-                // every lane point is next to the straight: within the lane offset of the road's centreline
-                int seg = t.nearestSegment(t.pitXs[k], t.pitYs[k]), j = (seg + 1) % t.xs.length;
-                long d2 = Track.distSqToSegment(t.pitXs[k], t.pitYs[k], t.xs[seg], t.ys[seg], t.xs[j], t.ys[j]);
-                assertTrue(d2 <= (long) (PitLane.OFFSET + 2) * (PitLane.OFFSET + 2), t.name + " lane point " + k + " strays");
-            }
-            assertTrue(passesLine, t.name + ": a pitting car still crosses the finish line");
-            for (int s = 0; s < t.startX.length; s++) {
-                for (int k = 0; k < PitLane.STALLS; k++) {
-                    long dx = t.startX[s] - t.pitStallX[k], dy = t.startY[s] - t.pitStallY[k];
-                    assertTrue(dx * dx + dy * dy > 4L * CarCollisions.RADIUS * CarCollisions.RADIUS, t.name + ": stall " + k + " clear of slot " + s);
-                }
-            }
-        }
-    }
-
     @Test void isqrtIsExact() {
         for (long v : new long[] {0, 1, 2, 3, 4, 15, 16, 17, 1L << 40, (1L << 40) + 12345, Long.MAX_VALUE / 4}) {
             long r = CarCollisions.isqrt(v);

@@ -655,11 +655,6 @@ public final class RaceView {
         if (predictor != null) {
             hud.drawTelemetry(b, hudDelta, (lastButtons & Buttons.THROTTLE) != 0, (lastButtons & Buttons.BRAKE) != 0);
             hud.drawDrs(b, drsState());
-            if (track.tyres) {
-                CarState p = predictor.predicted;
-                hud.drawTyres(b, 1f - p.tyreWear / (float) CarSim.WEAR_MAX, p.pitTicks / (float) CarSim.PIT_STOP_TICKS,
-                        track.inPitLane(p.x >> 16, p.y >> 16));
-            }
             if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());
         }
         if (phase == RaceSnapshot.PHASE_FINISHING && ticksLeft > 0 && (predictor == null || !predictor.predicted.finished)) {

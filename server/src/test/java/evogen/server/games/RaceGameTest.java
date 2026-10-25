@@ -225,35 +225,7 @@ class RaceGameTest {
         assertTrue(delta < full, "delta " + delta + " vs full " + full);
     }
 
-    @Test void tyresRaceIsFiveLapsAnnouncesTyresAndServesPitStops() {
-        start(1, "--tyres=on");
-        assertEquals(evogen.server.ServerConfig.TYRE_LAPS, game.laps());
-        FakeContext.Sent trackEvent = ctx.last(MsgType.EVENT);
-        ByteBuffer ev = trackEvent.payload();
-        assertEquals(RaceCodec.EV_TRACK, ev.get());
-        int[] info = RaceCodec.readTrack(ev);
-        assertEquals(RaceCodec.TRACK_TYRES, info[2] & RaceCodec.TRACK_TYRES);
-        Track t = RaceCodec.trackOf(info);
-        assertTrue(game.maxDurationTicks() > RaceGame.MAX_DURATION_TICKS, "a longer race gets more time");
-        for (int k = 0; k < COUNTDOWN + 1; k++) {
-            send(0, 0);
-            game.tick(++ctx.tick);
-        }
-        CarState c = game.car(0);
-        c.x = t.pitBoxX << 16;
-        c.y = t.pitBoxY << 16;
-        c.speed = 0;
-        c.tyreWear = 30_000;
-        for (int k = 0; k < evogen.common.game.race.CarSim.PIT_STOP_TICKS; k++) {
-            send(0, 0);
-            game.tick(++ctx.tick);
-        }
-        assertEquals(0, game.car(0).tyreWear, "new tyres");
-        assertEquals(1, game.pitStops(0));
-        assertTrue(ctx.log.stream().anyMatch(l -> l.contains("pit stop 1")), ctx.log.toString());
-    }
-
-    @Test void withoutTyresTheTrackEventIsUnchanged() {
+    @Test void aDryTrackEventHasNoFlagsByte() {
         start(1);
         assertEquals(4, ctx.last(MsgType.EVENT).body().length, "part, code, track, laps: no flags byte");
     }

@@ -21,8 +21,6 @@ public final class RaceBotBrain {
     /** Same default as the client's RaceView, so bot CSVs are comparable with a human client's. */
     public static final int DEFAULT_INTERP_DELAY_TICKS = 3;
     private static final double MS_PER_TICK = 1000.0 / GameConstants.TICK_HZ;
-    /** With tyres on, races this long get one stop at half distance (qualifying has 255 laps: no stop). */
-    private static final int MIN_LAPS_FOR_STOP = 4, QUALI_LAPS = 255;
 
     private Track track;
     private int seat;
@@ -118,7 +116,6 @@ public final class RaceBotBrain {
             driver = new RaceDriver(track, act.random().nextDouble(-MAX_LANE, MAX_LANE),
                     act.random().nextDouble(MIN_NERVE, MAX_NERVE));
             delayLine = new int[1 + act.random().nextInt(MAX_DELAY)];
-            if (track.tyres && track.laps >= MIN_LAPS_FOR_STOP && track.laps < QUALI_LAPS) driver.planPitStop(track.laps / 2, seat);
         }
         long now = System.nanoTime();
         double renderTick = clock.isSynced() ? clock.estimateTick(now) - interpDelayTicks : Double.NaN;

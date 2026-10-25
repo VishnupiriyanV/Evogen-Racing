@@ -42,16 +42,11 @@ class BotInputAuditTest {
         return race(trackName, 3, false);
     }
 
-    private static ReplayFile race(String trackName, int laps, boolean tyres) {
-        return race(trackName, laps, tyres, false);
-    }
-
-    private static ReplayFile race(String trackName, int laps, boolean tyres, boolean wet) {
-        Ctx ctx = new Ctx("--laps=" + laps, "--seed=1", "--tyres=" + (tyres ? "on" : "off"), "--weather=" + (wet ? "wet" : "dry"));
+    private static ReplayFile race(String trackName, int laps, boolean wet) {
+        Ctx ctx = new Ctx("--laps=" + laps, "--seed=1", "--weather=" + (wet ? "wet" : "dry"));
         int trackId = Tracks.idOf(trackName);
         Track base = Tracks.byId(trackId);
         Track track = base.withLaps(laps);
-        if (tyres) track = track.withTyres();
         if (wet) track = track.withWeather(Track.WET);
         final RaceGame game = new RaceGame(WeekendPart.RACE, trackId);
         List<PlayerInfo> seats = new ArrayList<>();
@@ -91,7 +86,6 @@ class BotInputAuditTest {
             game.tick(++ctx.tick);
         }
         assertTrue(game.isComplete(), trackName + " race completes");
-        if (tyres) for (int i = 0; i < CARS; i++) assertEquals(1, game.pitStops(i), "bot " + i + " made its pit stop");
         return game.replay();
     }
 
@@ -112,17 +106,8 @@ class BotInputAuditTest {
         }
     }
 
-    @Test void botsPitWithTyresOnAndTheReplayStillVerifies() {
-        ReplayFile f = race("neon", 4, true);
-        assertEquals(ReplayFile.RULE_TYRES, f.flags);
-        ReplayFile back = ReplayFile.read(ByteBuffer.wrap(f.toBytes()));
-        ReplayVerifier.Report r = ReplayVerifier.verify(back);
-        assertTrue(r.matches(), "tyres: " + r.mismatches());
-        assertTrue(r.flags().isEmpty(), "tyres: " + r.flags());
-    }
-
     @Test void wetRaceReplayStillVerifies() {
-        ReplayFile f = race("monza", 2, false, true);
+        ReplayFile f = race("monza", 2, true);
         assertEquals(ReplayFile.RULE_WET, f.flags);
         ReplayVerifier.Report r = ReplayVerifier.verify(ReplayFile.read(ByteBuffer.wrap(f.toBytes())));
         assertTrue(r.matches(), "wet: " + r.mismatches());

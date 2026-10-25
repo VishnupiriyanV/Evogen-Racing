@@ -137,9 +137,4 @@ class TrackFileTest {
         assertEquals(id, TrackFile.receive(ByteBuffer.wrap(msg)));
     }
 
-    @Test void customTrackWithTyresGetsAPitLane() throws Exception {
-        Track t = TrackFile.build(kidney()).withTyres();
-        assertTrue(t.pitXs.length > 0);
-        assertTrue(t.inPitLane(t.pitBoxX, t.pitBoxY));
-    }
 }

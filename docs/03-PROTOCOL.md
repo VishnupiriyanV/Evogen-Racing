@@ -147,7 +147,7 @@ Client                                   Server
 | 0x15 | SESSION_END | 1 | S→C | `durationTicks u16, count u8, {id u8, total i16, finalPlace u8}[count]` — championship result |
 | 0x16 | PLAYER_STATUS | 1 | S→C | `id u8, connected u8` |
 | 0x17 | TRACK_DATA | 1 | S→C | custom circuit (E-GAME-6): `trackId u8, name str8, worldW u16, worldH u16, halfWidth u8, laps u8, startX i16, startY i16, n u16, {x i16, y i16}[n], ncp u8, {x i16, y i16}[ncp], ndrs u8, {from u16, to u16}[ndrs]`; ≤ 1102 B (n ≤ 250). Sent before anything names the id (`race-netcode.md` §17) |
-| 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8 [, flags u8]` (flags bit0 tyres + pit lane, E-GAME-4; bit1 wet, E-GAME-5; omitted when 0); 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16`; 5 ELIMINATED `playerId u8, lap u8 (leader's lap, 0 in a reconnect replay), position u8` (`--mode=elimination`; resent to a reconnecting driver for every car already out) |
+| 0x25 | EVENT | 2 | S→C | `part u8, eventCode u8` + body, broadcast. Codes: 1 TRACK `trackId u8, laps u8 [, flags u8]` (flags bit1 wet, E-GAME-5; bit0 unused since tyres were cut; omitted when 0); 2 LAP `playerId u8, lap u8, lapTicks u16, bestTicks u16`; 5 ELIMINATED `playerId u8, lap u8 (leader's lap, 0 in a reconnect replay), position u8` (`--mode=elimination`; resent to a reconnecting driver for every car already out) |
 | 0x30 | INPUT_CMD | 3 | C→S | `part u8, count u8 (1..8, default 3: `--input-redundancy`), {inputSeq u16, buttons u8}[count]` newest first |
 | 0x31 | SNAPSHOT | 3 | S→C | `part u8, serverTick u32, baselineTick i32 (−1 = full)` + race body (`docs/race/race-netcode.md` §4). Header FLAGS.DELTA set when baselineTick ≥ 0 |
 | 0x32 | (reserved) | — | — | SNAPSHOT_ACK is not used: receipt is learned from packet acks (tag = tick) |
@@ -333,8 +333,8 @@ Since E-NET-8 every packet also carries the 8-byte AUTH tag (+8 B, 3.8 % of the 
 
 **Own-car extension** (E-GAME-3, after the remote cars, only when a field is non-zero):
 `len u8`, then as many of these fields as `len` covers, in order: `lat i32` (sideways velocity,
-Q16.16 px/tick), `tyreWear u16`, `pitTicks u8` (E-GAME-4). A car that is not sliding and has no tyre
-wear sends nothing extra, so the sizes above hold; otherwise it costs 8 bytes (always, with `--tyres=on`). Readers skip any bytes beyond the fields they know (`race-netcode.md` §15).
+Q16.16 px/tick). A car that is not sliding sends nothing extra, so the sizes above hold; a slide costs
+5 bytes. Readers skip any bytes beyond the fields they know (`race-netcode.md` §15).
 
 With interest management (E-NET-2, `--snapshot-budget`, `--priority`; `docs/race/race-netcode.md` §4)
 a snapshot carries only the remotes chosen for that viewer: the two nearest every tick, every car at

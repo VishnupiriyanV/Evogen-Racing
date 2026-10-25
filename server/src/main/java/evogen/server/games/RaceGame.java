@@ -99,7 +99,6 @@ public final class RaceGame {
     private final int[] bestLap = new int[GameConstants.MAX_PLAYERS];
     private final int[] lapsDone = new int[GameConstants.MAX_PLAYERS];
     private final int[] tow = new int[GameConstants.MAX_PLAYERS];
-    private final int[] pitStops = new int[GameConstants.MAX_PLAYERS];
     /** Car-ticks spent in a slipstream this part. */
     public long towTicks;
     private int durationTicks;
@@ -159,11 +158,9 @@ public final class RaceGame {
         this.countdownTicks = countdownTicks;
         this.durationTicks = durationTicks;
         Track base = Tracks.byId(trackId);
-        int laps = qualifying() ? QUALI_LAPS : ctx.config().laps() > 0 ? ctx.config().laps()
-                : ctx.config().tyres() ? evogen.server.ServerConfig.TYRE_LAPS : base.laps;
+        int laps = qualifying() ? QUALI_LAPS : ctx.config().laps() > 0 ? ctx.config().laps() : base.laps;
         if (part == WeekendPart.SPRINT) laps = Math.max(1, laps / 2);
         track = laps == base.laps ? base : base.withLaps(laps);
-        if (ctx.config().tyres()) track = track.withTyres();
         track = track.withWeather(ctx.config().weatherFor(trackId));
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
         mode = switch (ctx.config().snapshotMode()) {
@@ -324,12 +321,11 @@ public final class RaceGame {
         for (PlayerInfo p : seats) {
             int id = p.id();
             int b = consume(id);
-            int lapBefore = cars[id].lap, wearBefore = cars[id].tyreWear;
+            int lapBefore = cars[id].lap;
             boolean drs = drsAllowed(id);
             recordRow[slot++] = b | (drs ? ReplayFile.DRS_ALLOWED : 0);
             if (isOut(id)) continue;
             CarSim.step(cars[id], b, frozen, track, drs, tow[id]);
-            if (wearBefore > 0 && cars[id].tyreWear == 0) pitStop(id, wearBefore);
             if (cars[id].lap > lapBefore) completedLap(id, t);
             if (cars[id].finished && finishTick[id] < 0) {
                 finishTick[id] = t;
@@ -365,15 +361,6 @@ public final class RaceGame {
             if (tow[id] != Slipstream.NONE) towTicks++;
         }
     }
-
-    private void pitStop(int id, int wear) {
-        pitStops[id]++;
-        ctx.log("player " + id + " pit stop " + pitStops[id] + " on lap " + (cars[id].lap + 1) + ", tyres were "
-                + wear * 100 / CarSim.WEAR_MAX + " % worn");
-    }
-
-    /** Completed pit stops (new tyres fitted) of this car this part. */
-    public int pitStops(int id) { return pitStops[id]; }
 
     /** The tow factor this car drove with on the last tick (for tests and logs). */
     int towOf(int id) { return tow[id]; }
@@ -642,7 +629,7 @@ public final class RaceGame {
 
     public int maxDurationTicks() {
         if (qualifying()) return countdownTicks + durationTicks + DONE_TICKS + GameConstants.TICK_HZ;
-        // a longer tyre race gets the same time per lap as the track's normal distance
+        // a longer race (--laps) gets the same time per lap as the track's normal distance
         Track base = Tracks.byId(trackId);
         return track != null && track.laps > base.laps ? MAX_DURATION_TICKS * track.laps / base.laps : MAX_DURATION_TICKS;
     }

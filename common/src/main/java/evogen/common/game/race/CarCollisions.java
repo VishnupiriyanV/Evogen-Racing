@@ -3,7 +3,7 @@ package evogen.common.game.race;
 import evogen.common.math.FixedTrig;
 
 public final class CarCollisions {
-    /** Grid slots and pit stalls keep at least 2 x this between car centres. */
+    /** Grid slots keep at least 2 x this between car centres. */
     public static final int RADIUS = 11;
     /**
      * A car's body is three circles of CIRCLE_R along its heading, CIRCLE_SPACING apart: a 30 x 12 px
@@ -26,8 +26,6 @@ public final class CarCollisions {
             for (int j = i + 1; j < cars.length; j++) {
                 CarState a = cars[i], b = cars[j];
                 if (a == null || b == null) continue;
-                // the pit lane is single file past the stalls: cars in it are ghosts (E-GAME-4)
-                if (t.pitXs.length > 0 && (t.inPitLane(a.x >> 16, a.y >> 16) || t.inPitLane(b.x >> 16, b.y >> 16))) continue;
                 circles(a, ca);
                 circles(b, cb);
                 if (!deepest(ca, cb, push)) continue;

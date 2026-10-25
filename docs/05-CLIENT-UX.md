@@ -211,11 +211,6 @@ Always: LIVE bug, telemetry (km/h, throttle and brake bars), minimap on the big 
 (`C` chase / TV), "Finish within n s!" after the leader finishes, FINISHED Pn banner. Sound: engine
 loop pitched by speed, tyre squeal when cornering hard (see `docs/race/race-netcode.md` §8).
 
-**Tyre gauge (E-GAME-4, only with `--tyres=on`).** Above the DRS box (x 794, y 124, 154 × 30):
-"TYRES 63%" in `MONO_14` and a 6 px bar, green, amber (`#FFB000`) below 50 %, red below 25 %; in
-the pit lane "PIT LANE", in the box "PIT STOP" with the bar filling over the 3 s stop. The pit lane
-is drawn in 3D as dark asphalt with white edge lines and an amber translucent box pad.
-
 **Track editor (`TrackEditorScreen`, E-GAME-6).** From the menu's TRACK EDITOR button (bottom right,
 left of REPLAYS). Dark background, the world as a panel at (20, 40) scaled to 920 × 440; road in
 muted grey at its real width, points as 4.5 px dots (cyan selected, green the first = finish line),

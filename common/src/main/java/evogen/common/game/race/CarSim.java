@@ -44,52 +44,13 @@ public final class CarSim {
 
     public static final int DRS_MAX_SPEED = 471859;
 
-    // Tyres (E-GAME-4, only on a track made with Track.withTyres()).
-    public static final int WEAR_MAX = 65535;
-    /** Wear per tick: |speed| >> WEAR_SPEED_SHIFT (12 at top speed), plus |lat| >> WEAR_SLIDE_SHIFT while sliding. */
-    public static final int WEAR_SPEED_SHIFT = 15, WEAR_SLIDE_SHIFT = 12;
-    /** Fully worn tyres keep 1 - x/65536 of their grip and traction (x = 0.60 and 0.50), in proportion to wear. */
-    public static final int WEAR_GRIP_LOSS = 39322, WEAR_ACCEL_LOSS = 32768;
-    /** 3 s stationary in the pit box = new tyres. */
-    public static final int PIT_STOP_TICKS = 3 * TICK_HZ;
-    /** Pit lane speed limit: 4 px/tick (120 px/s). */
-    public static final int PIT_MAX_SPEED = 4 << 16;
-
     // Weather (E-GAME-5, Track.withWeather(Track.WET)): Q16.16 multipliers on grip and traction.
-    public static final int WET_GRIP = 45875, WET_TRACTION = 42598;   // grip 0.70 (was 0.60 before the dry grip dropped to 0.15)
+    public static final int WET_GRIP = 45875, WET_TRACTION = 42598;   // grip x0.70: wet laps ~8 % slower
 
     /** Tyre grip available this tick. */
     public static int gripOf(Track t, boolean onTrack) {
         if (!t.gripLimited) return ARCADE_GRIP;
         return onTrack ? GRIP : OFFTRACK_GRIP;
-    }
-
-    /** Grip after wear: the full grip scaled down by up to {@link #WEAR_GRIP_LOSS}. */
-    public static int gripOf(Track t, boolean onTrack, int tyreWear) {
-        int g = gripOf(t, onTrack);
-        return tyreWear == 0 ? g : wearScaled(g, tyreWear, WEAR_GRIP_LOSS);
-    }
-
-    static int wearScaled(int v, int wear, int loss) {
-        long keep = 65536L - ((long) wear * loss >> 16);
-        return (int) ((v * keep) >> 16);
-    }
-
-    /** Wear, and the pit stop: standing still in the box for {@link #PIT_STOP_TICKS} fits new tyres. */
-    static void tyres(CarState s, Track t, boolean sliding) {
-        if (!t.tyres) return;
-        if (!s.finished) {
-            int w = (Math.abs(s.speed) >> WEAR_SPEED_SHIFT) + (sliding ? Math.abs(s.lat) >> WEAR_SLIDE_SHIFT : 0);
-            s.tyreWear = Math.min(WEAR_MAX, s.tyreWear + w);
-        }
-        if (s.speed == 0 && s.lat == 0 && t.inPitBox(s.x >> 16, s.y >> 16)) {
-            if (++s.pitTicks >= PIT_STOP_TICKS) {
-                s.tyreWear = 0;
-                s.pitTicks = 0;
-            }
-        } else {
-            s.pitTicks = 0;
-        }
     }
 
     /**
@@ -131,7 +92,7 @@ public final class CarSim {
         boolean onTrack = t.isOnTrack(s.x >> 16, s.y >> 16);
 
         if (thr && !brk) {
-            int accel = t.tyres ? wearScaled(ACCEL, s.tyreWear, WEAR_ACCEL_LOSS) : ACCEL;
+            int accel = ACCEL;
             if (t.weather == Track.WET) accel = (int) (((long) accel * WET_TRACTION) >> 16);
             s.speed += accel;
         } else if (brk && !thr) {
@@ -143,7 +104,6 @@ public final class CarSim {
         else if ((buttons & Buttons.ACTION) != 0) s.drsOpen = true;
         int top = s.drsOpen ? DRS_MAX_SPEED : MAX_SPEED;
         if (towFactor != Slipstream.NONE) top = (int) (((long) top * towFactor) >> 16);
-        if (t.tyres && t.inPitLane(s.x >> 16, s.y >> 16)) top = Math.min(top, PIT_MAX_SPEED);
         int maxF = onTrack ? top : OFFTRACK_MAX_SPEED;
         if (s.speed > maxF) s.speed = Math.max(maxF, s.speed - (onTrack ? ACCEL : OFFTRACK_DRAG));
         if (s.speed > top) s.speed = top;
@@ -157,9 +117,9 @@ public final class CarSim {
             turned = steer * turn;
             s.heading = (s.heading + turned) & 0xFFFF;
         }
-        int grip = t.tyres ? gripOf(t, onTrack, s.tyreWear) : gripOf(t, onTrack);
+        int grip = gripOf(t, onTrack);
         if (t.weather == Track.WET) grip = (int) (((long) grip * WET_GRIP) >> 16);
-        boolean sliding = slide(s, turned, grip);
+        slide(s, turned, grip);
 
         s.x += (int) (((long) FixedTrig.cos(s.heading) * s.speed - (long) FixedTrig.sin(s.heading) * s.lat) >> 16);
         s.y += (int) (((long) FixedTrig.sin(s.heading) * s.speed + (long) FixedTrig.cos(s.heading) * s.lat) >> 16);
@@ -173,7 +133,6 @@ public final class CarSim {
             s.speed = 0;
             s.lat = 0;
         }
-        tyres(s, t, sliding);
 
         if (!s.finished && t.inCheckpoint(s.nextCp, s.x >> 16, s.y >> 16)) {
             if (s.nextCp == 0) {
@@ -190,7 +149,6 @@ public final class CarSim {
      * the barrier (it scrapes along it) and 1/16 of the rest. Returns true on a hit.
      */
     static boolean barrier(CarState s, Track t) {
-        if (t.inPitArea(s.x >> 16, s.y >> 16)) return false;
         long[] c = new long[2];
         t.nearestCentrelinePoint(s.x, s.y, c);
         long dx = s.x - c[0], dy = s.y - c[1];

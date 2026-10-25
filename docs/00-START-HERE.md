@@ -84,7 +84,7 @@ says what it depends on.
 | Group | Cards | What it adds |
 |---|---|---|
 | Networking | `E-NET-*` | redundant inputs, adaptive interpolation delay, 8–16 cars with priority snapshots, server input buffer + client time dilation, contact prediction, congestion control, packet authentication, LAN discovery, MTU discovery, IPv6, NAT hole punching |
-| Game modes | `E-GAME-*` | fastest-lap point, slipstream, handling model, tyres and pit stops, elimination, team racing, replays and ghost time trial, track editor, weather |
+| Game modes | `E-GAME-*` | fastest-lap point, slipstream, handling model, elimination, team racing, replays and ghost time trial, track editor, weather |
 | Tooling | `E-TOOL-*` | automated experiments with graphs, bot soak test, live web dashboard, spectators, browser viewer, Wireshark dissector checks |
 | Platform | `E-PLAT-*` | gamepad, split-screen, Android |
 

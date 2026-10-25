@@ -21,8 +21,6 @@ final class BroadcastHud {
     private static final int L3_QUEUE = 6;
     private static final float TEL_X = 794, TEL_Y = 14, TEL_W = 154, TEL_H = 74;
     private static final float DRS_Y = TEL_Y + TEL_H + 6, DRS_H = 24;
-    private static final float TYRE_Y = DRS_Y + DRS_H + 6, TYRE_H = 30;
-    private static final Color TYRE_AMBER = Color.valueOf("FFB000");
     static final int DRS_HIDDEN = 0, DRS_OFF = 1, DRS_AVAILABLE = 2, DRS_OPEN = 3;
 
     private static final Color PANEL = Color.valueOf("0B0B12"), ROW = Color.valueOf("15141F"), ROW_ME = Color.valueOf("2C2944");
@@ -49,7 +47,6 @@ final class BroadcastHud {
     private int l3Head, l3Count;
     private float l3Time;
     private float throttle, brake;
-    private final StringBuilder tyreText = new StringBuilder(16);
 
     BroadcastHud(Fonts fonts, TextureFactory tex) {
         this.fonts = fonts;
@@ -242,26 +239,6 @@ final class BroadcastHud {
             rect(b, x, DRS_Y, w, DRS_H, PANEL, 0.75f);
             fonts.draw(b, FontStyle.BODY_16, "DRS", x + w / 2, DRS_Y + 18, GREY, Align.center);
         }
-        b.setColor(Color.WHITE);
-    }
-
-    /**
-     * Tyre gauge above the DRS box (E-GAME-4): remaining tyre life as a bar (green, amber below 50 %,
-     * red below 25 %), and the pit stop's progress while the car stands in the box.
-     */
-    void drawTyres(Batch b, float life, float pitProgress, boolean inPitLane) {
-        float x = TEL_X, w = TEL_W;
-        rect(b, x, TYRE_Y, w, TYRE_H, PANEL, 0.9f);
-        Color c = life < 0.25f ? BRAKE : life < 0.5f ? TYRE_AMBER : DRS_GREEN;
-        tyreText.setLength(0);
-        if (pitProgress > 0) tyreText.append("PIT STOP");
-        else if (inPitLane) tyreText.append("PIT LANE");
-        else tyreText.append("TYRES ").append(Math.round(life * 100)).append('%');
-        fonts.draw(b, FontStyle.MONO_14, tyreText, x + 8, TYRE_Y + TYRE_H - 6, pitProgress > 0 || inPitLane ? TYRE_AMBER : GREY, Align.left);
-        float bx = x + 8, bw = w - 16, by = TYRE_Y + 5;
-        rect(b, bx, by, bw, 6, ROW_ME, 1f);
-        if (pitProgress > 0) rect(b, bx, by, bw * MathUtils.clamp(pitProgress, 0, 1), 6, TYRE_AMBER, 1f);
-        else rect(b, bx, by, bw * MathUtils.clamp(life, 0, 1), 6, c, 1f);
         b.setColor(Color.WHITE);
     }
 

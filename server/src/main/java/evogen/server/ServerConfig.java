@@ -12,10 +12,8 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
                            String replayDir, boolean sprint, String mode, int timeTrialMinutes, String ghostDir,
                            int dashboardPort, int snapshotBudget, boolean priority,
-                           boolean tyres, String weather) {
+                           String weather) {
 
-    /** Race length when tyres are on and --laps is not given (long enough for a pit stop to pay). */
-    public static final int TYRE_LAPS = 5;
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
     public static final int AUTO_QUALI = -1;
@@ -73,7 +71,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         long seed = System.nanoTime();
         int snapshotBudget = DEFAULT_SNAPSHOT_BUDGET;
         boolean priority = true;
-        boolean tyres = false;
         String tracksDir = DEFAULT_TRACKS_DIR;
         String weather = WEATHER_DRY;
 
@@ -104,7 +101,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
                 case "--snapshot-budget" -> snapshotBudget = Integer.parseInt(value);
                 case "--priority" -> priority = onOff(key, value);
-                case "--tyres" -> tyres = onOff(arg, value);
                 case "--tracks-dir" -> tracksDir = value;
                 case "--weather" -> weather = value.toLowerCase();
                 default -> Log.warn("ignoring unknown option %s", arg);
@@ -124,7 +120,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         }
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
                 conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, ttMinutes, ghostDir, dashboardPort,
-                snapshotBudget, priority, tyres, weather);
+                snapshotBudget, priority, weather);
     }
 
     /** "time-trial" and "TimeTrial" mean timetrial; "championship" is the normal race weekend. */
@@ -168,6 +164,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
                 replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort, snapshotBudget, priority,
-                tyres, weather);
+                weather);
     }
 }

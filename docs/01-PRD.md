@@ -146,7 +146,7 @@ the Phase 1 transport, then a Phase 2 of networking features measured with the e
 | Group | Features |
 |---|---|
 | **Networking** (`E-NET-*`) | redundant inputs in every INPUT_CMD; adaptive interpolation delay from measured jitter; 8–16 cars with a per-packet byte budget and priority snapshots; server input buffer with client time dilation; car-contact prediction; congestion control; packet authentication (HMAC) and a challenge handshake; LAN discovery by UDP broadcast; MTU discovery; IPv6; NAT hole punching with a small rendezvous server |
-| **Game modes** (`E-GAME-*`) | fastest-lap bonus point; slipstream; richer handling (grip, drift); tyre wear and pit stops; weather; elimination races; team racing; replays and a ghost time trial from the deterministic sim; a track editor |
+| **Game modes** (`E-GAME-*`) | fastest-lap bonus point; slipstream; richer handling (grip, drift); weather; elimination races; team racing; replays and a ghost time trial from the deterministic sim; a track editor |
 | **Tooling** (`E-TOOL-*`) | scripted experiments with graphs; an hour-long 16-bot soak; a live web dashboard on the server; spectator clients; a browser viewer; dissector checks |
 | **Platform** (`E-PLAT-*`) | gamepad; local split-screen next to online play; Android build |
 

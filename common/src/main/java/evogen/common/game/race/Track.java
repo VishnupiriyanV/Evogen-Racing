@@ -12,14 +12,6 @@ public final class Track {
     public final int worldW, worldH;
     public final int[] drsFrom, drsTo;
     public final boolean gripLimited;
-    /** Tyre wear and pit stops are on (E-GAME-4); only then does the track have a pit lane. */
-    public final boolean tyres;
-    /** Pit lane centreline (empty without tyres), its half-width, and the pit stalls (the box). */
-    public final int[] pitXs, pitYs;
-    public final int pitHalfWidth;
-    /** Stall centres along the lane ({@link PitLane#STALLS} of them); stall 0 is also pitBoxX/Y. */
-    public final int[] pitStallX, pitStallY;
-    public final int pitBoxX, pitBoxY;
     /** Weather (E-GAME-5): {@link #DRY} or {@link #WET}; a wet track has less grip and traction ({@link CarSim}). */
     public final int weather;
     public static final int DRY = 0, WET = 1;
@@ -37,14 +29,6 @@ public final class Track {
         this.drsFrom = new int[0];
         this.drsTo = new int[0];
         this.gripLimited = false;
-        this.tyres = false;
-        this.pitXs = NONE;
-        this.pitYs = NONE;
-        this.pitHalfWidth = 0;
-        this.pitStallX = NONE;
-        this.pitStallY = NONE;
-        this.pitBoxX = 0;
-        this.pitBoxY = 0;
         this.weather = DRY;
     }
 
@@ -62,22 +46,13 @@ public final class Track {
                  int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
                  boolean gripLimited) {
         this(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, drsFrom,
-                drsTo, gripLimited, false, NONE, NONE, 0, NONE, NONE, DRY);
+                drsTo, gripLimited, DRY);
     }
 
     private Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
                   int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
-                  boolean gripLimited, boolean tyres, int[] pitXs, int[] pitYs, int pitHalfWidth, int[] pitStallX,
-                  int[] pitStallY, int weather) {
+                  boolean gripLimited, int weather) {
         this.weather = weather;
-        this.tyres = tyres;
-        this.pitXs = pitXs;
-        this.pitYs = pitYs;
-        this.pitHalfWidth = pitHalfWidth;
-        this.pitStallX = pitStallX;
-        this.pitStallY = pitStallY;
-        this.pitBoxX = pitStallX.length > 0 ? pitStallX[0] : 0;
-        this.pitBoxY = pitStallY.length > 0 ? pitStallY[0] : 0;
         this.xs = xs; this.ys = ys; this.halfWidth = halfWidth;
         this.cpX = cpX; this.cpY = cpY; this.cpRadius = cpRadius;
         this.startX = startX; this.startY = startY; this.startHeading = startHeading;
@@ -92,20 +67,12 @@ public final class Track {
 
     public Track withStartSlots(int[] sx, int[] sy) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, sx, sy, startHeading, laps, drsFrom,
-                drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather);
+                drsTo, gripLimited, weather);
     }
 
     public Track withDrsZones(int[] from, int[] to) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from,
-                to, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather);
-    }
-
-    /** This track with tyre wear on and a pit lane alongside the start/finish straight ({@link PitLane}). */
-    public Track withTyres() {
-        if (tyres) return this;
-        int[][] pit = PitLane.build(this);
-        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                drsFrom, drsTo, gripLimited, true, pit[0], pit[1], PitLane.HALF_WIDTH, pit[2], pit[3], weather);
+                to, gripLimited, weather);
     }
 
     /** This track in the given weather ({@link #DRY} or {@link #WET}). */
@@ -113,12 +80,12 @@ public final class Track {
         if (w == weather) return this;
         if (w != DRY && w != WET) throw new IllegalArgumentException("weather " + w);
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, w);
+                drsFrom, drsTo, gripLimited, w);
     }
 
     public boolean wet() { return weather == WET; }
 
-    /** True on the main road (the pit lane does not count). */
+    /** True on the road. */
     public boolean isOnRoad(int px, int py) {
         long hw2 = (long) halfWidth * halfWidth;
         int n = xs.length;
@@ -129,41 +96,14 @@ public final class Track {
         return false;
     }
 
-    /** True in the pit lane and off the main road (where the pit speed limit applies). */
-    public boolean inPitLane(int px, int py) {
-        return pitXs.length > 1 && onPitPolyline(px, py) && !isOnRoad(px, py);
-    }
-
-    private boolean onPitPolyline(int px, int py) {
-        long hw2 = (long) pitHalfWidth * pitHalfWidth;
-        for (int i = 0; i + 1 < pitXs.length; i++) {
-            if (distSqToSegment(px, py, pitXs[i], pitYs[i], pitXs[i + 1], pitYs[i + 1]) <= hw2) return true;
-        }
-        return false;
-    }
-
-    /** True when the point is inside a pit stall (where a stationary car gets new tyres). */
-    public boolean inPitBox(int px, int py) {
-        for (int k = 0; k < pitStallX.length; k++) {
-            long dx = px - pitStallX[k], dy = py - pitStallY[k];
-            if (dx * dx + dy * dy <= (long) PitLane.BOX_RADIUS * PitLane.BOX_RADIUS) return true;
-        }
-        return false;
-    }
-
     /**
      * Barriers stand this far beyond the road edge on both sides of the whole lap (the 3D walls are drawn
-     * here and CarSim keeps cars inside them). The pit lane is the only way past.
+     * here and CarSim keeps cars inside them).
      */
     public static final int BARRIER_GAP_PX = 44;
 
     /** Distance from the centreline to the inner face of the barriers, in px. */
     public int barrierDistance() { return halfWidth + BARRIER_GAP_PX; }
-
-    /** True in the pit lane polyline (cars there are not held by the barriers). */
-    public boolean inPitArea(int px, int py) {
-        return pitXs.length > 1 && onPitPolyline(px, py);
-    }
 
     /**
      * Closest point of the centreline to a Q16.16 position, written to {@code out} as Q16.16 x, y.
@@ -211,14 +151,14 @@ public final class Track {
 
     public Track withLaps(int newLaps) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps,
-                drsFrom, drsTo, gripLimited, tyres, pitXs, pitYs, pitHalfWidth, pitStallX, pitStallY, weather);
+                drsFrom, drsTo, gripLimited, weather);
     }
 
     public int checkpointCount() { return cpX.length; }
 
-    /** On the road or in the pit lane (both are tarmac). */
+    /** On the tarmac. */
     public boolean isOnTrack(int px, int py) {
-        return isOnRoad(px, py) || (pitXs.length > 1 && onPitPolyline(px, py));
+        return isOnRoad(px, py);
     }
 
     public boolean inCheckpoint(int cp, int px, int py) {
