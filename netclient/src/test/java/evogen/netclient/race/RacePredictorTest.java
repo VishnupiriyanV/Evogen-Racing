@@ -139,4 +139,72 @@ class RacePredictorTest {
         assertTrue(p.towedTicks > 0 || !predictTow, "the follower was towed");
         return new float[] {p.maxCorrectionPx, total, corrected};
     }
+
+    // --- E-NET-6: predicting contact with other cars ---
+
+    /**
+     * Two cars side by side; the remote one keeps leaning into mine. The server steps both and resolves contact;
+     * my inputs reach it {@code lag} ticks late (5 ticks ~ 150-170 ms RTT) and every snapshot carries the remote car.
+     * Returns {mean correction px on contact ticks, contact ticks}.
+     */
+    private double[] sideBySide(boolean predictContact, int lag) {
+        Track t = Tracks.MONZA;
+        RacePredictor p = new RacePredictor(t, 0);
+        SnapshotBuffer buffer = new SnapshotBuffer();
+        if (predictContact) p.setRemotes((tick, out) -> buffer.poseAtTick(1, tick, out[0]) ? 1 : 0);
+        CarState me = new CarState(), other = new CarState();
+        me.reset(t, 0);
+        other.reset(t, 1);
+        CarState[] both = {me, other};
+        ArrayDeque<int[]> inFlight = new ArrayDeque<>();
+        SplittableRandom r = new SplittableRandom(6);
+        double sum = 0;
+        int contacts = 0;
+        for (int tick = 1; tick <= 450; tick++) {
+            int b = Buttons.THROTTLE | (r.nextInt(8) == 0 ? Buttons.LEFT : 0);
+            inFlight.add(new int[] {p.predict(b, true), b});
+            int myButtons = 0, processed = 0xFFFF;
+            if (inFlight.size() > lag) {
+                int[] in = inFlight.poll();
+                myButtons = in[1];
+                processed = in[0];
+            }
+            CarSim.step(me, myButtons, false, t);
+            CarSim.step(other, Buttons.THROTTLE | towards(other, me), false, t);
+            boolean touched = evogen.common.game.race.CarCollisions.resolve(both, t) != 0;
+            evogen.common.game.race.RemoteCar[] row = new evogen.common.game.race.RemoteCar[2];
+            row[1] = new evogen.common.game.race.RemoteCar().set(other);
+            buffer.add(tick, row);
+            if (processed == 0xFFFF) continue;
+            p.reconcile(me, processed, tick);
+            if (touched) {
+                sum += p.lastCorrectionPx;
+                contacts++;
+            }
+        }
+        return new double[] {contacts == 0 ? 0 : sum / contacts, contacts};
+    }
+
+    /** Steer the remote car toward mine (it wants the racing line I am on). */
+    private static int towards(CarState from, CarState to) {
+        double want = Math.atan2(to.y - from.y, to.x - from.x);
+        double have = from.heading / 65536.0 * 2 * Math.PI;
+        double err = Math.atan2(Math.sin(want - have), Math.cos(want - have));
+        return err > 0.02 ? Buttons.LEFT : err < -0.02 ? Buttons.RIGHT : 0;
+    }
+
+    @Test void predictingContactShrinksTheCorrectionPerBump() {
+        double[] off = sideBySide(false, 5), on = sideBySide(true, 5);
+        System.out.printf("contact at 5 ticks lag: %d contact ticks, mean correction %.2f px without contact prediction, %.2f px with%n",
+                (int) off[1], off[0], on[0]);
+        assertTrue(off[1] > 20, "the scripted car really leans on mine: " + off[1]);
+        assertTrue(on[0] < off[0] * 0.6, "contact prediction cuts the correction per bump: " + on[0] + " vs " + off[0]);
+    }
+
+    @Test void noRemotesMeansNoContactWork() {
+        RacePredictor p = new RacePredictor(track, 0);
+        p.reconcile(p.predicted, 0xFFFF, 10);
+        p.predict(Buttons.THROTTLE, true);
+        assertEquals(0, p.predictedContacts);
+    }
 }

@@ -1,5 +1,6 @@
 package evogen.netclient.race;
 
+import evogen.common.game.race.CarCollisions;
 import evogen.common.game.race.CarSim;
 import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
@@ -28,8 +29,28 @@ public final class RacePredictor {
     public boolean hasAuthoritative;
     public boolean drsEligible;
 
+    /** The other cars on a given server tick, for contact prediction (E-NET-6). */
+    public interface Remotes {
+        /** Writes the remote cars on {@code serverTick} into {@code out}, returns how many. */
+        int fill(int serverTick, CarState[] out);
+    }
+
+    private Remotes remotes;
+    /** Server tick of the last authoritative state; pending input i is applied on baseTick + 1 + i. */
+    private int baseTick = Integer.MIN_VALUE;
+    /**
+     * The other cars as my prediction sees them: taken on baseTick, then moved one tick per predicted tick (straight on
+     * at their speed) and pushed by contacts, so a bump moves both cars as it does on the server.
+     */
+    private final CarState[] remoteBuf = new CarState[RaceCodec.MAX_PLAYERS - 1];
+    private int remoteCount;
+    private final CarState[] contactSet = new CarState[RaceCodec.MAX_PLAYERS];
+    /** Predicted ticks on which my car touched another car. */
+    public long predictedContacts;
+
     public RacePredictor(Track track, int seat) {
         this.track = track;
+        for (int i = 0; i < remoteBuf.length; i++) remoteBuf[i] = new CarState();
         predicted.reset(track, seat);
         previous.copyFrom(predicted);
         lastAuthoritative.copyFrom(predicted);
@@ -49,7 +70,41 @@ public final class RacePredictor {
         if (tow != Slipstream.NONE) towedTicks++;
         previous.copyFrom(predicted);
         CarSim.step(predicted, b, false, track, drsAllowedHere(predicted), tow);
+        if (contact()) predictedContacts++;
         return seq;
+    }
+
+    /** Predict contact with other cars (races only: qualifying cars are ghosts); null switches it off. */
+    public void setRemotes(Remotes r) { remotes = r; }
+
+    /** As {@link #reconcile(CarState, int)}, also telling which server tick the state is from (needed for contacts). */
+    public void reconcile(CarState authoritative, int lastProcessed, int serverTick) {
+        baseTick = serverTick;
+        reconcile(authoritative, lastProcessed);
+    }
+
+    /** Takes the other cars as they were on baseTick (the start of every replay). */
+    private void loadRemotes() {
+        remoteCount = remotes == null || baseTick == Integer.MIN_VALUE ? 0 : Math.min(remotes.fill(baseTick, remoteBuf), remoteBuf.length);
+    }
+
+    /**
+     * One predicted tick for the other cars, then contact as the server resolves it after every car has stepped.
+     * Remote cars carry on straight at their speed: their inputs are unknown, and a guess that turns is worse.
+     */
+    private boolean contact() {
+        if (remoteCount == 0 || predicted.finished) return false;
+        contactSet[0] = predicted;
+        int k = 1;
+        for (int i = 0; i < remoteCount; i++) {
+            CarState r = remoteBuf[i];
+            if (r.finished) continue;
+            r.x += (int) (((long) FixedTrig.cos(r.heading) * r.speed) >> 16);
+            r.y += (int) (((long) FixedTrig.sin(r.heading) * r.speed) >> 16);
+            contactSet[k++] = r;
+        }
+        for (int i = k; i < contactSet.length; i++) contactSet[i] = null;
+        return k > 1 && (CarCollisions.resolve(contactSet, track) & 1) != 0;
     }
 
     public void reconcile(CarState authoritative, int lastProcessed) {
@@ -60,9 +115,11 @@ public final class RacePredictor {
         }
         int bx = predicted.x, by = predicted.y;
         predicted.copyFrom(authoritative);
+        loadRemotes();
         for (int i = 0; i < pendCount; i++) {
             int idx = (pendStart + i) & (PENDING - 1);
             CarSim.step(predicted, pendButtons[idx], false, track, drsAllowedHere(predicted), pendTow[idx]);
+            contact();
         }
         float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;
         lastCorrectionPx = (float) Math.sqrt(dx * dx + dy * dy);

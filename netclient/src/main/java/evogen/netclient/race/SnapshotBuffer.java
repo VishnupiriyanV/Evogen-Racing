@@ -1,5 +1,6 @@
 package evogen.netclient.race;
 
+import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RemoteCar;
 
@@ -93,6 +94,30 @@ public final class SnapshotBuffer implements RaceCodec.Baselines {
     static float extrapolationLimit(int newest, int previous) {
         if (previous == Integer.MIN_VALUE) return MAX_EXTRAPOLATION_TICKS;
         return Math.max(MAX_EXTRAPOLATION_TICKS, Math.min(MAX_ADAPTIVE_EXTRAPOLATION_TICKS, newest - previous + 1f));
+    }
+
+    /**
+     * Where a remote car is on server tick {@code tick} as far as we know (E-NET-6): its newest stored sample at
+     * or before that tick, dead-reckoned along its heading at its speed for the gap (capped like extrapolation).
+     * Written into {@code out} as a CarState (Q16.16) for CarCollisions. False when the car was never seen.
+     */
+    public boolean poseAtTick(int playerId, int tick, CarState out) {
+        int best = Integer.MIN_VALUE, bi = -1;
+        for (int i = 0; i < SIZE; i++) {
+            int t = ticks[i];
+            if (t != Integer.MIN_VALUE && t <= tick && t > best && has(i, playerId)) { best = t; bi = i; }
+        }
+        if (bi < 0) return false;
+        RemoteCar c = cars[bi][playerId];
+        double heading = c.qh * (Math.PI * 2 / 256);
+        double ahead = c.qs / 256.0 * Math.min(tick - best, MAX_EXTRAPOLATION_TICKS) * 65536.0;
+        out.x = (c.qx << RemoteCar.POS_SHIFT) + (int) Math.round(Math.cos(heading) * ahead);
+        out.y = (c.qy << RemoteCar.POS_SHIFT) + (int) Math.round(Math.sin(heading) * ahead);
+        out.heading = (c.qh << 8) & 0xFFFF;
+        out.speed = c.qs << 8;
+        out.lat = 0;
+        out.finished = c.finished();
+        return true;
     }
 
     public int bufferDepth(int playerId, double renderTick) {

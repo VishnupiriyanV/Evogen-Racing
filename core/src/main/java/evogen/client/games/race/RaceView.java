@@ -218,7 +218,7 @@ public final class RaceView {
         ticksLeft = s.ticksLeft();
         if (predictor != null) {
             predictor.drsEligible = s.drsEligible();
-            predictor.reconcile(s.own(), s.lastProcessed());
+            predictor.reconcile(s.own(), s.lastProcessed(), s.serverTick());
         }
     }
 
@@ -298,6 +298,8 @@ public final class RaceView {
         ctx.scene.enableShadows(50);
         int seat = seatOf(myId);
         if (seat >= 0) predictor = new RacePredictor(track, seat);
+        // E-NET-6: predict bumps with the other cars in a race (qualifying cars are ghosts)
+        if (predictor != null && !qualifying) predictor.setRemotes(this::remotesAt);
         tvCameras = predictor == null;
         if (qualifying && seats.length == 1 && predictor != null) ghostView = GhostView.load(track);
         ctx.banner.show(qualifying ? "QUALIFYING" : track.name.toUpperCase(), Palette.NEON_CYAN, 1.0f);
@@ -832,6 +834,16 @@ public final class RaceView {
         line3.append("buf ").append(minBufferDepth()).append("  delay ").append(Math.round(interpDelay * MS_PER_TICK))
                 .append(manualDelay ? " ms manual" : " ms auto").append("  extrap ").append(extrapolatingCount()).append("  undec ").append(undecodable);
         return true;
+    }
+
+    /** The other cars still racing on a server tick, for contact prediction. */
+    private int remotesAt(int serverTick, CarState[] out) {
+        int n = 0;
+        for (int id : seats) {
+            if (id == myId || id < 0 || id >= MAX || outPosition[id] != 0 || n == out.length) continue;
+            if (snapshots.poseAtTick(id, serverTick, out[n])) n++;
+        }
+        return n;
     }
 
     public Object[] csvExtras() {

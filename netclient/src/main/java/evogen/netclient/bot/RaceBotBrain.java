@@ -2,6 +2,7 @@ package evogen.netclient.bot;
 
 import java.nio.ByteBuffer;
 import evogen.common.game.GameConstants;
+import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.RemoteCar;
@@ -75,6 +76,11 @@ public final class RaceBotBrain {
         inputRedundancy = Math.max(1, Math.min(RaceCodec.MAX_INPUTS, n));
     }
 
+    private boolean contactPrediction = true;
+
+    /** Predict bumps with the other cars in a race (E-NET-6); on by default, off for the before/after experiment. */
+    public void setContactPrediction(boolean on) { contactPrediction = on; }
+
     /** grid: player ids in starting order; my index in it is my grid slot. */
     public void begin(int myPlayerId, int[] grid) {
         myId = myPlayerId;
@@ -118,7 +124,7 @@ public final class RaceBotBrain {
             lastTick = s.serverTick();
             phase = s.phase();
             predictor.drsEligible = s.drsEligible();
-            predictor.reconcile(s.own(), s.lastProcessed());
+            predictor.reconcile(s.own(), s.lastProcessed(), s.serverTick());
             otherCount = 0;
             for (RemoteCar r : s.remotes()) {
                 if (r == null || !r.present || otherCount == others.length / 2) continue;
@@ -192,7 +198,17 @@ public final class RaceBotBrain {
         if (t == null) return;
         track = t;
         predictor = new RacePredictor(track, seat);
+        if (contactPrediction && partCode == evogen.common.game.WeekendPart.RACE.code) predictor.setRemotes(this::remotesAt);
         pendingTrack = null;
+    }
+
+    private int remotesAt(int serverTick, CarState[] out) {
+        int n = 0;
+        for (int id : grid) {
+            if (id == myId || n == out.length) continue;
+            if (snapshots.poseAtTick(id, serverTick, out[n])) n++;
+        }
+        return n;
     }
 
     public void onTick(BotActions act) {

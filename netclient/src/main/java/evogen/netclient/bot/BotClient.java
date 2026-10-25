@@ -46,6 +46,7 @@ public final class BotClient {
     private volatile String trackPart = "";
     private volatile Object[] csvExtras;
     private volatile boolean adaptiveDelay;
+    private volatile boolean contactPrediction = true;
     private volatile int inputRedundancy = evogen.common.game.race.RaceCodec.DEFAULT_INPUT_REDUNDANCY;
     private final java.util.ArrayDeque<NetEvent.Message> early = new java.util.ArrayDeque<>();
 
@@ -92,6 +93,9 @@ public final class BotClient {
 
     /** INPUT_CMD redundancy for every brain this bot starts (E-NET-3). */
     public void setInputRedundancy(int n) { inputRedundancy = n; }
+
+    /** Contact prediction for every brain this bot starts (E-NET-6, on by default). */
+    public void setContactPrediction(boolean on) { contactPrediction = on; }
 
     /** Adaptive interpolation delay for every brain this bot starts (E-NET-4). */
     public void setAdaptiveDelay(boolean on) { adaptiveDelay = on; }
@@ -200,6 +204,7 @@ public final class BotClient {
         brain = new RaceBotBrain(brainPart);
         brain.setInputRedundancy(inputRedundancy);
         brain.setAdaptiveDelay(adaptiveDelay);
+        brain.setContactPrediction(contactPrediction);
         brain.begin(model.myId, model.grid);
         // snapshots and the TRACK event can overtake PART_START on a lossy, reordering network
         for (NetEvent.Message m; (m = early.poll()) != null; ) routeToBrain(m);
