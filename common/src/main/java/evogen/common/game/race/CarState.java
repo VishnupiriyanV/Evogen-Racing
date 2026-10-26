@@ -14,7 +14,7 @@ public final class CarState {
     public void reset(Track t, int slot) {
         x = t.startX[slot] << 16;
         y = t.startY[slot] << 16;
-        heading = t.startHeading;
+        heading = t.startHeadingOf(slot);
         speed = 0;
         lat = 0;
         lap = 0;

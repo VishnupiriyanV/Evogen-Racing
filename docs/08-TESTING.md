@@ -125,7 +125,7 @@ One paragraph per experiment: setup, figure, median/p95, interpretation, limitat
 1. (30 s) Architecture slide: authoritative server, 12-byte header, the part byte, the weekend FSM.
 2. (45 s) Host on machine A with a two-track calendar; machine B joins with the invite code; add two
    bots. F3 netgraph on: RTT, heartbeats, bandwidth.
-3. (60 s) Qualifying: cars are ghosts, lap times arrive as reliable `EVENT LAP` messages, the timing
+3. (60 s) Qualifying: cars leave the paddock beside the start straight, lap times arrive as reliable `EVENT LAP` messages, the timing
    tower re-sorts. Point at the classification screen: the server's grid.
 4. (90 s) Race: start lights, F4 ghost at `perfect`, then F5 to `wifi` — own car still instant, ghost
    lags, Δ small; remote cars smooth. F6 to TCP → stutter; back to UDP → smooth.

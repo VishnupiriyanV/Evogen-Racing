@@ -74,7 +74,7 @@ public final class RacePredictor {
         return seq;
     }
 
-    /** Predict contact with other cars (races only: qualifying cars are ghosts); null switches it off. */
+    /** Predict contact with other cars (every part has contact); null switches it off. */
     public void setRemotes(Remotes r) { remotes = r; }
 
     /** As {@link #reconcile(CarState, int)}, also telling which server tick the state is from (needed for contacts). */
@@ -194,4 +194,9 @@ public final class RacePredictor {
     }
 
     public int pendingCount() { return pendCount; }
+
+    /** How many other cars the contact prediction carries; {@link #remote(int)} is one on my latest predicted tick. */
+    public int remoteCount() { return remoteCount; }
+
+    public CarState remote(int i) { return remoteBuf[i]; }
 }

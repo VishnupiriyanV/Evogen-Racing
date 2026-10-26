@@ -40,7 +40,8 @@ class HandlingTest {
             ticks++;
         }
         assertEquals(0, s.lat, "grip catches the slide");
-        assertTrue(ticks > 1 && ticks < 30, "in a controllable time: " + ticks + " ticks");
+        // grip 0.35 (2026-10-27): a slide from 8 ticks of full lock at top speed is caught on the first straight tick
+        assertTrue(ticks >= 1 && ticks < 30, "in a controllable time: " + ticks + " ticks");
     }
 
     @Test void counterSteerCatchesASlideFaster() {

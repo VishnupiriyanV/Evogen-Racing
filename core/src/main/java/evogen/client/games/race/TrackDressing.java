@@ -94,7 +94,10 @@ final class TrackDressing {
         for (int i = 0; i < g.n; i++) {
             boolean inside = g.outsideSide(i) != side;
             boolean folds = inside && g.absRadius(i) < off[i] * 1.3f;
-            on[i] = !folds && g.clearOfRoad(g.ox(i, side * off[i]), g.oz(i, side * off[i]), g.hw + 0.7f);
+            float wx = g.ox(i, side * off[i]), wz = g.oz(i, side * off[i]);
+            // open along the qualifying paddock: the garages stand there instead
+            boolean paddock = g.track.inPaddock(Math.round(wx / Scene3D.UNIT), Math.round(-wz / Scene3D.UNIT));
+            on[i] = !folds && !paddock && g.clearOfRoad(wx, wz, g.hw + 0.7f);
         }
         return on;
     }

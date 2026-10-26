@@ -544,10 +544,13 @@ public final class Session implements UdpServer.Handler {
         }
     }
 
-    static final int QUALI_MIN_S = 60, QUALI_MAX_S = 180;
-    static final double QUALI_PACE_PX_S = 130, QUALI_LAPS_WORTH = 2.2;
+    static final int QUALI_MIN_S = 90, QUALI_MAX_S = 300;
+    static final double QUALI_PACE_PX_S = 130, QUALI_LAPS_WORTH = 3.2;
 
-    /** --quali-seconds if given, else time for about two flying laps at a typical pace on this track. */
+    /**
+     * --quali-seconds if given, else time for about three laps at a typical pace on this track (two until 2026-10-27;
+     * drivers can vote to end it early), plus the time the last garage waits to be released.
+     */
     private int qualiSeconds(int trackId) {
         if (config.timeTrial()) return config.timeTrialMinutes() * 60;
         if (config.qualiSeconds() > 0) return config.qualiSeconds();
@@ -557,7 +560,8 @@ public final class Session implements UdpServer.Handler {
             int j = (i + 1) % t.xs.length;
             lap += Math.hypot(t.xs[j] - t.xs[i], t.ys[j] - t.ys[i]);
         }
-        return (int) Math.max(QUALI_MIN_S, Math.min(QUALI_MAX_S, Math.round(lap / QUALI_PACE_PX_S * QUALI_LAPS_WORTH)));
+        int release = evogen.common.game.race.Paddock.releaseTick(seatOrder().size() - 1) / GameConstants.TICK_HZ;
+        return release + (int) Math.max(QUALI_MIN_S, Math.min(QUALI_MAX_S, Math.round(lap / QUALI_PACE_PX_S * QUALI_LAPS_WORTH)));
     }
 
     private List<Integer> seatOrder() {

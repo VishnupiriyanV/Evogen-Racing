@@ -18,6 +18,8 @@ public final class AssetPaths {
     public static final String TEX_CONCRETE = "textures/track/concrete.jpg";
     public static final String TEX_SKY_NIGHT = "textures/sky/night.jpg";
     public static final String MODEL_TYRE = "models/track/tyre.obj";
+    /** The qualifying paddock's pit building (Kenney Racing Kit, CC0). */
+    public static final String MODEL_PIT_GARAGE = "models/race/pitsGarage.obj", MODEL_PIT_OFFICE = "models/race/pitsOfficeRoof.obj";
     public static final String CAR_MODEL = "models/race/f2002/f2002.obj";
     public static final String CAR_LIVERY = "models/race/f2002/livery.png";
     public static final String CAR_FALLBACK = "models/race/raceCarWhite.obj";

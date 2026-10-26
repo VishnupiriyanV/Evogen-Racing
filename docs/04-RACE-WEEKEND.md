@@ -33,8 +33,21 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 
 ## 3. Qualifying
 
-- Every driver is on track at once, starting from the grid slots in seat order.
-- **Cars are ghosts** — `CarCollisions` is not applied, so nobody can block or punt anyone.
+- Every driver is on track at once, starting **from the paddock** in seat order: a tarmac strip beside
+  the start straight, between the road and the barrier, with two staggered columns of garage slots and
+  the pit building behind the wall (`Paddock`, `Track.withPaddock()`). Cars drive out onto the circuit
+  at the green light. On a short straight the strip runs on past the line; the paddock is tarmac only
+  in qualifying (in the race the strip is run-off and cars start on the grid).
+- **Contact is on**, as in the race (`CarCollisions`).
+- **Garages:** two cars share a garage; they start inside it, nose to the pit lane. The barrier is open
+  along the paddock and stands behind the garages instead. Cars leave **one after another**: grid slot
+  s may move `Paddock.releaseTick(s)` = s × 45 ticks (1.5 s) after lights out; the server zeroes its
+  inputs until then and the HUD shows PIT EXIT IN n.
+- **Length:** `--quali-seconds`, or by default about three laps of the track at a typical pace
+  (90–300 s) plus the last slot's release wait.
+- **Skip vote:** a driver presses V to vote to end qualifying (again to take it back; `VOTE_SKIP`).
+  When every connected human driver has voted, the session ends at once (bots do not vote and are
+  not waited for). The tally is broadcast as `EVENT 6 SKIP_VOTES` and shown above the HUD.
 - Laps are unlimited (`RaceGame.QUALI_LAPS = 255`); nobody "finishes".
 - Every crossing of the finish line after the start completes a lap. The first lap starts at the
   green light from a standing start, so it is slower; later laps are flying laps.

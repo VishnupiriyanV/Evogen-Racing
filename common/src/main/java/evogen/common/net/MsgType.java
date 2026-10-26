@@ -32,6 +32,8 @@ public final class MsgType {
     public static final int TUNNEL = 0x58;
     /** TCP lobby, C→S: pick a team (E-GAME-9). From the lane's assigned 0x18–0x1B block. */
     public static final int SET_TEAM = 0x18;
+    /** Channel 2, C→S: {@code part u8, vote u8} — vote (1) or take back (0) a vote to end qualifying now. */
+    public static final int VOTE_SKIP = 0x19;
 
     /** E-NET-13 LAN discovery, UDP 47002, outside the game Connection (DiscoveryCodec). */
     public static final int DISCOVER = 0x5A;
@@ -80,6 +82,7 @@ public final class MsgType {
             case RV_RELAY -> "RV_RELAY";
             case RV_PUNCH -> "RV_PUNCH";
             case SET_TEAM -> "SET_TEAM";
+            case VOTE_SKIP -> "VOTE_SKIP";
             default -> String.format("0x%02x?", code);
         };
     }

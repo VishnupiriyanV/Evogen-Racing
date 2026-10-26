@@ -35,10 +35,10 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
             return new HowToPlay("QUALIFYING", "One lap. Make it count.",
                     new String[] {
                             "Set your fastest lap before the clock runs out.",
-                            "Cars are ghosts: nobody can block or hit you.",
+                            "You start in your garage: leave when PIT EXIT counts down.",
+                            "Press V to vote to end the session; all drivers voting ends it.",
                             "Every lap is timed; only your best one counts.",
                             "Fastest lap starts on pole, slowest at the back.",
-                            "DRS is free to use in every DRS zone.",
                             "No lap time? You start behind everyone who set one."},
                     new String[][] {{"Timing tower", "best laps, fastest first"}, {"Clock", "time left in the session"}},
                     "ON SCREEN", DRIVING);

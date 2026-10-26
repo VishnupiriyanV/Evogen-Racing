@@ -283,6 +283,7 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | F11 | fullscreen | |
 | `[` / `]` | interpolation delay −/+ 1 tick | on track; shown in netgraph |
 | C | chase cam ↔ TV cameras | on track |
+| V | vote to end qualifying (again: take the vote back) | qualifying, while it runs |
 | P | prediction on/off (experiment 1) | on track; off = draw and follow the last server car, inputs still predicted and sent; pink toast; CSV `prediction` column |
 | Esc | pause overlay | on track; back on menus; closes help first |
 

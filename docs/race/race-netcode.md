@@ -13,7 +13,7 @@ both parts of a race weekend (`docs/04-RACE-WEEKEND.md`): qualifying (§13) and 
 - Up to 4 cars, `--laps` laps (default 3) of one of four circuits (§12); a 3D chase or TV camera.
 - 4 checkpoint zones in order 1 → 2 → 3 → 0 (0 is the finish line). A lap counts when you reach
   zone 0 after zone 3. Missing a checkpoint means you must go back for it.
-- **Race:** car-to-car contact is on (§12 Collisions). **Qualifying:** cars are ghosts (§13).
+- Car-to-car contact is on in every part (§12 Collisions). **Qualifying** starts from the paddock (§13).
 - Off track (beyond the neon edges) your top speed drops to 75 px/s.
 - 3-second countdown with five start lights (inputs ignored), then race. When the first car finishes, the others have
   **20 s** to finish. Hard cap 150 s.
@@ -295,11 +295,17 @@ These extend the spec above; everything else is unchanged.
   Clients and bots start predicting only after it arrives.
 - **Quantisation.** Remote positions are 1/8 px (`qx = x >> 13`) so an i16 covers 4095 px. Sizes on the
   wire are unchanged.
-- **Collisions.** After all cars step (not during the countdown), `CarCollisions.resolve` treats racing
-  cars as circles of radius 11 px: overlapping pairs are pushed apart equally and both keep 3/4 of
-  their speed. Finished cars are ghosts. Integer-only, fixed pair order, so deterministic. The client
-  does not predict contact with other cars; the next snapshot corrects it (visible as a small
-  `pred` correction in the netgraph), and the view throws sparks when cars touch.
+- **Collisions.** After all cars step (not during the countdown), `CarCollisions.resolve` treats each
+  racing car as three circles (r 6 px, 9 px apart: 30 × 12 px). Overlapping pairs are pushed apart
+  equally and **bump**: they swap the part of their velocity along the contact normal (equal masses,
+  restitution 1/4) and keep 127/128 of the rest. Side by side that is a sideways nudge (a slide the
+  tyres catch) with forward speed kept; nose to tail the car behind gives speed to the one ahead.
+  (Until 2026-10-27 both cars lost 1/16 of their speed per tick of contact at any angle and kept their
+  sideways velocity, so wheel-to-wheel cars bled speed and bounced off each other every tick.)
+  Finished cars are ghosts. Integer-only, fixed pair order, so deterministic. The client predicts
+  contact (E-NET-6); cars within 60–120 px of mine are drawn at the predictor's present-tick copy, and
+  corrections (mine and those copies') are eased out at rate 10/s instead of snapping (a jump over
+  40 px snaps). Sparks only on a predicted contact.
 - **Camera.** On tracks larger than the screen the camera follows the local car with a short
   look-ahead (clamped to the world) and a minimap shows the whole circuit.
 - **Night-race presentation (client only, 2026-10-14).** `RaceScene3D` builds the circuit from
@@ -329,7 +335,13 @@ These extend the spec above; everything else is unchanged.
 durationTicks)` where `durationTicks = --quali-seconds × 30`.
 
 - **Laps:** the track is copied with `QUALI_LAPS = 255`, so nobody finishes; `PART_START.laps` says 255.
-- **Ghosts:** `CarCollisions` is skipped, so cars never touch.
+- **Contact:** on, as in the race (it was off until 2026-10-27).
+- **Paddock start:** the track is `withPaddock()`: start slots become garages on a tarmac strip
+  beside the start straight (`Paddock`: from the road edge to the barrier line, two columns 18 px
+  apart, rows 40 px apart, front slot 24 px before the line, sliding past the line on a short
+  straight; a garage that would touch another where the road kinks moves back). The TRACK event's
+  flags bit2 and the replay's `FLAG_PADDOCK` carry it, so clients, bots and replays build the same
+  slots. `isOnTrack` counts the strip as tarmac only on that track.
 - **Clock:** COUNTDOWN → RUNNING → DONE when `durationTicks` have passed in RUNNING (no FINISHING).
   While RUNNING, `ticksLeft` carries the remaining session time, which the HUD shows as `TIME m:ss`.
   `maxDurationTicks()` = countdown + duration + 60 + 30 ticks.
@@ -352,8 +364,7 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
 - **Sim.** `CarSim.step(s, buttons, frozen, t, drsAllowed, towFactor)`; the older overloads pass
   `Slipstream.NONE` (exactly 1.0), so `CarSimTest`'s hash is unchanged.
 - **Server.** `RaceGame.tick` decides every car's tow from the positions at the *start* of the tick
-  (before anyone moves), then steps. Tow applies in both parts (cars are ghosts in qualifying but
-  still punch a hole in the air). Nothing new goes on the wire.
+  (before anyone moves), then steps. Tow applies in both parts (in qualifying too). Nothing new goes on the wire.
 - **Client prediction.** The predictor cannot know the server's tow, so it guesses it:
   `RacePredictor.setTowCars(...)` takes the other cars as the view sees them and dead-reckons them
   `leadTicks` ahead along their heading at their latest snapshot speed. `RaceView` passes its

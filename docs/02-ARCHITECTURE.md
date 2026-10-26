@@ -139,7 +139,8 @@ Paths: `<module>/src/main/java/<package path>/<Class>.java`. Tests mirror under 
 | | `LobbyCodec` | encode/decode HELLO, WELCOME, LOBBY_STATE, SET_READY, SET_AVATAR, REJECT |
 | | `WeekendPart` | enum with explicit wire `code`: QUALIFYING(1), RACE(2); first byte of every game message |
 | `evogen.common.game.race` | `Buttons` (R), `Track` (R), `Tracks` (R), `CarState` (R), `CarSim` (R) | deterministic car sim; four circuits |
-| | `CarCollisions` | integer-only car-to-car contact (race only; qualifying cars are ghosts) |
+| | `CarCollisions` | integer-only car-to-car contact (every part) |
+| | `Paddock` | the qualifying paddock beside the start straight: strip and garage slots (`Track.withPaddock()`) |
 | | `RaceCodec` | snapshot write/read (own car full precision, remote quantised + delta), INPUT_CMD, EV_TRACK, EV_LAP |
 | | `RemoteCar`, `RaceSnapshot` | quantised remote car fields; decoded snapshot |
 

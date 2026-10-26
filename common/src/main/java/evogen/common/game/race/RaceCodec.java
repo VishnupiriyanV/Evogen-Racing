@@ -234,12 +234,12 @@ public final class RaceCodec {
 
     public static final int EV_TRACK = 1;
 
-    /** EVENT 1 TRACK flags byte (appended), bit1: the track is wet (E-GAME-5). Bit0 is unused (tyres were cut). */
-    public static final int TRACK_WET = 1 << 1;
+    /** EVENT 1 TRACK flags byte (appended), bit1: the track is wet (E-GAME-5), bit2: cars start in the paddock. Bit0 is unused (tyres were cut). */
+    public static final int TRACK_WET = 1 << 1, TRACK_PADDOCK = 1 << 2;
 
     /** The flags byte that describes a track's rules. */
     public static int trackFlags(Track t) {
-        return t.wet() ? TRACK_WET : 0;
+        return (t.wet() ? TRACK_WET : 0) | (t.hasPaddock() ? TRACK_PADDOCK : 0);
     }
 
     public static void writeTrack(ByteBuffer b, int trackId, int laps) {
@@ -268,6 +268,7 @@ public final class RaceCodec {
         Track t = Tracks.byId(info[0]);
         if (t.laps != info[1]) t = t.withLaps(info[1]);
         if (info.length > 2 && (info[2] & TRACK_WET) != 0) t = t.withWeather(Track.WET);
+        if (info.length > 2 && (info[2] & TRACK_PADDOCK) != 0) t = t.withPaddock();
         return t;
     }
 
@@ -298,6 +299,29 @@ public final class RaceCodec {
     /** {playerId, lap, position}; call after the sub-code byte. */
     public static int[] readEliminated(ByteBuffer b) {
         return new int[] {b.get() & 0xFF, b.get() & 0xFF, b.get() & 0xFF};
+    }
+
+    /** Qualifying skip vote: {@code votes} of the {@code needed} human drivers want the session over. */
+    public static final int EV_SKIP_VOTES = 6;
+
+    public static void writeSkipVotes(ByteBuffer b, int votes, int needed) {
+        b.put((byte) EV_SKIP_VOTES);
+        b.put((byte) votes);
+        b.put((byte) needed);
+    }
+
+    /** {votes, needed}; call after the sub-code byte. */
+    public static int[] readSkipVotes(ByteBuffer b) {
+        return new int[] {b.get() & 0xFF, b.get() & 0xFF};
+    }
+
+    /** VOTE_SKIP body after the part byte. */
+    public static void writeVoteSkip(ByteBuffer b, boolean skip) {
+        b.put((byte) (skip ? 1 : 0));
+    }
+
+    public static boolean readVoteSkip(ByteBuffer b) {
+        return (b.get() & 0xFF) != 0;
     }
 
     public static void writeInput(ByteBuffer b, int[] seqs, int[] buttons, int count) {

@@ -81,8 +81,16 @@ class RaceGameTest {
         run(4, 30 * 150);
         assertTrue(game.isComplete());
         Map<Integer, Integer> pl = game.placements();
-        assertEquals(Map.of(0, 1, 1, 2, 2, 3, 3, 4), pl);
         for (int p = 0; p < 4; p++) assertTrue(game.car(p).finished, "car " + p);
+        // places follow the finish ticks; the never-lazy car wins and the laziest is last (cars 1 and 2, lifting
+        // 1 and 2 ticks in 10, are close enough for first-lap contact to decide between them)
+        for (int p = 0; p < 4; p++) {
+            for (int q = 0; q < 4; q++) {
+                if (game.finishTickOf(p) < game.finishTickOf(q)) assertTrue(pl.get(p) < pl.get(q), p + " finished before " + q);
+            }
+        }
+        assertEquals(1, pl.get(0));
+        assertEquals(4, pl.get(3));
     }
 
     @Test void inputsAreIgnoredDuringCountdown() {
@@ -244,14 +252,18 @@ class RaceGameTest {
             }
         }
         assertEquals(3, outs.size(), "one car out at the end of laps 2, 3 and 4");
-        int[][] expected = {{3, 2, 4}, {2, 3, 3}, {1, 4, 2}};
-        for (int i = 0; i < 3; i++) assertArrayEquals(expected[i], outs.get(i), "elimination " + i + ": {id, lap, position}");
+        assertArrayEquals(new int[] {3, 2, 4}, outs.get(0), "the laziest car is out first");
+        for (int i = 1; i < 3; i++) {
+            assertEquals(2 + i, outs.get(i)[1], "elimination " + i + " after lap " + (2 + i));
+            assertEquals(4 - i, outs.get(i)[2], "elimination " + i + " classified P" + (4 - i));
+        }
+        assertEquals(java.util.Set.of(1, 2), java.util.Set.of(outs.get(1)[0], outs.get(2)[0]));
         assertTrue(game.car(0).finished);
         for (int p = 1; p < 4; p++) {
             assertTrue(game.eliminated(p));
             assertFalse(game.car(p).finished, "an eliminated car never finishes");
         }
-        assertEquals(Map.of(0, 1, 1, 2, 2, 3, 3, 4), game.placements(), "elimination order reversed");
+        assertEquals(Map.of(0, 1, outs.get(2)[0], 2, outs.get(1)[0], 3, 3, 4), game.placements(), "elimination order reversed");
 
         ByteBuffer out = ByteBuffer.allocate(512);
         game.writeSnapshotFor(0, ctx.tick, out);

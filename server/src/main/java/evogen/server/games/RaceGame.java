@@ -13,6 +13,7 @@ import evogen.common.game.PlayerInfo;
 import evogen.common.game.race.CarCollisions;
 import evogen.common.game.race.CarSim;
 import evogen.common.game.race.CarState;
+import evogen.common.game.race.Paddock;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.RemoteCar;
@@ -162,6 +163,7 @@ public final class RaceGame {
         if (part == WeekendPart.SPRINT) laps = Math.max(1, laps / 2);
         track = laps == base.laps ? base : base.withLaps(laps);
         track = track.withWeather(ctx.config().weatherFor(trackId));
+        if (qualifying()) track = track.withPaddock();   // qualifying starts from the garages
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
         mode = switch (ctx.config().snapshotMode()) {
             case "naive" -> Mode.NAIVE;
@@ -187,6 +189,7 @@ public final class RaceGame {
             finishTick[id] = -1;
             baselineTick[id] = -1;
             bestLap[id] = SessionCodec.NO_LAP;
+            connected[id] = seats.get(s).connected();
         }
         if (!qualifying() && ctx.config().elimination()) elimination = new Elimination();
         storeHistory(tick);
@@ -216,6 +219,14 @@ public final class RaceGame {
     }
 
     public void onMessage(int playerId, int type, ByteBuffer body) {
+        if (type == MsgType.VOTE_SKIP && playerId < seated.length && seated[playerId]) {
+            try {
+                onVoteSkip(playerId, RaceCodec.readVoteSkip(body));
+            } catch (BufferUnderflowException e) {
+                ctx.log("short vote from " + playerId);
+            }
+            return;
+        }
         if (type != MsgType.INPUT_CMD || playerId >= seated.length || !seated[playerId]) {
             ctx.log("unexpected " + MsgType.name(type) + " from " + playerId);
             return;
@@ -321,6 +332,7 @@ public final class RaceGame {
         for (PlayerInfo p : seats) {
             int id = p.id();
             int b = consume(id);
+            if (inGarage(slot, t)) b = 0;   // still waiting for its turn to leave the garage
             int lapBefore = cars[id].lap;
             boolean drs = drsAllowed(id);
             recordRow[slot++] = b | (drs ? ReplayFile.DRS_ALLOWED : 0);
@@ -337,7 +349,7 @@ public final class RaceGame {
             for (PlayerInfo p : seats) bufferedSum[p.id()] += inputs[p.id()].count;
             if (++statsTicks % STATS_LOG_TICKS == 0) logInputStats();
         }
-        if (!frozen && !qualifying()) collide();
+        if (!frozen) collide();
         switch (phase) {
             case RaceSnapshot.PHASE_COUNTDOWN -> { if (t - phaseTick >= countdownTicks) startRunning(); }
             case RaceSnapshot.PHASE_RUNNING -> {
@@ -364,6 +376,50 @@ public final class RaceGame {
 
     /** The tow factor this car drove with on the last tick (for tests and logs). */
     int towOf(int id) { return tow[id]; }
+
+    /** Qualifying from the paddock: a car may leave its garage only at its release tick (Paddock.releaseTick). */
+    private boolean inGarage(int slot, int t) {
+        if (!qualifying() || !track.hasPaddock()) return false;
+        return phase == RaceSnapshot.PHASE_COUNTDOWN || phase == RaceSnapshot.PHASE_RUNNING && t - phaseTick < Paddock.releaseTick(slot);
+    }
+
+    // Qualifying skip vote: when every connected human driver has voted, the session ends now.
+    private final boolean[] skipVote = new boolean[GameConstants.MAX_PLAYERS];
+    private final boolean[] connected = new boolean[GameConstants.MAX_PLAYERS];
+
+    private void onVoteSkip(int playerId, boolean skip) {
+        PlayerInfo p = seat(playerId);
+        if (!qualifying() || p == null || p.bot() || phase != RaceSnapshot.PHASE_RUNNING) return;
+        if (skipVote[playerId] == skip) return;
+        skipVote[playerId] = skip;
+        ctx.log("player " + playerId + (skip ? " votes" : " takes back the vote") + " to end qualifying");
+        countSkipVotes(-1);
+    }
+
+    /** Broadcasts (to = -1) or sends the tally, and ends qualifying when every connected human has voted. */
+    private void countSkipVotes(int to) {
+        if (!qualifying()) return;
+        int votes = 0, needed = 0;
+        for (PlayerInfo p : seats) {
+            if (p.bot() || !connected[p.id()]) continue;
+            needed++;
+            if (skipVote[p.id()]) votes++;
+        }
+        scratch.clear();
+        scratch.put((byte) part.code);
+        RaceCodec.writeSkipVotes(scratch, votes, needed);
+        if (to < 0) ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
+        else ctx.sendTo(to, Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
+        if (needed > 0 && votes == needed && phase == RaceSnapshot.PHASE_RUNNING) {
+            ctx.log("every driver voted: qualifying ends now");
+            setPhase(RaceSnapshot.PHASE_DONE);
+        }
+    }
+
+    private PlayerInfo seat(int id) {
+        for (PlayerInfo p : seats) if (p.id() == id) return p;
+        return null;
+    }
 
     private void startRunning() {
         setPhase(RaceSnapshot.PHASE_RUNNING);
@@ -589,10 +645,12 @@ public final class RaceGame {
             baselineTick[playerId] = -1;
             priority.reset(playerId);
         }
+        if (playerId < this.connected.length) this.connected[playerId] = connected;
         if (connected) {
             sendTrack(playerId);
             if (elimination != null) for (int id : elimination.order()) sendEliminated(playerId, id, 0);
         }
+        if (qualifying() && phase == RaceSnapshot.PHASE_RUNNING) countSkipVotes(-1);   // who is needed has changed
     }
 
     public boolean isComplete() {
@@ -677,7 +735,7 @@ public final class RaceGame {
         if (bestLap[id] == SessionCodec.NO_LAP) return null;
         int end = bestLapEnd[id] - startTick;
         ReplayFile all = recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(),
-                new ReplayFile.Result[0]);
+                new ReplayFile.Result[0]).withFlags(ReplayFile.rulesOf(track));   // the paddock start, rain
         return all.slotZeroOnly(end, new ReplayFile.Result(id, 1, end, bestLap[id], 0));
     }
 

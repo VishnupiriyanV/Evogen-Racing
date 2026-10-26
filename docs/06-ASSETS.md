@@ -15,7 +15,8 @@ assets/
   avatars/      avatar_0.png … avatar_7.png            Kenney Animal Pack portraits (no longer drawn: helmets are procedural, E-POL-3)
                 helmet_0.png … helmet_7.png (optional)  white helmet art, tinted per team; absent → procedural helmet
   models/race/  raceCarWhite, grandStandCovered, overheadLights, lightPostLarge, bannerTowerGreen/Red,
-                flagCheckers, pylon, tentLong, treeLarge, treeSmall  (.obj/.mtl + Textures/)   Kenney Racing Kit
+                flagCheckers, pylon, tentLong, treeLarge, treeSmall,
+                pitsGarage, pitsOfficeRoof (+ Textures/tankco.png)  (.obj/.mtl + Textures/)   Kenney Racing Kit
   models/pets/  pet_0 … pet_7 (.obj/.mtl + Textures/colormap.png)                               Kenney Cube Pets
   models/track/ tyre.obj/.mtl + textures/   scanned tyre for corner tyre stacks              Poly Haven
   textures/track/ asphalt.jpg  grass.jpg  gravel.jpg  concrete.jpg   photo-scanned surfaces   Poly Haven
@@ -42,6 +43,7 @@ without changing those.
 | Track surfaces | `Assets.tiled` (mipmapped, repeating) → `RaceTextures`; photo textures are tiled tighter (`TrackDressing.PHOTO_*_TILE`) | `RaceTextures` generates grass, asphalt and gravel; walls go flat grey |
 | Night sky | `RaceScene3D.buildSky` → an unlit inward sphere drawn first by `Scene3D` | the scene's clear colour, plus low-poly Kenney trees |
 | Tyre stacks | `Models.file(AssetPaths.MODEL_TYRE)`, 3-high stacks on the outside of gravel-trap corners (max 18) | none |
+| Pit building | `AssetPaths.MODEL_PIT_GARAGE` / `MODEL_PIT_OFFICE` (Kenney Racing Kit, CC0), one garage per paddock row behind the barrier, an office at each end (`RaceScene3D.buildPaddock`, qualifying only) | the paddock strip and painted garage boxes without buildings |
 | Sounds | `Audio.play`, `Audio.loop` for the engine layers and `tyre` (`EngineSound` crossfades `engine_low/mid/high`) | silence; any engine layer missing → the single `engine.ogg`, also missing → silence |
 | Music | `Audio.music` (crossfade 0.5 s) | silence |
 

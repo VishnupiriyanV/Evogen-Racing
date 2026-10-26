@@ -30,6 +30,7 @@ import evogen.common.game.race.RemoteCar;
 import evogen.common.game.race.Track;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Header;
+import evogen.common.game.race.Paddock;
 import evogen.common.net.MsgType;
 import evogen.netclient.ClientModel;
 import evogen.netclient.ServerClock;
@@ -49,7 +50,10 @@ public final class RaceView {
 
     private static final float VIEW_W = 960, VIEW_H = 540;
     private static final float MAP_BOX = 200, MAP_RIGHT = 948, MAP_TOP = 490;
-    private static final float CONTACT_PX = 24f, SPARK_COOLDOWN = 0.25f;
+    private static final float CONTACT_PX = 40f, SPARK_COOLDOWN = 0.6f;
+    private static final int SPARKS = 4;
+    /** The skip-vote line sits low in the middle, clear of toasts at the top and the telemetry bottom right. */
+    private static final float SKIP_PROMPT_Y = 36f;
     private static final int LIGHTS = 5;
     private static final float LIGHTS_HOLD = 0.5f;
     private static final float GRID_SHOT_END = 1.0f;
@@ -198,6 +202,7 @@ public final class RaceView {
             if (ev == RaceCodec.EV_TRACK) onTrack(RaceCodec.readTrack(body));
             else if (ev == RaceCodec.EV_LAP) onLap(RaceCodec.readLap(body));
             else if (ev == RaceCodec.EV_ELIMINATED) onEliminated(RaceCodec.readEliminated(body));
+            else if (ev == RaceCodec.EV_SKIP_VOTES) onSkipVotes(RaceCodec.readSkipVotes(body));
             return;
         }
         if (type != MsgType.SNAPSHOT) return;
@@ -221,7 +226,10 @@ public final class RaceView {
         ticksLeft = s.ticksLeft();
         if (predictor != null) {
             predictor.drsEligible = s.drsEligible();
+            CarState p = predictor.predicted;
+            int bx = p.x, by = p.y, bh = p.heading;
             predictor.reconcile(s.own(), s.lastProcessed(), s.serverTick());
+            smoothCorrection(bx, by, bh);
         }
     }
 
@@ -301,8 +309,8 @@ public final class RaceView {
         ctx.scene.enableShadows(50);
         int seat = seatOf(myId);
         if (seat >= 0) predictor = new RacePredictor(track, seat);
-        // E-NET-6: predict bumps with the other cars in a race (qualifying cars are ghosts)
-        if (predictor != null && !qualifying) predictor.setRemotes(this::remotesAt);
+        // E-NET-6: predict bumps with the other cars (every part has contact)
+        if (predictor != null) predictor.setRemotes(this::remotesAt);
         tvCameras = predictor == null;
         if (qualifying && seats.length == 1 && predictor != null) ghostView = GhostView.load(track);
         ctx.banner.show(qualifying ? "QUALIFYING" : track.name.toUpperCase(), Palette.NEON_CYAN, 1.0f);
@@ -311,10 +319,11 @@ public final class RaceView {
     public void fixedTick() {
         if (predictor == null || ctx.session() == null) return;
         int b = input.buttons();
-        boolean allowed = phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING;
+        boolean allowed = (phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING) && releaseIn() <= 0;
         lastButtons = allowed && !predictor.predicted.finished ? b : 0;
         feedTowCars();
         predictor.predict(b, allowed);
+        takePresentRemotes();
         if (ghostView != null) ghostView.tick(predictor.predicted, allowed);
         int n = predictor.recentInputs(seqs, buttons, ctx.debug.inputRedundancy);
         out.clear();
@@ -342,7 +351,45 @@ public final class RaceView {
         predictor.setTowCarsPx(towXs, towYs, towHs, towSs, n, interpDelay + predictor.pendingCount());
     }
 
+    /**
+     * Qualifying from the garages: seconds until my car may leave (Paddock.releaseTick for my slot, counted from
+     * lights out as the server counts it); 0 when free to go or not in a paddock start.
+     */
+    private float releaseIn() {
+        if (!qualifying || track == null || !track.hasPaddock() || predictor == null) return 0;
+        float wait = Paddock.releaseTick(Math.max(0, seatOf(myId))) / (float) GameConstants.TICK_HZ;
+        if (raceStart < 0) return wait;
+        return Math.max(0, wait - (time - raceStart));
+    }
+
+    // Qualifying skip vote (V): every connected human driver voting ends the session.
+    private boolean myVote;
+    private int skipVotes, skipNeeded;
+    private String skipText = "";
+    private int garageShown = -1;
+    private String garageText = "";
+
+    private void toggleSkipVote() {
+        if (!qualifying || predictor == null || phase != RaceSnapshot.PHASE_RUNNING || ctx.session() == null) return;
+        myVote = !myVote;
+        java.nio.ByteBuffer v = java.nio.ByteBuffer.allocate(2);
+        v.put((byte) partCode);
+        RaceCodec.writeVoteSkip(v, myVote);
+        ctx.session().sendReliable(evogen.common.net.Connection.CH_TURN, MsgType.VOTE_SKIP, v.array());
+        ctx.toasts.show(myVote ? "You voted to end qualifying" : "Vote taken back", Palette.NEON_CYAN);
+    }
+
+    private void onSkipVotes(int[] v) {
+        skipVotes = v[0];
+        skipNeeded = v[1];
+        skipText = "END QUALIFYING: " + skipVotes + "/" + skipNeeded + " votes  ·  V " + (myVote ? "to take back" : "to vote");
+    }
+
     public boolean keyDown(int keycode) {
+        if (keycode == Input.Keys.V) {
+            toggleSkipVote();
+            return true;
+        }
         if (keycode == Input.Keys.C) {
             if (!spectator) tvCameras = !tvCameras;
             return true;
@@ -371,7 +418,9 @@ public final class RaceView {
         startLightSounds();
         sampleRemotes();
         if (predictor != null) {
+            decayCorrections(delta);
             updateOwn(delta);
+            blendPresent(delta);
             contactSparks(delta);
         }
         updateTiming();
@@ -479,21 +528,34 @@ public final class RaceView {
         timing.sort(announcer);
     }
 
+    /** Sparks only on a contact my prediction actually had (not merely a car close by), a few of them, at most this often. */
+    private long sparkedContacts;
+
     private void contactSparks(float delta) {
         sparkCooldown -= delta;
+        long contacts = predictor.predictedContacts;
+        if (contacts == sparkedContacts) return;
+        sparkedContacts = contacts;
         if (sparkCooldown > 0) return;
         float x = predictor.predicted.x / 65536f, y = predictor.predicted.y / 65536f;
+        int nearest = -1;
+        double best = CONTACT_PX;
         for (int id : seats) {
             if (id == myId || !visible(id)) continue;
-            if (Math.hypot(remoteX[id] - x, remoteY[id] - y) < CONTACT_PX) {
-                sparkCooldown = SPARK_COOLDOWN;
-                float mx = (remoteX[id] + x) / 2, my = (remoteY[id] + y) / 2;
-                { float[] q = fx(mx, my); ctx.particles.burst(q[0], q[1], 14, 80, 260, -120, 0.35f, Palette.GOLD, Color.WHITE, Palette.CTA); }
-                ctx.audio.play(Sfx.THUD, 0.6f, 1.2f);
-                ctx.shake.shake(3, 0.15f);
-                return;
+            float[] at = remoteDrawPose(id, 1f);
+            double d = Math.hypot(at[0] - x, at[1] - y);
+            if (d < best) {
+                best = d;
+                nearest = id;
             }
         }
+        if (nearest < 0) return;
+        sparkCooldown = SPARK_COOLDOWN;
+        float[] at = remoteDrawPose(nearest, 1f);
+        float mx = (at[0] + x) / 2, my = (at[1] + y) / 2;
+        { float[] q = fx(mx, my); ctx.particles.burst(q[0], q[1], SPARKS, 40, 140, -120, 0.22f, Palette.GOLD, Color.WHITE); }
+        ctx.audio.play(Sfx.THUD, 0.5f, 1.2f);
+        ctx.shake.shake(1.5f, 0.1f);
     }
 
     private final float[] fxOut = new float[2];
@@ -535,12 +597,15 @@ public final class RaceView {
             if (id == myId || !visible(id)) continue;
             RemoteCar rc = snapshots.latest(id);
             boolean braking = time >= brakeFrom[id] && time < brakeUntil[id];
-            scene3d.placeCar(id, colorOf(id), remoteX[id], remoteY[id], remoteH[id], braking, rc != null && rc.drsOpen());
+            float[] at = predictor != null ? remoteDrawPose(id, alpha) : null;
+            if (at != null) scene3d.placeCar(id, colorOf(id), at[0], at[1], at[2], braking, rc != null && rc.drsOpen());
+            else scene3d.placeCar(id, colorOf(id), remoteX[id], remoteY[id], remoteH[id], braking, rc != null && rc.drsOpen());
         }
         if (predictor != null) {
             float[] own = ownPose(alpha);
             boolean braking = (lastButtons & Buttons.BRAKE) != 0;
-            scene3d.placeCar(myId, colorOf(myId), own[0], own[1], own[2], braking, predictor.predicted.drsOpen);
+            float steer = ((lastButtons & Buttons.LEFT) != 0 ? 1 : 0) - ((lastButtons & Buttons.RIGHT) != 0 ? 1 : 0);
+            scene3d.placeCar(myId, colorOf(myId), own[0], own[1], own[2], braking, predictor.predicted.drsOpen, steer);
             if (ghostView != null && ghostView.visible()) {
                 float[] g = ghostView.pose(alpha);
                 scene3d.placeTimeTrialGhost(g[0], g[1], g[2]);
@@ -558,7 +623,8 @@ public final class RaceView {
     private void aimCamera(float alpha) {
         float delta = Gdx.graphics.getDeltaTime();
         float left = countdownEnd - time;
-        if (phase == RaceSnapshot.PHASE_COUNTDOWN && left > GRID_SHOT_END) {
+        boolean paddockStart = qualifying && track.hasPaddock();
+        if (phase == RaceSnapshot.PHASE_COUNTDOWN && left > GRID_SHOT_END && !paddockStart) {
             float len = Math.max(0.1f, countdownTotal - GRID_SHOT_END);
             scene3d.gridShot(1f - (left - GRID_SHOT_END) / len);
             return;
@@ -578,7 +644,9 @@ public final class RaceView {
             y = remoteY[followed];
             h = remoteH[followed];
         }
+        boolean inPaddock = paddockStart && track.inPaddock(Math.round(x), Math.round(y)) && !track.isOnRoad(Math.round(x), Math.round(y));
         if (tvCameras) scene3d.tv(x, y, h, delta);
+        else if (inPaddock) scene3d.followInPaddock(x, y, delta);
         else scene3d.follow(x, y, h, delta);
     }
 
@@ -587,6 +655,57 @@ public final class RaceView {
     /** With prediction off (P) the inputs still flow, but the driver sees only the server's answer. */
     private boolean showAuthoritative() {
         return ctx.debug.predictionOff && predictor.hasAuthoritative;
+    }
+
+    /**
+     * A correction (the server saw a bump differently, a lost input) moves my predicted car at once; on screen it
+     * is eased out over {@link #CORRECTION_RATE}: the jump goes into an offset the drawn car carries and lets go
+     * of. The same for the nearby cars drawn at the present tick, whose copies the reconcile re-runs too. A jump
+     * bigger than {@link #CORRECTION_SNAP_PX} (a reset) is shown as it is.
+     */
+    private static final float CORRECTION_RATE = 10f, CORRECTION_SNAP_PX = 40f;
+    private float ownOffX, ownOffY, ownOffH;
+    private final float[] presOffX = new float[MAX], presOffY = new float[MAX];
+
+    private void smoothCorrection(int bx, int by, int bh) {
+        CarState p = predictor.predicted;
+        float dx = (bx - p.x) / 65536f, dy = (by - p.y) / 65536f;
+        if (Math.hypot(ownOffX + dx, ownOffY + dy) > CORRECTION_SNAP_PX) {
+            ownOffX = ownOffY = ownOffH = 0;
+        } else {
+            ownOffX += dx;
+            ownOffY += dy;
+            ownOffH += (short) (bh - p.heading) / 65536f * MathUtils.PI2;
+        }
+        // the remote copies were re-run from the new snapshot: carry the old drawn spot over the same way
+        for (int i = 0; i < predictor.remoteCount(); i++) {
+            int id = presentIds[i];
+            if (!hasPresent[id]) continue;
+            CarState r = predictor.remote(i);
+            float x = r.x / 65536f, y = r.y / 65536f;
+            float ox = presX[id] - x, oy = presY[id] - y;
+            if (Math.hypot(presOffX[id] + ox, presOffY[id] + oy) > CORRECTION_SNAP_PX) {
+                presOffX[id] = presOffY[id] = 0;
+            } else {
+                presOffX[id] += ox;
+                presOffY[id] += oy;
+            }
+            prevPresX[id] -= ox;
+            prevPresY[id] -= oy;
+            presX[id] = x;
+            presY[id] = y;
+        }
+    }
+
+    private void decayCorrections(float delta) {
+        float keep = (float) Math.exp(-delta * CORRECTION_RATE);
+        ownOffX *= keep;
+        ownOffY *= keep;
+        ownOffH *= keep;
+        for (int id = 0; id < MAX; id++) {
+            presOffX[id] *= keep;
+            presOffY[id] *= keep;
+        }
     }
 
     private float[] ownPose(float alpha) {
@@ -601,7 +720,9 @@ public final class RaceView {
         ownPoseOut[0] = MathUtils.lerp(a.x, c.x, alpha) / 65536f;
         ownPoseOut[1] = MathUtils.lerp(a.y, c.y, alpha) / 65536f;
         int dh = (short) (c.heading - a.heading);
-        ownPoseOut[2] = (a.heading + dh * alpha) / 65536f * MathUtils.PI2;
+        ownPoseOut[2] = (a.heading + dh * alpha) / 65536f * MathUtils.PI2 + ownOffH;
+        ownPoseOut[0] += ownOffX;
+        ownPoseOut[1] += ownOffY;
         return ownPoseOut;
     }
 
@@ -657,6 +778,7 @@ public final class RaceView {
             hud.drawDrs(b, drsState());
             if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());
         }
+        if (qualifying && predictor != null) drawQualifyingPrompts(b, r);
         if (phase == RaceSnapshot.PHASE_FINISHING && ticksLeft > 0 && (predictor == null || !predictor.predicted.finished)) {
             r.fonts.draw(b, FontStyle.BODY_16, "Finish within " + (ticksLeft / GameConstants.TICK_HZ + 1) + " s!", 480, 500, Palette.GOLD, Align.center);
         }
@@ -762,6 +884,22 @@ public final class RaceView {
         b.setColor(Color.WHITE);
     }
 
+    /** "PIT EXIT IN n" while my car waits in its garage; the skip vote tally and key while the session runs. */
+    private void drawQualifyingPrompts(Batch b, GameRenderContext r) {
+        float wait = releaseIn();
+        if (wait > 0 && phase != RaceSnapshot.PHASE_DONE) {
+            int secs = (int) Math.ceil(wait);
+            if (secs != garageShown) {
+                garageShown = secs;
+                garageText = "PIT EXIT IN " + secs;
+            }
+            if (phase == RaceSnapshot.PHASE_RUNNING) r.fonts.draw(b, FontStyle.RACE_24, garageText, 480, 360, Palette.GOLD, Align.center);
+        }
+        if (phase != RaceSnapshot.PHASE_RUNNING) return;
+        if (skipText.isEmpty()) skipText = "V  vote to end qualifying";
+        r.fonts.draw(b, FontStyle.BODY_16, skipText, 480, SKIP_PROMPT_Y, myVote ? Palette.NEON_CYAN : Color.WHITE, Align.center);
+    }
+
     private void drawFinishBanner(Batch b) {
         if (finishedAt < 0) return;
         float t = Math.min(1f, (time - finishedAt) / 0.5f);
@@ -843,9 +981,73 @@ public final class RaceView {
         int n = 0;
         for (int id : seats) {
             if (id == myId || id < 0 || id >= MAX || outPosition[id] != 0 || n == out.length) continue;
-            if (snapshots.poseAtTick(id, serverTick, out[n])) n++;
+            if (snapshots.poseAtTick(id, serverTick, out[n])) presentIds[n++] = id;
         }
         return n;
+    }
+
+    /**
+     * Cars near mine are drawn where my prediction has them: on my present tick, as the server collides them,
+     * not an interpolation delay plus a round trip in the past. Otherwise a car close behind would hit me while
+     * still drawn a car length back, and one I run into would be drawn inside mine.
+     */
+    private static final float PRESENT_NEAR_PX = 60f, PRESENT_FAR_PX = 120f, PRESENT_BLEND_RATE = 4f;
+    private final int[] presentIds = new int[MAX];
+    private final float[] presX = new float[MAX], presY = new float[MAX], presH = new float[MAX];
+    private final float[] prevPresX = new float[MAX], prevPresY = new float[MAX], prevPresH = new float[MAX];
+    private final float[] presentWeight = new float[MAX];
+    private final boolean[] hasPresent = new boolean[MAX];
+
+    private void takePresentRemotes() {
+        java.util.Arrays.fill(hasPresent, false);
+        for (int i = 0; i < predictor.remoteCount(); i++) {
+            int id = presentIds[i];
+            CarState r = predictor.remote(i);
+            float x = r.x / 65536f, y = r.y / 65536f, h = r.heading / 65536f * MathUtils.PI2;
+            boolean jump = Math.hypot(x - presX[id], y - presY[id]) > PRESENT_FAR_PX;
+            prevPresX[id] = jump ? x : presX[id];
+            prevPresY[id] = jump ? y : presY[id];
+            prevPresH[id] = jump ? h : presH[id];
+            presX[id] = x;
+            presY[id] = y;
+            presH[id] = h;
+            hasPresent[id] = true;
+        }
+    }
+
+    private void blendPresent(float delta) {
+        float x = predictor.predicted.x / 65536f, y = predictor.predicted.y / 65536f;
+        for (int id : seats) {
+            if (id == myId || id >= MAX) continue;
+            float want = 0;
+            if (hasPresent[id] && visible(id)) {
+                float d = (float) Math.hypot(remoteX[id] - x, remoteY[id] - y);
+                want = MathUtils.clamp((PRESENT_FAR_PX - d) / (PRESENT_FAR_PX - PRESENT_NEAR_PX), 0f, 1f);
+            }
+            presentWeight[id] += MathUtils.clamp(want - presentWeight[id], -delta * PRESENT_BLEND_RATE, delta * PRESENT_BLEND_RATE);
+        }
+    }
+
+    private final float[] drawPose = new float[3];
+
+    /** Where a remote car is drawn: interpolated, moved towards its present position when it is near mine. */
+    private float[] remoteDrawPose(int id, float alpha) {
+        drawPose[0] = remoteX[id];
+        drawPose[1] = remoteY[id];
+        drawPose[2] = remoteH[id];
+        float w = presentWeight[id];
+        if (w <= 0 || !hasPresent[id]) return drawPose;
+        float px = MathUtils.lerp(prevPresX[id], presX[id], alpha) + presOffX[id];
+        float py = MathUtils.lerp(prevPresY[id], presY[id], alpha) + presOffY[id];
+        float ph = prevPresH[id] + angleDiff(presH[id], prevPresH[id]) * alpha;
+        drawPose[0] = MathUtils.lerp(drawPose[0], px, w);
+        drawPose[1] = MathUtils.lerp(drawPose[1], py, w);
+        drawPose[2] = drawPose[2] + angleDiff(ph, drawPose[2]) * w;
+        return drawPose;
+    }
+
+    private static float angleDiff(float a, float b) {
+        return (float) Math.atan2(Math.sin(a - b), Math.cos(a - b));
     }
 
     public Object[] csvExtras() {

@@ -102,27 +102,25 @@ class TracksTest {
         return Buttons.THROTTLE;
     }
 
-    @Test void gripLimitMakesBrakingNecessary() {
+    @Test void fullLockAtTopSpeedStillSlides() {
+        // grip 0.35 (2026-10-27, players found 0.25 too slippery): the car holds every normal line, but full lock
+        // at top speed asks for 6 px/tick x 0.07 rad = 0.42 px/tick^2 sideways and the car slides wide
         Track t = Tracks.MONZA;
         CarState s = new CarState();
         s.reset(t, 0);
-        int target = 1, ticks = 0, offTrack = 0;
-        while (!s.finished && ticks < 30 * 300) {
-            double px = s.x / 65536.0, py = s.y / 65536.0;
-            if (Math.hypot(t.xs[target] - px, t.ys[target] - py) < 45) target = (target + 1) % t.xs.length;
-            double want = Math.atan2(t.ys[target] - py, t.xs[target] - px);
-            double have = s.heading / 65536.0 * 2 * Math.PI;
-            double err = Math.atan2(Math.sin(want - have), Math.cos(want - have));
-            int b = Buttons.THROTTLE | (err > 0.06 ? Buttons.LEFT : err < -0.06 ? Buttons.RIGHT : 0);
-            CarSim.step(s, b, false, t);
-            if (!t.isOnTrack(s.x >> 16, s.y >> 16)) offTrack++;
-            ticks++;
-        }
-        // grip 0.25 (2026-10-26): flat out you still run wide for over a second (57 ticks on this lap)
-        assertTrue(offTrack > 30, "without braking you end up on the grass: " + offTrack + " ticks");
+        for (int i = 0; i < 60; i++) CarSim.step(s, Buttons.THROTTLE, false, t);
+        assertEquals(CarSim.MAX_SPEED, s.speed);
+        CarSim.step(s, Buttons.THROTTLE | Buttons.LEFT, false, t);
+        assertTrue(Math.abs(s.lat) > 0, "full lock at top speed slides");
+        CarState gentle = new CarState();
+        gentle.reset(t, 0);
+        for (int i = 0; i < 60; i++) CarSim.step(gentle, Buttons.THROTTLE, false, t);
+        gentle.speed = 4 << 16;
+        CarSim.step(gentle, Buttons.THROTTLE | Buttons.LEFT, false, t);
+        assertEquals(0, gentle.lat, "at 4 px/tick full lock holds its line");
     }
 
-    @Test void collisionsPushCarsApartAndSlowThem() {
+    @Test void collisionsPushCarsApart() {
         Track t = Tracks.MONZA;
         CarState a = new CarState(), b = new CarState();
         a.reset(t, 0);
@@ -132,8 +130,43 @@ class TracksTest {
         int mask = CarCollisions.resolve(new CarState[] {a, b, null, null}, t);
         assertEquals(0b11, mask);
         assertFalse(CarCollisions.overlap(a, b), "pushed apart");
-        assertEquals((4 << 16) * 15 / 16, a.speed);
         assertEquals(0, CarCollisions.resolve(new CarState[] {a, b}, t), "already apart");
+    }
+
+    /** Two cars side by side, b's centre {@code gap} px to a's left, b moving towards a at {@code inward} px/tick. */
+    private static CarState[] sideBySide(int gap, int inward) {
+        Track t = Tracks.MONZA;
+        CarState a = new CarState(), b = new CarState();
+        a.reset(t, 0);
+        b.copyFrom(a);
+        b.x -= (int) (((long) evogen.common.math.FixedTrig.sin(a.heading) * gap));
+        b.y += (int) (((long) evogen.common.math.FixedTrig.cos(a.heading) * gap));
+        a.speed = b.speed = 5 << 16;
+        b.lat = -(inward << 16);
+        return new CarState[] {a, b};
+    }
+
+    @Test void wheelToWheelContactNudgesSidewaysAndKeepsSpeed() {
+        CarState[] c = sideBySide(11, 1);
+        CarCollisions.resolve(c, Tracks.MONZA);
+        assertTrue(c[0].speed > (5 << 16) * 63 / 64, "a keeps its pace: " + c[0].speed);
+        assertTrue(c[1].speed > (5 << 16) * 63 / 64, "b keeps its pace: " + c[1].speed);
+        assertTrue(c[0].lat < 0, "a is nudged away (to its right)");
+        assertTrue(c[1].lat > -(1 << 16) / 2, "b's push into a is mostly gone: " + c[1].lat);
+    }
+
+    @Test void aRearEndHitGivesSpeedToTheCarAhead() {
+        Track t = Tracks.MONZA;
+        CarState front = new CarState(), back = new CarState();
+        front.reset(t, 0);
+        back.copyFrom(front);
+        back.x -= (int) (((long) evogen.common.math.FixedTrig.cos(front.heading) * 28));
+        back.y -= (int) (((long) evogen.common.math.FixedTrig.sin(front.heading) * 28));
+        front.speed = 3 << 16;
+        back.speed = 5 << 16;
+        CarCollisions.resolve(new CarState[] {front, back}, t);
+        assertTrue(front.speed > 3 << 16 && back.speed < 5 << 16, front.speed + " / " + back.speed);
+        assertTrue(front.speed + back.speed > (8 << 16) * 63 / 64, "momentum kept");
     }
 
     @Test void carsCollideNoseToTailWhereTheBodiesMeet() {

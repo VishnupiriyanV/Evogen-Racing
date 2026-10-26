@@ -20,7 +20,7 @@ local types = {
   [0x01]="JOIN_REQ", [0x02]="JOIN_ACK", [0x03]="DISCONNECT", [0x04]="PING", [0x05]="CHALLENGE",
   [0x10]="SESSION_START", [0x11]="STANDINGS", [0x13]="PART_START", [0x14]="PART_END",
   [0x15]="SESSION_END", [0x16]="PLAYER_STATUS", [0x17]="TRACK_DATA", [0x18]="SET_TEAM (TCP)",
-  [0x25]="EVENT", [0x30]="INPUT_CMD", [0x31]="SNAPSHOT",
+  [0x19]="VOTE_SKIP", [0x25]="EVENT", [0x30]="INPUT_CMD", [0x31]="SNAPSHOT",
   [0x5A]="DISCOVER (UDP 47002)", [0x5B]="ANNOUNCE (UDP 47002)",
   [0x59]="RV_REGISTER", [0x5C]="RV_LOOKUP", [0x5D]="RV_PEER", [0x5E]="RV_RELAY", [0x5F]="RV_PUNCH"
 }
@@ -30,7 +30,7 @@ local lobby_types = {
 }
 local parts   = { [1]="QUALIFYING", [2]="RACE", [3]="SPRINT" }
 local chans   = { [0]="CONTROL", [1]="SESSION", [2]="EVENTS", [3]="REALTIME" }
-local events  = { [1]="TRACK", [2]="LAP", [5]="ELIMINATED" }
+local events  = { [1]="TRACK", [2]="LAP", [5]="ELIMINATED", [6]="SKIP_VOTES" }
 local phases  = { [0]="COUNTDOWN", [1]="RUNNING", [2]="FINISHING", [3]="DONE" }
 local formats = { [0]="naive (float32)", [1]="quant (int16)" }
 local reasons = { [0]="quit", [1]="timeout", [2]="kicked", [3]="shutdown" }
@@ -287,8 +287,17 @@ body[0x25] = function(buf, r, t)
   elseif code == 5 then
     local id = r:u(f.pid, 1, t); local lap = r:u(f.lap, 1, t); local pos = r:u(f.place, 1, t)
     return string.format("ELIMINATED driver %d after lap %d, P%d", id, lap, pos)
+  elseif code == 6 then
+    local votes = r:u(f.lap, 1, t); local needed = r:u(f.place, 1, t)
+    return string.format("SKIP_VOTES %d of %d drivers want qualifying over", votes, needed)
   end
   return "code " .. code
+end
+
+-- VOTE_SKIP (C->S, channel 2): after the part byte, vote u8.
+body[0x19] = function(buf, r, t)
+  local v = r:u(f.lap, 1, t)
+  return v ~= 0 and "vote to end qualifying" or "vote taken back"
 end
 
 local BUTTONS = { {1, "THR"}, {2, "BRK"}, {4, "L"}, {8, "R"}, {16, "ACT"} }

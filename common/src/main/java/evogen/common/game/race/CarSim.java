@@ -22,17 +22,17 @@ public final class CarSim {
     public static final int MIN_X = 8 << 16, MAX_X = 952 << 16;
     public static final int MIN_Y = 8 << 16, MAX_Y = 532 << 16;
 
-    /** Turn clamp equivalent of GRIP (speed x turn <= K, i.e. 0.25 px/tick^2 sideways); the bot's corner-speed maths. */
-    public static final long GRIP_TURN_K = 170_891_250L;
+    /** Turn clamp equivalent of GRIP (speed x turn <= K, i.e. 0.35 px/tick^2 sideways); the bot's corner-speed maths. */
+    public static final long GRIP_TURN_K = 239_252_019L;
 
     /**
      * Sideways grip in px/tick per tick (Q16.16): how much sideways velocity the tyres can cancel each
-     * tick. 0.25 px/tick^2 (0.2 at first, 0.15 for a day: players found it too slippery): the car holds its
-     * line through most corners; only a full-lock turn at top speed asks for more and slides a little. The arcade grip of tracks without a grip limit
+     * tick. 0.35 px/tick^2 (0.2 at first, 0.15 for a day, then 0.25: players still found it too slippery): the car
+     * holds its line through every corner but the tightest at top speed, where it runs a little wide. The arcade grip of tracks without a grip limit
      * (Neon Loop) exceeds the most a full-lock turn can ask for (6 px/tick x 0.07 rad = 0.42), so they never slide.
      */
-    public static final int GRIP = 16384;
-    public static final int OFFTRACK_GRIP = 11796;
+    public static final int GRIP = 22938;
+    public static final int OFFTRACK_GRIP = 16384;
     public static final int ARCADE_GRIP = 1 << 16;
     /** Speed lost per tick while sliding (tyre scrub). */
     public static final int SLIDE_SCRUB = 1966;
@@ -45,7 +45,7 @@ public final class CarSim {
     public static final int DRS_MAX_SPEED = 471859;
 
     // Weather (E-GAME-5, Track.withWeather(Track.WET)): Q16.16 multipliers on grip and traction.
-    public static final int WET_GRIP = 45875, WET_TRACTION = 42598;   // grip x0.70: wet laps ~8 % slower
+    public static final int WET_GRIP = 32768, WET_TRACTION = 42598;   // grip x0.50 (0.70 while dry grip was 0.25): wet laps ~8 % slower
 
     /** Tyre grip available this tick. */
     public static int gripOf(Track t, boolean onTrack) {
@@ -152,7 +152,9 @@ public final class CarSim {
         long[] c = new long[2];
         t.nearestCentrelinePoint(s.x, s.y, c);
         long dx = s.x - c[0], dy = s.y - c[1];
-        long lim = (long) (t.barrierDistance() - BARRIER_CLEARANCE_PX) << 16;
+        // along the paddock the barrier stands behind the garages
+        int face = t.inPaddock(s.x >> 16, s.y >> 16) ? t.halfWidth + Paddock.DEPTH : t.barrierDistance();
+        long lim = (long) (face - BARRIER_CLEARANCE_PX) << 16;
         long d2 = dx * dx + dy * dy;
         if (d2 <= lim * lim) return false;
         long d = CarCollisions.isqrt(d2);

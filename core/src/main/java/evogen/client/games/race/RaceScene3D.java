@@ -14,6 +14,7 @@ import java.util.Random;
 import evogen.client.services.Palette;
 import evogen.client.three.Models;
 import evogen.client.three.Scene3D;
+import evogen.common.game.race.Paddock;
 import evogen.common.game.race.Track;
 
 public final class RaceScene3D implements Disposable {
@@ -81,6 +82,7 @@ public final class RaceScene3D implements Disposable {
         buildCheckpoints(hw);
         buildScenery(hw, towers);
         buildTyreWalls(dressing);
+        if (track.hasPaddock()) buildPaddock();
         if (track.wet()) buildWetSheen();
         buildSky();
         checkpointRing = new ModelInstance(models.cylinder("race-cp-ring", 1, 0.05f, 1, 32,
@@ -276,6 +278,70 @@ public final class RaceScene3D implements Disposable {
         }
     }
 
+    private static final Color PADDOCK_ASPHALT = Color.valueOf("2A2A30"), PADDOCK_LINE = Color.valueOf("F2F2F5");
+    private static final float PADDOCK_Y = 0.012f, PADDOCK_LINE_W = 0.08f;
+    /** Kenney pits modules are 1 x 1 unit; at this scale one is a garage ({@link Paddock#GARAGE_WIDTH} px). */
+    private static final float GARAGE_SCALE = Paddock.GARAGE_WIDTH * U;
+
+    /**
+     * The qualifying paddock: asphalt from the road edge to the garages' back wall with a white line along the road,
+     * a Kenney pit garage (open side to the lane) round every pair of start slots, and a team office at each end.
+     * The barrier is open along it (TrackDressing leaves the wall out there).
+     */
+    private void buildPaddock() {
+        float w = Paddock.DEPTH * U;
+        for (int i = 0; i + 1 < track.paddockXs.length; i++) {
+            float ax = track.paddockXs[i] * U, az = -track.paddockYs[i] * U, bx = track.paddockXs[i + 1] * U, bz = -track.paddockYs[i + 1] * U;
+            float len = (float) Math.hypot(bx - ax, bz - az);
+            if (len < 1e-3f) continue;
+            float deg = MathUtils.atan2(-(bz - az), bx - ax) * MathUtils.radiansToDegrees;
+            int key = Math.round(len * 100);
+            Model strip = models.box("race-paddock-strip-" + key, len + 0.3f, 0.02f, w, Models.plain(PADDOCK_ASPHALT));
+            ModelInstance m = new ModelInstance(strip);
+            m.transform.setToTranslation((ax + bx) / 2, PADDOCK_Y, (az + bz) / 2).rotate(Vector3.Y, deg);
+            world.add(m);
+            Model line = models.box("race-paddock-line-" + key, len, 0.025f, PADDOCK_LINE_W, Models.plain(PADDOCK_LINE));
+            // the line on the road side: the strip's left normal in the world is (-sin, -cos), times -side
+            float vx = -MathUtils.sinDeg(deg) * -track.paddockSide * w / 2, vz = -MathUtils.cosDeg(deg) * -track.paddockSide * w / 2;
+            ModelInstance l = new ModelInstance(line);
+            l.transform.setToTranslation((ax + bx) / 2 + vx, PADDOCK_Y + 0.005f, (az + bz) / 2 + vz).rotate(Vector3.Y, deg);
+            world.add(l);
+        }
+        Model garage = models.file(evogen.client.services.AssetPaths.MODEL_PIT_GARAGE);
+        Model office = models.file(evogen.client.services.AssetPaths.MODEL_PIT_OFFICE);
+        int last = track.garageXs.length - 1;
+        for (int g = 0; g <= last; g++) {
+            if (garage != null) placePitBuilding(garage, track.garageXs[g], track.garageYs[g], 0);
+            if (office == null) continue;
+            if (g == 0) placePitBuilding(office, track.garageXs[g], track.garageYs[g], Paddock.GARAGE_WIDTH);
+            if (g == last) placePitBuilding(office, track.garageXs[g], track.garageYs[g], -Paddock.GARAGE_WIDTH);
+        }
+    }
+
+    /**
+     * A Kenney pits module (origin at a back corner, x -1..0, open front towards -z) whose open front is centred on
+     * (px, py) moved {@code ahead} px along the road, reaching back from the lane.
+     */
+    private void placePitBuilding(Model m, int px, int py, float ahead) {
+        float deg = roadDegAt(px, py);
+        float ux = MathUtils.cosDeg(deg), uy = MathUtils.sinDeg(deg);
+        float nx = -uy * track.paddockSide, ny = ux * track.paddockSide;
+        float back = Paddock.GARAGE_DEPTH / 2f;
+        float gx = px + ux * ahead + nx * back, gy = py + uy * ahead + ny * back;
+        ModelInstance g = new ModelInstance(m);
+        g.transform.setToTranslation(gx * U, 0, -gy * U).rotate(Vector3.Y, deg + (track.paddockSide > 0 ? 180 : 0))
+                .scale(GARAGE_SCALE, GARAGE_SCALE, GARAGE_SCALE).translate(0.5f, 0, -0.5f);
+        world.add(g);
+    }
+
+    /** True within {@code r} world units of a garage (scenery keeps clear of the paddock). */
+    private boolean nearPaddock(float x, float z, float r) {
+        for (int g = 0; g < track.garageXs.length; g++) {
+            if (Math.hypot(track.garageXs[g] * U - x, -track.garageYs[g] * U - z) < r) return true;
+        }
+        return false;
+    }
+
     private static final Color WET_SHEEN = Color.valueOf("8FA8C8");
     private static final float WET_ALPHA = 0.16f, WET_Y = 0.02f;
 
@@ -335,7 +401,8 @@ public final class RaceScene3D implements Disposable {
                 float len = (float) Math.hypot(bx - ax, bz - az);
                 float nx = -(bz - az) / len, nz = (bx - ax) / len;
                 float lx = (ax + bx) / 2 + nx * (hw + LAMP_OFF), lz = (az + bz) / 2 + nz * (hw + LAMP_OFF);
-                if (!geo.clearOfRoad(lx, lz, hw + LAMP_OFF - 0.3f) || nearCamera(lx, lz, 5f) || nearAny(towers, lx, lz, 2f)) continue;
+                if (!geo.clearOfRoad(lx, lz, hw + LAMP_OFF - 0.3f) || nearCamera(lx, lz, 5f) || nearAny(towers, lx, lz, 2f)
+                        || nearPaddock(lx, lz, 5f)) continue;
                 ModelInstance l = new ModelInstance(lamp);
                 l.transform.setToTranslation(lx, 0, lz).scale(3.5f, 3.5f, 3.5f);
                 world.add(l);
@@ -347,7 +414,7 @@ public final class RaceScene3D implements Disposable {
         float ww = track.worldW * U, wh = track.worldH * U;
         for (int t = 0, tries = 0; t < TREES && tries < TREES * 20; tries++) {
             float x = r.nextFloat() * ww, z = -r.nextFloat() * wh;
-            if (!geo.clearOfRoad(x, z, hw + 4f) || nearCamera(x, z, 4f) || nearAny(towers, x, z, 2.5f)) continue;
+            if (!geo.clearOfRoad(x, z, hw + 4f) || nearCamera(x, z, 4f) || nearAny(towers, x, z, 2.5f) || nearPaddock(x, z, 8f)) continue;
             Model m = tree != null ? (r.nextBoolean() || small == null ? tree : small) : treeFallback;
             ModelInstance inst = new ModelInstance(m);
             float s = tree != null ? 2.2f + r.nextFloat() * 1.5f : 1f;
@@ -385,11 +452,88 @@ public final class RaceScene3D implements Disposable {
         if (cars[id] != null) return cars[id];
         ModelInstance inst = models.teamCar(colorIdx);
         cars[id] = inst;
+        findFrontWheels(id, inst);
         return inst;
     }
 
+    /** Front wheels swing up to this far; they follow the steering at this rate (1/s) so a tap does not flick them. */
+    private static final float MAX_STEER_DEG = 24f, STEER_RATE = 14f;
+    /** Full lock yaw rate at speed (CarSim.TURN_RATE per tick), rad/s, and the speed it is reached at, px/s. */
+    private static final float FULL_LOCK_YAW = evogen.common.game.race.CarSim.TURN_RATE / 65536f * MathUtils.PI2 * 30f;
+    private static final float FULL_TURN_SPEED = (evogen.common.game.race.CarSim.TURN_FULL_SPEED >> 16) * 30f;
+    /** Wheel parts: in the front third of the model (its nose is -z), out at the sides, at least a quarter of its height. */
+    private static final float FRONT_ZONE = 0.35f, SIDE_ZONE = 0.25f, WHEEL_HEIGHT = 0.25f;
+    private final com.badlogic.gdx.graphics.g3d.model.Node[][] wheels = new com.badlogic.gdx.graphics.g3d.model.Node[MAX][];
+    private final Vector3[][] wheelPivot = new Vector3[MAX][], wheelRest = new Vector3[MAX][];
+    private final float[] steerShown = new float[MAX], lastHeading = new float[MAX], lastX = new float[MAX], lastY = new float[MAX];
+    private final long[] lastPlaced = new long[MAX];
+    private final com.badlogic.gdx.math.Quaternion steerQ = new com.badlogic.gdx.math.Quaternion();
+
+    /** The model's front wheel parts (tyres, rims), found by where they sit, and the centre each one turns about. */
+    private void findFrontWheels(int id, ModelInstance inst) {
+        com.badlogic.gdx.math.collision.BoundingBox all = inst.calculateBoundingBox(new com.badlogic.gdx.math.collision.BoundingBox());
+        float front = all.min.z + all.getDepth() * FRONT_ZONE;
+        Array<com.badlogic.gdx.graphics.g3d.model.Node> found = new Array<>();
+        Array<Vector3> pivots = new Array<>(), rest = new Array<>();
+        com.badlogic.gdx.math.collision.BoundingBox b = new com.badlogic.gdx.math.collision.BoundingBox();
+        for (com.badlogic.gdx.graphics.g3d.model.Node n : inst.nodes) {
+            n.calculateBoundingBox(b, false);
+            if (!b.isValid()) continue;
+            Vector3 centre = b.getCenter(new Vector3());
+            if (centre.z < front && Math.abs(centre.x) > all.getWidth() * SIDE_ZONE && b.getHeight() > all.getHeight() * WHEEL_HEIGHT) {
+                found.add(n);
+                pivots.add(centre);
+                rest.add(new Vector3(n.translation));
+            }
+        }
+        wheels[id] = found.toArray(com.badlogic.gdx.graphics.g3d.model.Node.class);
+        wheelPivot[id] = pivots.toArray(Vector3.class);
+        wheelRest[id] = rest.toArray(Vector3.class);
+    }
+
+    private void steerWheels(int id, ModelInstance c, float simX, float simY, float headingRad, float steer) {
+        long now = System.nanoTime();
+        float dt = lastPlaced[id] == 0 ? 0 : Math.min(0.25f, (now - lastPlaced[id]) / 1e9f);
+        float target = steer;
+        if (Float.isNaN(target)) {
+            target = 0;
+            if (dt > 0) {
+                float yaw = (float) Math.atan2(Math.sin(headingRad - lastHeading[id]), Math.cos(headingRad - lastHeading[id])) / dt;
+                float speed = (float) Math.hypot(simX - lastX[id], simY - lastY[id]) / dt;
+                float lockYaw = FULL_LOCK_YAW * Math.min(1f, speed / FULL_TURN_SPEED);
+                if (lockYaw > 0.05f) target = MathUtils.clamp(yaw / lockYaw, -1f, 1f);
+            }
+        }
+        lastPlaced[id] = now;
+        lastHeading[id] = headingRad;
+        lastX[id] = simX;
+        lastY[id] = simY;
+        steerShown[id] += (target - steerShown[id]) * Math.min(1f, dt * STEER_RATE);
+        com.badlogic.gdx.graphics.g3d.model.Node[] w = wheels[id];
+        if (w == null || w.length == 0) return;
+        // +Y turns the model's nose (-z) towards its left (-x)
+        steerQ.set(Vector3.Y, steerShown[id] * MAX_STEER_DEG);
+        for (int k = 0; k < w.length; k++) {
+            Vector3 p = wheelPivot[id][k];
+            tmp.set(p);
+            steerQ.transform(tmp);
+            w[k].translation.set(wheelRest[id][k]).add(p).sub(tmp);
+            w[k].rotation.set(steerQ);
+        }
+        c.calculateTransforms();
+    }
+
     public void placeCar(int id, int colorIdx, float simX, float simY, float headingRad, boolean braking, boolean drsOpen) {
+        placeCar(id, colorIdx, simX, simY, headingRad, braking, drsOpen, Float.NaN);
+    }
+
+    /**
+     * steer: the driver's steering, -1 (right) .. 1 (left), for the front wheels; NaN works it out from how fast the
+     * car is turning (remote cars and replays, whose inputs we do not have).
+     */
+    public void placeCar(int id, int colorIdx, float simX, float simY, float headingRad, boolean braking, boolean drsOpen, float steer) {
         ModelInstance c = car(id, colorIdx);
+        steerWheels(id, c, simX, simY, headingRad, steer);
         c.transform.setToTranslation(simX * U, 0, -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
                 .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
         frame.add(c);
@@ -468,6 +612,32 @@ public final class RaceScene3D implements Disposable {
         tmp.set(simX * U - fx * CHASE_BACK, CHASE_UP, -simY * U - fz * CHASE_BACK);
         tmp2.set(simX * U + fx * LOOK_AHEAD, 0.5f, -simY * U + fz * LOOK_AHEAD);
         glide(delta, CAM_RATE);
+    }
+
+    /**
+     * A car in its garage or the pit lane: the camera rides in the middle of the lane behind it, looking along
+     * the road (a chase camera behind a car facing out of its garage would sit inside the building).
+     */
+    public void followInPaddock(float simX, float simY, float delta) {
+        cutTo(Shot.CHASE);
+        fov = CHASE_FOV;
+        float deg = roadDegAt(Math.round(simX), Math.round(simY));
+        float ux = MathUtils.cosDeg(deg), uy = MathUtils.sinDeg(deg);
+        // from the garages towards the road: minus the paddock side's left normal
+        float nx = uy * track.paddockSide, ny = -ux * track.paddockSide;
+        float toLane = Math.max(0f, distanceFromRoad(simX, simY) - Paddock.LANE / 2f);
+        float cx = simX + nx * toLane - ux * CHASE_BACK / U, cy = simY + ny * toLane - uy * CHASE_BACK / U;
+        tmp.set(cx * U, CHASE_UP, -cy * U);
+        tmp2.set((simX + ux * LOOK_AHEAD / U) * U, 0.5f, -(simY + uy * LOOK_AHEAD / U) * U);
+        glide(delta, CAM_RATE);
+    }
+
+    /** How far past the road edge (px) a point is. */
+    private float distanceFromRoad(float simX, float simY) {
+        int seg = track.nearestSegment(Math.round(simX), Math.round(simY));
+        long d2 = Track.distSqToSegment(Math.round(simX), Math.round(simY), track.xs[seg], track.ys[seg],
+                track.xs[(seg + 1) % track.xs.length], track.ys[(seg + 1) % track.ys.length]);
+        return (float) Math.sqrt(d2) - track.halfWidth;
     }
 
     public void tv(float simX, float simY, float headingRad, float delta) {

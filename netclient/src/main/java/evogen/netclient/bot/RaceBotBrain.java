@@ -34,6 +34,8 @@ public final class RaceBotBrain {
     private int inputRedundancy = RaceCodec.DEFAULT_INPUT_REDUNDANCY;
     private RacePredictor predictor;
     private int phase = RaceSnapshot.PHASE_COUNTDOWN;
+    /** Ticks this bot has stepped since lights out (the garage release follows it). */
+    private int runningTicks;
     private int lastTick = Integer.MIN_VALUE;
     private RaceDriver driver;
     private final double[] others = new double[2 * (RaceCodec.MAX_PLAYERS - 1)];
@@ -203,7 +205,7 @@ public final class RaceBotBrain {
         if (t == null) return;
         track = t;
         predictor = new RacePredictor(track, seat);
-        if (contactPrediction && partCode == evogen.common.game.WeekendPart.RACE.code) predictor.setRemotes(this::remotesAt);
+        if (contactPrediction) predictor.setRemotes(this::remotesAt);   // every part has contact
         pendingTrack = null;
     }
 
@@ -225,6 +227,9 @@ public final class RaceBotBrain {
         delayLine[delayPos] = wanted;
         delayPos = (delayPos + 1) % delayLine.length;
         boolean allowed = phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING;
+        if (allowed) runningTicks++;
+        // qualifying from the garages: wait for this slot's release, as the server does
+        if (track.hasPaddock() && runningTicks <= evogen.common.game.race.Paddock.releaseTick(seat)) allowed = false;
         predictor.predict(b, allowed);
         int n = predictor.recentInputs(seqs, buttons, inputRedundancy);
         out.clear();

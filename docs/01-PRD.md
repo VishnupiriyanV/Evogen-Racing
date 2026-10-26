@@ -74,8 +74,8 @@ the Phase 1 transport, then a Phase 2 of networking features measured with the e
   qualifying, then the race.
 - **FR-8** **Standings** (6 s) before every round: championship table with animated points bars and
   "+points" chips, and a card showing the next circuit.
-- **FR-9** **Qualifying** (default 60 s, `--quali-seconds`, 0 skips it): all cars on track at once as
-  ghosts (no contact), unlimited laps, every lap timed by the server and broadcast. Classification by
+- **FR-9** **Qualifying** (default 60 s, `--quali-seconds`, 0 skips it): all cars on track at once,
+  starting from the paddock beside the start straight, contact on, unlimited laps, every lap timed by the server and broadcast. Classification by
   best lap; drivers without a lap go to the back by progress. Qualifying scores nothing.
 - **FR-10** The qualifying classification is the **grid**: pole starts in slot 0. Shown for 6 s as
   STARTING GRID with lap times.
@@ -99,8 +99,7 @@ the Phase 1 transport, then a Phase 2 of networking features measured with the e
   delta-encoded against the last snapshot the viewer acknowledged.
 - **FR-18** DRS: in a DRS zone, within 1 s of the car ahead from lap 2 (race) or any time
   (qualifying), E/Shift opens the flap for a higher top speed.
-- **FR-19** Car contact in races is resolved on the server with integer maths; qualifying cars are
-  ghosts.
+- **FR-19** Car contact (qualifying and race) is resolved on the server with integer maths.
 - **FR-20** HUD: timing tower (race gaps or qualifying best laps), lap counter or session clock,
   start lights, lower thirds (lap, final lap, fastest lap, personal best, provisional pole),
   telemetry, DRS state, minimap on large tracks, chase and TV cameras (C).
