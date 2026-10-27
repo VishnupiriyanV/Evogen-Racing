@@ -43,7 +43,7 @@ public final class ReplayScreen extends BaseScreen {
     private final Table list = new Table();
     private ReplaySim sim;
     private RaceScene3D scene;
-    private boolean playing = true, tvCamera;
+    private boolean playing = true, tvCamera, closeCamera;
     private int speed = 1, followed;
     private float acc, hudWait;
     private String title = "", error;
@@ -146,7 +146,15 @@ public final class ReplayScreen extends BaseScreen {
             case Input.Keys.LEFT -> scrub(-SCRUB_TICKS);
             case Input.Keys.HOME -> scrub(-sim.tick());
             case Input.Keys.TAB -> followed = (followed + 1) % sim.file().cars();
-            case Input.Keys.C -> tvCamera = !tvCamera;
+            case Input.Keys.C -> {
+                // chase, close chase, TV
+                if (tvCamera) tvCamera = false;
+                else if (!closeCamera) closeCamera = true;
+                else {
+                    closeCamera = false;
+                    tvCamera = true;
+                }
+            }
             default -> { return false; }
         }
         refreshOrder();
@@ -227,7 +235,7 @@ public final class ReplayScreen extends BaseScreen {
         }
         if (!sim.running() && sim.tick() < sim.file().countdownTicks / 2) scene.gridShot((float) sim.tick() / sim.file().countdownTicks * 2);
         else if (tvCamera) scene.tv(fx, fy, fh, Gdx.graphics.getDeltaTime());
-        else scene.follow(fx, fy, fh, Gdx.graphics.getDeltaTime());
+        else scene.follow(fx, fy, fh, Gdx.graphics.getDeltaTime(), closeCamera);
         scene.render(0, 0);
     }
 

@@ -6,7 +6,7 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                         String[][] controls) {
 
     private static final String[][] DRIVING = {{"W / Up", "throttle"}, {"SPACE / S", "brake"}, {"A D", "steer"},
-            {"E / Shift", "open DRS"}, {"C", "chase / TV camera"}};
+            {"E / Shift", "open DRS"}, {"C", "chase / close / TV camera"}};
 
     public static final HowToPlay CHAMPIONSHIP = new HowToPlay("EVOGEN RACING",
             "2-4 drivers, one championship, every track a race weekend.",

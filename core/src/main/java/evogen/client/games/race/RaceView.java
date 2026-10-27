@@ -132,6 +132,8 @@ public final class RaceView {
     private float sparkCooldown;
     private int lastButtons;
     private boolean tvCameras;
+    /** C cycles chase, close chase, TV. */
+    private boolean closeCamera;
     private boolean spectator;
     private int followed = -1;
     private float hudDelta;
@@ -385,13 +387,25 @@ public final class RaceView {
         skipText = "END QUALIFYING: " + skipVotes + "/" + skipNeeded + " votes  ·  V " + (myVote ? "to take back" : "to vote");
     }
 
+    private void cycleCamera() {
+        if (tvCameras) {
+            tvCameras = false;
+            closeCamera = false;
+        } else if (!closeCamera) {
+            closeCamera = true;
+        } else {
+            closeCamera = false;
+            tvCameras = true;
+        }
+    }
+
     public boolean keyDown(int keycode) {
         if (keycode == Input.Keys.V) {
             toggleSkipVote();
             return true;
         }
         if (keycode == Input.Keys.C) {
-            if (!spectator) tvCameras = !tvCameras;
+            if (!spectator) cycleCamera();
             return true;
         }
         if (keycode == Input.Keys.LEFT_BRACKET) interpDelay = Math.max(0, interpDelay - 1);
@@ -647,7 +661,7 @@ public final class RaceView {
         boolean inPaddock = paddockStart && track.inPaddock(Math.round(x), Math.round(y)) && !track.isOnRoad(Math.round(x), Math.round(y));
         if (tvCameras) scene3d.tv(x, y, h, delta);
         else if (inPaddock) scene3d.followInPaddock(x, y, delta);
-        else scene3d.follow(x, y, h, delta);
+        else scene3d.follow(x, y, h, delta, closeCamera);
     }
 
     private final float[] ownPoseOut = new float[3];
@@ -756,7 +770,7 @@ public final class RaceView {
         }
         cameraHint.setLength(0);
         if (spectator) cameraHint.append("SPECTATOR  ·  CAM  TV");
-        else cameraHint.append(tvCameras ? "CAM  TV" : "CAM  ONBOARD").append("   [C] switch");
+        else cameraHint.append(tvCameras ? "CAM  TV" : closeCamera ? "CAM  CLOSE" : "CAM  CHASE").append("   [C] switch");
     }
 
     public void drawHud(GameRenderContext r) {

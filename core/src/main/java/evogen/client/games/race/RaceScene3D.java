@@ -24,6 +24,8 @@ public final class RaceScene3D implements Disposable {
     private static final float CAR_SCALE = 1.05f;
     private static final float CHASE_BACK = 6.5f, CHASE_UP = 3.2f, LOOK_AHEAD = 4f, CAM_RATE = 6f;
     private static final float CHASE_FOV = 50f;
+    /** The close chase camera: just behind and above the car, a little wider so the car does not fill the frame. */
+    private static final float CLOSE_BACK = 3.4f, CLOSE_UP = 1.45f, CLOSE_LOOK_AHEAD = 6f, CLOSE_RATE = 10f, CLOSE_FOV = 60f;
     private static final int TREES = 60;
     private static final float LAMP_OFF = 2.4f;
     /** Floodlight towers: one per this many world units of lap, at least nine. */
@@ -36,7 +38,7 @@ public final class RaceScene3D implements Disposable {
     private static final float BRAKE_Y = 0.16f, BRAKE_Z = 0.67f, WING_LIGHT_Y = 0.32f, WING_Z = 0.69f;
     private static final Color BRAKE_ON = new Color(1f, 0.08f, 0.06f, 1f), BRAKE_OFF = Color.valueOf("3A0B0B");
 
-    public enum Shot { CHASE, TV, GRID }
+    public enum Shot { CHASE, CLOSE, TV, GRID }
 
     private final Track track;
     private final Scene3D scene;
@@ -606,12 +608,18 @@ public final class RaceScene3D implements Disposable {
     }
 
     public void follow(float simX, float simY, float headingRad, float delta) {
-        cutTo(Shot.CHASE);
-        fov = CHASE_FOV;
+        follow(simX, simY, headingRad, delta, false);
+    }
+
+    /** The chase camera; {@code close} rides low just behind the car instead of high and further back. */
+    public void follow(float simX, float simY, float headingRad, float delta, boolean close) {
+        cutTo(close ? Shot.CLOSE : Shot.CHASE);
+        fov = close ? CLOSE_FOV : CHASE_FOV;
+        float back = close ? CLOSE_BACK : CHASE_BACK, ahead = close ? CLOSE_LOOK_AHEAD : LOOK_AHEAD;
         float fx = MathUtils.cos(headingRad), fz = -MathUtils.sin(headingRad);
-        tmp.set(simX * U - fx * CHASE_BACK, CHASE_UP, -simY * U - fz * CHASE_BACK);
-        tmp2.set(simX * U + fx * LOOK_AHEAD, 0.5f, -simY * U + fz * LOOK_AHEAD);
-        glide(delta, CAM_RATE);
+        tmp.set(simX * U - fx * back, close ? CLOSE_UP : CHASE_UP, -simY * U - fz * back);
+        tmp2.set(simX * U + fx * ahead, close ? 0.7f : 0.5f, -simY * U + fz * ahead);
+        glide(delta, close ? CLOSE_RATE : CAM_RATE);
     }
 
     /**

@@ -208,7 +208,7 @@ Spectators (E-GAME-11): TV cameras only (`C` does nothing), camera hint "SPECTAT
 no telemetry or DRS box, interpolation delay 200 ms.
 
 Always: LIVE bug, telemetry (km/h, throttle and brake bars), minimap on the big circuits, camera hint
-(`C` chase / TV), "Finish within n s!" after the leader finishes, FINISHED Pn banner. Sound: engine
+(`C` cycles chase / close chase / TV), "Finish within n s!" after the leader finishes, FINISHED Pn banner. Sound: engine
 loop pitched by speed, tyre squeal when cornering hard (see `docs/race/race-netcode.md` §8).
 
 **Track editor (`TrackEditorScreen`, E-GAME-6).** From the menu's TRACK EDITOR button (bottom right,
