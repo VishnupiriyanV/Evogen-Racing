@@ -132,6 +132,7 @@ public final class RaceBotBrain {
             phase = s.phase();
             predictor.drsEligible = s.drsEligible();
             predictor.reconcile(s.own(), s.lastProcessed(), s.serverTick());
+            checkPresent(s.serverTick());
             otherCount = 0;
             for (RemoteCar r : s.remotes()) {
                 if (r == null || !r.present || otherCount == others.length / 2) continue;
@@ -194,8 +195,8 @@ public final class RaceBotBrain {
 
     public String summary() {
         if (predictor == null) return "no track";
-        return String.format("max correction %.2f px, last %.2f px, towed %d ticks",
-                predictor.maxCorrectionPx, predictor.lastCorrectionPx, predictor.towedTicks);
+        return String.format("max correction %.2f px, last %.2f px, towed %d ticks%s",
+                predictor.maxCorrectionPx, predictor.lastCorrectionPx, predictor.towedTicks, presentSummary());
     }
 
     /** A custom track's TRACK_DATA (channel 1) may arrive after the TRACK event (channel 2): wait for it. */
@@ -213,9 +214,57 @@ public final class RaceBotBrain {
         int n = 0;
         for (int id : grid) {
             if (id == myId || n == out.length) continue;
-            if (snapshots.poseAtTick(id, serverTick, out[n])) n++;
+            if (snapshots.poseAtTick(id, serverTick, out[n])) remoteIds[n++] = id;
         }
         return n;
+    }
+
+    private final int[] remoteIds = new int[RaceCodec.MAX_PLAYERS];
+    /** Predicted spots of near cars waiting for the snapshot of their tick: {tick, id, x, y} in px. */
+    private final double[][] presentLog = new double[256][4];
+    private int presentLogLen;
+    private static final double PRESENT_NEAR_PX = 120;
+    private final java.util.ArrayList<Double> presentErrors = new java.util.ArrayList<>();
+
+    /** Where the contact prediction has each near car on the tick my newest input will meet it. */
+    private void logPresent() {
+        int tick = predictor.remoteTick();
+        if (tick == Integer.MIN_VALUE) return;
+        double mx = predictor.predicted.x / 65536.0, my = predictor.predicted.y / 65536.0;
+        for (int i = 0; i < predictor.remoteCount() && presentLogLen < presentLog.length; i++) {
+            CarState r = predictor.remote(i);
+            double x = r.x / 65536.0, y = r.y / 65536.0;
+            if (Math.hypot(x - mx, y - my) > PRESENT_NEAR_PX) continue;
+            double[] e = presentLog[presentLogLen++];
+            e[0] = tick; e[1] = remoteIds[i]; e[2] = x; e[3] = y;
+        }
+    }
+
+    /** Compares logged spots with the snapshot that is exactly on their tick (the server's truth). */
+    private void checkPresent(int newestTick) {
+        int keep = 0;
+        for (int k = 0; k < presentLogLen; k++) {
+            double[] e = presentLog[k];
+            int tick = (int) e[0], id = (int) e[1];
+            RemoteCar[] row = tick <= newestTick ? snapshots.remotesAt(tick) : null;
+            if (tick > newestTick) {
+                double[] t = presentLog[keep++];
+                if (t != e) System.arraycopy(e, 0, t, 0, 4);
+            } else if (row != null && id < row.length && row[id] != null && row[id].present) {
+                double x = row[id].qx / (double) RemoteCar.POS_SCALE, y = row[id].qy / (double) RemoteCar.POS_SCALE;
+                presentErrors.add(Math.hypot(x - e[2], y - e[3]));
+            }
+        }
+        presentLogLen = keep;
+    }
+
+    private String presentSummary() {
+        if (presentErrors.isEmpty()) return "";
+        double[] a = presentErrors.stream().mapToDouble(Double::doubleValue).sorted().toArray();
+        int over20 = 0;
+        for (double v : a) if (v > 20) over20++;
+        return String.format(", near-car present error p50 %.1f p95 %.1f max %.1f px (%d samples, %.1f %% over 20 px)",
+                a[a.length / 2], a[(int) (a.length * 0.95)], a[a.length - 1], a.length, 100.0 * over20 / a.length);
     }
 
     public void onTick(BotActions act) {
@@ -231,6 +280,7 @@ public final class RaceBotBrain {
         // qualifying from the garages: wait for this slot's release, as the server does
         if (track.hasPaddock() && runningTicks <= evogen.common.game.race.Paddock.releaseTick(seat)) allowed = false;
         predictor.predict(b, allowed);
+        logPresent();
         int n = predictor.recentInputs(seqs, buttons, inputRedundancy);
         out.clear();
         out.put((byte) partCode);

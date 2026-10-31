@@ -305,7 +305,16 @@ These extend the spec above; everything else is unchanged.
   Finished cars are ghosts. Integer-only, fixed pair order, so deterministic. The client predicts
   contact (E-NET-6); cars within 60–120 px of mine are drawn at the predictor's present-tick copy, and
   corrections (mine and those copies') are eased out at rate 10/s instead of snapping (a jump over
-  40 px snaps). Sparks only on a predicted contact.
+  40 px snaps). Sparks only on a predicted contact. (2026-10-31) The remote copies carry on straight from a
+  snapshot a round trip old, so near a car their spot is off by p95 13 px, max 60 on the wifi preset
+  (measured per tick against the snapshot of that tick, bot log "near-car present error"): many predicted
+  contacts never happen. My predicted car therefore takes **half** of a predicted contact's push and speed
+  change (`RacePredictor.OWN_CONTACT_NUM/DEN`); the rest of a real bump arrives with the reconcile, eased.
+  The copies take the full push so drawn cars do not overlap, and the view pushes a drawn remote off my drawn
+  car if their eased offsets still overlap. A finished car's copy keeps moving (it coasts on the server) but
+  stays out of the contact set. Extrapolating the last turn rate, or a guess of the pressed keys, was
+  measured offline (Monza and Spa, keyboard-like drivers, leads 4/8/12 ticks) and does not shrink the tail
+  (p95 22–45 px at 8–12 ticks) — future inputs are what is unknown — so remote copies stay straight.
 - **Camera.** On tracks larger than the screen the camera follows the local car with a short
   look-ahead (clamped to the world) and a minimap shows the whole circuit.
 - **Night-race presentation (client only, 2026-10-14).** `RaceScene3D` builds the circuit from

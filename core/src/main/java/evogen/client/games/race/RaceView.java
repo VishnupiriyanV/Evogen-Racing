@@ -22,6 +22,7 @@ import evogen.common.game.PlayerInfo;
 import evogen.common.game.SessionCodec;
 import evogen.common.game.WeekendPart;
 import evogen.common.game.race.Buttons;
+import evogen.common.game.race.CarCollisions;
 import evogen.common.game.race.CarSim;
 import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
@@ -607,16 +608,17 @@ public final class RaceView {
 
     public void render3D(GameRenderContext r, float alpha) {
         if (scene3d == null) return;
+        float[] own = predictor != null ? ownPose(alpha) : null;
         for (int id : seats) {
             if (id == myId || !visible(id)) continue;
             RemoteCar rc = snapshots.latest(id);
             boolean braking = time >= brakeFrom[id] && time < brakeUntil[id];
             float[] at = predictor != null ? remoteDrawPose(id, alpha) : null;
+            if (at != null && presentWeight[id] > 0) keepClearOfOwn(own, at);
             if (at != null) scene3d.placeCar(id, colorOf(id), at[0], at[1], at[2], braking, rc != null && rc.drsOpen());
             else scene3d.placeCar(id, colorOf(id), remoteX[id], remoteY[id], remoteH[id], braking, rc != null && rc.drsOpen());
         }
         if (predictor != null) {
-            float[] own = ownPose(alpha);
             boolean braking = (lastButtons & Buttons.BRAKE) != 0;
             float steer = ((lastButtons & Buttons.LEFT) != 0 ? 1 : 0) - ((lastButtons & Buttons.RIGHT) != 0 ? 1 : 0);
             scene3d.placeCar(myId, colorOf(myId), own[0], own[1], own[2], braking, predictor.predicted.drsOpen, steer);
@@ -1035,7 +1037,8 @@ public final class RaceView {
             if (id == myId || id >= MAX) continue;
             float want = 0;
             if (hasPresent[id] && visible(id)) {
-                float d = (float) Math.hypot(remoteX[id] - x, remoteY[id] - y);
+                // near me on screen or near me where the server collides them: both need the present spot
+                float d = (float) Math.min(Math.hypot(remoteX[id] - x, remoteY[id] - y), Math.hypot(presX[id] - x, presY[id] - y));
                 want = MathUtils.clamp((PRESENT_FAR_PX - d) / (PRESENT_FAR_PX - PRESENT_NEAR_PX), 0f, 1f);
             }
             presentWeight[id] += MathUtils.clamp(want - presentWeight[id], -delta * PRESENT_BLEND_RATE, delta * PRESENT_BLEND_RATE);
@@ -1050,7 +1053,8 @@ public final class RaceView {
         drawPose[1] = remoteY[id];
         drawPose[2] = remoteH[id];
         float w = presentWeight[id];
-        if (w <= 0 || !hasPresent[id]) return drawPose;
+        if (w <= 0) return drawPose;
+        // a car missing from this tick's copies keeps its last spot while its weight fades (blendPresent)
         float px = MathUtils.lerp(prevPresX[id], presX[id], alpha) + presOffX[id];
         float py = MathUtils.lerp(prevPresY[id], presY[id], alpha) + presOffY[id];
         float ph = prevPresH[id] + angleDiff(presH[id], prevPresH[id]) * alpha;
@@ -1058,6 +1062,31 @@ public final class RaceView {
         drawPose[1] = MathUtils.lerp(drawPose[1], py, w);
         drawPose[2] = drawPose[2] + angleDiff(ph, drawPose[2]) * w;
         return drawPose;
+    }
+
+    private final CarState drawOwn = new CarState(), drawOther = new CarState();
+    private final CarState[] drawPair = {drawOwn, drawOther};
+
+    /**
+     * Two drawn cars never overlap: my predicted car and a remote copy are separated on the predicted tick, but
+     * their eased correction offsets differ, so for a moment the drawn remote could sit inside my car (and look
+     * invisible) or cross it. The remote takes the whole push, so my car stays where my prediction has it.
+     */
+    private void keepClearOfOwn(float[] own, float[] at) {
+        setDrawn(drawOwn, own);
+        setDrawn(drawOther, at);
+        int bx = drawOther.x, by = drawOther.y;
+        if (CarCollisions.resolve(drawPair, track) == 0) return;
+        at[0] += 2 * (drawOther.x - bx) / 65536f;
+        at[1] += 2 * (drawOther.y - by) / 65536f;
+    }
+
+    private static void setDrawn(CarState c, float[] pose) {
+        c.x = Math.round(pose[0] * 65536f);
+        c.y = Math.round(pose[1] * 65536f);
+        c.heading = Math.floorMod(Math.round(pose[2] / MathUtils.PI2 * 65536f), 65536);
+        c.speed = 0;
+        c.lat = 0;
     }
 
     private static float angleDiff(float a, float b) {

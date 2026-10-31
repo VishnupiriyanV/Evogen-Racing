@@ -198,7 +198,9 @@ class RacePredictorTest {
         System.out.printf("contact at 5 ticks lag: %d contact ticks, mean correction %.2f px without contact prediction, %.2f px with%n",
                 (int) off[1], off[0], on[0]);
         assertTrue(off[1] > 20, "the scripted car really leans on mine: " + off[1]);
-        assertTrue(on[0] < off[0] * 0.6, "contact prediction cuts the correction per bump: " + on[0] + " vs " + off[0]);
+        // my car takes half of a predicted contact (2026-10-31, see RacePredictor.OWN_CONTACT_NUM): a bump that is
+        // real on every tick still gets smaller corrections than with no contact prediction, but not by 40 %
+        assertTrue(on[0] < off[0] * 0.85, "contact prediction cuts the correction per bump: " + on[0] + " vs " + off[0]);
     }
 
     @Test void noRemotesMeansNoContactWork() {

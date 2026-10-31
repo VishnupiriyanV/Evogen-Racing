@@ -89,8 +89,20 @@ public final class RacePredictor {
     }
 
     /**
+     * My car takes only this share of a predicted contact's push and speed change. The other cars carry on straight
+     * from a snapshot a round trip old, so near a car their spot is off by tens of px (p95 13 px, max 60 on the wifi
+     * preset) and many predicted contacts never happen on the server; each was a shove on my car that the next
+     * snapshot took back. Wifi preset, 4 bots, Monza: corrections of 2 px or more fell from 1426 to 705, of 4 px or
+     * more from 554 to 176, max 18.4 to 12.9 px. The rest of a real bump arrives with the reconcile, eased on screen.
+     */
+    private static final int OWN_CONTACT_NUM = 1, OWN_CONTACT_DEN = 2;
+
+    /**
      * One predicted tick for the other cars, then contact as the server resolves it after every car has stepped.
-     * Remote cars carry on straight at their speed: their inputs are unknown, and a guess that turns is worse.
+     * Remote cars carry on straight at their speed: their inputs are unknown, and a guess that turns is worse
+     * (measured on Monza and Spa with keyboard-like drivers: extrapolating the last turn rate is no better, and a
+     * guess of the pressed keys only helps the median, not the tail). A car that has finished coasts on
+     * the server and no longer collides, so its copy keeps moving but stays out of the contact set.
      */
     private boolean contact() {
         if (remoteCount == 0 || predicted.finished) return false;
@@ -98,13 +110,21 @@ public final class RacePredictor {
         int k = 1;
         for (int i = 0; i < remoteCount; i++) {
             CarState r = remoteBuf[i];
-            if (r.finished) continue;
             r.x += (int) (((long) FixedTrig.cos(r.heading) * r.speed) >> 16);
             r.y += (int) (((long) FixedTrig.sin(r.heading) * r.speed) >> 16);
-            contactSet[k++] = r;
+            if (!r.finished) contactSet[k++] = r;
         }
         for (int i = k; i < contactSet.length; i++) contactSet[i] = null;
-        return k > 1 && (CarCollisions.resolve(contactSet, track) & 1) != 0;
+        if (k <= 1) return false;
+        int x0 = predicted.x, y0 = predicted.y, s0 = predicted.speed, l0 = predicted.lat;
+        boolean touched = (CarCollisions.resolve(contactSet, track) & 1) != 0;
+        if (touched) {
+            predicted.x = x0 + (predicted.x - x0) * OWN_CONTACT_NUM / OWN_CONTACT_DEN;
+            predicted.y = y0 + (predicted.y - y0) * OWN_CONTACT_NUM / OWN_CONTACT_DEN;
+            predicted.speed = s0 + (predicted.speed - s0) * OWN_CONTACT_NUM / OWN_CONTACT_DEN;
+            predicted.lat = l0 + (predicted.lat - l0) * OWN_CONTACT_NUM / OWN_CONTACT_DEN;
+        }
+        return touched;
     }
 
     public void reconcile(CarState authoritative, int lastProcessed) {
@@ -199,4 +219,7 @@ public final class RacePredictor {
     public int remoteCount() { return remoteCount; }
 
     public CarState remote(int i) { return remoteBuf[i]; }
+
+    /** The server tick the {@link #remote(int)} copies are on now (baseTick plus one per predicted input). */
+    public int remoteTick() { return baseTick == Integer.MIN_VALUE ? Integer.MIN_VALUE : baseTick + pendCount; }
 }
