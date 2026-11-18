@@ -107,7 +107,7 @@ public final class RaceScene3D implements Disposable {
     private static final float FOG_FAR = 110f, OVERVIEW_FAR = 400f;
     /** Speed cues (chase and close cameras only): FOV widening, a tiny shake near top speed, an extra vignette. */
     private static final float FOV_BOOST = 11f, FOV_RATE = 3f, SPEED_FROM = 0.25f;
-    private static final float SHAKE_FROM = 0.85f, SHAKE_AMP = 0.012f, SHAKE_FREQ_X = 47f, SHAKE_FREQ_Y = 61f;
+    private static final float SHAKE_FROM = 0.92f, SHAKE_AMP = 0.003f, SHAKE_FREQ_X = 47f, SHAKE_FREQ_Y = 61f;
     private static final float VIGNETTE_MAX = 0.55f;
     private static final float SLIDE_SKID = 0.12f, BRAKE_SKID_SPEED = 0.55f, SMOKE_SLIDE = 0.2f, SMOKE_MIN_SPEED = 0.2f;
     private static final float GLOW_RANGE = 70f, HEAD_GLOW = 3.6f, HEAD_GLOW_ALPHA = 0.6f, BRAKE_GLOW = 0.9f, BRAKE_GLOW_ALPHA = 0.9f;
@@ -191,7 +191,7 @@ public final class RaceScene3D implements Disposable {
         for (int k = 0; k < towers.length; k += 3) {
             float x = towers[k], z = towers[k + 1];
             int i = (int) towers[k + 2];
-            float deg = MathUtils.atan2(-(geo.z[i] - z), geo.x[i] - x) * MathUtils.radiansToDegrees + 90;
+            float deg = MathUtils.atan2(-(geo.z[i] - z), geo.x[i] - x) * MathUtils.radiansToDegrees - 90; // lamp face (-Z) must look at the road
             ModelInstance p = new ModelInstance(pole);
             p.transform.setToTranslation(x, TOWER_H / 2, z);
             world.add(p);
