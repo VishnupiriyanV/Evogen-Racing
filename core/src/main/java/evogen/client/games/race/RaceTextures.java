@@ -15,23 +15,27 @@ final class RaceTextures implements Disposable {
     private static final long SEED = 0x5EED_CAFEL;
 
     /** Photo textures from the asset service when present, otherwise generated ones; concrete may be null. */
-    final Texture grass, asphalt, gravel, concrete, lightPool, nightSky;
+    final Texture grass, asphalt, gravel, concrete, lightPool, nightSky, panels, crowd;
+    private final boolean photo;
     private final List<Texture> generated = new ArrayList<>();
 
     RaceTextures(Assets assets) {
         Texture g = assets.tiled(AssetPaths.TEX_GRASS), a = assets.tiled(AssetPaths.TEX_ASPHALT);
         Texture gr = assets.tiled(AssetPaths.TEX_GRAVEL);
+        photo = g != null && a != null && gr != null;
         grass = g != null ? g : own(repeat(grass()));
         asphalt = a != null ? a : own(repeat(asphalt()));
         gravel = gr != null ? gr : own(repeat(gravel()));
         concrete = assets.tiled(AssetPaths.TEX_CONCRETE);
         lightPool = own(clamp(lightPool()));
         nightSky = own(clamp(nightSky()));
+        panels = own(repeat(panels()));
+        crowd = own(repeat(crowd()));
     }
 
     /** Photo textures cover more ground per tile than the generated ones. */
     boolean photographic() {
-        return generated.size() == 1;
+        return photo;
     }
 
     private Texture own(Texture t) {
@@ -143,6 +147,81 @@ final class RaceTextures implements Disposable {
             float b = 0.35f + 0.65f * r.nextFloat();
             p.setColor(b * 0.85f, b * 0.9f, b, 1f);
             p.drawPixel(r.nextInt(SKY_W), y);
+        }
+        return p;
+    }
+
+    /** Advertising boards along the wall: four abstract designs (no real brands) that repeat every 4 boards. */
+    private static final int PANEL_W = 128, PANEL_H = 64, PANEL_COUNT = 4;
+    private static final String[] PANEL_BG = {"C8202A", "F2F2F5", "00A3B4", "2D3A8C"};
+    private static final String[] PANEL_FG = {"F2F2F5", "C8202A", "10131C", "F5B800"};
+
+    private static Pixmap panels() {
+        Pixmap p = new Pixmap(PANEL_W * PANEL_COUNT, PANEL_H, Pixmap.Format.RGBA8888);
+        p.setBlending(Pixmap.Blending.None);
+        for (int k = 0; k < PANEL_COUNT; k++) {
+            int x0 = k * PANEL_W;
+            p.setColor(Color.valueOf(PANEL_BG[k]));
+            p.fillRectangle(x0, 0, PANEL_W, PANEL_H);
+            p.setColor(Color.valueOf(PANEL_FG[k]));
+            switch (k) {
+                case 0 -> { // chevrons
+                    for (int c = 0; c < 4; c++) for (int w = 0; w < 6; w++) {
+                        int cx = x0 + 20 + c * 26 + w;
+                        p.drawLine(cx, 8, cx + 14, PANEL_H / 2);
+                        p.drawLine(cx + 14, PANEL_H / 2, cx, PANEL_H - 8);
+                    }
+                }
+                case 1 -> { // diagonal stripes
+                    for (int s = -PANEL_H; s < PANEL_W; s += 16) for (int w = 0; w < 7; w++) p.drawLine(x0 + s + w, PANEL_H, x0 + s + w + PANEL_H, 0);
+                }
+                case 2 -> { // ring and bar
+                    p.fillCircle(x0 + 38, PANEL_H / 2, 22);
+                    p.setColor(Color.valueOf(PANEL_BG[k]));
+                    p.fillCircle(x0 + 38, PANEL_H / 2, 12);
+                    p.setColor(Color.valueOf(PANEL_FG[k]));
+                    p.fillRectangle(x0 + 70, 20, 46, 8);
+                    p.fillRectangle(x0 + 70, 36, 30, 8);
+                }
+                default -> { // stacked blocks
+                    for (int b = 0; b < 5; b++) p.fillRectangle(x0 + 12 + b * 21, 10 + (b % 2) * 14, 14, PANEL_H - 20 - (b % 2) * 14);
+                }
+            }
+            p.setColor(0.04f, 0.05f, 0.08f, 1f);
+            p.fillRectangle(x0, 0, PANEL_W, 4);
+            p.fillRectangle(x0, PANEL_H - 4, PANEL_W, 4);
+            p.fillRectangle(x0, 0, 3, PANEL_H);
+        }
+        return p;
+    }
+
+    /** A packed bank of spectators: dark rows of heads in mixed shirt colours, a few bright flags. */
+    private static final int CROWD_W = 256, CROWD_H = 128, CROWD_STEP = 6;
+    private static final String[] SHIRTS = {"C8202A", "F2F2F5", "2D3A8C", "F5B800", "1F8A4C", "8A8F9C", "E8742A", "00A3B4"};
+
+    private static Pixmap crowd() {
+        Pixmap p = new Pixmap(CROWD_W, CROWD_H, Pixmap.Format.RGBA8888);
+        p.setBlending(Pixmap.Blending.None);
+        p.setColor(Color.valueOf("12141C"));
+        p.fill();
+        Random r = new Random(SEED + 11);
+        Color c = new Color();
+        for (int row = 0; row * CROWD_STEP < CROWD_H; row++) {
+            for (int col = 0; col * CROWD_STEP < CROWD_W; col++) {
+                int x = col * CROWD_STEP + (row % 2) * (CROWD_STEP / 2) + r.nextInt(2);
+                int y = row * CROWD_STEP + r.nextInt(2);
+                c.set(Color.valueOf(SHIRTS[r.nextInt(SHIRTS.length)])).mul(0.45f + 0.4f * r.nextFloat());
+                p.setColor(c);
+                p.fillRectangle(x - 2, y + 1, 5, 4);
+                c.set(0.78f, 0.6f, 0.48f, 1f).mul(0.4f + 0.3f * r.nextFloat());
+                p.setColor(c);
+                p.fillCircle(x, y, 2);
+            }
+        }
+        for (int i = 0; i < 14; i++) {
+            c.set(Color.valueOf(SHIRTS[r.nextInt(SHIRTS.length)]));
+            p.setColor(c);
+            p.fillRectangle(r.nextInt(CROWD_W - 6), r.nextInt(CROWD_H - 6), 6, 4);
         }
         return p;
     }

@@ -103,3 +103,4 @@ the shipped example; the folder may be empty or missing.
 `sfx/rain.ogg` (6 s, mono, 44.1 kHz) was generated for this project with ffmpeg from pink + white
 noise (`anoisesrc`, high-pass 350 Hz, low-pass 7 kHz): no third-party material, CC0. Played as a loop
 on wet tracks; if it is missing the game is silent there, like every other sound.
+- Roadside boards and crowd are generated at runtime (RaceTextures.panels / crowd); no files needed.

@@ -33,6 +33,9 @@ final class TrackDressing {
     private static final float WALL_H = 0.42f, WALL_T = 0.18f, LED_LO = 0.27f, LED_HI = 0.35f, LED_GLOW_W = 0.7f;
     private static final float Y_ROAD = 0.02f, Y_LINE = 0.026f, Y_KERB = 0.03f, Y_GRAVEL = 0.012f, Y_POOL = 0.07f, Y_RUBBER = 0.023f;
     private static final float RUBBER_ALPHA = 0.3f, RUBBER_HALF = 0.28f;
+    /** Advertising boards on the inside wall face and crowd banks beyond the wall near the start and half-lap. */
+    private static final float PANEL_LO = 0.05f, PANEL_HI = 0.25f, PANEL_TILE = 7f, PANEL_INSET = 0.008f, PANEL_GLOW = 0.4f;
+    private static final float CROWD_LEN = 48f, BANK_W = 3.4f, BANK_TOP = 1.9f, CROWD_TILE = 9f, CROWD_GLOW = 0.18f;
     private static final Color CONCRETE = Color.valueOf("5D6070");
     private static final Color KERB_RED = Color.valueOf("C8202A"), KERB_WHITE = Color.valueOf("E8E8EC");
     private static final Color LINE = Color.valueOf("E6E6EA");
@@ -116,6 +119,8 @@ final class TrackDressing {
         buildGravel(mb);
         buildWalls(mb);
         buildLeds(mb);
+        buildPanels(mb);
+        buildCrowd(mb);
         buildPools(mb, pools);
         finishPart();
         return mb.end();
@@ -313,6 +318,78 @@ final class TrackDressing {
         float fx = g.nx[i] * face, fz = g.nz[i] * face;
         quad(p, g.ox(i, di), y0, g.oz(i, di), g.ox(j, dj), y0, g.oz(j, dj),
                 g.ox(j, dj), y1, g.oz(j, dj), g.ox(i, di), y1, g.oz(i, di), fx, 0, fz);
+    }
+
+    private static Material lit(com.badlogic.gdx.graphics.Texture t, float glow) {
+        Material m = textured(t);
+        m.set(ColorAttribute.createEmissive(glow, glow, glow, 1f));
+        return m;
+    }
+
+    /** Length of the segment from vertex i to the next (the last one wraps, where dist[] restarts at 0). */
+    private float segLen(int i, int j) {
+        return (float) Math.hypot(g.x[j] - g.x[i], g.z[j] - g.z[i]);
+    }
+
+    private void quadUV(MeshPartBuilder p, float x0, float y0, float z0, float x1, float y1, float z1,
+                        float x2, float y2, float z2, float x3, float y3, float z3, float nx, float ny, float nz,
+                        float u0, float u1, float vBottom, float vTop) {
+        v00.setPos(x0, y0, z0).setNor(nx, ny, nz).setUV(u0, vBottom);
+        v10.setPos(x1, y1, z1).setNor(nx, ny, nz).setUV(u1, vBottom);
+        v11.setPos(x2, y2, z2).setNor(nx, ny, nz).setUV(u1, vTop);
+        v01.setPos(x3, y3, z3).setNor(nx, ny, nz).setUV(u0, vTop);
+        rect(p);
+    }
+
+    private void buildPanels(ModelBuilder mb) {
+        MeshPartBuilder p = part(mb, "panels", GL20.GL_TRIANGLES, UV_ATTRS, lit(tex.panels, PANEL_GLOW));
+        int n = g.n;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            if (wallPos[i] && wallPos[j]) panel(p, i, j, 1, barrierPos);
+            if (wallNeg[i] && wallNeg[j]) panel(p, i, j, -1, barrierNeg);
+        }
+    }
+
+    private void panel(MeshPartBuilder p, int i, int j, int side, float[] off) {
+        float di = side * (off[i] - PANEL_INSET), dj = side * (off[j] - PANEL_INSET);
+        float u0 = g.dist[i] / PANEL_TILE, u1 = u0 + segLen(i, j) / PANEL_TILE;
+        quadUV(p, g.ox(i, di), PANEL_LO, g.oz(i, di), g.ox(j, dj), PANEL_LO, g.oz(j, dj),
+                g.ox(j, dj), PANEL_HI, g.oz(j, dj), g.ox(i, di), PANEL_HI, g.oz(i, di),
+                g.nx[i] * -side, 0, g.nz[i] * -side, u0, u1, 1, 0);
+    }
+
+    /** Distance along the lap between two points, either way round. */
+    private float lapGap(float a, float b) {
+        float d = Math.abs(a - b);
+        return Math.min(d, g.length - d);
+    }
+
+    private void buildCrowd(ModelBuilder mb) {
+        MeshPartBuilder p = part(mb, "crowd", GL20.GL_TRIANGLES, UV_ATTRS, lit(tex.crowd, CROWD_GLOW));
+        crowdStretch(p, 0f);
+        crowdStretch(p, g.length / 2f);
+    }
+
+    private void crowdStretch(MeshPartBuilder p, float centre) {
+        int n = g.n, mid = 0;
+        for (int i = 1; i < n; i++) if (lapGap(g.dist[i], centre) < lapGap(g.dist[mid], centre)) mid = i;
+        int side = g.outsideSide(mid);
+        boolean[] wall = side > 0 ? wallPos : wallNeg;
+        float[] off = side > 0 ? barrierPos : barrierNeg;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            if (!wall[i] || !wall[j] || lapGap(g.dist[i], centre) > CROWD_LEN || lapGap(g.dist[j], centre) > CROWD_LEN) continue;
+            float inI = side * (off[i] + WALL_T + 0.02f), inJ = side * (off[j] + WALL_T + 0.02f);
+            float outI = side * (off[i] + WALL_T + BANK_W), outJ = side * (off[j] + WALL_T + BANK_W);
+            // never climb over another part of the circuit that runs close to the wall
+            if (!g.clearOfRoad(g.ox(i, outI), g.oz(i, outI), g.hw + 0.7f) || !g.clearOfRoad(g.ox(j, outJ), g.oz(j, outJ), g.hw + 0.7f)) continue;
+            float u0 = g.dist[i] / CROWD_TILE, u1 = u0 + segLen(i, j) / CROWD_TILE;
+            float fx = g.nx[i] * -side, fz = g.nz[i] * -side;
+            quadUV(p, g.ox(i, inI), WALL_H, g.oz(i, inI), g.ox(j, inJ), WALL_H, g.oz(j, inJ),
+                    g.ox(j, outJ), BANK_TOP, g.oz(j, outJ), g.ox(i, outI), BANK_TOP, g.oz(i, outI),
+                    fx * 0.7f, 0.7f, fz * 0.7f, u0, u1, 1, 0);
+        }
     }
 
     private void quad(MeshPartBuilder p, float x0, float y0, float z0, float x1, float y1, float z1,
