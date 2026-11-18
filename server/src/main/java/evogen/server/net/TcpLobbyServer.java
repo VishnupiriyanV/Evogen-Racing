@@ -62,7 +62,15 @@ public final class TcpLobbyServer implements AutoCloseable {
         }
     }
 
+    /** More open lobby connections than this are refused, so a flood of sockets cannot exhaust threads. */
+    static final int MAX_CONNECTIONS = 64;
+
     private void adopt(Socket s) throws IOException {
+        if (handlers.size() >= MAX_CONNECTIONS) {
+            Log.warn("lobby full (%d connections): refusing %s", handlers.size(), s.getRemoteSocketAddress());
+            s.close();
+            return;
+        }
         int id = nextConnId.getAndIncrement();
         LobbyHandler h = new LobbyHandler(s, id, events);
         handlers.put(id, h);

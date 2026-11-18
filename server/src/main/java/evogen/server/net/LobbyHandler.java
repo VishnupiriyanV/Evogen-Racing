@@ -21,12 +21,15 @@ public final class LobbyHandler implements Runnable {
     private final DataInputStream in;
     private final DataOutputStream out;
     private volatile boolean closed;
+    /** A connection that has not sent HELLO by then is dropped, so idle sockets cannot hold a thread forever. */
+    static final int HANDSHAKE_TIMEOUT_MS = 10_000;
 
     public LobbyHandler(Socket socket, int connId, Queue<LobbyEvent> events) throws IOException {
         this.socket = socket;
         this.connId = connId;
         this.events = events;
         socket.setTcpNoDelay(true);
+        socket.setSoTimeout(HANDSHAKE_TIMEOUT_MS);
         in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
         out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
     }
@@ -52,7 +55,10 @@ public final class LobbyHandler implements Runnable {
         ByteBuffer b = ByteBuffer.wrap(f.payload());
         try {
             switch (f.type()) {
-                case MsgType.HELLO -> events.add(new LobbyEvent.Hello(connId, LobbyCodec.decodeHello(b)));
+                case MsgType.HELLO -> {
+                    events.add(new LobbyEvent.Hello(connId, LobbyCodec.decodeHello(b)));
+                    socket.setSoTimeout(0); // joined: a lobby may sit quiet for as long as it likes
+                }
                 case MsgType.SET_READY -> events.add(new LobbyEvent.SetReady(connId, LobbyCodec.decodeSetReady(b)));
                 case MsgType.SET_AVATAR -> events.add(new LobbyEvent.SetAvatar(connId, LobbyCodec.decodeSetAvatar(b)));
                 case MsgType.SET_TEAM -> events.add(new LobbyEvent.SetTeam(connId, LobbyCodec.decodeSetTeam(b)));
@@ -63,6 +69,9 @@ public final class LobbyHandler implements Runnable {
             }
         } catch (BufferUnderflowException e) {
             Log.warn("lobby %d: short %s frame", connId, MsgType.name(f.type()));
+        } catch (IOException e) {
+            Log.info("lobby %d: %s", connId, e.getMessage());
+            return false;
         }
         return true;
     }
