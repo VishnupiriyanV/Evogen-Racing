@@ -213,3 +213,7 @@ CC0 engine and tyre sounds, CC0 music, and the original Evogen Racing logo are u
 `docs/01-PRD.md` (requirements) · `docs/02-ARCHITECTURE.md` · `docs/03-PROTOCOL.md` (every byte) ·
 `docs/04-RACE-WEEKEND.md` (rules) · `docs/race/race-netcode.md` · `docs/05-CLIENT-UX.md` ·
 `docs/07-TASKS.md` (roadmap) · `docs/08-TESTING.md` · `docs/STATUS.md` (progress, decisions, measurements).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The third-party assets under `assets/` keep their own licences (docs/06-ASSETS.md).
