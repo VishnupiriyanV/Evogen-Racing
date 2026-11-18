@@ -62,7 +62,8 @@ public final class RaceView {
     private static final int BRAKE_DECEL_QS = 90;
     private static final float BRAKE_LIGHT_HOLD = 0.3f;
     private static final float ENGINE_IDLE_VOLUME = 0.55f, ENGINE_VOLUME = 1f;
-    private static final float TYRE_VOLUME = 0.9f, TYRE_MIN_SPEED = 0.55f, SOUND_SMOOTHING = 8f;
+    private static final float TYRE_VOLUME = 0.4f, TYRE_MIN_SPEED = 0.7f, TYRE_STEER_LEVEL = 0.25f, TYRE_GRASS_LEVEL = 0.5f,
+            TYRE_SLIDE_FROM = 0.25f, TYRE_SLIDE_LEVEL = 0.8f, TYRE_PITCH = 0.8f, TYRE_PITCH_SPEED = 0.12f, SOUND_SMOOTHING = 8f;
 
     private final GameRenderContext ctx;
     private Track track;
@@ -541,13 +542,19 @@ public final class RaceView {
         boolean offTrack = !track.isOnTrack(p.x >> 16, p.y >> 16);
         // a slide (sideways velocity, E-GAME-3) squeals at any speed, louder the more the car is sideways
         float slide = Math.min(1f, Math.abs(p.lat) / (float) CarSim.MAX_SPEED * 3f);
-        float wantTyre = !p.finished && speed > TYRE_MIN_SPEED && (steering || offTrack) ? speed : 0;
-        wantTyre = Math.max(wantTyre, p.finished ? 0 : slide);
+        // ordinary steering is only a faint hiss; the squeal belongs to a real slide or the grass, and a small
+        // slide is ignored (the old mix squealed on every corner, which was shrill and constant)
+        float wantTyre = 0;
+        if (!p.finished) {
+            if (speed > TYRE_MIN_SPEED && steering) wantTyre = TYRE_STEER_LEVEL * speed;
+            if (speed > TYRE_MIN_SPEED && offTrack) wantTyre = Math.max(wantTyre, TYRE_GRASS_LEVEL * speed);
+            wantTyre = Math.max(wantTyre, Math.max(0f, slide - TYRE_SLIDE_FROM) / (1f - TYRE_SLIDE_FROM) * TYRE_SLIDE_LEVEL);
+        }
         tyreLevel += (wantTyre - tyreLevel) * k;
         float engineVolume = ENGINE_IDLE_VOLUME + (ENGINE_VOLUME - ENGINE_IDLE_VOLUME) * Math.min(1f, speed);
         if (p.finished) engineVolume *= 0.4f;
         engine.update(speed, engineVolume, k);
-        ctx.audio.shapeLoop(Sfx.TYRE, tyreId, TYRE_VOLUME * tyreLevel, 0.9f + 0.2f * speed);
+        ctx.audio.shapeLoop(Sfx.TYRE, tyreId, TYRE_VOLUME * tyreLevel, TYRE_PITCH + TYRE_PITCH_SPEED * speed);
     }
 
     private void updateOwn(float delta) {
