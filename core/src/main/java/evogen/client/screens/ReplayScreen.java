@@ -46,6 +46,10 @@ public final class ReplayScreen extends BaseScreen {
     private boolean playing = true, tvCamera, closeCamera;
     private int speed = 1, followed;
     private float acc, hudWait;
+    /** Photo mode: playback paused and every overlay hidden for a clean F2 screenshot; the hint fades after this many seconds. */
+    private boolean photo;
+    private float photoHint;
+    private static final float PHOTO_HINT_SECONDS = 2f;
     private String title = "", error;
     private final StringBuilder clock = new StringBuilder();
     private final List<Integer> order = new ArrayList<>();
@@ -141,6 +145,11 @@ public final class ReplayScreen extends BaseScreen {
         if (sim == null) return false;
         switch (keycode) {
             case Input.Keys.SPACE -> playing = !playing;
+            case Input.Keys.P -> {
+                photo = !photo;
+                photoHint = PHOTO_HINT_SECONDS;
+                if (photo) playing = false;
+            }
             case Input.Keys.F, Input.Keys.NUM_4 -> speed = speed == 1 ? FAST : 1;
             case Input.Keys.RIGHT -> scrub(SCRUB_TICKS);
             case Input.Keys.LEFT -> scrub(-SCRUB_TICKS);
@@ -249,6 +258,14 @@ public final class ReplayScreen extends BaseScreen {
     @Override
     protected void drawOverlay(Batch b, float delta) {
         if (sim == null) return;
+        if (photo) {
+            photoHint -= delta;
+            if (photoHint > 0) {
+                game.fonts.draw(b, FontStyle.MONO_14, "PHOTO MODE   F2 saves a screenshot   LEFT/RIGHT scrub   TAB car   C camera   P back",
+                        480, 16, Palette.TEXT_MUTED, Align.center);
+            }
+            return;
+        }
         game.fonts.draw(b, FontStyle.BUTTON_24, title, 480, 525, Palette.TEXT, Align.center);
         game.fonts.draw(b, FontStyle.MONO_14, clock, 480, 495, Palette.NEON_CYAN, Align.center);
         game.fonts.draw(b, FontStyle.MONO_14, state, 944, 525, Palette.GOLD, Align.right);
@@ -258,7 +275,7 @@ public final class ReplayScreen extends BaseScreen {
             Color c = id == followedId ? Palette.GOLD : Palette.player(id);
             game.fonts.draw(b, FontStyle.MONO_14, rows.get(i), TOWER_X, TOWER_Y - i * TOWER_ROW, c, Align.left);
         }
-        game.fonts.draw(b, FontStyle.MONO_14, "SPACE play/pause   F x4   LEFT/RIGHT 5 s   TAB car   C camera   ESC back",
+        game.fonts.draw(b, FontStyle.MONO_14, "SPACE play/pause   F x4   LEFT/RIGHT 5 s   TAB car   C camera   P photo   ESC back",
                 480, 16, Palette.TEXT_MUTED, Align.center);
     }
 

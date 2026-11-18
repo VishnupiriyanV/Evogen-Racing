@@ -402,3 +402,4 @@ badge still drawn on top. Bots pick a random free livery.
   panel (green at 0, gold below 50 %, red from 50 %); a car at 50 % or more trails smoke for everyone.
 - **Gamepad:** rumble on contact and on the grass (pads that support it).
 - **Menus:** QUIT and Leave game ask for a second click.
+- **Replay photo mode (2026-11-18):** P pauses a replay and hides every overlay for a clean F2 screenshot; the key hint shows for 2 s, P again returns.

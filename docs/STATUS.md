@@ -190,3 +190,4 @@
 2026-11-18 — Audit fix: .github/workflows/ci.yml runs ./gradlew build on every push and pull request (same setup as the test job in release.yml). Not run yet: it needs a push.
 2026-11-18 — Audit fix: the server loop no longer blocks on a lobby TCP write. LobbyHandler.send copies the frame into a 256-frame queue drained by a writer thread; a peer that lets 256 pile up is dropped; close(connId) now closes after the queue is flushed (REJECT still arrives). LobbyHandlerBackpressureTest: 8000 x 16 KB sends to a peer that never reads return in under 5 s and the connection ends.
 2026-11-18 — Added LICENSE (MIT, 2026, VishnupiriyanV) and a README Licence section; asset licences stay as listed in docs/06-ASSETS.md.
+2026-11-18 — Replay photo mode (ReplayScreen, key P): pauses and hides all overlays so F2 captures a clean frame; hint fades after 2 s. :core:compileJava :core:test green; not seen on screen.
