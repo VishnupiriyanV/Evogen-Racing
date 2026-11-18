@@ -23,6 +23,14 @@ public final class LobbyHandler implements Runnable {
     private volatile boolean closed;
     /** A connection that has not sent HELLO by then is dropped, so idle sockets cannot hold a thread forever. */
     static final int HANDSHAKE_TIMEOUT_MS = 10_000;
+    /**
+     * Frames waiting for the socket. The server loop only ever enqueues (it must never block on a peer whose
+     * TCP window is full); a writer thread drains the queue. A peer that lets this many pile up is dropped.
+     */
+    static final int OUTBOX_FRAMES = 256;
+    private static final Frame CLOSE = new Frame(0, new byte[0]);
+    private record Frame(int type, byte[] body) {}
+    private final java.util.concurrent.BlockingQueue<Frame> outbox = new java.util.concurrent.LinkedBlockingQueue<>(OUTBOX_FRAMES);
 
     public LobbyHandler(Socket socket, int connId, Queue<LobbyEvent> events) throws IOException {
         this.socket = socket;
@@ -38,6 +46,9 @@ public final class LobbyHandler implements Runnable {
 
     @Override
     public void run() {
+        Thread writer = new Thread(this::writeLoop, "lobby-" + connId + "-out");
+        writer.setDaemon(true);
+        writer.start();
         try {
             while (!closed) {
                 TcpFrames.Frame f = TcpFrames.read(in);
@@ -76,18 +87,40 @@ public final class LobbyHandler implements Runnable {
         return true;
     }
 
+    /** Queues a frame; never blocks. The body is copied because callers reuse their buffer. */
     public void send(int type, byte[] body, int len) {
         if (closed) return;
-        try {
-            TcpFrames.write(out, type, body, len);
-        } catch (IOException e) {
-            Log.info("lobby %d write failed: %s", connId, e.getMessage());
+        if (!outbox.offer(new Frame(type, java.util.Arrays.copyOf(body, len)))) {
+            Log.warn("lobby %d: %d frames queued, peer is not reading: dropping it", connId, OUTBOX_FRAMES);
             close();
         }
     }
 
+    private void writeLoop() {
+        try {
+            while (true) {
+                Frame f = outbox.take();
+                if (f == CLOSE) { close(); return; }
+                TcpFrames.write(out, f.type(), f.body(), f.body().length);
+            }
+        } catch (IOException e) {
+            if (!closed) Log.info("lobby %d write failed: %s", connId, e.getMessage());
+            close();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Closes once everything already queued (a REJECT, say) has been written. */
+    public void closeAfterFlush() {
+        if (closed) return;
+        if (!outbox.offer(CLOSE)) close();
+    }
+
     public void close() {
         closed = true;
+        outbox.clear();
+        outbox.offer(CLOSE);
         try {
             socket.close();
         } catch (IOException ignored) {

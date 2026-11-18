@@ -111,7 +111,7 @@ public final class TcpLobbyServer implements AutoCloseable {
 
     public void close(int connId) {
         LobbyHandler h = handlers.get(connId);
-        if (h != null) h.close();
+        if (h != null) h.closeAfterFlush();
     }
 
     @Override
