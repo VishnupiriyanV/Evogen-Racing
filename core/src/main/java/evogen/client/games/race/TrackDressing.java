@@ -35,7 +35,7 @@ final class TrackDressing {
     private static final float RUBBER_ALPHA = 0.3f, RUBBER_HALF = 0.28f;
     /** Advertising boards on the inside wall face and crowd banks beyond the wall near the start and half-lap. */
     private static final float PANEL_LO = 0.05f, PANEL_HI = 0.25f, PANEL_TILE = 7f, PANEL_INSET = 0.008f, PANEL_GLOW = 0.4f;
-    private static final float CROWD_LEN = 48f, BANK_W = 3.4f, BANK_TOP = 1.9f, CROWD_TILE = 9f, CROWD_GLOW = 0.18f;
+    private static final float CROWD_LEN = 48f, BANK_W = 3.4f, BANK_TOP = 1.9f, CROWD_TILE = 6f, CROWD_GLOW = 0.32f;
     private static final Color CONCRETE = Color.valueOf("5D6070");
     private static final Color KERB_RED = Color.valueOf("C8202A"), KERB_WHITE = Color.valueOf("E8E8EC");
     private static final Color LINE = Color.valueOf("E6E6EA");
@@ -365,30 +365,49 @@ final class TrackDressing {
         return Math.min(d, g.length - d);
     }
 
+    /** Terraces: STEPS risers (crowd texture) with dark treads, so the bank has depth instead of being one slope. */
+    private static final int STEPS = 6;
+    private static final Color TREAD = Color.valueOf("171923");
+
     private void buildCrowd(ModelBuilder mb) {
         MeshPartBuilder p = part(mb, "crowd", GL20.GL_TRIANGLES, UV_ATTRS, lit(tex.crowd, CROWD_GLOW));
-        crowdStretch(p, 0f);
-        crowdStretch(p, g.length / 2f);
+        crowdStretch(p, 0f, false);
+        crowdStretch(p, g.length / 2f, false);
+        MeshPartBuilder t = part(mb, "crowd-treads", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(Models.plain(TREAD)));
+        crowdStretch(t, 0f, true);
+        crowdStretch(t, g.length / 2f, true);
     }
 
-    private void crowdStretch(MeshPartBuilder p, float centre) {
+    private void crowdStretch(MeshPartBuilder p, float centre, boolean treads) {
         int n = g.n, mid = 0;
         for (int i = 1; i < n; i++) if (lapGap(g.dist[i], centre) < lapGap(g.dist[mid], centre)) mid = i;
         int side = g.outsideSide(mid);
         boolean[] wall = side > 0 ? wallPos : wallNeg;
         float[] off = side > 0 ? barrierPos : barrierNeg;
+        float stepD = BANK_W / STEPS, stepH = (BANK_TOP - WALL_H) / STEPS;
+        float vSpan = stepH / (CROWD_TILE * 0.5f); // the texture is twice as wide as tall
         for (int i = 0; i < n; i++) {
             int j = (i + 1) % n;
             if (!wall[i] || !wall[j] || lapGap(g.dist[i], centre) > CROWD_LEN || lapGap(g.dist[j], centre) > CROWD_LEN) continue;
-            float inI = side * (off[i] + WALL_T + 0.02f), inJ = side * (off[j] + WALL_T + 0.02f);
             float outI = side * (off[i] + WALL_T + BANK_W), outJ = side * (off[j] + WALL_T + BANK_W);
             // never climb over another part of the circuit that runs close to the wall
             if (!g.clearOfRoad(g.ox(i, outI), g.oz(i, outI), g.hw + 0.7f) || !g.clearOfRoad(g.ox(j, outJ), g.oz(j, outJ), g.hw + 0.7f)) continue;
             float u0 = g.dist[i] / CROWD_TILE, u1 = u0 + segLen(i, j) / CROWD_TILE;
             float fx = g.nx[i] * -side, fz = g.nz[i] * -side;
-            quadUV(p, g.ox(i, inI), WALL_H, g.oz(i, inI), g.ox(j, inJ), WALL_H, g.oz(j, inJ),
-                    g.ox(j, outJ), BANK_TOP, g.oz(j, outJ), g.ox(i, outI), BANK_TOP, g.oz(i, outI),
-                    fx * 0.7f, 0.7f, fz * 0.7f, u0, u1, 1, 0);
+            for (int k = 0; k < STEPS; k++) {
+                float dI = side * (off[i] + WALL_T + 0.02f + k * stepD), dJ = side * (off[j] + WALL_T + 0.02f + k * stepD);
+                float nI = dI + side * stepD, nJ = dJ + side * stepD;
+                float y0 = WALL_H + k * stepH, y1 = y0 + stepH;
+                if (treads) {
+                    quad(p, g.ox(i, dI), y1, g.oz(i, dI), g.ox(j, dJ), y1, g.oz(j, dJ),
+                            g.ox(j, nJ), y1, g.oz(j, nJ), g.ox(i, nI), y1, g.oz(i, nI), 0, 1, 0);
+                } else {
+                    float v0 = (k * 0.37f) % 1f, shift = k * 0.41f; // rows and columns must not line up from tier to tier
+                    quadUV(p, g.ox(i, dI), y0, g.oz(i, dI), g.ox(j, dJ), y0, g.oz(j, dJ),
+                            g.ox(j, dJ), y1, g.oz(j, dJ), g.ox(i, dI), y1, g.oz(i, dI), fx, 0, fz,
+                            u0 + shift, u1 + shift, v0 + vSpan, v0);
+                }
+            }
         }
     }
 
