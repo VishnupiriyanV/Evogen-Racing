@@ -125,6 +125,15 @@ class SessionTest {
         assertEquals("Bad name", LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()));
     }
 
+    @Test void namesAreCleanedAndAllControlNamesRejected() {
+        assertEquals("Ana Bo", Session.cleanName("  Ana \n\u202E  Bo\u0007 "));
+        assertEquals("", Session.cleanName("\n\t\u200B"));
+        hello(1, "Ana\nFAKE LOG LINE");
+        assertEquals("AnaFAKE LOG LINE", session.slot(0).name);
+        lobby(new LobbyEvent.Hello(2, new LobbyCodec.Hello(LobbyCodec.PROTO_VERSION, 0, "\n\u202E", 0, false)));
+        assertEquals("Bad name", LobbyCodec.decodeReject(out.last(MsgType.REJECT).buf()));
+    }
+
     @Test void oneReadyPlayerDoesNotStart() {
         hello(1, "Ana");
         lobby(new LobbyEvent.SetReady(1, true));

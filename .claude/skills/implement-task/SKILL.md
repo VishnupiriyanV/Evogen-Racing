@@ -51,8 +51,8 @@ Ask the `protocol-reviewer` subagent to review your changes (`git diff` plus new
 ## 7. Record
 - Tick the task box in `docs/STATUS.md`.
 - Append to the Log: `YYYY-MM-DD E-XXX-n — what was built; numbers measured; anything surprising.`
-- Stage the changes and propose a commit message `E-XXX-n: <summary>` (and the card's git tag). Commit only
-  if the user says so. Never push.
+- Stage the changes by name, commit with `E-XXX-n: <summary>` (no attribution lines) and `git push`
+  (build must be green; never force-push). Create the card's git tag only if the user says so.
 
 ## Decision tree when stuck
 - Compile error in code you did not touch → you broke an API; revert your signature change.

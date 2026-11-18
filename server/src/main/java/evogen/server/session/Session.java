@@ -140,9 +140,31 @@ public final class Session implements UdpServer.Handler {
         }
     }
 
+    /**
+     * A name as other players, the log and the dashboard see it: control, line-break and text-direction
+     * characters removed (they forge log lines and flip the lobby text), runs of spaces collapsed, trimmed.
+     * Blank afterwards means the name is rejected.
+     */
+    static String cleanName(String raw) {
+        StringBuilder sb = new StringBuilder(raw.length());
+        raw.codePoints().forEach(cp -> {
+            int type = Character.getType(cp);
+            if (type == Character.CONTROL || type == Character.FORMAT || type == Character.LINE_SEPARATOR
+                    || type == Character.PARAGRAPH_SEPARATOR || type == Character.PRIVATE_USE
+                    || type == Character.UNASSIGNED || type == Character.SURROGATE) return;
+            boolean space = Character.isWhitespace(cp) || type == Character.SPACE_SEPARATOR;
+            if (space) {
+                if (sb.length() > 0 && sb.charAt(sb.length() - 1) != ' ') sb.append(' ');
+            } else {
+                sb.appendCodePoint(cp);
+            }
+        });
+        return sb.toString().trim();
+    }
+
     private void onHello(int connId, LobbyCodec.Hello h) {
         if (h.protoVersion() != LobbyCodec.PROTO_VERSION) { reject(connId, LobbyCodec.REJECT_BAD_VERSION); return; }
-        if (h.name().isBlank()) { reject(connId, LobbyCodec.REJECT_BAD_NAME); return; }
+        if (cleanName(h.name()).isEmpty()) { reject(connId, LobbyCodec.REJECT_BAD_NAME); return; }
         if (h.spectator() || (h.prevToken() != 0 && spectators.byToken(h.prevToken()) != null)) {
             onSpectatorHello(connId, h);
             return;
@@ -159,7 +181,7 @@ public final class Session implements UdpServer.Handler {
             s = freeSlot();
             if (s == null || (config.timeTrial() && s.id != 0)) { reject(connId, LobbyCodec.REJECT_FULL); return; }
             s.occupied = true;
-            s.name = h.name().trim();
+            s.name = cleanName(h.name());
             s.avatarIdx = h.avatarIdx();
             s.bot = h.bot();
             s.token = newToken();
@@ -181,7 +203,7 @@ public final class Session implements UdpServer.Handler {
     private void onSpectatorHello(int connId, LobbyCodec.Hello h) {
         Spectators.Viewer v = h.prevToken() != 0 ? spectators.byToken(h.prevToken()) : null;
         if (v != null) spectators.bind(v, connId);
-        else v = spectators.admit(connId, h.name().trim(), newToken(), secureRandom.nextLong(), secureRandom.nextLong());
+        else v = spectators.admit(connId, cleanName(h.name()), newToken(), secureRandom.nextLong(), secureRandom.nextLong());
         if (v == null) { reject(connId, LobbyCodec.REJECT_SPECTATORS_FULL); return; }
         Log.info("%s is watching (spectator %d)", v.name, v.id);
         scratch.clear();

@@ -22,7 +22,7 @@ session; the human runs `/clear` between tasks. If asked to work without the ski
 4. Run the task's acceptance commands. Fix until they pass. Never skip, delete or `@Disabled` a test
    to make a build green.
 5. Tick the task in `docs/STATUS.md` and add one dated line under "Log" saying what you did and any
-   numbers you measured. Suggest a git commit message. Do not start the next task in the same run.
+   numbers you measured. Commit the work (message `E-XXX-n: <summary>`, no attribution lines) and push it. Do not start the next task in the same run.
 
 If a spec is ambiguous, choose the simplest behaviour that satisfies the acceptance criteria and write
 the decision in `docs/STATUS.md` under "Decisions". Do not invent new features.
@@ -88,7 +88,7 @@ On Windows use `gradlew.bat`. If a command in a task card fails for an environme
 (firewall, missing JDK), report it; do not work around it by changing architecture.
 Long-running commands (`:server:run`, `:lwjgl3:run`, `runBot`) block the terminal: run them in the
 background or ask the human to run them, and never leave a stray server holding ports 47000/47001.
-Never run `git push`; the human pushes.
+When a task is finished and `./gradlew build` is green, commit it and run `git push` yourself; no need to ask. Stage files by name (never the stray empty root files), never force-push, and never push a red build. Commit messages and PR descriptions carry no attribution lines.
 
 ## Style
 
