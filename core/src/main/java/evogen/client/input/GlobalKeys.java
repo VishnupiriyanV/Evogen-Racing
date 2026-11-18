@@ -8,6 +8,7 @@ import evogen.client.EvogenGame;
 import evogen.client.overlay.HelpOverlay;
 import evogen.client.screens.GameScreen;
 import evogen.client.services.Palette;
+import evogen.client.services.Settings;
 
 public final class GlobalKeys extends InputAdapter {
     private static final int WINDOW_W = 1280, WINDOW_H = 720;
@@ -39,7 +40,7 @@ public final class GlobalKeys extends InputAdapter {
             case Input.Keys.F7 -> game.toggleCsv();
             case Input.Keys.F8 -> game.addBot();
             case Input.Keys.F9 -> game.toggleLocalPlayer();
-            case Input.Keys.F11 -> toggleFullscreen();
+            case Input.Keys.F11 -> toggleFullscreen(game.settings);
             default -> { return false; }
         }
         return true;
@@ -64,8 +65,16 @@ public final class GlobalKeys extends InputAdapter {
         game.toasts.show(game.debug.predictionOff ? "Prediction OFF (showing server car)" : "Prediction ON", Palette.DIAGNOSTIC);
     }
 
-    public static void toggleFullscreen() {
-        if (Gdx.graphics.isFullscreen()) Gdx.graphics.setWindowedMode(WINDOW_W, WINDOW_H);
-        else Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode());
+    /** Toggles and remembers the new state (the target, not a read-back) for the next start. */
+    public static void toggleFullscreen(Settings settings) {
+        boolean on = !Gdx.graphics.isFullscreen();
+        applyFullscreen(on);
+        settings.setFullscreen(on);
+    }
+
+    /** Also used at start-up to restore the saved state. */
+    public static void applyFullscreen(boolean on) {
+        if (on) Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode());
+        else Gdx.graphics.setWindowedMode(WINDOW_W, WINDOW_H);
     }
 }

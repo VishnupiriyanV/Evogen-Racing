@@ -61,6 +61,14 @@ public final class RaceScene3D implements Disposable {
     private boolean camPlaced;
     private Shot shot = Shot.CHASE;
     private float fov = CHASE_FOV;
+    private final RaceFx fx;
+    private final ColorAttribute fog = ColorAttribute.createFog(RaceTextures.SKY_HORIZON);
+    private boolean wideView;
+    private float[] towerHeads = new float[0];
+    private float camSpeed, fovBoost, shakePhase, shakeX, shakeY;
+    private final float[] driveSpeed = new float[MAX], driveSlide = new float[MAX];
+    private final boolean[] driven = new boolean[MAX];
+    private final boolean[] damagedCar = new boolean[MAX];
 
     public RaceScene3D(Track track, Scene3D scene, Models models) {
         this.track = track;
@@ -68,6 +76,7 @@ public final class RaceScene3D implements Disposable {
         this.models = models;
         this.geo = new CircuitGeometry(track);
         this.textures = new RaceTextures(models.assets());
+        this.fx = new RaceFx(models.assets(), MAX);
         build();
     }
 
@@ -92,18 +101,23 @@ public final class RaceScene3D implements Disposable {
         buildCarLights();
     }
 
-    private static final float SKY_RADIUS = 300f, SKY_BRIGHTNESS = 0.5f;
+    /** Inside the fog distance, and the sphere follows the camera so its size only has to stay under camera.far. */
+    private static final float SKY_RADIUS = 100f;
+    /** Night race: fog reaches full strength at FOG_FAR (quadratic), in the sky's horizon colour. */
+    private static final float FOG_FAR = 110f, OVERVIEW_FAR = 400f;
+    /** Speed cues (chase and close cameras only): FOV widening, a tiny shake near top speed, an extra vignette. */
+    private static final float FOV_BOOST = 11f, FOV_RATE = 3f, SPEED_FROM = 0.25f;
+    private static final float SHAKE_FROM = 0.85f, SHAKE_AMP = 0.012f, SHAKE_FREQ_X = 47f, SHAKE_FREQ_Y = 61f;
+    private static final float VIGNETTE_MAX = 0.55f;
+    private static final float SLIDE_SKID = 0.12f, BRAKE_SKID_SPEED = 0.55f, SMOKE_SLIDE = 0.2f, SMOKE_MIN_SPEED = 0.2f;
+    private static final float GLOW_RANGE = 70f, HEAD_GLOW = 3.6f, HEAD_GLOW_ALPHA = 0.6f, BRAKE_GLOW = 0.9f, BRAKE_GLOW_ALPHA = 0.9f;
+    private static final Color LAMP_WARM = new Color(1f, 0.92f, 0.72f, 1f);
     private static final float TYRE_SPACING = 1.1f, TYRE_INSET = 0.32f, TYRE_SCALE = 0.62f, TYRE_HEIGHT = 0.103f;
     private static final int TYRE_STACKS_MAX = 18, TYRES_PER_STACK = 3;
 
-    /** The night sky panorama on an inward-facing sphere; without the file the scene keeps its clear colour. */
+    /** A generated navy-to-black night sky with sparse stars on an inward-facing sphere (the photo is not used). */
     private void buildSky() {
-        com.badlogic.gdx.graphics.Texture t = models.assets().has(evogen.client.services.AssetPaths.TEX_SKY_NIGHT)
-                ? models.assets().texture(evogen.client.services.AssetPaths.TEX_SKY_NIGHT) : null;
-        if (t == null) return;
-        t.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Linear, com.badlogic.gdx.graphics.Texture.TextureFilter.Linear);
-        Material m = new Material(com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute.createDiffuse(t),
-                com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createDiffuse(SKY_BRIGHTNESS, SKY_BRIGHTNESS, SKY_BRIGHTNESS, 1f),
+        Material m = new Material(com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute.createDiffuse(textures.nightSky),
                 com.badlogic.gdx.graphics.g3d.attributes.IntAttribute.createCullFace(com.badlogic.gdx.graphics.GL20.GL_NONE));
         Model sphere = new com.badlogic.gdx.graphics.g3d.utils.ModelBuilder().createSphere(2 * SKY_RADIUS, 2 * SKY_RADIUS,
                 2 * SKY_RADIUS, 48, 24, m, com.badlogic.gdx.graphics.VertexAttributes.Usage.Position
@@ -173,6 +187,7 @@ public final class RaceScene3D implements Disposable {
         Model pole = models.cylinder("race-tower-pole", 0.3f, TOWER_H, 0.3f, 8, Models.plain(Color.valueOf("4A4E5C")));
         Model frameBox = models.box("race-tower-frame", 2.6f, 1.3f, 0.35f, Models.plain(Color.valueOf("23252E")));
         Model lamps = models.box("race-tower-lamps", 2.3f, 1.05f, 0.06f, Models.glow(Color.valueOf("FFF6DC")));
+        towerHeads = new float[towers.length];
         for (int k = 0; k < towers.length; k += 3) {
             float x = towers[k], z = towers[k + 1];
             int i = (int) towers[k + 2];
@@ -186,6 +201,10 @@ public final class RaceScene3D implements Disposable {
             ModelInstance l = new ModelInstance(lamps);
             l.transform.set(f.transform).translate(0, 0, -0.2f);
             world.add(l);
+            tmp.set(0, 0, -0.35f).mul(f.transform);
+            towerHeads[k] = tmp.x;
+            towerHeads[k + 1] = tmp.y;
+            towerHeads[k + 2] = tmp.z;
         }
     }
 
@@ -410,8 +429,6 @@ public final class RaceScene3D implements Disposable {
                 world.add(l);
             }
         }
-        // With the photo sky the panorama's real tree line replaces the low-poly trees.
-        if (models.assets().has(evogen.client.services.AssetPaths.TEX_SKY_NIGHT)) return;
         Model treeFallback = models.cone("race-tree", 1.4f, 3f, 1.4f, 7, Models.plain(Color.valueOf("1F5A3A")));
         float ww = track.worldW * U, wh = track.worldH * U;
         for (int t = 0, tries = 0; t < TREES && tries < TREES * 20; tries++) {
@@ -542,6 +559,42 @@ public final class RaceScene3D implements Disposable {
         attach(braking ? brakeLight[id] : brakeOff[id], c, 0, BRAKE_Y, BRAKE_Z);
         attach(braking ? wingLight[id] : wingOff[id], c, 0, WING_LIGHT_Y, WING_Z);
         if (braking) attach(halo[id], c, 0, BRAKE_Y, BRAKE_Z + 0.05f);
+        fx.blob(id, c);
+        if (braking) {
+            tmp.set(0, BRAKE_Y, BRAKE_Z + 0.1f).mul(c.transform);
+            fx.glow(tmp.x, tmp.y, tmp.z, BRAKE_GLOW, BRAKE_ON, BRAKE_GLOW_ALPHA);
+        }
+        if (driven[id]) {
+            boolean sliding = driveSlide[id] > SLIDE_SKID;
+            boolean hardBrake = braking && driveSpeed[id] > BRAKE_SKID_SPEED;
+            fx.skid(id, c, sliding || hardBrake);
+            if (driveSlide[id] > SMOKE_SLIDE && driveSpeed[id] > SMOKE_MIN_SPEED) fx.smoke(c);
+            driven[id] = false;
+        } else {
+            fx.skid(id, c, false);
+        }
+        if (damagedCar[id]) fx.smoke(c);   // E-GAME-12: a badly damaged car trails smoke for everyone
+    }
+
+    /** Whether a car is at least half damaged (the server's flag for other cars, the predicted state for mine). */
+    public void setDamaged(int id, boolean damaged) {
+        damagedCar[id] = damaged;
+    }
+
+    /**
+     * The local car's state for this frame, called before {@link #placeCar}: speed 0..1 of top speed, slide 0..1
+     * (sideways velocity), used for the speed cues, skid marks and tyre smoke. Remote cars never call it.
+     */
+    public void setDrive(int id, float speedFrac, float slide) {
+        driven[id] = true;
+        driveSpeed[id] = speedFrac;
+        driveSlide[id] = slide;
+        camSpeed = speedFrac;
+    }
+
+    /** 0..1: how strongly the speed vignette should show. */
+    public float speedVignette() {
+        return VIGNETTE_MAX * fovBoost / FOV_BOOST;
     }
 
     private void attach(ModelInstance part, ModelInstance car, float x, float y, float z) {
@@ -602,9 +655,13 @@ public final class RaceScene3D implements Disposable {
 
     public Shot shot() { return shot; }
 
+    /** Cut (not glide) to the next chase shot: the look-back key swings the view half a turn. */
+    public void snapCamera() { camPlaced = false; }
+
     private void cutTo(Shot s) {
         if (shot != s) camPlaced = false;
         shot = s;
+        wideView = false;
     }
 
     public void follow(float simX, float simY, float headingRad, float delta) {
@@ -614,12 +671,23 @@ public final class RaceScene3D implements Disposable {
     /** The chase camera; {@code close} rides low just behind the car instead of high and further back. */
     public void follow(float simX, float simY, float headingRad, float delta, boolean close) {
         cutTo(close ? Shot.CLOSE : Shot.CHASE);
-        fov = close ? CLOSE_FOV : CHASE_FOV;
+        speedCues(delta);
+        fov = (close ? CLOSE_FOV : CHASE_FOV) + fovBoost;
         float back = close ? CLOSE_BACK : CHASE_BACK, ahead = close ? CLOSE_LOOK_AHEAD : LOOK_AHEAD;
         float fx = MathUtils.cos(headingRad), fz = -MathUtils.sin(headingRad);
         tmp.set(simX * U - fx * back, close ? CLOSE_UP : CHASE_UP, -simY * U - fz * back);
         tmp2.set(simX * U + fx * ahead, close ? 0.7f : 0.5f, -simY * U + fz * ahead);
         glide(delta, close ? CLOSE_RATE : CAM_RATE);
+    }
+
+    private void speedCues(float delta) {
+        float s = MathUtils.clamp((camSpeed - SPEED_FROM) / (1f - SPEED_FROM), 0f, 1f);
+        float target = FOV_BOOST * s * s * (3f - 2f * s);
+        fovBoost += (target - fovBoost) * (1f - (float) Math.exp(-FOV_RATE * delta));
+        float shake = SHAKE_AMP * MathUtils.clamp((camSpeed - SHAKE_FROM) / (1f - SHAKE_FROM), 0f, 1f);
+        shakePhase += delta;
+        shakeX = shake * MathUtils.sin(shakePhase * SHAKE_FREQ_X);
+        shakeY = shake * MathUtils.sin(shakePhase * SHAKE_FREQ_Y + 1.3f);
     }
 
     /**
@@ -705,6 +773,7 @@ public final class RaceScene3D implements Disposable {
 
     public void overview() {
         cutTo(Shot.GRID);
+        wideView = true;
         fov = CHASE_FOV;
         float ww = track.worldW * U, wh = track.worldH * U;
         camPos.set(ww / 2, Math.max(ww, wh) * 0.75f, wh * 0.35f);
@@ -726,20 +795,33 @@ public final class RaceScene3D implements Disposable {
 
     public void render(float shakeX, float shakeY) {
         scene.camera.position.set(camPos).add(shakeX * 0.02f, shakeY * 0.02f, 0);
+        if (shot == Shot.CHASE || shot == Shot.CLOSE) scene.camera.position.add(this.shakeX, this.shakeY, 0);
         scene.camera.up.set(Vector3.Y);
         scene.camera.lookAt(camLook);
         scene.camera.fieldOfView = fov;
+        scene.camera.far = wideView ? OVERVIEW_FAR : FOG_FAR;
         scene.camera.update();
+        scene.environment.set(fog);
+        for (int k = 0; k + 2 < towerHeads.length; k += 3) {
+            if (Math.abs(towerHeads[k] - camPos.x) > GLOW_RANGE || Math.abs(towerHeads[k + 2] - camPos.z) > GLOW_RANGE) continue;
+            fx.glow(towerHeads[k], towerHeads[k + 1], towerHeads[k + 2], HEAD_GLOW, LAMP_WARM, HEAD_GLOW_ALPHA);
+        }
+        fx.flush(scene.camera);
         frame.addAll(world);
-        scene.render(frame, camLook);
+        scene.render(frame, fx.overlay(), camLook);
         frame.clear();
+        fx.endFrame();
+        camSpeed = 0;
     }
 
     @Override
     public void dispose() {
         scene.setSky(null);
         scene.camera.fieldOfView = CHASE_FOV;
+        scene.camera.far = OVERVIEW_FAR;
+        scene.environment.remove(ColorAttribute.Fog);
         scene.camera.update();
+        fx.dispose();
         for (Model m : owned) m.dispose();
         owned.clear();
         textures.dispose();

@@ -6,7 +6,24 @@ public interface DriverInput {
     /** Current {@link evogen.common.game.race.Buttons} bits; polled on the render thread. */
     int buttons();
 
+    /** Level state of the "vote to end qualifying" key or pad button; the view finds the press edge itself. */
+    default boolean voteHeld() { return false; }
+
+    /** Level state of the "look behind" key or pad button. */
+    default boolean lookBackHeld() { return false; }
+
+    /** Pad vibration (no-op for keyboards and pads without rumble). Render thread. */
+    default void rumble(int millis, float strength) { }
+
     static DriverInput merge(DriverInput a, DriverInput b) {
-        return () -> a.buttons() | b.buttons();
+        return new DriverInput() {
+            @Override public int buttons() { return a.buttons() | b.buttons(); }
+            @Override public boolean voteHeld() { return a.voteHeld() || b.voteHeld(); }
+            @Override public boolean lookBackHeld() { return a.lookBackHeld() || b.lookBackHeld(); }
+            @Override public void rumble(int millis, float strength) {
+                a.rumble(millis, strength);
+                b.rumble(millis, strength);
+            }
+        };
     }
 }

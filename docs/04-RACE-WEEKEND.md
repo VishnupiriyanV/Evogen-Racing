@@ -68,6 +68,11 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 - DRS: within 1 s of the car ahead at a DRS zone's entry, from lap 2.
 - Weather (`--weather=dry|wet|random`, default dry; random = 35 % wet per track): rain cuts grip
   and traction, laps are about 8–9 % slower. The whole round (qualifying and race) has one weather.
+- Damage (`--damage=on`, default off, E-GAME-12; races and sprints only, never qualifying): hitting a
+  barrier or another car harder than 1 px/tick adds 8 % damage per px/tick of impact (a scrape costs
+  nothing, a head-on hit at top speed about half the car). Damage costs up to 30 % of top speed and
+  acceleration at 100 %; the car is never undrivable and there is no repair. Decided by the server;
+  the HUD shows the percentage. See race-netcode §19.
 - Slipstream (both parts): up to 90 px directly behind another car and within ±8° of its heading,
   your top speed is 6 % higher (stacks with DRS). Decided by the server; see race-netcode §14.
 - When the first car finishes, the others have 20 s (`FINISHING_TICKS = 600`). Hard cap 150 s.

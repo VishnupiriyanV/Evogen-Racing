@@ -105,6 +105,12 @@ public final class Scene3D implements Disposable {
     }
 
     public void render(Iterable<? extends RenderableProvider> things, Vector3 shadowCenter) {
+        render(things, null, shadowCenter);
+    }
+
+    /** {@code overlay} (soft translucent effects) is drawn in the colour pass only, never into the shadow map. */
+    public void render(Iterable<? extends RenderableProvider> things, Iterable<? extends RenderableProvider> overlay,
+                       Vector3 shadowCenter) {
         viewport.apply();
         camera.viewportWidth = 960;
         camera.viewportHeight = 540;
@@ -128,6 +134,7 @@ public final class Scene3D implements Disposable {
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
         batch.begin(camera);
         for (RenderableProvider r : things) batch.render(r, environment);
+        if (overlay != null) for (RenderableProvider r : overlay) batch.render(r, environment);
         batch.end();
         decals.flush();
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);

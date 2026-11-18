@@ -47,6 +47,29 @@ public final class CarSim {
     // Weather (E-GAME-5, Track.withWeather(Track.WET)): Q16.16 multipliers on grip and traction.
     public static final int WET_GRIP = 32768, WET_TRACTION = 42598;   // grip x0.50 (0.70 while dry grip was 0.25): wet laps ~8 % slower
 
+    /**
+     * Damage (E-GAME-12, only on a track with {@link Track#damage}): an impact faster than
+     * {@link #DAMAGE_MIN_IMPACT} (Q16.16 px/tick into a barrier, or closing speed between two cars) adds
+     * {@link #DAMAGE_PER_PX} percent per px/tick, so a scrape costs nothing and a head-on hit at top speed about
+     * half the car. A fully damaged car loses {@link #DAMAGE_TOP_LOSS_PCT} % of its top speed and
+     * {@link #DAMAGE_ACCEL_LOSS_PCT} % of its acceleration: slower, never undrivable. There is no repair.
+     */
+    public static final int DAMAGE_MAX = 100;
+    public static final int DAMAGE_MIN_IMPACT = 1 << 16;
+    public static final int DAMAGE_PER_PX = 8;
+    public static final int DAMAGE_TOP_LOSS_PCT = 30, DAMAGE_ACCEL_LOSS_PCT = 30;
+
+    /** Adds the damage of an impact at {@code impact} Q16.16 px/tick; the caller checks the track's rule. */
+    static void hit(CarState s, long impact) {
+        if (impact < DAMAGE_MIN_IMPACT) return;
+        s.damage = (int) Math.min(DAMAGE_MAX, s.damage + ((impact * DAMAGE_PER_PX) >> 16));
+    }
+
+    /** {@code value} less {@code lossPct} % of it at full damage, in proportion below that. */
+    public static int damaged(int value, int damage, int lossPct) {
+        return value - (int) ((long) value * damage * lossPct / (DAMAGE_MAX * 100L));
+    }
+
     /** Tyre grip available this tick. */
     public static int gripOf(Track t, boolean onTrack) {
         if (!t.gripLimited) return ARCADE_GRIP;
@@ -94,6 +117,7 @@ public final class CarSim {
         if (thr && !brk) {
             int accel = ACCEL;
             if (t.weather == Track.WET) accel = (int) (((long) accel * WET_TRACTION) >> 16);
+            if (s.damage != 0) accel = damaged(accel, s.damage, DAMAGE_ACCEL_LOSS_PCT);
             s.speed += accel;
         } else if (brk && !thr) {
             s.speed -= (s.speed > 0) ? BRAKE : ACCEL;
@@ -104,6 +128,7 @@ public final class CarSim {
         else if ((buttons & Buttons.ACTION) != 0) s.drsOpen = true;
         int top = s.drsOpen ? DRS_MAX_SPEED : MAX_SPEED;
         if (towFactor != Slipstream.NONE) top = (int) (((long) top * towFactor) >> 16);
+        if (s.damage != 0) top = damaged(top, s.damage, DAMAGE_TOP_LOSS_PCT);
         int maxF = onTrack ? top : OFFTRACK_MAX_SPEED;
         if (s.speed > maxF) s.speed = Math.max(maxF, s.speed - (onTrack ? ACCEL : OFFTRACK_DRAG));
         if (s.speed > top) s.speed = top;
@@ -147,6 +172,7 @@ public final class CarSim {
      * The barriers: a car whose centre ends a tick past {@link Track#barrierDistance()} (less half a car)
      * from the centreline is put back on the barrier line, loses the part of its velocity going into
      * the barrier (it scrapes along it) and 1/16 of the rest. Returns true on a hit.
+     * With the damage rule the speed into the barrier is the impact.
      */
     static boolean barrier(CarState s, Track t) {
         long[] c = new long[2];
@@ -165,6 +191,7 @@ public final class CarSim {
         long vx = (cos * s.speed - sin * s.lat) >> 16, vy = (sin * s.speed + cos * s.lat) >> 16;
         long vn = (vx * nx + vy * ny) >> 16;
         if (vn > 0) {
+            if (t.damage) hit(s, vn);
             vx -= (vn * nx) >> 16;
             vy -= (vn * ny) >> 16;
         }

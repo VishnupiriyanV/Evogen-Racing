@@ -41,7 +41,7 @@ without changing those.
 | Helmets, particles | `Assets.texture` (`avatars/helmet_<i>.png`, optional) | procedural helmet in the seat colour + badge; procedural glow dots |
 | 3D models | `Models.file` (libGDX `ObjLoader`, V flipped) | boxes in the team colour (cars), nothing (scenery) |
 | Track surfaces | `Assets.tiled` (mipmapped, repeating) → `RaceTextures`; photo textures are tiled tighter (`TrackDressing.PHOTO_*_TILE`) | `RaceTextures` generates grass, asphalt and gravel; walls go flat grey |
-| Night sky | `RaceScene3D.buildSky` → an unlit inward sphere drawn first by `Scene3D` | the scene's clear colour, plus low-poly Kenney trees |
+| Night sky | generated in `RaceTextures.nightSky` (gradient + stars) on an unlit inward sphere drawn first by `Scene3D`; `textures/sky/night.jpg` is no longer drawn (2026-11-16) | none needed |
 | Tyre stacks | `Models.file(AssetPaths.MODEL_TYRE)`, 3-high stacks on the outside of gravel-trap corners (max 18) | none |
 | Pit building | `AssetPaths.MODEL_PIT_GARAGE` / `MODEL_PIT_OFFICE` (Kenney Racing Kit, CC0), one garage per paddock row behind the barrier, an office at each end (`RaceScene3D.buildPaddock`, qualifying only) | the paddock strip and painted garage boxes without buildings |
 | Sounds | `Audio.play`, `Audio.loop` for the engine layers and `tyre` (`EngineSound` crossfades `engine_low/mid/high`) | silence; any engine layer missing → the single `engine.ogg`, also missing → silence |

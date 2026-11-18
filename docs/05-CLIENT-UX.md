@@ -192,7 +192,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
   leader in gold), totals from `Scoring.teamTotals(scores, teams)`.
 
 ### 8.6 Game (`GameScreen` + `RaceView`)
-`GameScreen` owns the 30 Hz accumulator and the pause overlay (**Esc**: Resume, volume, Leave game);
+`GameScreen` owns the 30 Hz accumulator and the menu overlay (**Esc**: titled MENU because the server keeps the race running; Resume, master / music / effects volume, Leave game with a "Really leave?" second click);
 `RaceView` draws the 3D scene and the broadcast HUD (`BroadcastHud`, refreshed 4×/s):
 
 | Element | Qualifying | Race |
@@ -280,12 +280,13 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 | F7 | CSV capture on/off | toast with file path |
 | F8 | add a bot to a free seat | lobby only; toast if full |
 | F9 | add / remove a second local driver (split-screen) | lobby only; launch option `--split` does it on joining |
-| F11 | fullscreen | |
+| F11 | fullscreen (remembered between launches) | |
 | `[` / `]` | interpolation delay −/+ 1 tick | on track; shown in netgraph |
-| C | chase cam ↔ TV cameras | on track |
-| V | vote to end qualifying (again: take the vote back) | qualifying, while it runs |
+| C | chase → close chase → TV cameras; the camera hint shows for 2 s | on track |
+| B (hold), `/` for the arrows driver, L1 on a pad | look behind | chase cameras only |
+| V (driver 2 in split-screen: Enter; pad: Back) | vote to end qualifying (again: take the vote back) | qualifying, while it runs |
 | P | prediction on/off (experiment 1) | on track; off = draw and follow the last server car, inputs still predicted and sent; pink toast; CSV `prediction` column |
-| Esc | pause overlay | on track; back on menus; closes help first |
+| Esc | menu overlay | on track; back on menus; closes help first |
 
 Driving keys: **W / ↑** throttle, **SPACE / S / ↓** brake, **A D / ← →** steer, **E / Shift** DRS.
 
@@ -385,3 +386,19 @@ and next to each name on the podium; the 3D podium/menu mascots are still the Ke
 
 If `avatars/helmet_<i>.png` exists it replaces the procedural helmet, tinted in the seat colour, with the
 badge still drawn on top. Bots pick a random free livery.
+
+## Race view additions (2026-11-16)
+
+- **Look:** a night race. Generated navy-to-black sky with stars (the photo panorama is no longer drawn),
+  quadratic fog in the horizon colour (full at 110 units), a soft blob shadow under every car, a darker
+  rubbered line down the road, skid marks and tyre smoke from the local car's slides and hard braking,
+  additive glow on floodlight heads and brake lights. Speed cues on the chase cameras only: field of
+  view up to +11° with speed, a very small shake above 85 % of top speed, a stronger vignette.
+  All of it is in `RaceFx` (pooled, no per-frame allocation) and `RaceScene3D`.
+- **HUD:** race position panel ("P2 / 3", "LAP 2 / 5", left, y 114–198); my lap time for 3 s after each
+  lap, purple for the session best, green for a personal best; a WRONG WAY banner after 1 s against the
+  track direction; name tags (team bar + 3-letter code) above other cars, fading from 14 to 40 units.
+- **Damage (E-GAME-12, only when the server runs `--damage=on`):** a DMG bar and percentage above the DRS
+  panel (green at 0, gold below 50 %, red from 50 %); a car at 50 % or more trails smoke for everyone.
+- **Gamepad:** rumble on contact and on the grass (pads that support it).
+- **Menus:** QUIT and Leave game ask for a second click.

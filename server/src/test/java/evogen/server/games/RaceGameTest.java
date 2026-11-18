@@ -359,6 +359,18 @@ class RaceGameTest {
         assertEquals(d.laps(), game.laps());
     }
 
+    @Test void damageIsOptionalAndNeverInQualifying() {
+        start(1, "--damage=on");
+        ByteBuffer ev = ctx.last(MsgType.EVENT).payload();
+        assertEquals(RaceCodec.EV_TRACK, ev.get());
+        assertTrue(RaceCodec.trackOf(RaceCodec.readTrack(ev)).damage, "the client builds the track with the rule");
+        start(WeekendPart.QUALIFYING, 300, 1, "--damage=on");
+        ev = ctx.last(MsgType.EVENT).payload();
+        ev.get();
+        assertFalse(RaceCodec.trackOf(RaceCodec.readTrack(ev)).damage, "qualifying is about a clean lap");
+        assertFalse(evogen.server.ServerConfig.defaults().damage(), "off by default");
+    }
+
     @Test void wetWeatherIsAnnouncedAndUsed() {
         start(1, "--weather=wet");
         assertEquals(Track.WET, game.weather());

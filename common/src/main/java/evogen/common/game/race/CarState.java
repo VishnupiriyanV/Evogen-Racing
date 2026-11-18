@@ -10,6 +10,8 @@ public final class CarState {
     public int nextCp;
     public boolean finished;
     public boolean drsOpen;
+    /** Damage in percent, 0..{@link CarSim#DAMAGE_MAX}; stays 0 unless the track has the damage rule. */
+    public int damage;
 
     public void reset(Track t, int slot) {
         x = t.startX[slot] << 16;
@@ -21,11 +23,13 @@ public final class CarState {
         nextCp = 1;
         finished = false;
         drsOpen = false;
+        damage = 0;
     }
 
     public void copyFrom(CarState o) {
         x = o.x; y = o.y; heading = o.heading; speed = o.speed; lat = o.lat;
         lap = o.lap; nextCp = o.nextCp; finished = o.finished; drsOpen = o.drsOpen;
+        damage = o.damage;
     }
 
     public long hash() {
@@ -33,11 +37,13 @@ public final class CarState {
         h = h * 31 + x; h = h * 31 + y; h = h * 31 + heading; h = h * 31 + speed;
         h = h * 31 + lat;
         h = h * 31 + lap; h = h * 31 + nextCp; h = h * 31 + (finished ? 1 : 0);
+        if (damage != 0) h = h * 31 + damage;   // an undamaged car keeps the pinned hash
         return h;
     }
 
     public boolean sameAs(CarState o) {
         return x == o.x && y == o.y && heading == o.heading && speed == o.speed && lat == o.lat
-            && lap == o.lap && nextCp == o.nextCp && finished == o.finished && drsOpen == o.drsOpen;
+            && lap == o.lap && nextCp == o.nextCp && finished == o.finished && drsOpen == o.drsOpen
+            && damage == o.damage;
     }
 }

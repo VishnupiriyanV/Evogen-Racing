@@ -6,6 +6,7 @@ import com.badlogic.gdx.Preferences;
 public final class Settings {
     private static final String NAME = "name", HOST = "host", AVATAR = "avatar";
     private static final String MASTER = "masterVolume", MUSIC = "musicVolume", SFX = "sfxVolume";
+    private static final String FULLSCREEN = "fullscreen";
     private static final String TOKEN = "lastToken", TOKEN_HOST = "lastTokenHost";
     private static final String CALENDAR = "hostCalendar", ALL_TRACKS = "1,2,3";
 
@@ -25,6 +26,9 @@ public final class Settings {
     public String hostCalendar() { return prefs.getString(CALENDAR, ALL_TRACKS); }
 
     public void setHostCalendar(String csv) { prefs.putString(CALENDAR, csv).flush(); }
+
+    public boolean fullscreen() { return prefs.getBoolean(FULLSCREEN, false); }
+    public void setFullscreen(boolean on) { prefs.putBoolean(FULLSCREEN, on).flush(); }
 
     public void setMasterVolume(float v) { prefs.putFloat(MASTER, v).flush(); }
     public void setMusicVolume(float v) { prefs.putFloat(MUSIC, v).flush(); }

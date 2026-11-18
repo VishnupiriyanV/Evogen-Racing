@@ -1,5 +1,6 @@
 package evogen.client.games.race;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.Disposable;
@@ -14,7 +15,7 @@ final class RaceTextures implements Disposable {
     private static final long SEED = 0x5EED_CAFEL;
 
     /** Photo textures from the asset service when present, otherwise generated ones; concrete may be null. */
-    final Texture grass, asphalt, gravel, concrete, lightPool;
+    final Texture grass, asphalt, gravel, concrete, lightPool, nightSky;
     private final List<Texture> generated = new ArrayList<>();
 
     RaceTextures(Assets assets) {
@@ -25,6 +26,7 @@ final class RaceTextures implements Disposable {
         gravel = gr != null ? gr : own(repeat(gravel()));
         concrete = assets.tiled(AssetPaths.TEX_CONCRETE);
         lightPool = own(clamp(lightPool()));
+        nightSky = own(clamp(nightSky()));
     }
 
     /** Photo textures cover more ground per tile than the generated ones. */
@@ -114,6 +116,33 @@ final class RaceTextures implements Disposable {
                 p.setColor(0.62f * v, 0.58f * v, 0.50f * v, 1f);
                 p.drawPixel(x, y);
             }
+        }
+        return p;
+    }
+
+    /** Navy at the horizon (the fog colour) to near-black overhead, mirrored about v = 0.5 so the sphere's UV direction cannot matter. */
+    static final Color SKY_HORIZON = Color.valueOf("0C1630"), SKY_ZENITH = Color.valueOf("010206");
+    private static final int SKY_W = 1024, SKY_H = 512, STARS = 380;
+    private static final float STAR_CLEAR = 0.1f;
+
+    private static Pixmap nightSky() {
+        Pixmap p = new Pixmap(SKY_W, SKY_H, Pixmap.Format.RGBA8888);
+        p.setBlending(Pixmap.Blending.None);
+        Color c = new Color();
+        for (int y = 0; y < SKY_H; y++) {
+            float up = Math.abs(y / (SKY_H - 1f) * 2f - 1f);
+            c.set(SKY_HORIZON).lerp(SKY_ZENITH, (float) Math.sqrt(up));
+            p.setColor(c);
+            p.fillRectangle(0, y, SKY_W, 1);
+        }
+        Random r = new Random(SEED + 7);
+        for (int i = 0; i < STARS; i++) {
+            int y = r.nextInt(SKY_H);
+            float up = Math.abs(y / (SKY_H - 1f) * 2f - 1f);
+            if (up < STAR_CLEAR) continue;
+            float b = 0.35f + 0.65f * r.nextFloat();
+            p.setColor(b * 0.85f, b * 0.9f, b, 1f);
+            p.drawPixel(r.nextInt(SKY_W), y);
         }
         return p;
     }

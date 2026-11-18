@@ -24,7 +24,7 @@ import evogen.common.util.Log;
 /**
  * Gamepads through gdx-controllers (input only). On track a pad gives the same digital
  * {@link Buttons} bits as the keyboard: right trigger / A = throttle, left trigger / B / X = brake,
- * left stick (with a deadzone) or D-pad = steer, right bumper / Y = DRS. Analogue steering is
+ * left stick (with a deadzone) or D-pad = steer, right bumper / Y = DRS, left bumper = look behind, Back = vote to end qualifying. Analogue steering is
  * E-GAME-3 territory, so the stick is thresholded. In menus the D-pad (or stick) moves a focus ring
  * between Scene2D buttons and A clicks; B is Esc while a menu is showing, Start is Esc while none is
  * (on track: opens the pause menu). Everything runs on the render thread.
@@ -53,18 +53,59 @@ public final class GamepadInput {
     private final Color tmp = new Color();
 
     /** Merged input of every connected pad (single-player). */
-    public final DriverInput any = () -> {
-        int b = 0;
-        Array<Controller> pads = pads();
-        for (int i = 0; i < pads.size; i++) b |= buttons(pads.get(i));
-        return b;
+    public final DriverInput any = new DriverInput() {
+        @Override public int buttons() {
+            int b = 0;
+            Array<Controller> pads = pads();
+            for (int i = 0; i < pads.size; i++) b |= GamepadInput.buttons(pads.get(i));
+            return b;
+        }
+
+        @Override public boolean voteHeld() {
+            Array<Controller> pads = pads();
+            for (int i = 0; i < pads.size; i++) if (GamepadInput.voteHeld(pads.get(i))) return true;
+            return false;
+        }
+
+        @Override public boolean lookBackHeld() {
+            Array<Controller> pads = pads();
+            for (int i = 0; i < pads.size; i++) if (GamepadInput.lookBackHeld(pads.get(i))) return true;
+            return false;
+        }
+
+        @Override public void rumble(int millis, float strength) {
+            Array<Controller> pads = pads();
+            for (int i = 0; i < pads.size; i++) GamepadInput.vibrate(pads.get(i), millis, strength);
+        }
     };
 
     /** Input of one pad by connection order (split-screen); 0 when that pad is not connected. */
     public DriverInput pad(int index) {
-        return () -> {
-            Array<Controller> pads = pads();
-            return index < pads.size ? buttons(pads.get(index)) : 0;
+        return new DriverInput() {
+            private Controller mine() {
+                Array<Controller> pads = pads();
+                return index < pads.size ? pads.get(index) : null;
+            }
+
+            @Override public int buttons() {
+                Controller c = mine();
+                return c != null ? GamepadInput.buttons(c) : 0;
+            }
+
+            @Override public boolean voteHeld() {
+                Controller c = mine();
+                return c != null && GamepadInput.voteHeld(c);
+            }
+
+            @Override public boolean lookBackHeld() {
+                Controller c = mine();
+                return c != null && GamepadInput.lookBackHeld(c);
+            }
+
+            @Override public void rumble(int millis, float strength) {
+                Controller c = mine();
+                if (c != null) GamepadInput.vibrate(c, millis, strength);
+            }
         };
     }
 
@@ -106,6 +147,27 @@ public final class GamepadInput {
                 c.getButton(m.buttonDpadLeft), c.getButton(m.buttonDpadRight),
                 c.getButton(m.buttonA), c.getButton(m.buttonB) || c.getButton(m.buttonX),
                 c.getButton(m.buttonR1) || c.getButton(m.buttonY));
+    }
+
+    /** Back / Select votes to end qualifying; the button may be missing on some pads. */
+    static boolean voteHeld(Controller c) {
+        int b = c.getMapping().buttonBack;
+        return b != ControllerMapping.UNDEFINED && c.getButton(b);
+    }
+
+    /** Left bumper held = look behind. */
+    static boolean lookBackHeld(Controller c) {
+        int b = c.getMapping().buttonL1;
+        return b != ControllerMapping.UNDEFINED && c.getButton(b);
+    }
+
+    /** Rumble if the pad has it; never lets a driver quirk reach the game loop. */
+    static void vibrate(Controller c, int millis, float strength) {
+        try {
+            if (c.canVibrate()) c.startVibration(millis, strength);
+        } catch (Throwable e) {
+            // pads without rumble, or a backend that does not implement it: play on without
+        }
     }
 
     private static float trigger(Controller c, int button, int axis) {

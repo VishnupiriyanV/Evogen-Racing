@@ -274,6 +274,7 @@ Server CLI (`ServerConfig`), `--key=value`:
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
 | `--tracks-dir` | `tracks` | folder of custom `*.trk` circuits (E-GAME-6); they join the calendar by name |
 | `--weather` | `dry` | `wet`, or `random` (35 % wet per track, from the seed): rain cuts grip and traction |
+| `--damage` | off | `on`: hard hits on barriers and cars cost top speed and acceleration for the rest of the race (E-GAME-12) |
 | `--mode` | race | `elimination`: last car out at the end of every lap from lap 2 (E-GAME-8, docs/04 §4b) |
 | `--sprint` | off | `on`: reverse-grid sprint after qualifying (E-GAME-10, docs/04 §4a) |
 | `--bots` | 0 | parsed but ignored by the headless server; use `:netclient:runBot` |

@@ -76,6 +76,7 @@ Server options (`--key=value`):
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
 | `--tracks-dir` | `tracks` | folder of custom `*.trk` circuits (E-GAME-6); they join the calendar by name |
 | `--weather` | `dry` | `wet`, or `random` (35 % wet per track, from the seed): rain cuts grip and traction |
+| `--damage` | off | `on`: hard hits on barriers and cars cost top speed and acceleration for the rest of the race (E-GAME-12) |
 | `--mode` | race | `elimination`: the last car is out at the end of every lap from lap 2 |
 | `--sprint` | off | `on`: a reverse-grid sprint (half the laps, points 8…1) between qualifying and the race |
 | `--conditioner` | `perfect` | server-side network preset: `perfect`, `lan`, `wifi`, `bad` |
@@ -130,14 +131,14 @@ the others. Example: `./gradlew :server:run --args="--calendar=monza --spectator
 | F6 | UDP ↔ TCP transport (head-of-line blocking demo) |
 | F7 | CSV capture on/off → `logs/client-*.csv` |
 | F8 | add a bot (lobby) |
-| F9 | split-screen: add / remove a second local driver (lobby; WASD vs arrows or two pads) |
+| F9 | split-screen: add / remove a second local driver (lobby; WASD vs arrows or two pads; driver 2 votes with Enter) |
 | F11 | fullscreen |
 | `[` `]` | interpolation delay |
 | P | prediction on/off (on track; experiment 1) |
-| Esc | pause / back |
+| Esc | menu / back (the race keeps running) |
 
 **Driving:** **W** or **Up** throttle, **A/D** or **Left/Right** steer, **SPACE** (or S / Down) brake —
-you need it in the corners, **E** or **Shift** opens DRS in a DRS zone, **C** switches chase / TV camera.
+you need it in the corners, **E** or **Shift** opens DRS in a DRS zone, **C** cycles chase / close / TV camera, hold **B** to look behind.
 
 **Gamepad** (Xbox / PlayStation / any SDL pad): right trigger or A/Cross throttle, left trigger or B/Circle or
 X/Square brake, left stick or D-pad steer, right bumper or Y/Triangle DRS, Start pauses. In menus the D-pad moves

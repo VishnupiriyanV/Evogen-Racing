@@ -12,7 +12,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
                            String replayDir, boolean sprint, String mode, int timeTrialMinutes, String ghostDir,
                            int dashboardPort, int snapshotBudget, boolean priority,
-                           String weather) {
+                           String weather, boolean damage) {
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
@@ -73,6 +73,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         boolean priority = true;
         String tracksDir = DEFAULT_TRACKS_DIR;
         String weather = WEATHER_DRY;
+        boolean damage = false;
 
         for (String arg : args) {
             String key = arg, value = "";
@@ -103,6 +104,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--priority" -> priority = onOff(key, value);
                 case "--tracks-dir" -> tracksDir = value;
                 case "--weather" -> weather = value.toLowerCase();
+                case "--damage" -> damage = onOff(key, value);   // E-GAME-12: off unless asked for
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
@@ -120,7 +122,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         }
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
                 conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, ttMinutes, ghostDir, dashboardPort,
-                snapshotBudget, priority, weather);
+                snapshotBudget, priority, weather, damage);
     }
 
     /** "time-trial" and "TimeTrial" mean timetrial; "championship" is the normal race weekend. */
@@ -164,6 +166,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
                 replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort, snapshotBudget, priority,
-                weather);
+                weather, damage);
     }
 }

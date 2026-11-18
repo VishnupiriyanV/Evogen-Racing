@@ -6,7 +6,9 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                         String[][] controls) {
 
     private static final String[][] DRIVING = {{"W / Up", "throttle"}, {"SPACE / S", "brake"}, {"A D", "steer"},
-            {"E / Shift", "open DRS"}, {"C", "chase / close / TV camera"}};
+            {"E / Shift", "open DRS"}, {"C", "chase / close / TV camera"},
+            {"B (hold)", "look behind"}};
+    private static final String LOOK_BACK_RULE = "Hold B (L1 on a pad, / for driver 2) to look behind.";
 
     public static final HowToPlay CHAMPIONSHIP = new HowToPlay("EVOGEN RACING",
             "2-4 drivers, one championship, every track a race weekend.",
@@ -28,7 +30,7 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                     {"Melbourne", "quick park-land street circuit"},
                     {"Austin", "the esses, then a long back straight"}},
             "THE CALENDAR",
-            new String[][] {{"Mouse", "menus and buttons"}, {"F8", "add a bot (lobby)"}, {"Esc", "pause / back"}});
+            new String[][] {{"Mouse", "menus and buttons"}, {"F8", "add a bot (lobby)"}, {"Esc", "menu / back"}});
 
     public static HowToPlay of(WeekendPart part) {
         if (part == WeekendPart.QUALIFYING) {
@@ -36,7 +38,9 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                     new String[] {
                             "Set your fastest lap before the clock runs out.",
                             "You start in your garage: leave when PIT EXIT counts down.",
-                            "Press V to vote to end the session; all drivers voting ends it.",
+                            "V votes to end the session (Back on a pad, Enter",
+                            "for driver 2). All drivers voting ends it.",
+                            LOOK_BACK_RULE,
                             "Every lap is timed; only your best one counts.",
                             "Fastest lap starts on pole, slowest at the back.",
                             "No lap time? You start behind everyone who set one."},
@@ -50,7 +54,8 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                         "Brake before corners: too fast and you slide wide.",
                         "Off the track you crawl, so stay on the tarmac.",
                         "Within a second of a car in a DRS zone? Open the",
-                        "flap for extra top speed down the straight."},
+                        "flap for extra top speed down the straight.",
+                        LOOK_BACK_RULE},
                 new String[][] {{"Green DRS", "flap available"}, {"Kerbs", "the track edge"},
                         {"Timing tower", "gaps to the leader"}},
                 "ON SCREEN", DRIVING);

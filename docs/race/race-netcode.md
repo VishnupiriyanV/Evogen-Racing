@@ -460,3 +460,19 @@ is `lat i32` only (`len` 4), `EVENT 1 TRACK` flags bit0 and `ReplayFile` rules b
 - **Client.** Wet tracks get a darker, bluer mood, a translucent blue-grey glaze over the road in
   `RaceScene3D` (the wet sheen), 160 screen-space rain streaks drawn before the HUD vignette, and
   the `Sfx.RAIN` loop (`sfx/rain.ogg`, generated filtered noise; silence if the file is missing).
+
+## 19. Damage (E-GAME-12, `--damage=on`, default off)
+
+The rule is a property of the track (`Track.damage`, TRACK flags bit3), like the weather, so every
+copy of the sim agrees on it: server, predictor, replay and cheat check. It is on in races and sprints
+only. `CarState.damage` is a percentage; `CarSim.hit` adds `impact × 8 %` per px/tick for impacts above
+1 px/tick, from the speed into a barrier (`CarSim.barrier`) or the closing speed of two cars
+(`CarCollisions.bump`, both cars). `CarSim.step` then takes up to 30 % off top speed and acceleration.
+With the rule off `damage` stays 0, the sim takes the old path and the pinned hash is unchanged.
+
+**Prediction.** A barrier hit depends only on my own car, so the predictor adds the same damage on the
+same tick and reconciliation finds nothing to correct (`RacePredictorTest.barrierDamageIsPredictedExactly`).
+Contact with another car is a guess on the client (§12), so the predictor never adds damage from it:
+that damage arrives in the next snapshot's own-car extension (`damage u8`, sent only when non-zero) and
+is replayed forward like any other state. Other cars' damage is one flag bit (at least 50 %), enough
+for the view to make them smoke.

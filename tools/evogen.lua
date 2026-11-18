@@ -120,7 +120,7 @@ local f = {
   rfs     = ProtoField.float("evogen.snap.fspeed", "Speed"),
   rlap    = F("snap.lap", "Lap", u8, base.DEC),
   rcp     = F("snap.next_cp", "Next checkpoint", u8, base.DEC),
-  rflags  = F("snap.flags", "Flags (bit0 finished, bit1 DRS open)", u8, base.HEX),
+  rflags  = F("snap.flags", "Flags (bit0 finished, bit1 DRS open, bit2 damaged)", u8, base.HEX),
 }
 local fl = {
   len     = ProtoField.uint16("evogen_lobby.len", "Frame length", base.DEC),

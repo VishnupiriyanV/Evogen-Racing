@@ -21,13 +21,20 @@ final class BroadcastHud {
     private static final int L3_QUEUE = 6;
     private static final float TEL_X = 794, TEL_Y = 14, TEL_W = 154, TEL_H = 74;
     private static final float DRS_Y = TEL_Y + TEL_H + 6, DRS_H = 24;
+    /** Damage readout (E-GAME-12), above the DRS panel; the bar turns red from half damage, where the car starts to smoke. */
+    private static final float DMG_Y = DRS_Y + DRS_H + 6, DMG_H = 24, DMG_BAR_X = 46, DMG_BAR_W = 62, DMG_BAR_H = 8;
+    private static final int DMG_MAX = 100, DMG_RED_FROM = 50;
+    private static final float POS_X = 12, POS_Y = 114, POS_W = 150, POS_H = 84;
+    private static final float LAPT_Y = POS_Y + POS_H + 6, LAPT_H = 30, LAPT_HOLD = 3f, LAPT_FADE = 1f;
+    private static final float WRONG_Y = 380, WRONG_W = 300, WRONG_H = 46, WRONG_BLINK = 6f;
+    private static final float TAG_H = 16, TAG_BAR = 4, TAG_PAD = 5;
     static final int DRS_HIDDEN = 0, DRS_OFF = 1, DRS_AVAILABLE = 2, DRS_OPEN = 3;
 
     private static final Color PANEL = Color.valueOf("0B0B12"), ROW = Color.valueOf("15141F"), ROW_ME = Color.valueOf("2C2944");
     private static final Color POS_BG = Color.valueOf("F2F2F5"), POS_TEXT = Color.valueOf("0B0B12");
     private static final Color LIGHT_RED = Color.valueOf("FF1E1E"), LIGHT_DARK = Color.valueOf("2A1012");
     private static final Color LIVE_RED = Color.valueOf("E10600"), DRS_GREEN = Color.valueOf("2BD46A");
-    private static final Color GREY = Color.valueOf("8A8796"), PURPLE = Color.valueOf("A24BFF");
+    private static final Color GREY = Color.valueOf("8A8796"), PURPLE = Palette.LAP_PURPLE;
     private static final Color THROTTLE = Color.valueOf("2BD46A"), BRAKE = Color.valueOf("FF2D2D");
     private static final String[] POS = new String[GameConstants.MAX_PLAYERS];
     static {
@@ -39,6 +46,11 @@ final class BroadcastHud {
     private final Color tmp = new Color();
     private final StringBuilder[] gap = new StringBuilder[GameConstants.MAX_PLAYERS];
     private final StringBuilder lapText = new StringBuilder(), speedText = new StringBuilder();
+    private final StringBuilder posText = new StringBuilder(), totalText = new StringBuilder(), myLapText = new StringBuilder();
+    private boolean showPosition;
+    private final StringBuilder lapTimeText = new StringBuilder(16);
+    private Color lapTimeColor = Palette.TEXT;
+    private float lapTimeAt = -1000f;
     private String headerLabel = "LAP";
     private float refresh;
     private boolean dirty = true;
@@ -99,6 +111,32 @@ final class BroadcastHud {
         s.setLength(0);
         if (seconds <= 0) s.append("NO TIME");
         else s.append(lapTime(seconds));
+    }
+
+    /** Race only: my place, the field size and my own lap (not the leader's, which the tower header shows). */
+    void setPosition(int place, int total, int lap, int laps) {
+        showPosition = place > 0;
+        posText.setLength(0);
+        posText.append('P').append(place);
+        totalText.setLength(0);
+        totalText.append("/ ").append(total);
+        myLapText.setLength(0);
+        myLapText.append("LAP ").append(lap).append(" / ").append(laps);
+    }
+
+    void hidePosition() { showPosition = false; }
+
+    /** The local driver's lap time, shown for a few seconds in the colour of its rating. */
+    void showLapTime(float seconds, Color color, float now) {
+        lapTimeText.setLength(0);
+        lapTimeText.append("LAP  ");
+        int m = (int) (seconds / 60);
+        lapTimeText.append(m).append(':');
+        float rest = seconds - m * 60;
+        if (rest < 10) lapTimeText.append('0');
+        appendSeconds(lapTimeText, rest);
+        lapTimeColor = color;
+        lapTimeAt = now;
     }
 
     void setSpeed(int kmh) {
@@ -225,6 +263,28 @@ final class BroadcastHud {
         rect(b, x, y, w * MathUtils.clamp(v, 0, 1), 8, c, 1f);
     }
 
+    private final StringBuilder damageText = new StringBuilder(4);
+    private int damage = -1;
+
+    /** Damage in percent; the text is rebuilt only when the number changes. */
+    void setDamage(int percent) {
+        if (percent == damage) return;
+        damage = percent;
+        damageText.setLength(0);
+        damageText.append(percent).append('%');
+    }
+
+    void drawDamage(Batch b) {
+        if (damage < 0) return;
+        Color c = damage >= DMG_RED_FROM ? BRAKE : damage > 0 ? Palette.GOLD : THROTTLE;
+        rect(b, TEL_X, DMG_Y, TEL_W, DMG_H, PANEL, 0.9f);
+        fonts.draw(b, FontStyle.MONO_14, "DMG", TEL_X + 8, DMG_Y + 17, GREY, Align.left);
+        rect(b, TEL_X + DMG_BAR_X, DMG_Y + (DMG_H - DMG_BAR_H) / 2, DMG_BAR_W, DMG_BAR_H, ROW_ME, 1f);
+        rect(b, TEL_X + DMG_BAR_X, DMG_Y + (DMG_H - DMG_BAR_H) / 2, DMG_BAR_W * damage / DMG_MAX, DMG_BAR_H, c, 1f);
+        fonts.draw(b, FontStyle.MONO_14, damageText, TEL_X + TEL_W - 8, DMG_Y + 17, c, Align.right);
+        b.setColor(Color.WHITE);
+    }
+
     void drawDrs(Batch b, int state) {
         if (state == DRS_HIDDEN) return;
         float x = TEL_X, w = TEL_W;
@@ -259,9 +319,50 @@ final class BroadcastHud {
         b.setColor(Color.WHITE);
     }
 
-    void drawCameraHint(Batch b, CharSequence label, int rows) {
+    void drawCameraHint(Batch b, CharSequence label, int rows, float alpha) {
+        if (alpha <= 0) return;
         float y = TOWER_TOP - HEADER_H - 2 - rows * ROW_H - 22;
-        fonts.draw(b, FontStyle.MONO_14, label, TOWER_X + 2, y + 14, GREY, Align.left);
+        fonts.draw(b, FontStyle.MONO_14, label, TOWER_X + 2, y + 14, tmp.set(GREY).mul(1, 1, 1, alpha), Align.left);
+    }
+
+    /** Big "P2 / 3" with my lap beneath, bottom left above the lower third. */
+    void drawPosition(Batch b) {
+        if (!showPosition) return;
+        rect(b, POS_X, POS_Y, POS_W, POS_H, PANEL, 0.9f);
+        rect(b, POS_X, POS_Y, 4, POS_H, LIVE_RED, 1f);
+        fonts.draw(b, FontStyle.TITLE_48, posText, POS_X + 16, POS_Y + 66, Palette.TEXT, Align.left);
+        fonts.draw(b, FontStyle.RACE_24, totalText, POS_X + POS_W - 10, POS_Y + 66, GREY, Align.right);
+        fonts.draw(b, FontStyle.MONO_14, myLapText, POS_X + 16, POS_Y + 14, GREY, Align.left);
+        b.setColor(Color.WHITE);
+    }
+
+    void drawLapTime(Batch b, float now) {
+        float age = now - lapTimeAt;
+        if (age < 0 || age > LAPT_HOLD + LAPT_FADE) return;
+        float a = 1f - MathUtils.clamp((age - LAPT_HOLD) / LAPT_FADE, 0, 1);
+        rect(b, POS_X, LAPT_Y, POS_W, LAPT_H, PANEL, 0.9f * a);
+        rect(b, POS_X, LAPT_Y, 4, LAPT_H, lapTimeColor, a);
+        fonts.draw(b, FontStyle.BODY_16, lapTimeText, POS_X + POS_W / 2 + 2, LAPT_Y + 21, tmp.set(lapTimeColor).mul(1, 1, 1, a), Align.center);
+        b.setColor(Color.WHITE);
+    }
+
+    void drawWrongWay(Batch b, float time) {
+        float a = 0.65f + 0.35f * MathUtils.sin(time * WRONG_BLINK);
+        float x = 480 - WRONG_W / 2;
+        rect(b, x, WRONG_Y, WRONG_W, WRONG_H, LIVE_RED, 0.85f * a);
+        rect(b, x, WRONG_Y, WRONG_W, 3, Color.WHITE, a);
+        fonts.draw(b, FontStyle.RACE_24, "WRONG WAY", 480, WRONG_Y + 33, tmp.set(Color.WHITE).mul(1, 1, 1, a), Align.center);
+        b.setColor(Color.WHITE);
+    }
+
+    /** A name tag centred on x with its bottom edge at y: team colour bar plus the short driver code. */
+    void drawNameTag(Batch b, float x, float y, CharSequence code, Color team, float alpha) {
+        float w = TAG_BAR + TAG_PAD * 2 + fonts.width(FontStyle.MONO_14, code);
+        float left = x - w / 2;
+        rect(b, left, y, w, TAG_H, PANEL, 0.75f * alpha);
+        rect(b, left, y, TAG_BAR, TAG_H, team, alpha);
+        fonts.draw(b, FontStyle.MONO_14, code, left + TAG_BAR + TAG_PAD, y + 13, tmp.set(Palette.TEXT).mul(1, 1, 1, alpha), Align.left);
+        b.setColor(Color.WHITE);
     }
 
     private static final float GHOST_X = TEL_X, GHOST_Y = DRS_Y + DRS_H + 6, GHOST_H = 24;

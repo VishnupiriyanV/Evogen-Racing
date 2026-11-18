@@ -148,6 +148,7 @@ public final class EvogenGame extends Game {
     public void create() {
         Log.toFile(outputPath("logs/client-" + stamp() + ".log"));
         settings = new Settings();
+        if (settings.fullscreen()) evogen.client.input.GlobalKeys.applyFullscreen(true);
         viewport = new FitViewport(W, H, new OrthographicCamera());
         viewport.getCamera().position.set(W / 2, H / 2, 0);
         batch = new SpriteBatch();
@@ -358,8 +359,11 @@ public final class EvogenGame extends Game {
         spectating = false;
         if (hosted == null) {
             try {
+                String damage = launchOption("damage");
+                // --damage on the client's command line turns the optional damage rule on for games it hosts (E-GAME-12)
                 hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv,
-                        "--replay-dir=" + outputPath(evogen.client.screens.ReplayScreen.DIR)}));
+                        "--replay-dir=" + outputPath(evogen.client.screens.ReplayScreen.DIR),
+                        "--damage=" + (damage != null && !damage.equals("off") ? "on" : "off")}));
             } catch (IOException e) {
                 return "Cannot host: " + e.getMessage() + " (is another server running?)";
             }

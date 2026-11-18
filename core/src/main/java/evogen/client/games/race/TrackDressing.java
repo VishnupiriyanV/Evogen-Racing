@@ -22,7 +22,8 @@ final class TrackDressing {
     private static final float GRASS_TILE = 3f, ASPHALT_TILE = 4f, GRAVEL_TILE = 2f;
     /** Photo textures are real-world scans of a few metres; tile them tighter so the grain reads at car scale. */
     private static final float PHOTO_GRASS_TILE = 2.2f, PHOTO_ASPHALT_TILE = 1.6f, PHOTO_GRAVEL_TILE = 1.2f;
-    private static final float GROUND_MARGIN = 60f;
+    private static final float GROUND_MARGIN = 150f; // reaches past the fog distance so the ground never ends in view
+    private static final float GROUND_CELL = 16f;
     private static final float KERB_RADIUS = 14f, GRAVEL_RADIUS = 9f;
     private static final int KERB_DILATE = 2, GRAVEL_DILATE = 4;
     private static final float LINE_IN = 0.24f, LINE_OUT = 0.12f;
@@ -30,7 +31,8 @@ final class TrackDressing {
     /** Gravel fits between the kerb and the barriers (Track.BARRIER_GAP_PX = 2.2 units past the road edge). */
     private static final float GRAVEL_W = 1.5f;
     private static final float WALL_H = 0.42f, WALL_T = 0.18f, LED_LO = 0.27f, LED_HI = 0.35f, LED_GLOW_W = 0.7f;
-    private static final float Y_ROAD = 0.02f, Y_LINE = 0.026f, Y_KERB = 0.03f, Y_GRAVEL = 0.012f, Y_POOL = 0.07f;
+    private static final float Y_ROAD = 0.02f, Y_LINE = 0.026f, Y_KERB = 0.03f, Y_GRAVEL = 0.012f, Y_POOL = 0.07f, Y_RUBBER = 0.023f;
+    private static final float RUBBER_ALPHA = 0.3f, RUBBER_HALF = 0.28f;
     private static final Color CONCRETE = Color.valueOf("5D6070");
     private static final Color KERB_RED = Color.valueOf("C8202A"), KERB_WHITE = Color.valueOf("E8E8EC");
     private static final Color LINE = Color.valueOf("E6E6EA");
@@ -107,6 +109,7 @@ final class TrackDressing {
         mb.begin();
         buildGround(mb, worldW, worldH);
         buildRoad(mb);
+        buildRubber(mb);
         buildLines(mb);
         buildKerbs(mb, KERB_RED, 0);
         buildKerbs(mb, KERB_WHITE, 1);
@@ -150,19 +153,36 @@ final class TrackDressing {
                 IntAttribute.createCullFace(GL20.GL_NONE));
     }
 
+    /**
+     * The grass, in cells of GROUND_CELL: the default shader fogs per vertex, so one quad with its corners
+     * past the fog distance would be fog-coloured all over (seen 2026-11-16: the grass went flat navy).
+     */
     private void buildGround(ModelBuilder mb, float ww, float wh) {
         MeshPartBuilder p = part(mb, "grass", GL20.GL_TRIANGLES, UV_ATTRS, textured(tex.grass));
         float x0 = -GROUND_MARGIN, x1 = ww + GROUND_MARGIN, z0 = GROUND_MARGIN, z1 = -wh - GROUND_MARGIN;
-        v00.setPos(x0, 0, z0).setNor(0, 1, 0).setUV(x0 / grassTile, z0 / grassTile);
-        v10.setPos(x1, 0, z0).setNor(0, 1, 0).setUV(x1 / grassTile, z0 / grassTile);
-        v11.setPos(x1, 0, z1).setNor(0, 1, 0).setUV(x1 / grassTile, z1 / grassTile);
-        v01.setPos(x0, 0, z1).setNor(0, 1, 0).setUV(x0 / grassTile, z1 / grassTile);
-        rect(p);
+        for (float xa = x0; xa < x1; xa += GROUND_CELL) {
+            float xb = Math.min(x1, xa + GROUND_CELL);
+            for (float za = z0; za > z1; za -= GROUND_CELL) {
+                float zb = Math.max(z1, za - GROUND_CELL);
+                v00.setPos(xa, 0, za).setNor(0, 1, 0).setUV(xa / grassTile, za / grassTile);
+                v10.setPos(xb, 0, za).setNor(0, 1, 0).setUV(xb / grassTile, za / grassTile);
+                v11.setPos(xb, 0, zb).setNor(0, 1, 0).setUV(xb / grassTile, zb / grassTile);
+                v01.setPos(xa, 0, zb).setNor(0, 1, 0).setUV(xa / grassTile, zb / grassTile);
+                rect(p);
+            }
+        }
     }
 
     private void buildRoad(ModelBuilder mb) {
         MeshPartBuilder p = part(mb, "road", GL20.GL_TRIANGLES, UV_ATTRS, textured(tex.asphalt));
         for (int i = 0; i < g.n; i++) strip(p, i, 0, 1, -g.hw, g.hw, Y_ROAD, Y_ROAD, asphaltTile);
+    }
+
+    /** A narrow translucent dark strip down the middle: the rubbered-in line. Under the paint and kerbs. */
+    private void buildRubber(ModelBuilder mb) {
+        Material m = Models.doubleSided(Models.translucent(Color.BLACK, RUBBER_ALPHA));
+        MeshPartBuilder p = part(mb, "rubber", GL20.GL_TRIANGLES, UV_ATTRS, m);
+        for (int i = 0; i < g.n; i++) strip(p, i, 0, 1, -g.hw * RUBBER_HALF, g.hw * RUBBER_HALF, Y_RUBBER, Y_RUBBER, 1);
     }
 
     private void buildLines(ModelBuilder mb) {

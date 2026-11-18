@@ -18,6 +18,8 @@ public final class Palette {
     public static final Color DANGER = Color.valueOf("FF5A3C");
     public static final Color NEON_CYAN = Color.valueOf("3CF2FF");
     public static final Color VIOLET = Color.valueOf("7B5CFF");
+    /** Timing purple: the session's fastest lap and pole (broadcast style). */
+    public static final Color LAP_PURPLE = Color.valueOf("A24BFF");
     public static final Color DIAGNOSTIC = Color.valueOf("FF6EA8");
 
     public static final Color SILVER = Color.valueOf("C9D1E0");

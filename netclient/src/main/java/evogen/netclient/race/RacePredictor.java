@@ -116,8 +116,9 @@ public final class RacePredictor {
         }
         for (int i = k; i < contactSet.length; i++) contactSet[i] = null;
         if (k <= 1) return false;
-        int x0 = predicted.x, y0 = predicted.y, s0 = predicted.speed, l0 = predicted.lat;
+        int x0 = predicted.x, y0 = predicted.y, s0 = predicted.speed, l0 = predicted.lat, d0 = predicted.damage;
         boolean touched = (CarCollisions.resolve(contactSet, track) & 1) != 0;
+        predicted.damage = d0;   // contact here is a guess; damage from it is the server's to give (E-GAME-12)
         if (touched) {
             predicted.x = x0 + (predicted.x - x0) * OWN_CONTACT_NUM / OWN_CONTACT_DEN;
             predicted.y = y0 + (predicted.y - y0) * OWN_CONTACT_NUM / OWN_CONTACT_DEN;

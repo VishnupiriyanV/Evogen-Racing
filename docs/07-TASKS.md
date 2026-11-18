@@ -490,6 +490,14 @@ client claiming impossible inputs.
 **Files:** `Session` spectator list (max 8), `LobbyScreen` spectator count, `RaceView` TV cameras only, `ConnectScreen` "Watch" button
 **Acceptance:** [ ] `SessionTest.spectatorsGetSnapshotsButCannotDrive` · [ ] 🧑 watch a 4-bot weekend from a second machine.
 
+### E-GAME-12 · Optional damage
+
+**Depends on:** E-GAME-3 · **Why:** contact and barriers should cost something, but only for groups that want it.
+**Rule:** `--damage=on` (default off), races and sprints only. `Track.damage` carries the rule like the weather does (TRACK flags bit3, replay flag bit5), so the server, the predictor, the replay and the cheat check all step the same sim. `CarState.damage` 0..100: impact above 1 px/tick adds 8 % per px/tick; costs up to 30 % of top speed and acceleration. No repair.
+**Wire:** own-car extension gains `damage u8` (only when non-zero); remote flags bit2 = at least 50 % damaged.
+**Files:** `Track`, `CarState`, `CarSim`, `CarCollisions`, `RemoteCar`, `RaceCodec`, `ReplayFile`, `ServerConfig`, `RaceGame`, `RacePredictor`, `RaceView`/`BroadcastHud` (damage readout), `EvogenGame` (`--damage` launch option for a hosted game), docs.
+**Acceptance:** [ ] `CarSimTest.matchesKnownHash` unchanged (rule off = old sim, bit for bit) · [ ] `DamageTest` · [ ] codec round trip, old layout when undamaged · [ ] `RaceReplayTest.raceWithDamageReplaysExactly` · [ ] `RacePredictorTest.barrierDamageIsPredictedExactly`.
+
 ---
 
 ## E-PLAT · Platforms and input

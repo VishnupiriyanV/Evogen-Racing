@@ -164,6 +164,7 @@ public final class RaceGame {
         track = laps == base.laps ? base : base.withLaps(laps);
         track = track.withWeather(ctx.config().weatherFor(trackId));
         if (qualifying()) track = track.withPaddock();   // qualifying starts from the garages
+        else if (ctx.config().damage()) track = track.withDamage(true);   // a clean lap is the point of qualifying: races and sprints only
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
         mode = switch (ctx.config().snapshotMode()) {
             case "naive" -> Mode.NAIVE;

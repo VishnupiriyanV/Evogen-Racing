@@ -157,7 +157,8 @@ public final class ServerMain {
     }
 
     public static ServerHandle startInBackground(ServerConfig config, int discoveryPort) throws IOException {
-        Log.info("seed %d, conditioner %s, calendar %s, quali %d s", config.seed(), config.conditioner().name(), config.calendar(), config.qualiSeconds());
+        Log.info("seed %d, conditioner %s, calendar %s, quali %d s, damage %s", config.seed(), config.conditioner().name(), config.calendar(), config.qualiSeconds(),
+                config.damage() ? "on" : "off");
         UdpServer udp = new UdpServer(config.udpPort(), config.conditioner(), config.seed());
         NetOutbox outbox = new NetOutbox(udp);
         Session session = new Session(config, outbox, udp.port(),

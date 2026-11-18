@@ -44,6 +44,27 @@ class RacePredictorTest {
         assertEquals(0f, p.maxCorrectionPx);
     }
 
+    @Test void barrierDamageIsPredictedExactly() {
+        final int lag = 5;
+        Track rule = Tracks.MONZA.withDamage(true);   // Neon Loop's random driver never reaches a barrier hard enough
+        RacePredictor p = new RacePredictor(rule, 0);
+        CarState server = new CarState();
+        server.reset(rule, 0);
+        ArrayDeque<int[]> inFlight = new ArrayDeque<>();
+        for (int t = 0; t < 900; t++) {
+            int b = Buttons.THROTTLE;   // flat out and straight on: off the start straight into the wall
+            inFlight.add(new int[] {p.predict(b, true), b});
+            if (inFlight.size() > lag) {
+                int[] in = inFlight.poll();
+                CarSim.step(server, in[1], false, rule);
+                p.reconcile(server, in[0]);
+                assertEquals(0f, p.lastCorrectionPx, 1e-6, "tick " + t);
+            }
+        }
+        assertTrue(server.damage > 0, "the car hit a barrier");
+        assertTrue(p.predicted.damage >= server.damage, "the predictor is ahead of the server, never behind");
+    }
+
     @Test void lostInputGivesSmallCorrectionThenConverges() {
         RacePredictor p = new RacePredictor(track, 0);
         CarState server = new CarState();

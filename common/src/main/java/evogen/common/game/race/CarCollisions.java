@@ -43,7 +43,7 @@ public final class CarCollisions {
                 a.y -= py;
                 b.x += px;
                 b.y += py;
-                bump(a, b, push[0], push[1]);
+                bump(a, b, push[0], push[1], t.damage);
                 clamp(a, t);
                 clamp(b, t);
                 touched |= (1 << i) | (1 << j);
@@ -52,14 +52,18 @@ public final class CarCollisions {
         return touched;
     }
 
-    /** Velocity change of a contact along the unit normal (nx, ny, Q16.16) from a to b. */
-    private static void bump(CarState a, CarState b, long nx, long ny) {
+    /** Velocity change of a contact along the unit normal (nx, ny, Q16.16) from a to b; damage when the track has the rule. */
+    private static void bump(CarState a, CarState b, long nx, long ny, boolean damage) {
         long ca = FixedTrig.cos(a.heading), sa = FixedTrig.sin(a.heading);
         long cb = FixedTrig.cos(b.heading), sb = FixedTrig.sin(b.heading);
         long vax = (ca * a.speed - sa * a.lat) >> 16, vay = (sa * a.speed + ca * a.lat) >> 16;
         long vbx = (cb * b.speed - sb * b.lat) >> 16, vby = (sb * b.speed + cb * b.lat) >> 16;
         long closing = ((vbx - vax) * nx + (vby - vay) * ny) >> 16;   // < 0: b is coming towards a
         if (closing < 0) {
+            if (damage) {   // both cars take the closing speed as their impact
+                CarSim.hit(a, -closing);
+                CarSim.hit(b, -closing);
+            }
             long j = -closing * (BOUNCE_DEN + BOUNCE_NUM) / (2L * BOUNCE_DEN);
             long jx = (j * nx) >> 16, jy = (j * ny) >> 16;
             vax -= jx;

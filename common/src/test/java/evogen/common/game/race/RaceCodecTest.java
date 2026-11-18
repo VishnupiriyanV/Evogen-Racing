@@ -123,6 +123,43 @@ class RaceCodecTest {
         assertEquals(0, RaceCodec.read(withTick(4, plain), t -> null).own().lat, "no extension = not sliding");
     }
 
+    @Test void damagedOwnCarCarriesItsDamageInTheExtension() {
+        CarState own = car(0, 5, Buttons.THROTTLE);
+        RemoteCar[] rs = remotes(own, car(1, 5, 1));
+        ByteBuffer plain = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(plain, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, rs, null);
+        own.damage = 37;
+        ByteBuffer b = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(b, -1, 1, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, rs, null);
+        assertEquals(plain.position() + 1 + RaceCodec.OWN_EXT_LEN_DAMAGE, b.position(), "len byte + lat i32 + damage u8");
+        b.flip();
+        RaceSnapshot s = RaceCodec.read(withTick(4, b), t -> null);
+        assertEquals(37, s.own().damage);
+        assertTrue(s.own().sameAs(own));
+        plain.flip();
+        assertEquals(0, RaceCodec.read(withTick(4, plain), t -> null).own().damage, "no extension = undamaged");
+    }
+
+    @Test void damagedRemoteCarsAreFlaggedFromHalfDamage() {
+        CarState c = car(1, 5, 1);
+        c.damage = RemoteCar.DAMAGED_SHOWN - 1;
+        assertFalse(new RemoteCar().set(c).damaged());
+        c.damage = RemoteCar.DAMAGED_SHOWN;
+        assertTrue(new RemoteCar().set(c).damaged());
+    }
+
+    @Test void trackEventCarriesTheDamageRule() {
+        Track t = Tracks.MONZA.withDamage(true);
+        assertEquals(RaceCodec.TRACK_DAMAGE, RaceCodec.trackFlags(t));
+        ByteBuffer b = ByteBuffer.allocate(8);
+        RaceCodec.writeTrack(b, Tracks.idOf("monza"), t.laps, RaceCodec.trackFlags(t));
+        b.flip();
+        assertEquals(RaceCodec.EV_TRACK, b.get());
+        assertTrue(RaceCodec.trackOf(RaceCodec.readTrack(b)).damage);
+        assertEquals(ReplayFile.FLAG_DAMAGE, ReplayFile.rulesOf(t));
+        assertEquals(0, RaceCodec.trackFlags(Tracks.MONZA), "no rule, no flags byte");
+    }
+
     @Test void longerExtensionFromANewerServerIsSkipped() {
         CarState own = car(0, 5, Buttons.THROTTLE);
         own.lat = 77;

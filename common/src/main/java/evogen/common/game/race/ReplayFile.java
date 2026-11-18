@@ -26,8 +26,8 @@ public final class ReplayFile {
     public static final int FIRST_VERSION = 1;
     /** Elimination mode: the last car is out each time the leader completes a lap from lap 2 (E-GAME-8). */
     public static final int FLAG_ELIMINATION = 1;
-    /** Track rules in the flags byte (sim lane): wet (E-GAME-5), the qualifying paddock start. Bits 1 and 3 are unused (tyres and kart mode were cut). */
-    public static final int FLAG_WET = 1 << 2, FLAG_PADDOCK = 1 << 4;
+    /** Track rules in the flags byte (sim lane): wet (E-GAME-5), the qualifying paddock start, the damage rule (E-GAME-12). Bits 1 and 3 are unused (tyres and kart mode were cut). */
+    public static final int FLAG_WET = 1 << 2, FLAG_PADDOCK = 1 << 4, FLAG_DAMAGE = 1 << 5;
     public static final int RULE_WET = FLAG_WET;
     public static final int BUTTON_BITS = 0x1F;
     public static final int DRS_ALLOWED = 1 << 5;
@@ -95,12 +95,13 @@ public final class ReplayFile {
         Track t = base.laps == laps ? base : base.withLaps(laps);
         if ((flags & FLAG_WET) != 0) t = t.withWeather(Track.WET);
         if ((flags & FLAG_PADDOCK) != 0) t = t.withPaddock();
+        if ((flags & FLAG_DAMAGE) != 0) t = t.withDamage(true);
         return t;
     }
 
     /** The flag bits that describe a track's rules. */
     public static int rulesOf(Track t) {
-        return (t.wet() ? FLAG_WET : 0) | (t.hasPaddock() ? FLAG_PADDOCK : 0);
+        return (t.wet() ? FLAG_WET : 0) | (t.hasPaddock() ? FLAG_PADDOCK : 0) | (t.damage ? FLAG_DAMAGE : 0);
     }
 
     /**

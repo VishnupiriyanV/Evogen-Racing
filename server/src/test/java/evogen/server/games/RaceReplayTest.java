@@ -50,6 +50,14 @@ class RaceReplayTest {
                 race.game.replay().encodedSize());
     }
 
+    @Test void raceWithDamageReplaysExactly() {
+        RecordedRace race = new RecordedRace(WeekendPart.RACE, Tracks.idOf("monza"), 4, 0, "--laps=2", "--damage=on");
+        race.run(RaceGame.MAX_DURATION_TICKS);
+        ReplayFile f = race.game.replay();
+        assertTrue(f.track().damage, "the damage rule is in the file's flags");
+        replayAndCheck(race);
+    }
+
     @Test void eliminationRaceReplaysExactly() {
         RecordedRace race = new RecordedRace(WeekendPart.RACE, 0, 4, 0, "--laps=4", "--mode=elimination");
         race.run(RaceGame.MAX_DURATION_TICKS);

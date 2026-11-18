@@ -83,21 +83,24 @@ public final class RaceCodec {
      * block has no room for. Written only when some field is non-zero, so a snapshot of a car that is
      * not sliding is byte-for-byte the old layout; a reader that finds no bytes left leaves them 0.
      * Layout: {@code len u8} then, in order, as many fields as fit in {@code len}:
-     * {@code lat i32} (sideways velocity, E-GAME-3). Readers skip bytes past the fields they know.
+     * {@code lat i32} (sideways velocity, E-GAME-3), {@code damage u8} (percent, E-GAME-12; sent only when
+     * non-zero, so {@code len} is 4 for an undamaged car). Readers skip bytes past the fields they know.
      */
-    public static final int OWN_EXT_LEN = 4;
+    public static final int OWN_EXT_LEN = 4, OWN_EXT_LEN_DAMAGE = 5;
 
     private static void writeOwnExtension(ByteBuffer b, CarState s) {
-        if (s.lat == 0) return;
-        b.put((byte) OWN_EXT_LEN);
+        if (s.lat == 0 && s.damage == 0) return;
+        b.put((byte) (s.damage != 0 ? OWN_EXT_LEN_DAMAGE : OWN_EXT_LEN));
         b.putInt(s.lat);
+        if (s.damage != 0) b.put((byte) s.damage);
     }
 
     private static void readOwnExtension(ByteBuffer b, CarState s) {
         if (!b.hasRemaining()) return;
         int len = b.get() & 0xFF;
         int start = b.position(), end = Math.min(b.limit(), start + len);
-        if (end - start >= 4) s.lat = b.getInt();
+        if (end - start >= OWN_EXT_LEN) s.lat = b.getInt();
+        if (end - start >= OWN_EXT_LEN_DAMAGE) s.damage = Math.min(CarSim.DAMAGE_MAX, b.get() & 0xFF);
         b.position(end);
     }
 
@@ -234,12 +237,12 @@ public final class RaceCodec {
 
     public static final int EV_TRACK = 1;
 
-    /** EVENT 1 TRACK flags byte (appended), bit1: the track is wet (E-GAME-5), bit2: cars start in the paddock. Bit0 is unused (tyres were cut). */
-    public static final int TRACK_WET = 1 << 1, TRACK_PADDOCK = 1 << 2;
+    /** EVENT 1 TRACK flags byte (appended), bit1: the track is wet (E-GAME-5), bit2: cars start in the paddock, bit3: the damage rule is on (E-GAME-12). Bit0 is unused (tyres were cut). */
+    public static final int TRACK_WET = 1 << 1, TRACK_PADDOCK = 1 << 2, TRACK_DAMAGE = 1 << 3;
 
     /** The flags byte that describes a track's rules. */
     public static int trackFlags(Track t) {
-        return (t.wet() ? TRACK_WET : 0) | (t.hasPaddock() ? TRACK_PADDOCK : 0);
+        return (t.wet() ? TRACK_WET : 0) | (t.hasPaddock() ? TRACK_PADDOCK : 0) | (t.damage ? TRACK_DAMAGE : 0);
     }
 
     public static void writeTrack(ByteBuffer b, int trackId, int laps) {
@@ -269,6 +272,7 @@ public final class RaceCodec {
         if (t.laps != info[1]) t = t.withLaps(info[1]);
         if (info.length > 2 && (info[2] & TRACK_WET) != 0) t = t.withWeather(Track.WET);
         if (info.length > 2 && (info[2] & TRACK_PADDOCK) != 0) t = t.withPaddock();
+        if (info.length > 2 && (info[2] & TRACK_DAMAGE) != 0) t = t.withDamage(true);
         return t;
     }
 

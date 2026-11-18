@@ -138,6 +138,19 @@ public final class RaceView {
     private boolean spectator;
     private int followed = -1;
     private float hudDelta;
+    /** Camera hint: shown this long after session start or a C press, then faded over the last part. */
+    private static final float CAMERA_HINT_HOLD = 1.6f, CAMERA_HINT_FADE = 0.4f;
+    private float cameraHintLeft;
+    /** Name tags: sit this high above a car, fade out between the two camera distances (world units). */
+    private static final float TAG_HEIGHT = 1.2f, TAG_FADE_FROM = 14f, TAG_CUTOFF = 40f, TAG_MARGIN = 24f;
+    private final float[] tagX = new float[MAX], tagY = new float[MAX], tagAlpha = new float[MAX];
+    /** Pad rumble: a car-to-car bump, and the pulses while on the grass. */
+    private static final int BUMP_RUMBLE_MS = 160, GRASS_RUMBLE_MS = 100;
+    private static final float BUMP_RUMBLE = 0.7f, GRASS_RUMBLE = 0.25f;
+    private final WrongWay wrongWay = new WrongWay();
+    private boolean wrongWayShown;
+    private String voteLabel = "V";
+    private boolean voteWas, lookingBack;
 
     private final RaceTiming.Listener announcer = new RaceTiming.Listener() {
         @Override public void leaderLap(int lap, boolean finalLap) {
@@ -165,6 +178,9 @@ public final class RaceView {
 
     /** Keyboard layout and/or gamepad this view drives with (default: whole keyboard). */
     public void setInput(DriverInput input) { this.input = input; }
+
+    /** Name of this driver's vote key as the prompt shows it (split-screen drivers have different keys). */
+    public void setVoteLabel(String label) { voteLabel = label; }
     public boolean qualifying() { return qualifying; }
 
     /** grid: player ids in starting order (index = grid slot). */
@@ -224,7 +240,10 @@ public final class RaceView {
         lastAppliedTick = s.serverTick();
         remoteBrakes(s);
         if (s.phase() == RaceSnapshot.PHASE_COUNTDOWN) countdownEnd = time + s.ticksLeft() * TICK_SECONDS;
-        if (phase == RaceSnapshot.PHASE_COUNTDOWN && s.phase() != RaceSnapshot.PHASE_COUNTDOWN && raceStart < 0) raceStart = time;
+        if (phase == RaceSnapshot.PHASE_COUNTDOWN && s.phase() != RaceSnapshot.PHASE_COUNTDOWN && raceStart < 0) {
+            raceStart = time;
+            cameraHintLeft = CAMERA_HINT_HOLD + CAMERA_HINT_FADE;
+        }
         phase = s.phase();
         ticksLeft = s.ticksLeft();
         if (predictor != null) {
@@ -240,8 +259,10 @@ public final class RaceView {
         int id = lap[0], lapTicks = lap[2], best = lap[3];
         if (id < 0 || id >= MAX) return;
         bestLap[id] = best;
+        int sessionBefore = fastestLap;
         boolean overall = lapTicks < fastestLap;
         if (overall) fastestLap = lapTicks;
+        if (id == myId) hud.showLapTime(lapTicks * TICK_SECONDS, LapRating.of(lapTicks, best, sessionBefore).color(), time);
         if (!qualifying) return;
         float seconds = lapTicks * TICK_SECONDS;
         if (overall) {
@@ -317,6 +338,8 @@ public final class RaceView {
         tvCameras = predictor == null;
         if (qualifying && seats.length == 1 && predictor != null) ghostView = GhostView.load(track);
         ctx.banner.show(qualifying ? "QUALIFYING" : track.name.toUpperCase(), Palette.NEON_CYAN, 1.0f);
+        cameraHintLeft = CAMERA_HINT_HOLD + CAMERA_HINT_FADE;
+        updateCameraHint();
     }
 
     public void fixedTick() {
@@ -379,13 +402,27 @@ public final class RaceView {
         v.put((byte) partCode);
         RaceCodec.writeVoteSkip(v, myVote);
         ctx.session().sendReliable(evogen.common.net.Connection.CH_TURN, MsgType.VOTE_SKIP, v.array());
-        ctx.toasts.show(myVote ? "You voted to end qualifying" : "Vote taken back", Palette.NEON_CYAN);
+        // the toast is shared by both split-screen halves, so it names the driver
+        ctx.toasts.show(nameOf(myId) + (myVote ? " voted to end qualifying" : " took the vote back"), Palette.NEON_CYAN);
+        rebuildSkipText();
+    }
+
+    /** Edge-detects this driver's vote key / pad button; GameScreen calls it each frame while no menu is open. */
+    public void pollVote() {
+        boolean held = input.voteHeld();
+        if (held && !voteWas) toggleSkipVote();
+        voteWas = held;
     }
 
     private void onSkipVotes(int[] v) {
         skipVotes = v[0];
         skipNeeded = v[1];
-        skipText = "END QUALIFYING: " + skipVotes + "/" + skipNeeded + " votes  ·  V " + (myVote ? "to take back" : "to vote");
+        rebuildSkipText();
+    }
+
+    private void rebuildSkipText() {
+        skipText = skipNeeded == 0 ? voteLabel + "  vote to end qualifying"
+                : "END QUALIFYING: " + skipVotes + "/" + skipNeeded + " votes  ·  " + voteLabel + (myVote ? " to take back" : " to vote");
     }
 
     private void cycleCamera() {
@@ -398,13 +435,23 @@ public final class RaceView {
             closeCamera = false;
             tvCameras = true;
         }
+        cameraHintLeft = CAMERA_HINT_HOLD + CAMERA_HINT_FADE;
+        updateCameraHint();
+    }
+
+    private void updateCameraHint() {
+        cameraHint.setLength(0);
+        if (spectator) cameraHint.append("SPECTATOR  ·  CAM  TV");
+        else cameraHint.append(tvCameras ? "CAM  TV" : closeCamera ? "CAM  CLOSE" : "CAM  CHASE").append("   [C] switch");
+    }
+
+    /** Spectators keep the label (it says who is watching); drivers get it for a moment after a change. */
+    private float cameraHintAlpha() {
+        return spectator ? 1f : MathUtils.clamp(cameraHintLeft / CAMERA_HINT_FADE, 0f, 1f);
     }
 
     public boolean keyDown(int keycode) {
-        if (keycode == Input.Keys.V) {
-            toggleSkipVote();
-            return true;
-        }
+        // V / Enter (vote) is polled in pollVote(): split-screen gives each driver their own key
         if (keycode == Input.Keys.C) {
             if (!spectator) cycleCamera();
             return true;
@@ -420,6 +467,7 @@ public final class RaceView {
     public void update(float delta) {
         time += delta;
         hudDelta = delta;
+        if (cameraHintLeft > 0) cameraHintLeft -= delta;
         if (track == null && pendingTrack != null) onTrack(pendingTrack);
         if (track == null) return;
         if (!built) {
@@ -516,7 +564,9 @@ public final class RaceView {
         if (!track.isOnTrack(p.x >> 16, p.y >> 16) && Math.abs(p.speed) > 1 << 15 && dustTimer <= 0) {
             dustTimer = 0.08f;
             { float[] q = fx(x, y); ctx.particles.dust(q[0], q[1]); }
+            input.rumble(GRASS_RUMBLE_MS, GRASS_RUMBLE);
         }
+        updateWrongWay(delta);
         if (p.finished && finishedAt < 0 && track != null) {
             finishedAt = time;
             raceEnd = time;
@@ -525,6 +575,43 @@ public final class RaceView {
             ctx.audio.play(Sfx.FINISH);
             { float[] q = fx(x, y); ctx.particles.confetti(q[0], q[1], 80); }
             ctx.shake.shake(4, 0.3f);
+        }
+    }
+
+    /** Not while waiting in the garage, before lights out, or once finished: only real racing counts. */
+    private void updateWrongWay(float delta) {
+        CarState p = predictor.predicted;
+        boolean racing = (phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING)
+                && releaseIn() <= 0 && !p.finished;
+        boolean against = racing && WrongWay.isAgainst(track, p.x >> 16, p.y >> 16, p.heading, p.speed);
+        wrongWayShown = wrongWay.update(delta, against);
+    }
+
+    /** Name tags above the other cars: projected after the 3D pass, so the camera is this frame's. */
+    private void projectNameTags(float alpha) {
+        java.util.Arrays.fill(tagAlpha, 0f);
+        for (int id : seats) {
+            if (id == myId || id >= MAX || !visible(id)) continue;
+            float cx = remoteX[id], cy = remoteY[id];
+            if (predictor != null) {
+                float[] at = remoteDrawPose(id, alpha);
+                cx = at[0];
+                cy = at[1];
+            }
+            Scene3D.toWorld(cx, cy, TAG_HEIGHT, w3);
+            float dist = ctx.scene.camera.position.dst(w3);
+            if (dist >= TAG_CUTOFF || !ctx.scene.toScreen(w3, s2)) continue;
+            if (s2.x < -TAG_MARGIN || s2.x > VIEW_W + TAG_MARGIN || s2.y < -TAG_MARGIN || s2.y > VIEW_H + TAG_MARGIN) continue;
+            tagX[id] = s2.x;
+            tagY[id] = s2.y;
+            tagAlpha[id] = 1f - MathUtils.clamp((dist - TAG_FADE_FROM) / (TAG_CUTOFF - TAG_FADE_FROM), 0f, 1f);
+        }
+    }
+
+    private void drawNameTags(Batch b) {
+        for (int id : seats) {
+            if (id == myId || id >= MAX || tagAlpha[id] <= 0f || codes[id] == null) continue;
+            hud.drawNameTag(b, tagX[id], tagY[id], codes[id], Palette.player(colorOf(id)), tagAlpha[id]);
         }
     }
 
@@ -552,6 +639,7 @@ public final class RaceView {
         if (contacts == sparkedContacts) return;
         sparkedContacts = contacts;
         if (sparkCooldown > 0) return;
+        input.rumble(BUMP_RUMBLE_MS, BUMP_RUMBLE);
         float x = predictor.predicted.x / 65536f, y = predictor.predicted.y / 65536f;
         int nearest = -1;
         double best = CONTACT_PX;
@@ -615,12 +703,16 @@ public final class RaceView {
             boolean braking = time >= brakeFrom[id] && time < brakeUntil[id];
             float[] at = predictor != null ? remoteDrawPose(id, alpha) : null;
             if (at != null && presentWeight[id] > 0) keepClearOfOwn(own, at);
+            scene3d.setDamaged(id, rc != null && rc.damaged());
             if (at != null) scene3d.placeCar(id, colorOf(id), at[0], at[1], at[2], braking, rc != null && rc.drsOpen());
             else scene3d.placeCar(id, colorOf(id), remoteX[id], remoteY[id], remoteH[id], braking, rc != null && rc.drsOpen());
         }
         if (predictor != null) {
             boolean braking = (lastButtons & Buttons.BRAKE) != 0;
             float steer = ((lastButtons & Buttons.LEFT) != 0 ? 1 : 0) - ((lastButtons & Buttons.RIGHT) != 0 ? 1 : 0);
+            scene3d.setDamaged(myId, predictor.predicted.damage >= RemoteCar.DAMAGED_SHOWN);
+            scene3d.setDrive(myId, Math.min(1f, Math.abs(predictor.predicted.speed) / (float) CarSim.MAX_SPEED),
+                    Math.min(1f, Math.abs(predictor.predicted.lat) / (float) CarSim.MAX_SPEED * 3f));
             scene3d.placeCar(myId, colorOf(myId), own[0], own[1], own[2], braking, predictor.predicted.drsOpen, steer);
             if (ghostView != null && ghostView.visible()) {
                 float[] g = ghostView.pose(alpha);
@@ -634,6 +726,7 @@ public final class RaceView {
         }
         aimCamera(alpha);
         scene3d.render(0, 0);
+        projectNameTags(alpha);
     }
 
     private void aimCamera(float alpha) {
@@ -663,7 +756,15 @@ public final class RaceView {
         boolean inPaddock = paddockStart && track.inPaddock(Math.round(x), Math.round(y)) && !track.isOnRoad(Math.round(x), Math.round(y));
         if (tvCameras) scene3d.tv(x, y, h, delta);
         else if (inPaddock) scene3d.followInPaddock(x, y, delta);
-        else scene3d.follow(x, y, h, delta, closeCamera);
+        else {
+            // look-back: face the camera the other way while the key is held, cutting instead of gliding through the car
+            boolean back = followed == myId && predictor != null && input.lookBackHeld();
+            if (back != lookingBack) {
+                lookingBack = back;
+                scene3d.snapCamera();
+            }
+            scene3d.follow(x, y, back ? h + MathUtils.PI : h, delta, closeCamera);
+        }
     }
 
     private final float[] ownPoseOut = new float[3];
@@ -769,10 +870,22 @@ public final class RaceView {
         if (predictor != null) {
             float pxPerS = Math.abs(predictor.predicted.speed) / 65536f * GameConstants.TICK_HZ;
             hud.setSpeed(Math.round(pxPerS * KMH_PER_PX_S));
+            if (track.damage) hud.setDamage(predictor.predicted.damage);
         }
-        cameraHint.setLength(0);
-        if (spectator) cameraHint.append("SPECTATOR  ·  CAM  TV");
-        else cameraHint.append(tvCameras ? "CAM  TV" : closeCamera ? "CAM  CLOSE" : "CAM  CHASE").append("   [C] switch");
+        updateCameraHint();
+        refreshPosition();
+    }
+
+    /** Race only: "P2 / 3" and my own lap; nothing for spectators, eliminated drivers, time trial or qualifying. */
+    private void refreshPosition() {
+        if (qualifying || predictor == null || seats.length < 2) {
+            hud.hidePosition();
+            return;
+        }
+        CarState p = predictor.predicted;
+        int place = p.finished ? Math.max(1, myPlace) : Math.max(1, currentPlace());
+        int lap = p.finished ? track.laps : Math.min(track.laps, p.lap + 1);
+        hud.setPosition(place, seats.length, lap, track.laps);
     }
 
     public void drawHud(GameRenderContext r) {
@@ -784,14 +897,24 @@ public final class RaceView {
         b.setColor(Color.WHITE);
         if (track.wet()) drawRain(b, r);
         b.draw(r.tex.vignette, 0, 0, VIEW_W, VIEW_H);
+        if (scene3d.speedVignette() > 0.01f) {
+            b.setColor(1f, 1f, 1f, scene3d.speedVignette());
+            b.draw(r.tex.vignette, 0, 0, VIEW_W, VIEW_H);
+            b.setColor(Color.WHITE);
+        }
         if (track.worldW > VIEW_W || track.worldH > VIEW_H) drawMinimap(b);
         drawTower(b);
+        drawNameTags(b);
         hud.drawLive(b, time);
         drawStartLights(b);
+        hud.drawPosition(b);
+        hud.drawLapTime(b, time);
         hud.drawLowerThird(b);
+        if (predictor != null && wrongWayShown) hud.drawWrongWay(b, time);
         if (predictor != null) {
             hud.drawTelemetry(b, hudDelta, (lastButtons & Buttons.THROTTLE) != 0, (lastButtons & Buttons.BRAKE) != 0);
             hud.drawDrs(b, drsState());
+            if (track.damage) hud.drawDamage(b);
             if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());
         }
         if (qualifying && predictor != null) drawQualifyingPrompts(b, r);
@@ -852,7 +975,7 @@ public final class RaceView {
             hud.drawTowerRow(b, row, codes[id], Palette.player(colorOf(id)), id == myId, !qualifying && timing.finished(id));
             rows = row + 1;
         }
-        hud.drawCameraHint(b, cameraHint, rows);
+        hud.drawCameraHint(b, cameraHint, rows, cameraHintAlpha());
         b.setColor(Color.WHITE);
     }
 
@@ -912,7 +1035,7 @@ public final class RaceView {
             if (phase == RaceSnapshot.PHASE_RUNNING) r.fonts.draw(b, FontStyle.RACE_24, garageText, 480, 360, Palette.GOLD, Align.center);
         }
         if (phase != RaceSnapshot.PHASE_RUNNING) return;
-        if (skipText.isEmpty()) skipText = "V  vote to end qualifying";
+        if (skipText.isEmpty()) rebuildSkipText();
         r.fonts.draw(b, FontStyle.BODY_16, skipText, 480, SKIP_PROMPT_Y, myVote ? Palette.NEON_CYAN : Color.WHITE, Align.center);
     }
 
