@@ -1,6 +1,6 @@
 # 00 · Start here (for you, the human)
 
-**Evogen Racing** is a 2–4 driver LAN racing game in Java. Drivers race a championship over a
+**Evogen Racing** is a 2–16 driver LAN racing game in Java. Drivers race a championship over a
 calendar of tracks; every track is a race weekend of qualifying and a race. The real deliverable is
 still the **hand-written reliable-UDP protocol** underneath: client prediction, reconciliation,
 interpolation, per-viewer delta snapshots, all measurable live.

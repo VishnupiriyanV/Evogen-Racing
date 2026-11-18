@@ -1,6 +1,6 @@
 # Evogen Racing
 
-A 2–4 driver LAN racing championship in 3D whose real subject is a hand-written reliable-UDP protocol.
+A 2–16 driver LAN racing championship in 3D whose real subject is a hand-written reliable-UDP protocol.
 Java 25, libGDX client, headless pure-Java server, no networking or serialisation libraries.
 
 Every track on the calendar is a **race weekend**: qualifying (ghost cars, best lap sets the grid),

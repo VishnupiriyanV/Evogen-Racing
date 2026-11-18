@@ -156,7 +156,7 @@ public final class MenuScreen extends BaseScreen {
             b.draw(game.tex.white, 0, 0, 960, 540);
             b.setColor(Color.WHITE);
         }
-        game.fonts.draw(b, FontStyle.BODY_16, "2-4 drivers · qualifying and races · one LAN (or Tailscale)", 480, 26,
+        game.fonts.draw(b, FontStyle.BODY_16, "2-16 drivers · qualifying and races · one LAN (or Tailscale)", 480, 26,
                 Palette.TEXT_MUTED, Align.center);
     }
 

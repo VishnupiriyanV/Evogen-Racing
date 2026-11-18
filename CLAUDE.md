@@ -1,6 +1,6 @@
 # CLAUDE.md — Evogen Racing (project instructions for Claude Code)
 
-You are working on **Evogen Racing**: a 2–4 driver LAN racing championship in Java whose real
+You are working on **Evogen Racing**: a 2–16 driver LAN racing championship in Java whose real
 deliverable is a **hand-written reliable-UDP protocol**. Every track on the calendar is a race
 weekend — qualifying sets the grid, then the race scores F1 points. The client is drawn with
 **libGDX**. The server is headless pure Java and authoritative over everything that matters:

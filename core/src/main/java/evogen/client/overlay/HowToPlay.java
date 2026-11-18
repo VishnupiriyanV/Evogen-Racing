@@ -11,7 +11,7 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
     private static final String LOOK_BACK_RULE = "Hold B (L1 on a pad, / for driver 2) to look behind.";
 
     public static final HowToPlay CHAMPIONSHIP = new HowToPlay("EVOGEN RACING",
-            "2-4 drivers, one championship, every track a race weekend.",
+            "2-16 drivers, one championship, every track a race weekend.",
             new String[] {
                     "Host a championship, or paste a friend's invite and JOIN.",
                     "In the lobby, add bots if you are short of drivers.",

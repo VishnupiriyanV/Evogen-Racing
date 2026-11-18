@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Product | Evogen Racing — LAN racing championship, 2–4 drivers |
+| Product | Evogen Racing — LAN racing championship, 2–16 drivers |
 | Context | Computer Networks Lab project, 2026 |
 | Real deliverable | A hand-written UDP transport with reliability, prediction, interpolation and per-viewer delta snapshots |
 | Platform | Desktop (Windows, Linux, macOS). Java 25 LTS |

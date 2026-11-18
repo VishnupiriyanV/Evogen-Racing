@@ -156,7 +156,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
   (master / music / SFX volume in 10 % steps, fullscreen), **QUIT**. Enter = PLAY.
 - Four team cars (Racing Kit car painted in the seat colours) on glowing turntables at
   x 95 / 195 / 765 / 865, turning 30°/s in alternate directions (`PetStage.car`).
-- Footer: "2-4 drivers · qualifying and races · one LAN (or Tailscale)".
+- Footer: "2-16 drivers · qualifying and races · one LAN (or Tailscale)".
 
 ### 8.3 Connect (`ConnectScreen`)
 - Brand logo above a 560 × 328 panel at (200, 82):
