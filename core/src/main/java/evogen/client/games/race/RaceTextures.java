@@ -16,7 +16,9 @@ final class RaceTextures implements Disposable {
 
     /** Photo textures from the asset service when present, otherwise generated ones; concrete may be null. */
     final Texture grass, asphalt, gravel, concrete, lightPool, nightSky, panels, crowd;
-    private final boolean photo;
+    private final boolean photo, adsLoaded;
+    /** World units one repeat of the board texture covers: six 8:1 ads of 4 units each (boards are 0.5 tall), or the generated four 2:1 boards of 1 unit each. */
+    float panelTile() { return adsLoaded ? 24f : 4f; }
     private final List<Texture> generated = new ArrayList<>();
 
     RaceTextures(Assets assets) {
@@ -29,7 +31,9 @@ final class RaceTextures implements Disposable {
         concrete = assets.tiled(AssetPaths.TEX_CONCRETE);
         lightPool = own(clamp(lightPool()));
         nightSky = own(clamp(nightSky()));
-        panels = own(repeat(panels()));
+        Texture ads = assets.tiled(AssetPaths.TEX_ADS);
+        adsLoaded = ads != null;
+        panels = ads != null ? ads : own(repeat(panels()));
         crowd = own(repeat(crowd()));
     }
 

@@ -33,8 +33,8 @@ final class TrackDressing {
     private static final float WALL_H = 0.42f, WALL_T = 0.18f, LED_LO = 0.27f, LED_HI = 0.35f, LED_GLOW_W = 0.7f;
     private static final float Y_ROAD = 0.02f, Y_LINE = 0.026f, Y_KERB = 0.03f, Y_GRAVEL = 0.012f, Y_POOL = 0.07f, Y_RUBBER = 0.023f;
     private static final float RUBBER_ALPHA = 0.3f, RUBBER_HALF = 0.28f;
-    /** Advertising boards on the inside wall face and crowd banks beyond the wall near the start and half-lap. */
-    private static final float PANEL_LO = 0.05f, PANEL_HI = 0.25f, PANEL_TILE = 7f, PANEL_INSET = 0.008f, PANEL_GLOW = 0.4f;
+    /** Advertising boards standing on top of the wall (0.5 units tall, so the text reads from the chase camera) and crowd banks beyond the wall near the start and half-lap. */
+    private static final float PANEL_H = 0.5f, PANEL_GLOW = 0.35f;
     private static final float CROWD_LEN = 48f, BANK_W = 3.4f, BANK_TOP = 1.9f, CROWD_TILE = 6f, CROWD_GLOW = 0.32f;
     private static final Color CONCRETE = Color.valueOf("5D6070");
     private static final Color KERB_RED = Color.valueOf("C8202A"), KERB_WHITE = Color.valueOf("E8E8EC");
@@ -352,10 +352,12 @@ final class TrackDressing {
     }
 
     private void panel(MeshPartBuilder p, int i, int j, int side, float[] off) {
-        float di = side * (off[i] - PANEL_INSET), dj = side * (off[j] - PANEL_INSET);
-        float u0 = g.dist[i] / PANEL_TILE, u1 = u0 + segLen(i, j) / PANEL_TILE;
-        quadUV(p, g.ox(i, di), PANEL_LO, g.oz(i, di), g.ox(j, dj), PANEL_LO, g.oz(j, dj),
-                g.ox(j, dj), PANEL_HI, g.oz(j, dj), g.ox(i, di), PANEL_HI, g.oz(i, di),
+        float di = side * (off[i] + WALL_T * 0.5f), dj = side * (off[j] + WALL_T * 0.5f); // over the middle of the wall top
+        float tile = tex.panelTile();
+        float u0 = g.dist[i] / tile, u1 = u0 + segLen(i, j) / tile;
+        if (side < 0) { u0 = -u0; u1 = -u1; } // the right-hand wall is read the other way round: do not mirror the text
+        quadUV(p, g.ox(i, di), WALL_H, g.oz(i, di), g.ox(j, dj), WALL_H, g.oz(j, dj),
+                g.ox(j, dj), WALL_H + PANEL_H, g.oz(j, dj), g.ox(i, di), WALL_H + PANEL_H, g.oz(i, di),
                 g.nx[i] * -side, 0, g.nz[i] * -side, u0, u1, 1, 0);
     }
 
