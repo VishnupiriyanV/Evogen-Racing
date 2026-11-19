@@ -103,5 +103,4 @@ the shipped example; the folder may be empty or missing.
 `sfx/rain.ogg` (6 s, mono, 44.1 kHz) was generated for this project with ffmpeg from pink + white
 noise (`anoisesrc`, high-pass 350 Hz, low-pass 7 kHz): no third-party material, CC0. Played as a loop
 on wet tracks; if it is missing the game is silent there, like every other sound.
-- Roadside boards and crowd are generated at runtime (RaceTextures.panels / crowd); no files needed.
-- `textures/race/ads.png` (3072 × 64, six 512 × 64 ads): mock roadside ads for invented businesses (Kaapi Kadai, Namma Ooru Dosai, Chai Chuski, Vega Tyres, Tez Chalo Energy, Madras Mithai) in Tamil and Hindi with an English line. Drawn by `java tools/MakeAds.java`; text set in Noto Sans (SIL Open Font License). Missing file → generated abstract boards. The names are invented and not checked against real trademarks.
+- The roadside crowd is generated at runtime (RaceTextures.crowd); no files needed.

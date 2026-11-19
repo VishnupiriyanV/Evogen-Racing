@@ -15,10 +15,8 @@ final class RaceTextures implements Disposable {
     private static final long SEED = 0x5EED_CAFEL;
 
     /** Photo textures from the asset service when present, otherwise generated ones; concrete may be null. */
-    final Texture grass, asphalt, gravel, concrete, lightPool, nightSky, panels, crowd;
-    private final boolean photo, adsLoaded;
-    /** World units one repeat of the board texture covers: six 8:1 ads of 4 units each (boards are 0.5 tall), or the generated four 2:1 boards of 1 unit each. */
-    float panelTile() { return adsLoaded ? 24f : 4f; }
+    final Texture grass, asphalt, gravel, concrete, lightPool, nightSky, crowd;
+    private final boolean photo;
     private final List<Texture> generated = new ArrayList<>();
 
     RaceTextures(Assets assets) {
@@ -31,9 +29,6 @@ final class RaceTextures implements Disposable {
         concrete = assets.tiled(AssetPaths.TEX_CONCRETE);
         lightPool = own(clamp(lightPool()));
         nightSky = own(clamp(nightSky()));
-        Texture ads = assets.tiled(AssetPaths.TEX_ADS);
-        adsLoaded = ads != null;
-        panels = ads != null ? ads : own(repeat(panels()));
         crowd = own(repeat(crowd()));
     }
 
@@ -151,50 +146,6 @@ final class RaceTextures implements Disposable {
             float b = 0.35f + 0.65f * r.nextFloat();
             p.setColor(b * 0.85f, b * 0.9f, b, 1f);
             p.drawPixel(r.nextInt(SKY_W), y);
-        }
-        return p;
-    }
-
-    /** Advertising boards along the wall: four abstract designs (no real brands) that repeat every 4 boards. */
-    private static final int PANEL_W = 128, PANEL_H = 64, PANEL_COUNT = 4;
-    private static final String[] PANEL_BG = {"C8202A", "F2F2F5", "00A3B4", "2D3A8C"};
-    private static final String[] PANEL_FG = {"F2F2F5", "C8202A", "10131C", "F5B800"};
-
-    private static Pixmap panels() {
-        Pixmap p = new Pixmap(PANEL_W * PANEL_COUNT, PANEL_H, Pixmap.Format.RGBA8888);
-        p.setBlending(Pixmap.Blending.None);
-        for (int k = 0; k < PANEL_COUNT; k++) {
-            int x0 = k * PANEL_W;
-            p.setColor(Color.valueOf(PANEL_BG[k]));
-            p.fillRectangle(x0, 0, PANEL_W, PANEL_H);
-            p.setColor(Color.valueOf(PANEL_FG[k]));
-            switch (k) {
-                case 0 -> { // chevrons
-                    for (int c = 0; c < 4; c++) for (int w = 0; w < 6; w++) {
-                        int cx = x0 + 20 + c * 26 + w;
-                        p.drawLine(cx, 8, cx + 14, PANEL_H / 2);
-                        p.drawLine(cx + 14, PANEL_H / 2, cx, PANEL_H - 8);
-                    }
-                }
-                case 1 -> { // diagonal stripes
-                    for (int s = -PANEL_H; s < PANEL_W; s += 16) for (int w = 0; w < 7; w++) p.drawLine(x0 + s + w, PANEL_H, x0 + s + w + PANEL_H, 0);
-                }
-                case 2 -> { // ring and bar
-                    p.fillCircle(x0 + 38, PANEL_H / 2, 22);
-                    p.setColor(Color.valueOf(PANEL_BG[k]));
-                    p.fillCircle(x0 + 38, PANEL_H / 2, 12);
-                    p.setColor(Color.valueOf(PANEL_FG[k]));
-                    p.fillRectangle(x0 + 70, 20, 46, 8);
-                    p.fillRectangle(x0 + 70, 36, 30, 8);
-                }
-                default -> { // stacked blocks
-                    for (int b = 0; b < 5; b++) p.fillRectangle(x0 + 12 + b * 21, 10 + (b % 2) * 14, 14, PANEL_H - 20 - (b % 2) * 14);
-                }
-            }
-            p.setColor(0.04f, 0.05f, 0.08f, 1f);
-            p.fillRectangle(x0, 0, PANEL_W, 4);
-            p.fillRectangle(x0, PANEL_H - 4, PANEL_W, 4);
-            p.fillRectangle(x0, 0, 3, PANEL_H);
         }
         return p;
     }

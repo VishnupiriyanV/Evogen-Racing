@@ -16,8 +16,6 @@ public final class AssetPaths {
     public static final String TEX_GRASS = "textures/track/grass.jpg";
     public static final String TEX_GRAVEL = "textures/track/gravel.jpg";
     public static final String TEX_CONCRETE = "textures/track/concrete.jpg";
-    /** Roadside ad strip: six mock ads (Tamil and Hindi with English), 512 x 64 px each, drawn by tools/MakeAds.java. */
-    public static final String TEX_ADS = "textures/race/ads.png";
     public static final String TEX_SKY_NIGHT = "textures/sky/night.jpg";
     public static final String MODEL_TYRE = "models/track/tyre.obj";
     /** The qualifying paddock's pit building (Kenney Racing Kit, CC0). */
