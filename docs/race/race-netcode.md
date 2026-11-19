@@ -253,6 +253,15 @@ target the next centreline point; switch target within 45 px; steer if heading e
 throttle when |error| < 0.9 rad or speed < 3 px/tick, else brake. Add per-bot personality: a random
 target offset of ±10 px and a 0–6 tick reaction delay so bots do not drive in a perfect line.
 
+**Traffic (2026-11-19, `RaceDriver`).** Other cars come in as x, y, heading, speed from the newest snapshot and are
+moved on by `predictor.pendingCount()` ticks first, because my predicted car is that far ahead of the snapshot (before,
+bots steered at where cars *were*, about one round trip behind, and drove into them). A car ahead in my corridor caps the
+target speed (gap 46 px, so a bot follows instead of ramming); a blocker makes the bot try the freer side only if that
+side has 22 px clear; a car alongside (within 36 px along) limits how far the bot may move toward it (26 px between
+centres); the lane eases at most 0.03 of the half-width per tick; steering has a dead band with memory. Offline check
+(`BotRacingTest`: one human who ignores everyone plus five bots that see the others 6 ticks late, 12 races): touches
+with the human 857 → 85, bot-bot 4063 → 299, mean finish 99.7 s → 100.1 s.
+
 ## 10. Tests
 
 - `CarSimTest` (reference): determinism, fixed hash, exact replay, frozen car, autopilot finishes.

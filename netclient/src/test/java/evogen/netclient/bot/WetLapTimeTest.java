@@ -17,7 +17,7 @@ class WetLapTimeTest {
         s.reset(t, 0);
         int ticks = 0;
         while (!s.finished && ticks < CAP) {
-            CarSim.step(s, d.drive(s, new double[0], 0), false, t);
+            CarSim.step(s, d.drive(s, new double[0], 0, 0), false, t);
             ticks++;
         }
         assertTrue(s.finished, t.name + (t.wet() ? " wet" : " dry") + " finishes");

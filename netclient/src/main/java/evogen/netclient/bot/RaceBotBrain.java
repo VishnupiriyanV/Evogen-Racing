@@ -38,7 +38,8 @@ public final class RaceBotBrain {
     private int runningTicks;
     private int lastTick = Integer.MIN_VALUE;
     private RaceDriver driver;
-    private final double[] others = new double[2 * (RaceCodec.MAX_PLAYERS - 1)];
+    /** x, y (px), heading (rad), speed (px/tick) of each other car in the newest snapshot. */
+    private final double[] others = new double[4 * (RaceCodec.MAX_PLAYERS - 1)];
     private int otherCount;
     private final int[] towX = new int[RaceCodec.MAX_PLAYERS], towY = new int[RaceCodec.MAX_PLAYERS];
     private final int[] towH = new int[RaceCodec.MAX_PLAYERS], towS = new int[RaceCodec.MAX_PLAYERS];
@@ -135,9 +136,11 @@ public final class RaceBotBrain {
             checkPresent(s.serverTick());
             otherCount = 0;
             for (RemoteCar r : s.remotes()) {
-                if (r == null || !r.present || otherCount == others.length / 2) continue;
-                others[2 * otherCount] = r.qx / (double) RemoteCar.POS_SCALE;
-                others[2 * otherCount + 1] = r.qy / (double) RemoteCar.POS_SCALE;
+                if (r == null || !r.present || otherCount == others.length / 4) continue;
+                others[4 * otherCount] = r.qx / (double) RemoteCar.POS_SCALE;
+                others[4 * otherCount + 1] = r.qy / (double) RemoteCar.POS_SCALE;
+                others[4 * otherCount + 2] = (r.qh << 8) * (2 * Math.PI / 65536.0);
+                others[4 * otherCount + 3] = (r.qs << 8) / 65536.0;
                 towX[otherCount] = r.qx << RemoteCar.POS_SHIFT;
                 towY[otherCount] = r.qy << RemoteCar.POS_SHIFT;
                 towH[otherCount] = r.finished() ? -1 : r.qh << 8;
@@ -271,7 +274,7 @@ public final class RaceBotBrain {
         if (predictor == null) tryTrack();
         if (delayController != null) interpDelayTicks = delayController.update(System.nanoTime());
         if (predictor == null || delayLine == null) return;
-        int wanted = driver.drive(predictor.predicted, others, otherCount);
+        int wanted = driver.drive(predictor.predicted, others, otherCount, predictor.pendingCount());
         int b = delayLine[delayPos];
         delayLine[delayPos] = wanted;
         delayPos = (delayPos + 1) % delayLine.length;

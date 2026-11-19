@@ -3,6 +3,7 @@ package evogen.netclient.bot;
 import evogen.common.game.race.Buttons;
 import evogen.common.game.race.CarSim;
 import evogen.common.game.race.CarState;
+import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.Track;
 
 public final class RaceDriver {
@@ -13,8 +14,14 @@ public final class RaceDriver {
     private static final double CURVE_SPAN = 36;
     private static final double BRAKE_USE = 0.8;
     private static final double SPEED_SLACK = 0.15;
-    private static final double BLOCK_AHEAD = 70, BLOCK_SIDE = 18;
-    private static final int LANE_HOLD_TICKS = 45;
+    private static final double LOOK_AHEAD = 160, LOOK_SIDE = 70;
+    /** Following: keep this gap (centre to centre, a car is 30 px long) and close or open it by this much of the error per tick. */
+    private static final double SAFE_GAP = 46, FOLLOW_GAIN = 0.1, CORRIDOR = 17;
+    private static final double BLOCK_BASE = 40, BLOCK_PER_SPEED = 9, PASS_CLEARANCE = 22;
+    /** A car this near along my length is alongside: never steer into it; keep SEPARATION px between centres. */
+    private static final double ALONGSIDE = 36, SEPARATION = 26;
+    private static final double MAX_LANE_FRAC = 0.75, LANE_RATE = 0.03;
+    private static final int LANE_HOLD_TICKS = 30;
 
     private final Track track;
     /** The line being followed: the centreline. */
@@ -37,26 +44,76 @@ public final class RaceDriver {
         this.nerve = nerve;
     }
 
-    public int drive(CarState s, double[] others, int otherCount) {
+    /** A car near mine, in my frame: ahead along my heading, side to my left, and its speed along my heading. */
+    private final double[] nearAhead = new double[RaceCodec.MAX_PLAYERS], nearSide = new double[RaceCodec.MAX_PLAYERS],
+            nearSpeed = new double[RaceCodec.MAX_PLAYERS];
+    private int near;
+    private double passLane;
+    private int steer;
+
+    /**
+     * others: x, y (px), heading (rad), speed (px/tick) per car, as the newest snapshot has them; leadTicks is how far
+     * my car is ahead of that snapshot (the inputs still in flight), so the cars are moved on by that much first.
+     */
+    public int drive(CarState s, double[] others, int otherCount, int leadTicks) {
         double px = s.x / 65536.0, py = s.y / 65536.0;
         double speed = s.speed / 65536.0;
+        double have = s.heading * BINARY_TO_RAD;
         follow(px, py);
         double along = projection(px, py);
-        pickLane(px, py, s, others, otherCount, along);
+        double lat = lateral(px, py);
+        locate(px, py, have, others, otherCount, leadTicks);
+        double goLat = pickLane(lat, Math.max(0, speed));
 
         double[] aim = pointAt(along + AIM_BASE + AIM_PER_SPEED * Math.max(0, speed), lane);
         double want = Math.atan2(aim[1] - py, aim[0] - px);
-        double have = s.heading * BINARY_TO_RAD;
         double err = wrap(want - have);
 
         int b = 0;
         double oneTick = turnPerTick(Math.abs(speed)) * BINARY_TO_RAD;
-        if (Math.abs(err) > oneTick * 1.5) b |= err > 0 ? Buttons.LEFT : Buttons.RIGHT;
+        // a dead band with memory: start turning at 1.5 ticks of error, stop at 0.6, so the wheel does not flick every tick
+        double limit = steer != 0 && (err > 0) == (steer > 0) ? oneTick * 0.6 : oneTick * 1.5;
+        steer = Math.abs(err) > limit ? (err > 0 ? 1 : -1) : 0;
+        if (steer != 0) b |= steer > 0 ? Buttons.LEFT : Buttons.RIGHT;
 
-        double target = safeSpeed(along, Math.max(0, speed));
+        double target = Math.min(safeSpeed(along, Math.max(0, speed)), followSpeed(goLat));
         if (speed > target + SPEED_SLACK) b |= Buttons.BRAKE;
         else if (speed < target) b |= Buttons.THROTTLE | Buttons.ACTION;
         return b;
+    }
+
+    /** Puts every other car in my frame, moved on by the lead ticks it lags behind my own car. */
+    private void locate(double px, double py, double have, double[] others, int count, int lead) {
+        double hx = Math.cos(have), hy = Math.sin(have);
+        near = 0;
+        for (int i = 0; i < count; i++) {
+            double h = others[4 * i + 2], v = others[4 * i + 3];
+            double dx = others[4 * i] + Math.cos(h) * v * lead - px, dy = others[4 * i + 1] + Math.sin(h) * v * lead - py;
+            double ahead = dx * hx + dy * hy, side = -dx * hy + dy * hx;
+            if (Math.abs(ahead) > LOOK_AHEAD || Math.abs(side) > LOOK_SIDE) continue;
+            nearAhead[near] = ahead;
+            nearSide[near] = side;
+            nearSpeed[near++] = v * Math.cos(h - have);
+        }
+    }
+
+    /** Signed distance from the centreline at my segment, positive to the left of the direction of travel. */
+    private double lateral(double px, double py) {
+        int j = (seg + 1) % pathX.length;
+        double dx = pathX[j] - pathX[seg], dy = pathY[j] - pathY[seg], len = Math.hypot(dx, dy);
+        return len == 0 ? 0 : ((px - pathX[seg]) * -dy + (py - pathY[seg]) * dx) / len;
+    }
+
+    /** Speed that keeps a gap to the car ahead in my way; unlimited when nobody is. */
+    private double followSpeed(double goLat) {
+        double cap = Double.MAX_VALUE;
+        for (int i = 0; i < near; i++) {
+            double gap = nearAhead[i];
+            if (gap <= 0 || Math.abs(nearSide[i] - goLat) > CORRIDOR) continue;
+            double v = Math.max(0, nearSpeed[i]);
+            cap = Math.min(cap, Math.max(0, v + (gap - SAFE_GAP) * FOLLOW_GAIN));
+        }
+        return cap;
     }
 
     private static int nearest(int[] xs, int[] ys, double px, double py) {
@@ -102,22 +159,48 @@ public final class RaceDriver {
         return startOf(seg) + t * Math.sqrt(len2);
     }
 
-    private void pickLane(double px, double py, CarState s, double[] others, int count, double along) {
-        if (laneHold > 0) {
-            laneHold--;
-            return;
-        }
-        double hx = Math.cos(s.heading * BINARY_TO_RAD), hy = Math.sin(s.heading * BINARY_TO_RAD);
-        for (int i = 0; i < count; i++) {
-            double dx = others[2 * i] - px, dy = others[2 * i + 1] - py;
-            double ahead = dx * hx + dy * hy, side = -dx * hy + dy * hx;
-            if (ahead > 0 && ahead < BLOCK_AHEAD && Math.abs(side) < BLOCK_SIDE) {
-                lane = side > 0 ? -0.55 : 0.55;
-                laneHold = LANE_HOLD_TICKS;
-                return;
+    /**
+     * Chooses the lane to aim at and eases toward it. Returns the sideways move (px, to my left) that lane means from
+     * where the car is now, for the following check. A blocker in my way makes me try the freer side; a car alongside
+     * limits how far I may move toward it; with nobody near I drift back to my own line.
+     */
+    private double pickLane(double lat, double speed) {
+        double hw = track.halfWidth;
+        if (laneHold > 0) laneHold--;
+        if (laneHold == 0) {
+            passLane = baseLane;
+            double blockAhead = BLOCK_BASE + BLOCK_PER_SPEED * speed;
+            for (int i = 0; i < near; i++) {
+                double v = nearSpeed[i];
+                if (nearAhead[i] <= 0 || nearAhead[i] > blockAhead || Math.abs(nearSide[i] - (lane * hw - lat)) > CORRIDOR || v > speed + 0.3) continue;
+                double left = clearance(0.55 * hw - lat, blockAhead), right = clearance(-0.55 * hw - lat, blockAhead);
+                if (Math.max(left, right) >= PASS_CLEARANCE) {
+                    passLane = left >= right ? 0.55 : -0.55;
+                    laneHold = LANE_HOLD_TICKS;
+                }
+                break;
             }
         }
-        lane += (baseLane - lane) * 0.05;
+        double lo = -Double.MAX_VALUE, hi = Double.MAX_VALUE;
+        for (int i = 0; i < near; i++) {
+            if (Math.abs(nearAhead[i]) > ALONGSIDE) continue;
+            if (nearSide[i] > 0) hi = Math.min(hi, nearSide[i] - SEPARATION);
+            else lo = Math.max(lo, nearSide[i] + SEPARATION);
+        }
+        double wantPx = Math.max(lat + lo, Math.min(lat + hi, passLane * hw));
+        double wantLane = Math.max(-MAX_LANE_FRAC, Math.min(MAX_LANE_FRAC, wantPx / hw));
+        lane += Math.max(-LANE_RATE, Math.min(LANE_RATE, wantLane - lane));
+        return lane * hw - lat;
+    }
+
+    /** Smallest sideways distance between a car moved by {@code move} px and every car within the look-ahead. */
+    private double clearance(double move, double blockAhead) {
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < near; i++) {
+            if (nearAhead[i] < -ALONGSIDE || nearAhead[i] > blockAhead) continue;
+            best = Math.min(best, Math.abs(nearSide[i] - move));
+        }
+        return best;
     }
 
     private double safeSpeed(double along, double speed) {

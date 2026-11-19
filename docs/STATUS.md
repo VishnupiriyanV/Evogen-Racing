@@ -132,6 +132,7 @@
 ## Measurements (for the report)
 - 2026-10-22 — E-NET-1, 16 cars, Neon Loop autopilot, acks 3 ticks late: full quantised snapshot 210 B, delta 121 B average (max 210 B), ≈ 3.6 kB/s per viewer at 30 Hz; 4 cars was 78 / ≈ 69 B.
 <!-- e.g. 2026-10-20 — delta vs quant: 2.1 kB/s vs 2.3 kB/s per viewer, wifi preset -->
+- 2026-11-19 — Bot behaviour changed (RaceDriver traffic handling, race-netcode §9): experiment and soak numbers measured before this date used bots that drove into each other, so compare with care. Lap times are unchanged within 0.5 %.
 
 ## Log
 <!-- YYYY-MM-DD Txx — what was built; numbers measured; anything surprising. -->
@@ -195,3 +196,5 @@
 2026-11-18 — Roadside dressing: generated ad boards on the wall and crowd banks near the start line and half-lap (TrackDressing.buildPanels / buildCrowd, RaceTextures.panels / crowd). Also fixed RaceTextures.photographic(): it counted generated textures (== 1), which stopped being true once the night sky was added, so photo textures were tiled as if generated; it now tests that all three photo textures loaded. Seen on screen on Spa (boards and start-line bank); the bank at the half-lap and other circuits not seen.
 2026-11-19 — Crowd bank was one flat slope (user: looks like a flat plane): now six terraces, crowd texture on the risers with a per-tier offset, dark treads. Seen on Spa; glow raised to 0.32 afterwards without a second look.
 2026-11-19 — Tyre squeal was shrill and near-constant (user: annoying): volume 0.9 → 0.4, pitch 0.9–1.1 → 0.8–0.92, plain steering is now a faint hiss (0.25 × speed) instead of the full loop, the squeal needs a real slide (lat above a quarter of the scale) or the grass. Tuned by reading the code, not by ear; constants TYRE_* at the top of RaceView.
+
+2026-11-19 — Bots race around other cars (user: janky, constantly hitting the player; advice from the stronger model). Causes: bots steered at where other cars were one round trip ago, never braked for a car ahead, swerved without checking the other lane, ignored cars alongside, and flicked the wheel every tick. RaceDriver now dead-reckons others by the in-flight ticks, follows at a gap, picks the freer side only when clear, keeps 26 px from a car alongside, eases the lane and uses a steering dead band. BotRacingTest (offline: 1 non-avoiding human + 5 bots, 6-tick view delay, 12 races): human touches 857 → 85, bot-bot 4063 → 299, mean finish 99.7 → 100.1 s. Full build green; live 4-bot Monza race finished with no exceptions. Not seen on screen. Remaining touches are mostly the human driving into a bot.
