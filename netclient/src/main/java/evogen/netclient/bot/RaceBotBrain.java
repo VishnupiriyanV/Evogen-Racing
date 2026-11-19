@@ -119,6 +119,7 @@ public final class RaceBotBrain {
             driver = new RaceDriver(track, act.random().nextDouble(-MAX_LANE, MAX_LANE),
                     act.random().nextDouble(MIN_NERVE, MAX_NERVE));
             delayLine = new int[1 + act.random().nextInt(MAX_DELAY)];
+            driver.setDelay(delayLine.length);
         }
         long now = System.nanoTime();
         double renderTick = clock.isSynced() ? clock.estimateTick(now) - interpDelayTicks : Double.NaN;

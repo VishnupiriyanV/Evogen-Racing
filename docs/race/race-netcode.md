@@ -262,6 +262,11 @@ centres); the lane eases at most 0.03 of the half-width per tick; steering has a
 (`BotRacingTest`: one human who ignores everyone plus five bots that see the others 6 ticks late, 12 races): touches
 with the human 857 → 85, bot-bot 4063 → 299, mean finish 99.7 s → 100.1 s.
 
+**Steering (2026-11-19).** A steering tick turns the nose 4°, so every correction is a visible twitch and bots looked
+like they wiggled. The driver now knows its reaction delay (`setDelay`, the brain's delay line) and judges the heading
+error after the decisions still in flight, and it turns on at 2 steps of error and off at 1. A lone bot: steering
+changes per second 4.3–7.3 → 2.9–3.7 (`BotRacingTest.aLoneBotDoesNotWiggle`), lap time +1 %.
+
 ## 10. Tests
 
 - `CarSimTest` (reference): determinism, fixed hash, exact replay, frozen car, autopilot finishes.

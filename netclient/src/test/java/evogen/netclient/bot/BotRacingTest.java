@@ -31,6 +31,7 @@ class BotRacingTest {
             cars[i].reset(t, i);
             drivers[i] = i == 0 ? new RaceDriver(t, 0, 1.0)
                     : new RaceDriver(t, r.nextDouble(-0.35, 0.35), r.nextDouble(0.92, 1.04));
+            drivers[i].setDelay(INPUT_DELAY);
         }
         double[][][] history = new double[CAP + 1][CARS][4];
         double[] view = new double[4 * CARS];
@@ -105,5 +106,36 @@ class BotRacingTest {
         assertTrue(human <= 200, "bots touched the human " + human + " times");
         assertTrue(bots <= 800, "bots touched each other " + bots + " times");
         assertTrue(time / runs <= 99.7 * 1.03, "bots stay within 3 % of the old pace: " + time / runs + " s");
+    }
+
+    /** Steering button changes per second of a lone bot, with the given delay between deciding and the car acting. */
+    static double steerChangesPerSecond(Track base, int delay) {
+        Track t = base.withLaps(2);
+        RaceDriver d = new RaceDriver(t, 0.1, 1.0);
+        d.setDelay(delay);
+        CarState s = new CarState();
+        s.reset(t, 0);
+        int[] line = new int[delay];
+        int last = 0, changes = 0, ticks = 0;
+        while (!s.finished && ticks < CAP) {
+            int wanted = d.drive(s, new double[0], 0, 0);
+            int b = line[ticks % delay];
+            line[ticks % delay] = wanted;
+            int steer = b & (evogen.common.game.race.Buttons.LEFT | evogen.common.game.race.Buttons.RIGHT);
+            if (steer != last) changes++;
+            last = steer;
+            CarSim.step(s, b, false, t);
+            ticks++;
+        }
+        return changes / (ticks / 30.0);
+    }
+
+    @Test void aLoneBotDoesNotWiggle() {
+        for (Track tr : new Track[] {Tracks.MONZA, Tracks.SPA, Tracks.HUNGARORING}) {
+            double one = steerChangesPerSecond(tr, 1), two = steerChangesPerSecond(tr, 2);
+            System.out.printf("  WIGGLE %-12s delay1 %.2f  delay2 %.2f steering changes per second%n", tr.name, one, two);
+            // before the dead band and delay compensation (2026-11-19): 4.3 to 7.3 changes a second
+            assertTrue(one <= 4.0 && two <= 4.0, tr.name + " steering changes per second " + one + " / " + two);
+        }
     }
 }

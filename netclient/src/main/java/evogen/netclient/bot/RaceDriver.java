@@ -50,6 +50,18 @@ public final class RaceDriver {
     private int near;
     private double passLane;
     private int steer;
+    /** Ticks between this driver deciding and the car acting (the bot's reaction delay), and its last decisions (+1 left, -1 right). */
+    private int delay = 1;
+    private final int[] sent = new int[8];
+    private int sentPos;
+    /**
+     * One steering tick turns the nose 4 degrees, so every correction is a visible twitch. Start turning when the
+     * projected error passes 2 steps and stop at 1: measured offline, that is 3 steering changes a second instead of
+     * 5-7, for about 1 % of lap time.
+     */
+    private static final double STEER_START = 2.0, STEER_STOP = 1.0;
+
+    public void setDelay(int ticks) { delay = Math.max(1, Math.min(sent.length - 1, ticks)); }
 
     /**
      * others: x, y (px), heading (rad), speed (px/tick) per car, as the newest snapshot has them; leadTicks is how far
@@ -71,9 +83,16 @@ public final class RaceDriver {
 
         int b = 0;
         double oneTick = turnPerTick(Math.abs(speed)) * BINARY_TO_RAD;
-        // a dead band with memory: start turning at 1.5 ticks of error, stop at 0.6, so the wheel does not flick every tick
-        double limit = steer != 0 && (err > 0) == (steer > 0) ? oneTick * 0.6 : oneTick * 1.5;
-        steer = Math.abs(err) > limit ? (err > 0 ? 1 : -1) : 0;
+        // my last decisions are still in flight (the reaction delay): the nose will have turned by them before this one
+        // acts, so judge the error from where it will be, not where it is (steering on the stale error overshoots and flips)
+        double ahead = 0;
+        for (int k = 0; k < delay; k++) ahead += sent[Math.floorMod(sentPos - 1 - k, sent.length)];
+        double projected = wrap(err - ahead * oneTick);
+        // a dead band with memory: start turning at START ticks of error, stop at STOP, so the wheel is held, not flicked
+        double limit = steer != 0 && (projected > 0) == (steer > 0) ? oneTick * STEER_STOP : oneTick * STEER_START;
+        steer = Math.abs(projected) > limit ? (projected > 0 ? 1 : -1) : 0;
+        sent[sentPos] = steer;
+        sentPos = (sentPos + 1) % sent.length;
         if (steer != 0) b |= steer > 0 ? Buttons.LEFT : Buttons.RIGHT;
 
         double target = Math.min(safeSpeed(along, Math.max(0, speed)), followSpeed(goLat));
