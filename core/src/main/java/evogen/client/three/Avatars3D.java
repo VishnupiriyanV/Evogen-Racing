@@ -8,6 +8,7 @@ import evogen.client.services.Palette;
 
 public final class Avatars3D {
     public static final float HEIGHT = 1.5f;
+    private static final float PLINTH_TINT = 0.10f, PLINTH_GLOW = 0.05f;
 
     private final Models models;
 
@@ -26,12 +27,14 @@ public final class Avatars3D {
         return models.teamCar(colorIdx);
     }
 
+    /** A graphite plinth with only a faint team-colour glow, so the car (not the stand) carries the colour. */
     public ModelInstance base(int colorIdx) {
         Color c = Palette.player(colorIdx);
+        Color body = Palette.BG_DEEP.cpy().lerp(c, PLINTH_TINT);
         com.badlogic.gdx.graphics.g3d.Material m = new com.badlogic.gdx.graphics.g3d.Material(
-                com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createDiffuse(c),
-                com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createEmissive(c.r * 0.45f, c.g * 0.45f, c.b * 0.45f, 1f));
-        return new ModelInstance(models.cylinder("pet-base-" + colorIdx, 1.8f, 0.12f, 1.8f, 32, m));
+                com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createDiffuse(body),
+                com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.createEmissive(c.r * PLINTH_GLOW, c.g * PLINTH_GLOW, c.b * PLINTH_GLOW, 1f));
+        return new ModelInstance(models.cylinder("plinth-" + colorIdx, 1.8f, 0.12f, 1.8f, 48, m));
     }
 
     public static void place(ModelInstance pet, ModelInstance base, Vector3 at, float yawDeg, float scale) {

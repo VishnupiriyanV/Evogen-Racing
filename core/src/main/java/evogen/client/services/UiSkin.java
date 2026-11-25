@@ -22,6 +22,10 @@ import com.badlogic.gdx.utils.Disposable;
 import evogen.client.fx.TextureFactory;
 
 public final class UiSkin implements Disposable {
+    /** Tight corners read as motorsport graphics; big pill radii read as a party game. */
+    private static final int BUTTON_RADIUS = 3, SMALL_RADIUS = 2, PANEL_RADIUS = 4;
+    /** A small, firm hover/press response; the old 1.05 swing-out bounce felt toy-like. */
+    private static final float HOVER_SCALE = 1.02f, PRESS_SCALE = 0.97f;
     public final Skin skin = new Skin();
     private final Audio audio;
     private final TextureFactory tex;
@@ -29,41 +33,43 @@ public final class UiSkin implements Disposable {
     public UiSkin(Fonts fonts, Audio audio, TextureFactory tex) {
         this.audio = audio;
         this.tex = tex;
-        skin.add("panel", patch(18, withAlpha(Palette.PANEL, 0.92f)), Drawable.class);
+        skin.add("panel", patch(PANEL_RADIUS, withAlpha(Palette.PANEL, 0.94f)), Drawable.class);
         skin.add("white", new TextureRegionDrawable(tex.white), Drawable.class);
 
         TextButton.TextButtonStyle primary = new TextButton.TextButtonStyle();
         primary.font = fonts.get(FontStyle.BUTTON_24);
-        primary.fontColor = Palette.TEXT;
+        primary.fontColor = Palette.ON_CTA;
         primary.disabledFontColor = Palette.TEXT_MUTED;
-        primary.up = pad(patch(14, Palette.CTA), 18, 10);
-        primary.over = pad(patch(14, Palette.CTA_HOVER), 18, 10);
-        primary.down = pad(patch(14, darker(Palette.CTA)), 18, 10);
-        primary.disabled = pad(patch(14, Palette.PANEL_LIGHT), 18, 10);
+        primary.up = pad(patch(BUTTON_RADIUS, Palette.CTA), 18, 10);
+        primary.over = pad(patch(BUTTON_RADIUS, Palette.CTA_HOVER), 18, 10);
+        primary.down = pad(patch(BUTTON_RADIUS, darker(Palette.CTA)), 18, 10);
+        primary.disabled = pad(patch(BUTTON_RADIUS, Palette.PANEL_LIGHT), 18, 10);
         skin.add("default", primary);
 
         TextButton.TextButtonStyle secondary = new TextButton.TextButtonStyle(primary);
-        secondary.up = pad(patch(14, Palette.PANEL_LIGHT), 18, 10);
-        secondary.over = pad(patch(14, Palette.STROKE), 18, 10);
-        secondary.down = pad(patch(14, darker(Palette.PANEL_LIGHT)), 18, 10);
+        secondary.fontColor = Palette.TEXT;
+        secondary.up = pad(patch(BUTTON_RADIUS, Palette.PANEL_LIGHT), 18, 10);
+        secondary.over = pad(patch(BUTTON_RADIUS, Palette.STROKE), 18, 10);
+        secondary.down = pad(patch(BUTTON_RADIUS, darker(Palette.PANEL_LIGHT)), 18, 10);
         skin.add("secondary", secondary);
 
         TextButton.TextButtonStyle success = new TextButton.TextButtonStyle(primary);
-        success.up = pad(patch(14, Palette.SUCCESS), 18, 10);
-        success.over = pad(patch(14, Palette.SUCCESS.cpy().lerp(Color.WHITE, 0.15f)), 18, 10);
-        success.down = pad(patch(14, darker(Palette.SUCCESS)), 18, 10);
+        success.up = pad(patch(BUTTON_RADIUS, Palette.SUCCESS), 18, 10);
+        success.over = pad(patch(BUTTON_RADIUS, Palette.SUCCESS.cpy().lerp(Color.WHITE, 0.15f)), 18, 10);
+        success.down = pad(patch(BUTTON_RADIUS, darker(Palette.SUCCESS)), 18, 10);
         skin.add("success", success);
 
         TextButton.TextButtonStyle small = new TextButton.TextButtonStyle(secondary);
         small.font = fonts.get(FontStyle.BODY_16);
-        small.up = pad(patch(10, Palette.PANEL_LIGHT), 10, 6);
-        small.over = pad(patch(10, Palette.STROKE), 10, 6);
-        small.down = pad(patch(10, darker(Palette.PANEL_LIGHT)), 10, 6);
+        small.up = pad(patch(SMALL_RADIUS, Palette.PANEL_LIGHT), 10, 6);
+        small.over = pad(patch(SMALL_RADIUS, Palette.STROKE), 10, 6);
+        small.down = pad(patch(SMALL_RADIUS, darker(Palette.PANEL_LIGHT)), 10, 6);
         skin.add("small", small);
 
         TextButton.TextButtonStyle toggle = new TextButton.TextButtonStyle(small);
-        toggle.checked = pad(patch(10, Palette.CTA), 10, 6);
-        toggle.checkedOver = pad(patch(10, Palette.CTA_HOVER), 10, 6);
+        toggle.checked = pad(patch(SMALL_RADIUS, Palette.CTA), 10, 6);
+        toggle.checkedOver = pad(patch(SMALL_RADIUS, Palette.CTA_HOVER), 10, 6);
+        toggle.checkedFontColor = Palette.ON_CTA;
         skin.add("toggle", toggle);
 
         skin.add("default", new Label.LabelStyle(fonts.get(FontStyle.BODY_20), Palette.TEXT));
@@ -77,12 +83,12 @@ public final class UiSkin implements Disposable {
         field.font = fonts.get(FontStyle.BODY_20);
         field.fontColor = Palette.TEXT;
         field.messageFontColor = Palette.TEXT_MUTED;
-        field.background = pad(patch(10, Palette.PANEL_LIGHT), 12, 8);
-        field.focusedBackground = pad(patch(10, Palette.STROKE), 12, 8);
+        field.background = pad(patch(SMALL_RADIUS, Palette.PANEL_LIGHT), 12, 8);
+        field.focusedBackground = pad(patch(SMALL_RADIUS, Palette.STROKE), 12, 8);
         TextureRegionDrawable cursor = new TextureRegionDrawable(tex.white);
         cursor.setMinWidth(2);
         field.cursor = cursor;
-        field.selection = new TextureRegionDrawable(tex.white).tint(withAlpha(Palette.VIOLET, 0.5f));
+        field.selection = new TextureRegionDrawable(tex.white).tint(withAlpha(Palette.CTA, 0.4f));
         skin.add("default", field);
 
         Slider.SliderStyle slider = new Slider.SliderStyle();
@@ -115,7 +121,7 @@ public final class UiSkin implements Disposable {
                 super.enter(event, x, y, pointer, fromActor);
                 if (pointer == -1 && !b.isDisabled()) {
                     b.setOrigin(Align.center);
-                    b.addAction(Actions.scaleTo(1.05f, 1.05f, 0.12f, Interpolation.swingOut));
+                    b.addAction(Actions.scaleTo(HOVER_SCALE, HOVER_SCALE, 0.10f, Interpolation.pow2Out));
                     audio.play(Sfx.HOVER);
                 }
             }
@@ -129,7 +135,7 @@ public final class UiSkin implements Disposable {
             @Override
             public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                 b.setOrigin(Align.center);
-                b.setScale(0.95f);
+                b.setScale(PRESS_SCALE);
                 return super.touchDown(event, x, y, pointer, button);
             }
 

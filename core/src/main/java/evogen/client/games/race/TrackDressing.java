@@ -39,7 +39,7 @@ final class TrackDressing {
     private static final Color KERB_RED = Color.valueOf("C8202A"), KERB_WHITE = Color.valueOf("E8E8EC");
     private static final Color LINE = Color.valueOf("E6E6EA");
     private static final float PAINT_GLOW = 0.3f;
-    private static final float LED_GLOW_ALPHA = 0.16f, POOL_OPACITY = 0.28f;
+    private static final float LED_GLOW_ALPHA = 0.08f, POOL_OPACITY = 0.28f;
 
     private final CircuitGeometry g;
     private final RaceTextures tex;

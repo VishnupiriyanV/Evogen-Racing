@@ -39,9 +39,13 @@
   Music Jingles — finish (jingles_NES03), win_jingle (jingles_SAX00), lose_jingle (jingles_SAX10)
 
 ## Music (CC0 1.0)
-- Juhani Junkala, "5 Chiptunes (Action)" / Retro Game Music Pack (opengameart.org/content/5-chiptunes-action),
-  converted to Ogg Vorbis: menu.ogg (Title Screen; menu and podium), lobby.ogg (Ending; lobby, standings and
-  classifications), race.ogg (Level 1; on track)
+- MintoDog (opengameart.org), CC0 1.0, loudness-normalised (EBU R128, -10 LUFS) and re-encoded to Ogg Vorbis q3
+  with ffmpeg:
+  - menu.ogg — "Racing Game Menu" (opengameart.org/content/racing-game-menu), racing_game_menu_bpm165; menu and podium
+  - lobby.ogg — "Darkness Road" (opengameart.org/content/darkness-road), darkness_road_bpm165; lobby, standings
+    and classifications
+  - race.ogg — "Pure Raceway" (opengameart.org/content/pure-raceway), pure_raceway_bpm160; on track
+- Replaced 2026-11-26: Juhani Junkala's "5 Chiptunes (Action)" (CC0), which read as a party game.
 
 ## Car (CC0 1.0)
 - som_natalino, "f2002" (som-natalino.itch.io/low): models/race/f2002/ — scaled to game size, turned 180°,

@@ -19,7 +19,10 @@ import evogen.common.game.race.Track;
 
 public final class RaceScene3D implements Disposable {
     private static final float U = Scene3D.UNIT;
-    private static final Color CHECKPOINT = Palette.VIOLET;
+    /** Sector posts: plain lit posts like a circuit's marshal boards, not glowing game pickups. */
+    private static final Color CHECKPOINT = Palette.SILVER;
+    /** The next-sector marker on the road: a faint white disc, so it guides without looking like a power-up. */
+    private static final float CP_RING_MIN = 0.06f, CP_RING_PULSE = 0.08f;
     private static final String CAR = "models/race/raceCarWhite.obj";
     private static final float CAR_SCALE = 1.05f;
     private static final float CHASE_BACK = 6.5f, CHASE_UP = 3.2f, LOOK_AHEAD = 4f, CAM_RATE = 6f;
@@ -97,7 +100,7 @@ public final class RaceScene3D implements Disposable {
         if (track.wet()) buildWetSheen();
         buildSky();
         checkpointRing = new ModelInstance(models.cylinder("race-cp-ring", 1, 0.05f, 1, 32,
-                Models.translucent(Palette.GOLD, 0.35f)));
+                Models.translucent(Palette.TEXT, CP_RING_MIN)));
         buildCarLights();
     }
 
@@ -384,7 +387,7 @@ public final class RaceScene3D implements Disposable {
     }
 
     private void buildCheckpoints(float hw) {
-        Model pillar = models.cylinder("race-cp-pillar", 0.25f, 1.6f, 0.25f, 10, Models.glow(CHECKPOINT));
+        Model pillar = models.cylinder("race-cp-pillar", 0.18f, 1.6f, 0.18f, 10, Models.plain(CHECKPOINT));
         for (int c = 1; c < track.checkpointCount(); c++) {
             float deg = roadDegAt(track.cpX[c], track.cpY[c]);
             float cx = track.cpX[c] * U, cz = -track.cpY[c] * U;
@@ -647,7 +650,7 @@ public final class RaceScene3D implements Disposable {
     }
 
     public void showCheckpoint(int cp, float pulse) {
-        ((BlendingAttribute) checkpointRing.materials.get(0).get(BlendingAttribute.Type)).opacity = 0.2f + 0.25f * pulse;
+        ((BlendingAttribute) checkpointRing.materials.get(0).get(BlendingAttribute.Type)).opacity = CP_RING_MIN + CP_RING_PULSE * pulse;
         float d = track.cpRadius * 2 * U;
         checkpointRing.transform.setToTranslation(track.cpX[cp] * U, 0.06f, -track.cpY[cp] * U).scale(d, 1, d);
         frame.add(checkpointRing);

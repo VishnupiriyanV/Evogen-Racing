@@ -68,7 +68,7 @@ public final class ClassificationScreen extends BaseScreen {
         scale = rowH / ROW_H;
         compact = scale < 0.7f;
         landed = new boolean[entries.size()];
-        game.banner.show(race ? "FINISH!" : "CHEQUERED FLAG", Palette.NEON_CYAN, 0.45f);
+        game.banner.show(race ? "CHEQUERED FLAG" : "SESSION COMPLETE", Palette.NEON_CYAN, 0.45f);
         game.particles.clear();
     }
 
@@ -86,7 +86,7 @@ public final class ClassificationScreen extends BaseScreen {
         for (int i = 0; i < entries.size(); i++) {
             float t = MathUtils.clamp((time - ROWS_IN - i * ROW_STAGGER) / ROW_SLIDE, 0, 1);
             if (t <= 0) continue;
-            float dx = (1 - Interpolation.swingOut.apply(t)) * 700;
+            float dx = (1 - Interpolation.pow3Out.apply(t)) * 700;
             float hop = race && entries.get(i).placement() == 1 && time > FLY_DELAY + 0.8f
                     ? Math.abs(MathUtils.sin((time - FLY_DELAY) * 6)) * 10 : 0;
             drawRow(b, entries.get(i), ROW_Y - i * rowH + hop * scale, i, dx);
@@ -146,7 +146,7 @@ public final class ClassificationScreen extends BaseScreen {
     private void drawFastestLapChip(Batch b, float x, float y) {
         float w = compact ? FL_CHIP_W_COMPACT : FL_CHIP_W, h = compact ? FL_CHIP_H_COMPACT : FL_CHIP_H;
         b.setColor(Palette.VIOLET);
-        game.tex.roundedPatch(compact ? 7 : 10).draw(b, x, y - h / 2, w, h);
+        game.tex.roundedPatch(2).draw(b, x, y - h / 2, w, h);
         b.setColor(Color.WHITE);
         game.fonts.drawCentered(b, compact ? FontStyle.MONO_14 : FontStyle.BODY_16, FL_CHIP, x + w / 2, y, Palette.TEXT);
     }

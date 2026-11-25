@@ -41,10 +41,10 @@ public final class SplashScreen extends BaseScreen {
         drawBrandLogo(b, 480, 250, 520);
         float progress = Math.min(game.assets.progress(), time / MIN_SECONDS);
         b.setColor(Palette.STROKE);
-        game.tex.roundedPatch(5).draw(b, 280, 180, 400, 12);
+        game.tex.roundedPatch(2).draw(b, 280, 180, 400, 12);
         if (progress > 0.03f) {
             b.setColor(Palette.CTA);
-            game.tex.roundedPatch(5).draw(b, 280, 180, 400 * progress, 12);
+            game.tex.roundedPatch(2).draw(b, 280, 180, 400 * progress, 12);
         }
         b.setColor(com.badlogic.gdx.graphics.Color.WHITE);
         String tip = TIPS[(int) (time / TIP_SECONDS) % TIPS.length];

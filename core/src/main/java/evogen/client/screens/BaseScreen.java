@@ -74,23 +74,21 @@ public abstract class BaseScreen extends ScreenAdapter {
     private FontStyle logoStyle;
     private final float[] logoOffsets = new float[LOGO.length() + 1];
 
+    /** Text wordmark (fallback when the logo PNG is missing): white with the last word in the brand cyan, still. */
     protected void drawLogo(Batch b, FontStyle style, float cx, float y) {
         if (style != logoStyle) {
             logoStyle = style;
             for (int i = 0; i <= LOGO.length(); i++) logoOffsets[i] = game.fonts.width(style, LOGO.substring(0, i));
         }
+        int split = LOGO.indexOf(' ');
         float x = cx - logoOffsets[LOGO.length()] / 2;
-        for (int i = 0; i < LOGO.length(); i++) {
-            if (LOGO.charAt(i) == ' ') continue;
-            int colour = (i + (int) (time * 1.5f)) % 4;
-            float bob = MathUtils.sin(time * 4 + i * 0.5f) * 6;
-            game.fonts.draw(b, style, LOGO.substring(i, i + 1), x + logoOffsets[i], y + bob, Palette.player(colour), Align.left);
-        }
+        game.fonts.draw(b, style, LOGO.substring(0, split), x, y, Palette.TEXT, Align.left);
+        game.fonts.draw(b, style, LOGO.substring(split), x + logoOffsets[split], y, Palette.CTA, Align.left);
     }
 
     private static final int LOGO_PNG_W = 1200, MARK_TOP = 20, MARK_BOTTOM = 280, WORD_TOP = 315, WORD_BOTTOM = 490;
     private static final int MARK_LEFT = 470, MARK_RIGHT = 730;
-    private static final float MARK_SPIN_IN = 0.7f, MARK_WOBBLE_DEG = 6;
+    private static final float MARK_SLIDE_IN = 0.5f, MARK_SLIDE_PX = 40;
     private TextureRegion logoMark, logoWord;
 
     protected void drawBrandLogo(Batch b, float cx, float bottom, float width) {
@@ -106,12 +104,13 @@ public abstract class BaseScreen extends ScreenAdapter {
         float k = width / LOGO_PNG_W;
         float wordH = (WORD_BOTTOM - WORD_TOP) * k;
         b.draw(logoWord, cx - width / 2, bottom, width, wordH);
-        float in = Interpolation.swingOut.apply(MathUtils.clamp(time / MARK_SPIN_IN, 0, 1));
+        // a short, firm slide-in: the mark settles once and then holds still
+        float in = Interpolation.pow3Out.apply(MathUtils.clamp(time / MARK_SLIDE_IN, 0, 1));
         float markW = (MARK_RIGHT - MARK_LEFT) * k, markH = (MARK_BOTTOM - MARK_TOP) * k;
-        float rot = (1 - MathUtils.clamp(time / MARK_SPIN_IN, 0, 1)) * 270 + MathUtils.sin(time * 1.6f) * MARK_WOBBLE_DEG;
-        float bob = MathUtils.sin(time * 2.2f) * markH * 0.03f;
-        float my = bottom + wordH + (WORD_TOP - MARK_BOTTOM) * k + bob;
-        b.draw(logoMark, cx - markW / 2, my, markW / 2, markH / 2, markW, markH, in, in, rot);
+        float my = bottom + wordH + (WORD_TOP - MARK_BOTTOM) * k;
+        b.setColor(1, 1, 1, in);
+        b.draw(logoMark, cx - markW / 2 - (1 - in) * MARK_SLIDE_PX, my, markW, markH);
+        b.setColor(Color.WHITE);
     }
 
     protected Color tmp() { return tmp; }

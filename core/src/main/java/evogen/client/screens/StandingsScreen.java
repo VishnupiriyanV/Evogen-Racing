@@ -74,7 +74,7 @@ public final class StandingsScreen extends BaseScreen {
         float k = Interpolation.pow3Out.apply(MathUtils.clamp((time - 0.5f) / BAR_SECONDS, 0, 1));
         for (int i = 0; i < rows.size(); i++) {
             float t = MathUtils.clamp((time - i * 0.1f) / 0.45f, 0, 1);
-            float dx = -(1 - Interpolation.swingOut.apply(t)) * 640;
+            float dx = -(1 - Interpolation.pow3Out.apply(t)) * 640;
             b.getTransformMatrix().translate(dx, 0, 0);
             b.setTransformMatrix(b.getTransformMatrix());
             int columns = rows.size() > ONE_COLUMN_MAX ? 2 : 1;
@@ -103,7 +103,7 @@ public final class StandingsScreen extends BaseScreen {
         float w = Math.max(6, barMax * score / maxScore);
         float barH = compact ? 8 : 16;
         b.setColor(Palette.player(p.colorIdx()));
-        game.tex.roundedPatch(compact ? 4 : 7).draw(b, textX, y - (compact ? 10 : 20), w, barH);
+        game.tex.roundedPatch(1).draw(b, textX, y - (compact ? 10 : 20), w, barH);
         b.setColor(Color.WHITE);
         String total = Math.round(score) + (compact ? "" : " PTS");
         game.fonts.draw(b, FontStyle.BODY_16, total, textX + w + 8, y - (compact ? 1 : 6), Palette.TEXT, Align.left);
@@ -112,7 +112,7 @@ public final class StandingsScreen extends BaseScreen {
             float chipX = textX + game.fonts.width(compact ? FontStyle.BODY_16 : FontStyle.BODY_20, p.name()) + 10;
             float chipW = compact ? 36 : 48, chipH = compact ? 18 : 24;
             b.setColor(tmp().set(Palette.GOLD).mul(1, 1, 1, a));
-            game.tex.roundedPatch(compact ? 8 : 11).draw(b, chipX, y + (compact ? 4 : 2), chipW, chipH);
+            game.tex.roundedPatch(2).draw(b, chipX, y + (compact ? 4 : 2), chipW, chipH);
             b.setColor(Color.WHITE);
             game.fonts.drawCentered(b, FontStyle.BODY_16, "+" + r.delta, chipX + chipW / 2, y + (compact ? 13 : 14), tmp().set(Palette.BG_DEEP).mul(1, 1, 1, a));
         }
@@ -126,7 +126,7 @@ public final class StandingsScreen extends BaseScreen {
             int team = teams.get(i)[0], pts = teams.get(i)[1];
             float x = TEAMS_X + (i % 2) * TEAM_CELL_W, y = TEAMS_Y - 50 - (i / 2) * (TEAM_CELL_H + TEAM_ROW_GAP);
             b.setColor(tmp().set(Palette.PANEL).mul(1, 1, 1, 0.9f));
-            game.tex.roundedPatch(8).draw(b, x, y, TEAM_CELL_W - 6, TEAM_CELL_H);
+            game.tex.roundedPatch(2).draw(b, x, y, TEAM_CELL_W - 6, TEAM_CELL_H);
             b.setColor(Palette.team(team));
             game.tex.roundedPatch(3).draw(b, x + 4, y + 4, 5, TEAM_CELL_H - 8);
             b.setColor(Color.WHITE);
@@ -140,14 +140,14 @@ public final class StandingsScreen extends BaseScreen {
         if (next == null) return;
         float t = (time - CARD_DELAY) / CARD_FLIP;
         if (t <= 0) return;
-        float sx = Interpolation.swingOut.apply(Math.min(1f, t));
+        float sx = Interpolation.pow3Out.apply(Math.min(1f, t));
         float w = CARD_W * Math.max(0.01f, sx);
         float x = CARD_X + (CARD_W - w) / 2;
         game.fonts.draw(b, FontStyle.BODY_16, "NEXT ROUND", CARD_X + CARD_W / 2, CARD_Y + CARD_H + 26, Palette.TEXT_MUTED, Align.center);
         b.setColor(Palette.NEON_CYAN);
-        game.tex.roundedPatch(18).draw(b, x - 3, CARD_Y - 3, w + 6, CARD_H + 6);
+        game.tex.roundedPatch(3).draw(b, x - 3, CARD_Y - 3, w + 6, CARD_H + 6);
         b.setColor(Palette.PANEL);
-        game.tex.roundedPatch(18).draw(b, x, CARD_Y, w, CARD_H);
+        game.tex.roundedPatch(3).draw(b, x, CARD_Y, w, CARD_H);
         b.setColor(Color.WHITE);
         if (sx < 0.6f) return;
         float cx = CARD_X + CARD_W / 2;

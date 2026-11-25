@@ -41,7 +41,7 @@ public final class HelpOverlay {
         batch.setColor(tmp.set(0, 0, 0, 0.6f));
         batch.draw(tex.white, 0, 0, 960, 540);
         batch.setColor(tmp.set(Palette.PANEL).mul(1, 1, 1, 0.98f));
-        tex.roundedPatch(18).draw(batch, X, Y, W, H);
+        tex.roundedPatch(3).draw(batch, X, Y, W, H);
         batch.setColor(accent);
         tex.roundedPatch(3).draw(batch, X + 14, Y + H - 82, 6, 60);
         batch.setColor(Color.WHITE);

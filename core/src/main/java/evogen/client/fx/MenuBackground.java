@@ -2,29 +2,26 @@ package evogen.client.fx;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
-import com.badlogic.gdx.math.MathUtils;
 import evogen.client.services.Palette;
 
+/**
+ * The menus' backdrop: a graphite gradient, a faint cyan horizon glow and a few thin diagonal "speed lines"
+ * drifting slowly, under the vignette. Deliberately quiet: it should read as a broadcast set, not a party.
+ */
 public final class MenuBackground {
     private static final float W = 960, H = 540;
-    private static final int GLOWS = 6;
-    private static final int GRID = 32;
+    private static final int BANDS = 27;
+    private static final int LINES = 9;
+    private static final float LINE_TILT_DEG = -26f, LINE_LENGTH = 900f, LINE_SPACING = 150f, LINE_SPEED = 14f;
+    private static final float LINE_ALPHA = 0.045f, HORIZON_ALPHA = 0.08f, HORIZON_Y = 150f;
+    private static final float[] LINE_WIDTH = {1, 3, 1, 6, 1, 2, 10, 1, 3};
 
     private final TextureFactory tex;
-    private final float[] radius = new float[GLOWS], alpha = new float[GLOWS];
-    private final float[] periodX = new float[GLOWS], periodY = new float[GLOWS], phase = new float[GLOWS];
     private final Color tmp = new Color();
     private float time;
 
     public MenuBackground(TextureFactory tex) {
         this.tex = tex;
-        for (int i = 0; i < GLOWS; i++) {
-            radius[i] = MathUtils.random(180f, 320f);
-            alpha[i] = MathUtils.random(0.10f, 0.16f);
-            periodX[i] = MathUtils.random(18f, 40f);
-            periodY[i] = MathUtils.random(18f, 40f);
-            phase[i] = MathUtils.random(MathUtils.PI2);
-        }
     }
 
     public void update(float delta) {
@@ -32,19 +29,19 @@ public final class MenuBackground {
     }
 
     public void draw(Batch batch) {
-        batch.setColor(Palette.BG);
-        batch.draw(tex.white, 0, 0, W, H);
-        for (int i = 0; i < GLOWS; i++) {
-            float x = W / 2 + MathUtils.sin(time * MathUtils.PI2 / periodX[i] + phase[i]) * W * 0.42f;
-            float y = H / 2 + MathUtils.cos(time * MathUtils.PI2 / periodY[i] + phase[i] * 1.7f) * H * 0.42f;
-            tmp.set(Palette.player(i)).a = alpha[i];
-            batch.setColor(tmp);
-            batch.draw(tex.glow, x - radius[i], y - radius[i], radius[i] * 2, radius[i] * 2);
+        float band = H / BANDS;
+        for (int i = 0; i < BANDS; i++) {
+            batch.setColor(tmp.set(Palette.BG_DEEP).lerp(Palette.BG, i / (float) (BANDS - 1)));
+            batch.draw(tex.white, 0, i * band, W, band + 1);
         }
-        tmp.set(Palette.STROKE).a = 0.35f;
-        batch.setColor(tmp);
-        for (int x = GRID / 2; x < W; x += GRID) {
-            for (int y = GRID / 2; y < H; y += GRID) batch.draw(tex.white, x - 1, y - 1, 2, 2);
+        batch.setColor(tmp.set(Palette.CTA).mul(1, 1, 1, HORIZON_ALPHA));
+        batch.draw(tex.glow, -W * 0.25f, HORIZON_Y - 160, W * 1.5f, 320);
+
+        batch.setColor(tmp.set(Palette.TEXT).mul(1, 1, 1, LINE_ALPHA));
+        for (int i = 0; i < LINES; i++) {
+            // each line wraps on its own over the whole set, so lines of different widths never jump
+            float x = (i * LINE_SPACING + time * LINE_SPEED) % (LINES * LINE_SPACING) - 450;
+            batch.draw(tex.white, x, -60, 0, 0, LINE_WIDTH[i], LINE_LENGTH, 1, 1, LINE_TILT_DEG);
         }
         batch.setColor(Color.WHITE);
         batch.draw(tex.vignette, 0, 0, W, H);

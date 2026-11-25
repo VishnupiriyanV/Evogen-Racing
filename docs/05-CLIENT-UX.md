@@ -1,9 +1,10 @@
 # 05 · Client UX and visual design — Evogen Racing
 
-**Direction: "Night race broadcast."** Deep plum-black menus, a floodlit 3D night circuit with cyan
+**Direction: "Night race broadcast."** Graphite/carbon menus with white type and one cyan accent, a floodlit 3D night circuit with cyan
 LED barriers, and an F1-style broadcast HUD (timing tower, start lights, lower thirds, telemetry).
 Type is a motorsport sans (Titillium Web) plus Orbitron for numbers and the wordmark. Menus stay
-lively (`swingOut`, `bounceOut`): team cars spin on turntables, points bars grow, rows slide in.
+composed, not bouncy (`pow2Out`/`pow3Out`, no `swingOut`/`bounceOut`): team cars turn slowly on graphite plinths,
+points bars grow, rows slide in. No mascots: drivers are helmets, the podium shows the cars (redesign 2026-11-26).
 Every texture and sound has a fallback, so the look holds even with an empty `assets/`.
 
 ## 1. Viewport and scaling
@@ -18,17 +19,17 @@ Every texture and sound has a fallback, so the look holds even with an empty `as
 
 | Name | Hex | Use |
 |---|---|---|
-| `BG_DEEP` | `#0E0B16` | clear colour, letterbox |
-| `BG` | `#151023` | screen backgrounds |
-| `PANEL` | `#1E1830` | cards, panels (α 0.92) |
-| `PANEL_LIGHT` | `#2A2240` | secondary buttons, rows |
-| `STROKE` | `#3A3052` | outlines, dividers |
-| `TEXT` | `#F2EEF7` | primary text |
-| `TEXT_MUTED` | `#9B92A8` | secondary text |
-| `CTA` | `#FF7A59` | primary buttons (coral) |
-| `CTA_HOVER` | `#FF946F` | |
-| `SUCCESS` | `#5BC98D` | ready, verified |
-| `WARN` / `GOLD` | `#FFD34E` | timers ending, gold, 1st place |
+| `BG_DEEP` | `#08090B` | clear colour, letterbox |
+| `BG` | `#0F1114` | screen backgrounds |
+| `PANEL` | `#16191E` | cards, panels (α 0.92) |
+| `PANEL_LIGHT` | `#232830` | secondary buttons, rows |
+| `STROKE` | `#353C47` | outlines, dividers |
+| `TEXT` | `#F2F4F7` | primary text |
+| `TEXT_MUTED` | `#8A929E` | secondary text |
+| `CTA` | `#22D3E6` | primary buttons (brand cyan), with `ON_CTA` `#061014` text on it |
+| `CTA_HOVER` | `#6BE6F2` | |
+| `SUCCESS` | `#2BB673` | ready, verified |
+| `WARN` / `GOLD` | `#FFC83D` | timers ending, gold, 1st place |
 | `DANGER` | `#FF5A3C` | errors, tamper, bang |
 | `NEON_CYAN` | `#3CF2FF` | **the brand accent**: logo, titles on standings/classification, LED barriers, track card |
 | `VIOLET` | `#7B5CFF` | logo middle stripe, fastest lap (with the HUD's `#A24BFF`) |
@@ -46,7 +47,7 @@ Every texture and sound has a fallback, so the look holds even with an empty `as
 `Palette.player(int colorIdx)` returns the `Color`; `BadgeRenderer.draw(shapes, colorIdx, x, y, size, color)` draws the badge.
 
 Team colour = seat colour: it paints the car's grey body panels, the timing-tower stripe, the
-minimap dot, the points bar and the podium turntable. `CTA` coral stays the colour of primary buttons.
+minimap dot, the points bar and a faint tint on the car plinths. `CTA` cyan stays the colour of primary buttons.
 
 ## 3. Draw layers (every in-game frame, in this order)
 
@@ -125,15 +126,16 @@ public static Texture burst(int size, int points) { ... }
 | `default` | `Slider` | track 6 px `STROKE`, knob 18 px circle `TEXT` (volume) |
 | `default` | `ProgressBar` | 10 px rounded, background `STROKE`, knob-before `CTA` (loading) |
 
-Button feel (attach a `ClickListener` subclass in `UiSkin.button(...)` helper): hover → scale 1.05
-over 0.12 s (`swingOut`) + `Sfx.HOVER`; press → scale 0.95; release → 1.0 + `Sfx.SELECT`. Set
+Corners are tight: buttons radius 3, small buttons / fields / chips 2, panels 4 (big pill radii read as a
+party game). Button feel (attach a `ClickListener` subclass in `UiSkin.button(...)` helper): hover → scale 1.02
+over 0.10 s (`pow2Out`) + `Sfx.HOVER`; press → scale 0.97; release → 1.0 + `Sfx.SELECT`. Set
 `button.setTransform(true)` and origin at the centre for scaling.
 
 ## 7. Shared background (`MenuBackground`)
 
-Used by all menu screens: fill `BG`; 6 large glow sprites (radius 180–320) in the player colours at
-α 0.10–0.16 drifting slowly on Lissajous paths (periods 18–40 s); a faint dot grid (every 32 px,
-`STROKE` α 0.35); the vignette on top. Cheap, alive, never distracting.
+Used by all menu screens: a vertical `BG_DEEP` → `BG` gradient (27 bands); one wide `CTA` glow at α 0.08
+low on the screen (a horizon); nine thin white "speed lines" at α 0.045, tilted 26°, drifting right at
+14 px/s; the vignette on top. Quiet and still enough to read as a broadcast set.
 
 ## 8. Screens
 
@@ -151,11 +153,13 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 
 ### 8.2 Menu (`MenuScreen`)
 - Stacked brand logo (`brand/png/evogen-stacked-1200.png`, drawn 440 wide with its bottom at y 318):
-  the "E" mark spins in and sways gently over the wordmark; text logo fallback when the PNG is missing.
+  the "E" mark slides in once (0.5 s, 40 px, `pow3Out`) and then holds still; text logo fallback (white
+  "EVOGEN", cyan "RACING", static) when the PNG is missing.
 - Buttons 300 wide: **PLAY** (→ Connect), **HOW TO PLAY** (opens the help overlay), **SETTINGS**
   (master / music / SFX volume in 10 % steps, fullscreen), **QUIT**. Enter = PLAY.
-- Four team cars (Racing Kit car painted in the seat colours) on glowing turntables at
-  x 95 / 195 / 765 / 865, turning 30°/s in alternate directions (`PetStage.car`).
+- Four team cars (the f2002 car in the seat colours) on graphite plinths at x 95 / 195 / 765 / 865,
+  turning 12°/s in alternate directions (`PetStage.car`). **TRACK EDITOR** and **REPLAYS** sit in the
+  top-right corner so they never cover the cars.
 - Footer: "2-16 drivers · qualifying and races · one LAN (or Tailscale)".
 
 ### 8.3 Connect (`ConnectScreen`)
@@ -171,9 +175,9 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 ### 8.4 Lobby (`LobbyScreen`)
 - "LOBBY" title and **Leave**; invite card top right (code, link, LAN / WI-FI + TAILSCALE label,
   **COPY INVITE**).
-- Four seat cards: seat-colour stripe and badge, the driver's 3D Cube Pet on a ring, name, READY /
+- Four seat cards: seat-colour stripe and badge, the driver's helmet portrait, name, READY /
   NOT READY chip, BOT tag, OFFLINE when disconnected. Empty seat: "Waiting for player…" + **Add bot**.
-- **I'M READY** toggle (Enter / Space). LOBBY_STATE countdown shows a big 3-2-1.
+- **READY UP** toggle (Enter / Space; reads "READY  ·  WAITING" once ready). LOBBY_STATE countdown shows a big 3-2-1.
 - "n / 16 drivers · m watching" when spectators are connected. A spectator sees no READY or TEAM
   button, only "YOU ARE WATCHING" (`RACE_24`, cyan) at (480, 84).
 - Team picker (E-GAME-9): **TEAM <NAME> [T]** button (190 × 40 at 648, 52; key **T**) cycles my team
@@ -224,18 +228,18 @@ slight slant, drawn under the HUD; rain loop at volume 0.45.
 
 ### 8.7 Classification (`ClassificationScreen`, 6 s)
 - After qualifying: "QUALIFYING · <TRACK>", "STARTING GRID", rows P1… with best lap; no points.
-  Banner "CHEQUERED FLAG". Footer "Lights out in n".
+  Banner "SESSION COMPLETE". Footer "Lights out in n".
 - After the race: "RACE · <TRACK>", "CLASSIFICATION", medal circles 1–3, best lap, "+25" flying into
-  the points total, win/lose jingle for you. Banner "FINISH!". Footer "Next in n".
+  the points total, win/lose jingle for you. Banner "CHEQUERED FLAG". Footer "Next in n".
 - After a sprint: "SPRINT · <TRACK>", "CLASSIFICATION", laid out like the race (points fly in).
 - The fastest lap of the session is printed in violet. After the race, the driver who scored the
   fastest-lap point (`Scoring.fastestLapBonusHolder` on the entries) gets a violet "+1 FL" chip
   (58 × 22, `roundedPatch(10)`, `BODY_16`; 46 × 16 in compact rows) right of the name.
 
 ### 8.8 Final (`FinalScreen`, 10 s)
-Championship podium: blocks 2nd / 1st / 3rd, each driver's Cube Pet drops on and hops, crown on the
-champion, confetti for 3 s. Title "<NAME> IS CHAMPION!" (or "SHARED TITLE!"). 4th shown small at
-the right. "Back to the lobby in n".
+Championship podium: blocks 2nd / 1st / 3rd, each driver's team car settles onto its block (`pow3Out`, no
+hop) on a graphite plinth, ticker-tape confetti for 3 s. Title "<NAME>  ·  CHAMPION" (or "SHARED
+CHAMPIONSHIP"). 4th and below shown small at the right. "Back to the lobby in n".
 
 ## 9. Juice toolkit (`evogen.client.fx`)
 
@@ -336,7 +340,7 @@ colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on li
 seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
 still colour + shape; the avatar index only changes the stripes. The helmet sits on a dark disc inside
 a ring of the seat colour (6 px). Shown in the lobby, connect-screen picker, standings, classification
-and next to each name on the podium; the 3D podium/menu mascots are still the Kenney Cube Pets.
+and next to each name on the podium; the 3D menu and podium show the team cars (no mascots).
 
 | `avatarIdx` | Stripe pattern | Optional file (white art, tinted) |
 |---|---|---|
@@ -371,7 +375,7 @@ colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on li
 seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
 still colour + shape; the avatar index only changes the stripes. The helmet sits on a dark disc inside
 a ring of the seat colour (6 px). Shown in the lobby, connect-screen picker, standings, classification
-and next to each name on the podium; the 3D podium/menu mascots are still the Kenney Cube Pets.
+and next to each name on the podium; the 3D menu and podium show the team cars (no mascots).
 
 | `avatarIdx` | Stripe pattern | Optional file (white art, tinted) |
 |---|---|---|

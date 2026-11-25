@@ -2,18 +2,25 @@ package evogen.client.services;
 
 import com.badlogic.gdx.graphics.Color;
 
+/**
+ * "Carbon" look: near-black graphite surfaces, white type and one brand accent (the logo's cyan) for primary
+ * actions. Team colours stay the only other saturated colours on screen, so the cars and drivers carry the
+ * colour, as on a TV timing graphic.
+ */
 public final class Palette {
-    public static final Color BG_DEEP = Color.valueOf("0E0B16");
-    public static final Color BG = Color.valueOf("151023");
-    public static final Color PANEL = Color.valueOf("1E1830");
-    public static final Color PANEL_LIGHT = Color.valueOf("2A2240");
-    public static final Color STROKE = Color.valueOf("3A3052");
-    public static final Color TEXT = Color.valueOf("F2EEF7");
-    public static final Color TEXT_MUTED = Color.valueOf("9B92A8");
-    public static final Color CTA = Color.valueOf("FF7A59");
-    public static final Color CTA_HOVER = Color.valueOf("FF946F");
-    public static final Color SUCCESS = Color.valueOf("5BC98D");
-    public static final Color GOLD = Color.valueOf("FFD34E");
+    public static final Color BG_DEEP = Color.valueOf("08090B");
+    public static final Color BG = Color.valueOf("0F1114");
+    public static final Color PANEL = Color.valueOf("16191E");
+    public static final Color PANEL_LIGHT = Color.valueOf("232830");
+    public static final Color STROKE = Color.valueOf("353C47");
+    public static final Color TEXT = Color.valueOf("F2F4F7");
+    public static final Color TEXT_MUTED = Color.valueOf("8A929E");
+    /** Primary buttons and focus: the brand cyan, with dark text ({@link #ON_CTA}) on it. */
+    public static final Color CTA = Color.valueOf("22D3E6");
+    public static final Color CTA_HOVER = Color.valueOf("6BE6F2");
+    public static final Color ON_CTA = Color.valueOf("061014");
+    public static final Color SUCCESS = Color.valueOf("2BB673");
+    public static final Color GOLD = Color.valueOf("FFC83D");
     public static final Color WARN = GOLD;
     public static final Color DANGER = Color.valueOf("FF5A3C");
     public static final Color NEON_CYAN = Color.valueOf("3CF2FF");

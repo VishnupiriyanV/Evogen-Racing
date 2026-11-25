@@ -27,7 +27,7 @@ public final class Toast {
     public Toast(Fonts fonts, TextureFactory tex) {
         this.fonts = fonts;
         this.tex = tex;
-        this.patch = tex.roundedPatch(12);
+        this.patch = tex.roundedPatch(3);
     }
 
     public void show(String text) {

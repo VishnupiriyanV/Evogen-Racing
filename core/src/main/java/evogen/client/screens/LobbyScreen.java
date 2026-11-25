@@ -21,7 +21,7 @@ import evogen.netclient.NetEvent;
 public final class LobbyScreen extends BaseScreen {
     private static final int COLUMNS = 4;
     private static final float CARD_W = 214, CARD_H = 68, GAP_X = 10, GAP_Y = 8, GRID_X = 33, GRID_TOP = 420;
-    private static final float PORTRAIT = 46;
+    private static final float PORTRAIT = 46, EMPTY_SEAT_ALPHA = 0.55f;
     private static final float STAMP_SECONDS = 0.35f;
 
     private final TextButton readyButton;
@@ -46,7 +46,7 @@ public final class LobbyScreen extends BaseScreen {
 
     public LobbyScreen(EvogenGame game) {
         super(game);
-        readyButton = game.ui.button("I'M READY", "default", this::toggleReady);
+        readyButton = game.ui.button("READY UP", "default", this::toggleReady);
         readyButton.setBounds(330, 40, 300, 64);
         stage.addActor(readyButton);
         teamButton = game.ui.button("TEAM", "small", this::nextTeam);
@@ -151,7 +151,7 @@ public final class LobbyScreen extends BaseScreen {
         boolean ready = isReady();
         if (ready != wasReady) {
             wasReady = ready;
-            readyButton.setText(ready ? "READY!" : "I'M READY");
+            readyButton.setText(ready ? "READY  ·  WAITING" : "READY UP");
             readyButton.setStyle(game.ui.skin.get(ready ? "success" : "default", TextButton.TextButtonStyle.class));
             if (ready) {
                 stampT = 0;
@@ -159,7 +159,7 @@ public final class LobbyScreen extends BaseScreen {
             }
         }
         stampT = Math.min(1f, stampT + delta / STAMP_SECONDS);
-        float scale = 1.3f - 0.3f * Interpolation.bounceOut.apply(stampT);
+        float scale = 1.06f - 0.06f * Interpolation.pow2Out.apply(stampT);
         readyButton.setTransform(true);
         readyButton.setOrigin(Align.center);
         if (stampT < 1f) readyButton.setScale(scale);
@@ -177,7 +177,6 @@ public final class LobbyScreen extends BaseScreen {
             boolean taken = game.model.players.containsKey(i);
             if (taken && !seatTaken[i]) {
                 joinAt[i] = time;
-                game.particles.burst(cardX(i) + 34, cardY(i) + CARD_H / 2, 14, 60, 180, -200, 0.6f, Palette.player(i), Palette.GOLD);
                 game.audio.play(Sfx.SELECT);
             }
             seatTaken[i] = taken;
@@ -207,7 +206,7 @@ public final class LobbyScreen extends BaseScreen {
         if (invite != null) drawInvite(b);
         for (int i = 0; i < GameConstants.MAX_PLAYERS; i++) {
             float t = MathUtils.clamp((time - i * ENTER_STAGGER) / ENTER, 0, 1);
-            float dy = -(1 - Interpolation.swingOut.apply(t)) * 120;
+            float dy = -(1 - Interpolation.pow3Out.apply(t)) * 120;
             b.getTransformMatrix().translate(0, dy, 0);
             b.setTransformMatrix(b.getTransformMatrix());
             PlayerInfo p = game.model.players.get(i);
@@ -232,16 +231,16 @@ public final class LobbyScreen extends BaseScreen {
 
     private void drawInvite(Batch b) {
         b.setColor(tmp().set(Palette.PANEL).mul(1, 1, 1, 0.92f));
-        game.tex.roundedPatch(14).draw(b, INVITE_X, INVITE_Y, INVITE_W, INVITE_H);
-        b.setColor(Palette.GOLD);
-        game.tex.roundedPatch(3).draw(b, INVITE_X + 10, INVITE_Y + 10, 6, INVITE_H - 20);
+        game.tex.roundedPatch(3).draw(b, INVITE_X, INVITE_Y, INVITE_W, INVITE_H);
+        b.setColor(Palette.CTA);
+        game.tex.roundedPatch(1).draw(b, INVITE_X + 10, INVITE_Y + 10, 4, INVITE_H - 20);
         b.setColor(Color.WHITE);
         String label = game.isHosting() ? "INVITE FRIENDS" : "INVITE MORE";
         if (invite.alt() != null) label += "  ·  WI-FI + TAILSCALE";
         game.fonts.draw(b, FontStyle.BODY_16, label, INVITE_X + 28, INVITE_Y + INVITE_H - 12, Palette.TEXT_MUTED, Align.left);
         String code = invite.code();
         FontStyle style = code != null && code.length() > 11 ? FontStyle.BUTTON_24 : FontStyle.TITLE_32;
-        game.fonts.draw(b, style, code != null ? code : invite.host(), INVITE_X + 28, INVITE_Y + 58, Palette.GOLD, Align.left);
+        game.fonts.draw(b, style, code != null ? code : invite.host(), INVITE_X + 28, INVITE_Y + 58, Palette.TEXT, Align.left);
         game.fonts.draw(b, FontStyle.MONO_14, invite.link(), INVITE_X + 28, INVITE_Y + 22, Palette.TEXT_MUTED, Align.left);
     }
 
@@ -250,12 +249,12 @@ public final class LobbyScreen extends BaseScreen {
         float alpha = p.connected() ? 1f : 0.4f;
         Color seat = Palette.player(p.colorIdx());
         b.setColor(tmp().set(p.id() == game.model.myId ? Palette.PANEL_LIGHT : Palette.PANEL).mul(1, 1, 1, 0.92f * alpha));
-        game.tex.roundedPatch(12).draw(b, x, y, CARD_W, CARD_H);
+        game.tex.roundedPatch(3).draw(b, x, y, CARD_W, CARD_H);
         b.setColor(tmp().set(seat).mul(1, 1, 1, alpha));
         game.tex.roundedPatch(3).draw(b, x, y + 8, 5, CARD_H - 16);
         float hopT = (time - hopAt[i]) / HOP;
-        float hop = hopT >= 0 && hopT < 1 ? MathUtils.sin(hopT * MathUtils.PI) * 8 : 0;
-        float pop = joinAt[i] < 0 ? 1f : Interpolation.swingOut.apply(MathUtils.clamp((time - joinAt[i]) / 0.4f, 0, 1));
+        float hop = hopT >= 0 && hopT < 1 ? MathUtils.sin(hopT * MathUtils.PI) * 3 : 0;
+        float pop = joinAt[i] < 0 ? 1f : Interpolation.pow2Out.apply(MathUtils.clamp((time - joinAt[i]) / 0.25f, 0, 1));
         game.avatars.draw(b, p.avatarIdx(), p.colorIdx(), x + 34, y + CARD_H / 2 + hop, PORTRAIT * pop, alpha);
         BadgeRenderer.draw(b, game.tex, p.colorIdx(), x + CARD_W - 16, y + CARD_H - 15, 14, tmp().set(seat).mul(1, 1, 1, alpha));
         b.setColor(tmp().set(Palette.team(p.team())).mul(1, 1, 1, alpha));
@@ -271,12 +270,12 @@ public final class LobbyScreen extends BaseScreen {
         Color chipColor = !p.connected() ? Palette.DANGER : ready ? Palette.SUCCESS : Palette.STROKE;
         float chipW = game.fonts.width(FontStyle.BODY_16, chip) + 18;
         drawChip(b, x + 64, y + 9, chipW, chip, chipColor, ready ? Palette.BG_DEEP : Palette.TEXT);
-        if (p.bot()) drawChip(b, x + 70 + chipW, y + 9, game.fonts.width(FontStyle.BODY_16, "BOT") + 16, "BOT", Palette.VIOLET, Palette.TEXT);
+        if (p.bot()) drawChip(b, x + 70 + chipW, y + 9, game.fonts.width(FontStyle.BODY_16, "BOT") + 16, "BOT", Palette.STROKE, Palette.TEXT_MUTED);
     }
 
     private void drawChip(Batch b, float x, float y, float w, String text, Color bg, Color fg) {
         b.setColor(bg);
-        game.tex.roundedPatch(10).draw(b, x, y, w, 24);
+        game.tex.roundedPatch(3).draw(b, x, y, w, 24);
         b.setColor(Color.WHITE);
         game.fonts.drawCentered(b, FontStyle.BODY_16, text, x + w / 2, y + 12, fg);
     }
@@ -284,11 +283,10 @@ public final class LobbyScreen extends BaseScreen {
     private void drawEmptySeat(Batch b, int i) {
         float x = cardX(i), y = cardY(i);
         b.setColor(Palette.STROKE);
-        game.tex.dashedPatch(12).draw(b, x, y, CARD_W, CARD_H);
-        float pulse = 0.45f + 0.35f * (0.5f + 0.5f * MathUtils.sin(time * 3 + i));
+        game.tex.dashedPatch(3).draw(b, x, y, CARD_W, CARD_H);
         b.setColor(Color.WHITE);
-        game.fonts.draw(b, FontStyle.BODY_16, "Open", x + 16, y + CARD_H / 2 + 8,
-                tmp().set(Palette.TEXT_MUTED).mul(1, 1, 1, pulse), Align.left);
+        game.fonts.draw(b, FontStyle.BODY_16, "OPEN", x + 16, y + CARD_H / 2 + 8,
+                tmp().set(Palette.TEXT_MUTED).mul(1, 1, 1, EMPTY_SEAT_ALPHA), Align.left);
     }
 
     private void drawCountdown(Batch b) {
@@ -307,7 +305,7 @@ public final class LobbyScreen extends BaseScreen {
         var font = game.fonts.get(FontStyle.TITLE_96);
         float old = font.getData().scaleX;
         font.getData().setScale(old * scale);
-        game.fonts.drawCentered(b, FontStyle.TITLE_96, String.valueOf(number), 480, 290, Palette.GOLD);
+        game.fonts.drawCentered(b, FontStyle.TITLE_96, String.valueOf(number), 480, 290, Palette.TEXT);
         font.getData().setScale(old);
     }
 }

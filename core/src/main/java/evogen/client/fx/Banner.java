@@ -43,13 +43,13 @@ public final class Banner {
         if (text == null) return;
         float scale, alpha = 1f;
         if (age < IN) {
-            scale = 3f - 2f * Interpolation.bounceOut.apply(age / IN);
+            scale = 1.25f - 0.25f * Interpolation.pow3Out.apply(age / IN);
             alpha = Math.min(1f, age / 0.12f);
         } else if (age < IN + hold) {
-            scale = 1f + 0.04f * MathUtils.sin((age - IN) * 12f) * (1 - (age - IN) / Math.max(hold, 0.01f));
+            scale = 1f;
         } else {
             float t = (age - IN - hold) / OUT;
-            scale = 1f + t * 1.5f;
+            scale = 1f + t * 0.1f;
             alpha = 1 - t;
         }
         float slab = Math.min(1f, age / 0.2f) * alpha;

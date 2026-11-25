@@ -20,7 +20,7 @@ public final class MenuScreen extends BaseScreen {
     private static final float LOGO_BOTTOM = 318, LOGO_WIDTH = 440;
     private static final float BUTTON_W = 300, PLAY_H = 60, BUTTON_H = 48, BUTTON_GAP = 10, BUTTONS_TOP = 284;
     private static final float[] PET_X = {95, 195, 765, 865};
-    private static final float PET_Y = 70, PET_SCALE = 0.62f, TURNTABLE_DEG_S = 30f;
+    private static final float PET_Y = 70, PET_SCALE = 0.62f, TURNTABLE_DEG_S = 12f;
     private static final float VOLUME_STEP = 0.1f;
     private static final float SETTINGS_W = 420, SETTINGS_H = 300, SCRIM_ALPHA = 0.7f;
     private static final float QUIT_CONFIRM_SECONDS = 3f;
@@ -50,10 +50,10 @@ public final class MenuScreen extends BaseScreen {
         menu.add(quit).row();
         stage.addActor(menu);
         replays = game.ui.button("REPLAYS", "small", () -> game.setScreenWithFade(new ReplayScreen(game)));
-        replays.setBounds(960 - REPLAYS_W - REPLAYS_MARGIN, REPLAYS_MARGIN + 30, REPLAYS_W, REPLAYS_H);
+        replays.setBounds(960 - REPLAYS_W - REPLAYS_MARGIN, 540 - REPLAYS_MARGIN - REPLAYS_H, REPLAYS_W, REPLAYS_H);
         stage.addActor(replays);
         editor = game.ui.button("TRACK EDITOR", "small", () -> game.setScreenWithFade(new TrackEditorScreen(game)));
-        editor.setBounds(960 - REPLAYS_W - REPLAYS_MARGIN - EDITOR_W - 8, REPLAYS_MARGIN + 30, EDITOR_W, REPLAYS_H);
+        editor.setBounds(960 - REPLAYS_W - REPLAYS_MARGIN - EDITOR_W - 8, 540 - REPLAYS_MARGIN - REPLAYS_H, EDITOR_W, REPLAYS_H);
         stage.addActor(editor);
 
         settings.setBackground(game.ui.panel());
