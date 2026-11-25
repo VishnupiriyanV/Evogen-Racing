@@ -159,10 +159,6 @@ public final class RaceView {
             else hud.lowerThird("LAP " + lap, "OF " + track.laps, Palette.NEON_CYAN);
         }
 
-        @Override public void fastestLap(int id, float seconds) {
-            hud.lowerThird("FASTEST LAP", nameOf(id).toUpperCase() + "  " + BroadcastHud.lapTime(seconds), BroadcastHud.fastestLapColor());
-        }
-
         @Override public void finished(int id, int position) {
             hud.lowerThird(nameOf(id).toUpperCase() + " FINISHES P" + position, null, Palette.GOLD);
         }
@@ -264,8 +260,12 @@ public final class RaceView {
         boolean overall = lapTicks < fastestLap;
         if (overall) fastestLap = lapTicks;
         if (id == myId) hud.showLapTime(lapTicks * TICK_SECONDS, LapRating.of(lapTicks, best, sessionBefore).color(), time);
-        if (!qualifying) return;
         float seconds = lapTicks * TICK_SECONDS;
+        if (!qualifying) {
+            // the official lap time from the server, so the banner always agrees with the results
+            if (overall) hud.lowerThird("FASTEST LAP", nameOf(id).toUpperCase() + "  " + BroadcastHud.lapTime(seconds), BroadcastHud.fastestLapColor());
+            return;
+        }
         if (overall) {
             hud.lowerThird(id == myId ? "PROVISIONAL POLE" : nameOf(id).toUpperCase() + " ON PROVISIONAL POLE",
                     BroadcastHud.lapTime(seconds), BroadcastHud.fastestLapColor());

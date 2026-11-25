@@ -1,8 +1,7 @@
 package evogen.client;
 
-import java.util.ArrayDeque;
+import evogen.client.games.race.EarlyTrackMessages;
 import evogen.common.net.Connection;
-import evogen.common.net.MsgType;
 import evogen.netclient.ClientModel;
 import evogen.netclient.ClientSession;
 import evogen.netclient.NetEvent;
@@ -14,13 +13,11 @@ import evogen.netclient.NetEvent;
  * driver's ready flag and hands its track messages to the right half of {@code GameScreen}.
  */
 public final class LocalSeat {
-    /** Track messages kept until the right-hand view exists (EV_TRACK must not be lost). */
-    private static final int MAX_PENDING = 512;
-
     public final ClientModel model = new ClientModel();
     private final ClientSession session;
     private final String name;
-    private final ArrayDeque<NetEvent.Message> pending = new ArrayDeque<>();
+    /** Track messages kept until the right-hand view exists (EV_TRACK must not be lost, even if it beats PART_START). */
+    private final EarlyTrackMessages pending = new EarlyTrackMessages();
     private Boolean sentReady;
     private String failure;
 
@@ -53,11 +50,10 @@ public final class LocalSeat {
 
     private void onMessage(NetEvent.Message m) {
         if (m.channel() == Connection.CH_SESSION) {
-            if (m.type() == MsgType.PART_START) pending.clear();
+            pending.onSessionMessage(m.type());
             return;
         }
-        if (pending.size() == MAX_PENDING) pending.poll();
-        pending.add(m);
+        pending.offerAny(m);
     }
 
     /** Next track message for the right-hand view, or null. */

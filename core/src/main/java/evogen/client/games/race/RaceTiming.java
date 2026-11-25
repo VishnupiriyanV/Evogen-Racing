@@ -8,7 +8,6 @@ final class RaceTiming {
 
     interface Listener {
         void leaderLap(int lap, boolean finalLap);
-        void fastestLap(int id, float seconds);
         void finished(int id, int position);
     }
 
@@ -20,12 +19,10 @@ final class RaceTiming {
     private final float[] progress = new float[max];
     private final int[] lap = new int[max];
     private final boolean[] finished = new boolean[max], known = new boolean[max];
-    private final float[] lapStart = new float[max];
     private final int[] finishPos = new int[max];
     private int finishers;
     final int[] order;
     private int leaderLapShown = 1;
-    private float bestLap = Float.MAX_VALUE;
     private boolean started;
 
     RaceTiming(Track track, int[] seats) {
@@ -71,21 +68,12 @@ final class RaceTiming {
     void start(float now) {
         if (started) return;
         started = true;
-        for (int id : seats) lapStart[id] = now;
     }
 
     void update(int id, float x, float y, int laps, int nextCp, boolean fin, float now, Listener l) {
         float a = arcRaw(x, y);
         if (nextCp == 1 && a > (cp1Arc + lapLength) / 2) a -= lapLength;
         progress[id] = laps * lapLength + a;
-        if (known[id] && laps > lap[id] && started && laps <= track.laps) {
-            float t = now - lapStart[id];
-            lapStart[id] = now;
-            if (t > 0 && t < bestLap) {
-                bestLap = t;
-                l.fastestLap(id, t);
-            }
-        }
         lap[id] = laps;
         if (fin && !finished[id]) {
             finishPos[id] = ++finishers;

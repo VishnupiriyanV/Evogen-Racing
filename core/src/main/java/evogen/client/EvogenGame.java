@@ -35,6 +35,7 @@ import evogen.client.fx.MenuBackground;
 import evogen.client.fx.ScreenShake;
 import evogen.client.fx.TextureFactory;
 import evogen.client.games.GameRenderContext;
+import evogen.client.games.race.EarlyTrackMessages;
 import evogen.client.input.GamepadInput;
 import evogen.client.input.GlobalKeys;
 import evogen.client.three.Models;
@@ -547,11 +548,19 @@ public final class EvogenGame extends Game {
         if (targetScreen() instanceof BaseScreen s) s.onNetEvent(e);
     }
 
+    private final EarlyTrackMessages early = new EarlyTrackMessages();
+
     private void routeMessage(NetEvent.Message m) {
         if (m.channel() == Connection.CH_SESSION) {
+            early.onSessionMessage(m.type());
             switch (m.type()) {
                 case MsgType.STANDINGS -> setScreenWithFade(new StandingsScreen(this));
-                case MsgType.PART_START -> setScreenWithFade(new GameScreen(this));
+                case MsgType.PART_START -> {
+                    GameScreen gs = new GameScreen(this);
+                    // model.apply already ran, so model.part is the new part; events that beat PART_START go in first
+                    early.drainFor(model.part.code, msg -> gs.onGameMessage(msg.type(), ByteBuffer.wrap(msg.body())));
+                    setScreenWithFade(gs);
+                }
                 case MsgType.PART_END -> setScreenWithFade(new ClassificationScreen(this));
                 case MsgType.SESSION_END -> setScreenWithFade(new FinalScreen(this));
                 case MsgType.PLAYER_STATUS -> playerStatusToast(m.body());
@@ -559,6 +568,8 @@ public final class EvogenGame extends Game {
             }
         } else if (targetScreen() instanceof GameScreen gs) {
             gs.onGameMessage(m.type(), ByteBuffer.wrap(m.body()));
+        } else {
+            early.offer(m);
         }
     }
 
