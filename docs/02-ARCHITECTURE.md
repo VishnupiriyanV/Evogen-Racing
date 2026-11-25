@@ -284,7 +284,7 @@ Server CLI (`ServerConfig`), `--key=value`:
 | `--log-dir` | `logs` | log/CSV output folder |
 
 Client: name, last host, avatar, volumes and the host's calendar are saved in libGDX `Preferences`
-(`"evogen-racing"`). Launcher args `--host=IP --join=CODE --name=N --autoconnect --autohost
+(`"evogen-racing"`). Launcher args `--host=IP --join=CODE --watch=CODE --name=N --autoconnect --autohost
 --autoready --preset=lan --debug --title=T` for scripted demos.
 
 ## 7. Error handling policy

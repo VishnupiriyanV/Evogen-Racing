@@ -411,7 +411,7 @@ public final class RaceScene3D implements Disposable {
         float deg = roadDegAt(track.cpX[0], track.cpY[0]);
         float ux = MathUtils.cosDeg(deg), uz = -MathUtils.sinDeg(deg), vx = -uz, vz = ux;
         float cx = track.cpX[0] * U, cz = -track.cpY[0] * U;
-        Model stand = models.file("models/race/grandStandCovered.obj");
+        Model stand = models.file(evogen.client.services.AssetPaths.MODEL_GRANDSTAND);
         if (stand != null) {
             for (int k = -2; k <= 1; k++) {
                 ModelInstance s = new ModelInstance(stand);
@@ -423,9 +423,9 @@ public final class RaceScene3D implements Disposable {
                 stands.add(tmp2.x, tmp2.z);
             }
         }
-        Model lamp = models.file("models/race/lightPostLarge.obj");
-        Model tree = models.file("models/race/treeLarge.obj");
-        Model small = models.file("models/race/treeSmall.obj");
+        Model lamp = models.file(evogen.client.services.AssetPaths.MODEL_LAMP_POST);
+        Model tree = models.file(evogen.client.services.AssetPaths.MODEL_TREE);
+        Model small = models.file(evogen.client.services.AssetPaths.MODEL_TREE_SMALL);
         int n = track.xs.length;
         if (lamp != null) {
             for (int i = 0; i < n; i += 3) {

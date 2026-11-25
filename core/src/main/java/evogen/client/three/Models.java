@@ -145,8 +145,18 @@ public final class Models implements Disposable {
         return t;
     }
 
+    /** Materials named "..._glow" in an OBJ (LED heads, light strips) shine at night: emissive = their diffuse. */
+    static final String GLOW_SUFFIX = "_glow";
+
     public Model file(String path) {
-        return assets.model(path);
+        Model m = assets.model(path);
+        if (m == null) return null;
+        for (Material mat : m.materials) {
+            if (mat.id == null || !mat.id.endsWith(GLOW_SUFFIX) || mat.has(ColorAttribute.Emissive)) continue;
+            ColorAttribute d = (ColorAttribute) mat.get(ColorAttribute.Diffuse);
+            if (d != null) mat.set(ColorAttribute.createEmissive(d.color));
+        }
+        return m;
     }
 
     public static ModelInstance tint(ModelInstance inst, Color c) {

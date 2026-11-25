@@ -56,7 +56,8 @@ public final class ConnectScreen extends BaseScreen {
 
         String launchName = game.launchOption("name");
         String launchJoin = game.launchOption("join");
-        String launchHost = launchJoin != null ? launchJoin : game.launchOption("host");
+        String launchWatch = game.launchOption("watch"); // like --join, but as a spectator (TV cameras)
+        String launchHost = launchJoin != null ? launchJoin : launchWatch != null ? launchWatch : game.launchOption("host");
         nameField = new TextField(launchName != null ? launchName : game.settings.name(), skin);
         nameField.setMaxLength(16);
         hostField = new TextField(launchHost != null ? launchHost : game.settings.host(), skin);
@@ -98,6 +99,7 @@ public final class ConnectScreen extends BaseScreen {
         hostField.setMessageText("192.168.1.23 or 7K3MQ-2PAXB");
         if (game.launchOption("autohost") != null) host();
         else if (game.launchOption("autoconnect") != null || launchJoin != null) join();
+        else if (launchWatch != null) watch();
     }
 
     private Table calendarPicker(String savedCsv) {

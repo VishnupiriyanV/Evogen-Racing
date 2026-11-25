@@ -15,7 +15,7 @@ public final class SplashScreen extends BaseScreen {
             "F8 adds a bot to the lobby",
             "Qualifying sets the grid: your best lap is your start slot"};
 
-    private static final String[] DIRECT_OPTIONS = {"autohost", "autoconnect", "join", "host"};
+    private static final String[] DIRECT_OPTIONS = {"autohost", "autoconnect", "join", "watch", "host"};
 
     private boolean loaded;
     private boolean leaving;
