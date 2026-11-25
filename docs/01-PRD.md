@@ -8,7 +8,7 @@
 | Platform | Desktop (Windows, Linux, macOS). Java 25 LTS |
 | Client tech | libGDX 1.14.2, LWJGL3 backend, 3D view of a 2D fixed-point simulation |
 | Server tech | Pure Java, headless, no third-party runtime dependencies |
-| History | Phase 1 shipped *Mini Party* (five minigames). On 2026-10-22 the project became race-only (branch `evogen-racing`) |
+| History | Started as *Mini Party* (five minigames); on 2026-10-22 it became race-only (branch `evogen-racing`) |
 
 ## 1. Problem and goal
 
@@ -19,7 +19,7 @@ LAN under injected loss and latency, look good enough to demo, and expose the ne
 diagnostics so an examiner can see the protocol working.
 
 **Goal:** a championship of race weekends (qualifying + race on each track of a calendar) on top of
-the Phase 1 transport, then a Phase 2 of networking features measured with the existing tooling.
+the custom transport, then a set of networking features, each measured with the project's own tooling.
 
 ## 2. Users
 
@@ -27,7 +27,7 @@ the Phase 1 transport, then a Phase 2 of networking features measured with the e
 |---|---|
 | **Drivers** (2–4 on a LAN or a tailnet) | Join by invite code or IP, pick a portrait, ready up, race a short championship (about 4 min per track), see who is champion. Never stuck. |
 | **Examiner** | Sees the protocol: netgraph, server ghost vs predicted car, interpolation buffer, delta snapshot sizes, TCP-vs-UDP toggle. Asks "what happens at 10 % loss?" and you press F5. |
-| **Developer (you + the agent)** | Small modules, clear specs, unit tests, bots that race properly, CSV logs for graphs. |
+| **Developer** | Small modules, clear specs, unit tests, bots that race properly, CSV logs for graphs. |
 
 ## 3. Scope
 
@@ -49,7 +49,6 @@ the Phase 1 transport, then a Phase 2 of networking features measured with the e
 - Accounts, persistence between championships, matchmaking servers.
 - Web builds. Localisation.
 - Physics engines. Any networking or serialisation library.
-- Everything listed under Phase 2 (§6) until its card is done.
 
 ## 4. Functional requirements
 
@@ -133,21 +132,21 @@ the Phase 1 transport, then a Phase 2 of networking features measured with the e
 | NFR-5 | Datagrams ≤ 1200 bytes. A remote car costs ≤ 10 bytes per tick with delta encoding. | `RaceCodecTest` + netgraph |
 | NFR-6 | Header is exactly 12 bytes, big-endian, as specified. | `HeaderTest` |
 | NFR-7 | Zero third-party runtime dependencies in `common`, `server`, `netclient`. The client may use libGDX (+freetype). | Gradle files review |
-| NFR-8 | No `float`/`double` in `common/src/main`. | grep in `.claude/rules/common-determinism.md` |
+| NFR-8 | No `float`/`double` in `common/src/main`. | `DeterminismRulesTest` |
 | NFR-9 | The game starts and is playable with an empty `assets/` folder. | manual test |
-| NFR-10 | Works between two machines on a private LAN, and over Tailscale, with the firewall rules in docs/00. | manual test per networking card |
+| NFR-10 | Works between two machines on a private LAN, and over Tailscale, with the firewall rules in the README. | manual test per networking feature |
 | NFR-11 | No GC pause > 20 ms during a race (`-Xlog:gc`). | gc log |
 | NFR-12 | Player identity is colour + shape badge everywhere, readable for colour-blind players. Pink `#FF6EA8` is reserved for diagnostics. | visual review |
 | NFR-13 | A late packet from qualifying can never affect the race: every game message carries the weekend part. | `SessionTest` |
 
-## 6. Phase 2 (task cards in `docs/07-TASKS.md`)
+## 6. Feature groups
 
 | Group | Features |
 |---|---|
-| **Networking** (`E-NET-*`) | redundant inputs in every INPUT_CMD; adaptive interpolation delay from measured jitter; 8–16 cars with a per-packet byte budget and priority snapshots; server input buffer with client time dilation; car-contact prediction; congestion control; packet authentication (HMAC) and a challenge handshake; LAN discovery by UDP broadcast; MTU discovery; IPv6; NAT hole punching with a small rendezvous server |
-| **Game modes** (`E-GAME-*`) | fastest-lap bonus point; slipstream; richer handling (grip, drift); weather; elimination races; team racing; replays and a ghost time trial from the deterministic sim; a track editor |
-| **Tooling** (`E-TOOL-*`) | scripted experiments with graphs; an hour-long 16-bot soak; a live web dashboard on the server; spectator clients; a browser viewer; dissector checks |
-| **Platform** (`E-PLAT-*`) | gamepad; local split-screen next to online play; Android build |
+| **Networking** | redundant inputs in every INPUT_CMD; adaptive interpolation delay from measured jitter; 8–16 cars with a per-packet byte budget and priority snapshots; server input buffer with client time dilation; car-contact prediction; congestion control; packet authentication (HMAC) and a challenge handshake; LAN discovery by UDP broadcast; MTU discovery; IPv6; NAT hole punching with a small rendezvous server |
+| **Game modes** | fastest-lap bonus point; slipstream; richer handling (grip, drift); weather; elimination races; team racing; replays and a ghost time trial from the deterministic sim; a track editor |
+| **Tooling** | scripted experiments with graphs; an hour-long 16-bot soak; a live web dashboard on the server; spectator clients; a browser viewer; dissector checks |
+| **Platform** | gamepad; local split-screen next to online play |
 
 ## 7. User flow
 
@@ -161,10 +160,10 @@ Esc on track opens a pause overlay (Resume / volume / Leave). Leave returns to C
 
 ## 8. Success criteria
 
-- **Pivot done (2026-10-22):** `./gradlew build` green; two bots complete qualifying, race and
+- **Race weekend works:** `./gradlew build` green; two bots complete qualifying, race and
   podium over the network in `ClientServerIT`; a human + bot championship runs on screen.
-- **Phase 2 networking:** each E-NET card ships with a measured before/after number in
-  `docs/STATUS.md` → Measurements (e.g. correction size at 5 % loss with and without redundant inputs).
+- **Networking features:** each one ships with a measured before/after number in
+  `docs/09-RESULTS.md` (e.g. correction size at 5 % loss with and without redundant inputs).
 - **Report-ready:** the experiments in `docs/08-TESTING.md` produce graphs from CSVs.
 - **Freeze:** clean clone → `./gradlew build packageAll` → runs on a machine that is not yours.
 
@@ -173,8 +172,8 @@ Esc on track opens a pause overlay (Resume / volume / Leave). Leave returns to C
 | Risk | Mitigation |
 |---|---|
 | Campus Wi-Fi blocks client-to-client traffic | phone hotspot, own switch, or Tailscale (invite codes carry both addresses) |
-| Host firewall drops joins | firewall commands in docs/00 and the README; the connect screen shows the diagnosis hint |
-| More cars break the 1200-byte limit | E-NET-3 adds a byte budget and priority before raising `MAX_PLAYERS` |
+| Host firewall drops joins | firewall commands in the README; the connect screen shows the diagnosis hint |
+| More cars break the 1200-byte limit | a per-packet byte budget and priority snapshots before raising `MAX_PLAYERS` |
 | Determinism drift | fixed-point `common`, expected-hash test, own car sent at full precision |
-| Agent rewrites protocol code wrongly | reference code with tests is copied, not rewritten; protocol-reviewer on every diff |
-| Scope creep in Phase 2 | the report-critical cards come first (docs/00 roadmap) |
+| Protocol regressions | wire-level unit tests for every codec, a loss/reorder/duplication test of the transport, a Wireshark dissector |
+| Scope creep | report-critical networking features first; tyre wear, kart mode and Android were cut |

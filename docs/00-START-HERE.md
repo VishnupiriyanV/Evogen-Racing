@@ -62,7 +62,7 @@ Open a terminal in the repo root and run `claude`. For **each task card** in `do
 
 1. `/clear` (fresh context; the docs carry the state, not the chat history).
 2. Switch to **plan mode** (Shift+Tab) so Claude can read but not edit.
-3. Type `/implement-task E-NET-2` (any card id; with no id it picks the first unticked one in
+3. Type `/implement-task` (any card id; with no id it picks the first unticked one in
    `docs/STATUS.md`).
 4. **Review the plan.** Reject it if it touches files the card does not list, invents features or
    skips tests.
@@ -71,7 +71,7 @@ Open a terminal in the repo root and run `claude`. For **each task card** in `do
 6. Check the 🧑 items yourself (anything visual or multi-machine).
 7. Commit with the suggested message (or let Claude commit if you said so). You push.
 
-Use a stronger model for planning the cards marked *hard* (E-NET-1, E-NET-5, E-NET-9, E-PLAT-2).
+Use a stronger model for planning the cards marked *hard* (,).
 If Claude loops on the same error three times, press Esc, `/clear`, paste the error and say "use
 the verify-and-debug skill". Long-running commands (server, client) are best started by you in a
 separate terminal.
@@ -88,8 +88,7 @@ says what it depends on.
 | Tooling | `E-TOOL-*` | automated experiments with graphs, bot soak test, live web dashboard, spectators, browser viewer, Wireshark dissector checks |
 | Platform | `E-PLAT-*` | gamepad, split-screen, Android |
 
-The networking group is the one the report is marked on. If time is short, do E-NET-1, E-NET-2,
-E-NET-3, E-NET-7 and E-TOOL-1 first: they produce the numbers for the report.
+The networking group is the one the report is marked on. If time is short, do, and first: they produce the numbers for the report.
 
 ## What you must do personally
 

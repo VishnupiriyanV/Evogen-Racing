@@ -113,24 +113,23 @@ and make sure its Java level is 25 (liftoff's "Java version" field; otherwise ad
 ## 3. Packages and classes
 
 Paths: `<module>/src/main/java/<package path>/<Class>.java`. Tests mirror under `src/test/java`.
-**(R)** = copy from `docs/reference/` verbatim.
 
 ### 3.1 `common`
 
 | Package | Class | Responsibility |
 |---|---|---|
-| `evogen.common.net` | `Header` (R) | 12-byte header read/write |
-| | `Seq` (R) | wrap-safe 16-bit compare/diff |
-| | `AckTracker` (R) | received-seq window → ack/ackBits |
-| | `RttEstimator` (R) | RFC 6298 SRTT/RTTVAR/RTO, integer µs |
-| | `Connection` (R) | reliability engine for one peer (channels, resend, ordering, heartbeat) |
+| `evogen.common.net` | `Header` | 12-byte header read/write |
+| | `Seq` | wrap-safe 16-bit compare/diff |
+| | `AckTracker` | received-seq window → ack/ackBits |
+| | `RttEstimator` | RFC 6298 SRTT/RTTVAR/RTO, integer µs |
+| | `Connection` | reliability engine for one peer (channels, resend, ordering, heartbeat) |
 | | `MsgType` | `public static final int` message codes from docs/03 + `name(int)` for logs |
 | | `Ports` | `UDP = 47000`, `TCP = 47001` |
 | | `ByteIO` | `putString/getString` (u8 length + UTF-8), `putU8/getU8`, `putU16/getU16`, `putI16`, `getU32` |
 | | `TcpFrames` | length-prefixed lobby framing over `DataInputStream/DataOutputStream` |
 | | `ConditionerProfile` | record: name, oneWayDelayMs, jitterMs, lossPct, dupPct, reorder; presets PERFECT/LAN/WIFI/BAD |
 | | `Conditioner` | delays/drops/duplicates/reorders datagrams in each direction; `pump(now, …)` releases due ones |
-| `evogen.common.math` | `Fixed` (R), `FixedTrig` (R) | Q16.16 helpers, integer trig |
+| `evogen.common.math` | `Fixed`, `FixedTrig` | Q16.16 helpers, integer trig |
 | `evogen.common.util` | `Log` | levels, `[hh:mm:ss.SSS][thread][LVL] msg`, optional file |
 | `evogen.common.game` | `GameConstants` | `TICK_HZ = 30`, `TICK_NS = 33_333_333L`, `MAX_PLAYERS = 4`, `MIN_PLAYERS = 2` |
 | | `PlayerInfo` | record (id, name, avatarIdx, colorIdx, isBot) + `write/read(ByteBuffer)` |
@@ -138,7 +137,7 @@ Paths: `<module>/src/main/java/<package path>/<Class>.java`. Tests mirror under 
 | | `SessionCodec` | encode/decode JOIN_REQ/ACK, DISCONNECT, SESSION_START, STANDINGS, PART_START, PART_END, SESSION_END, PLAYER_STATUS |
 | | `LobbyCodec` | encode/decode HELLO, WELCOME, LOBBY_STATE, SET_READY, SET_AVATAR, REJECT |
 | | `WeekendPart` | enum with explicit wire `code`: QUALIFYING(1), RACE(2); first byte of every game message |
-| `evogen.common.game.race` | `Buttons` (R), `Track` (R), `Tracks` (R), `CarState` (R), `CarSim` (R) | deterministic car sim; four circuits |
+| `evogen.common.game.race` | `Buttons`, `Track`, `Tracks`, `CarState`, `CarSim` | deterministic car sim; four circuits |
 | | `CarCollisions` | integer-only car-to-car contact (every part) |
 | | `Paddock` | the qualifying paddock beside the start straight: strip and garage slots (`Track.withPaddock()`) |
 | | `RaceCodec` | snapshot write/read (own car full precision, remote quantised + delta), INPUT_CMD, EV_TRACK, EV_LAP |
@@ -272,11 +271,11 @@ Server CLI (`ServerConfig`), `--key=value`:
 | `--track` | — | alias of `--calendar` (one track) |
 | `--laps` | 3 | race laps (1–99) |
 | `--quali-seconds` | 60 | qualifying length; `0` skips qualifying (grid = seat order) |
-| `--tracks-dir` | `tracks` | folder of custom `*.trk` circuits (E-GAME-6); they join the calendar by name |
+| `--tracks-dir` | `tracks` | folder of custom `*.trk` circuits; they join the calendar by name |
 | `--weather` | `dry` | `wet`, or `random` (35 % wet per track, from the seed): rain cuts grip and traction |
-| `--damage` | off | `on`: hard hits on barriers and cars cost top speed and acceleration for the rest of the race (E-GAME-12) |
-| `--mode` | race | `elimination`: last car out at the end of every lap from lap 2 (E-GAME-8, docs/04 §4b) |
-| `--sprint` | off | `on`: reverse-grid sprint after qualifying (E-GAME-10, docs/04 §4a) |
+| `--damage` | off | `on`: hard hits on barriers and cars cost top speed and acceleration for the rest of the race |
+| `--mode` | race | `elimination`: last car out at the end of every lap from lap 2 (docs/04 §4b) |
+| `--sprint` | off | `on`: reverse-grid sprint after qualifying (docs/04 §4a) |
 | `--bots` | 0 | parsed but ignored by the headless server; use `:netclient:runBot` |
 | `--conditioner` | `perfect` | server-side preset (client has its own, F5) |
 | `--snapshot-mode` | `delta` | `naive`, `quant`, `delta` (experiment 3) |

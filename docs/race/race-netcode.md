@@ -5,7 +5,7 @@ the authoritative server (snap + replay pending inputs), and draws other cars 10
 interpolating snapshots (dead-reckoning up to 250 ms, then freezing). Snapshots are per-viewer,
 quantised and delta-encoded against the last snapshot the viewer acknowledged.
 
-This is the most valuable piece of the project. It was built in Phase 1 (done). The same code runs
+This is the most valuable piece of the project. The same code runs
 both parts of a race weekend (`docs/04-RACE-WEEKEND.md`): qualifying (§13) and the race.
 
 ## 1. Rules
@@ -22,7 +22,7 @@ both parts of a race weekend (`docs/04-RACE-WEEKEND.md`): qualifying (§13) and 
 
 ## 2. Shared simulation (`common`, reference code — copy, do not rewrite)
 
-`docs/reference/common/game/race/`: `Buttons`, `Track`, `Tracks`, `CarState`, `CarSim`.
+`common/src/main/java/evogen/common/game/race/`: `Buttons`, `Track`, `Tracks`, `CarState`, `CarSim`.
 World: 960 × 540 px, **y-up**, heading 0 = east, counter-clockwise positive (binary angle u16).
 Positions Q16.16 px, speed Q16.16 px/tick. One `CarSim.step` = one tick = one input.
 
@@ -105,7 +105,7 @@ remotes: for each other seat r: cur = history[tick & 63][r]
     if useDelta: base = history[baselineTick[v] & 63][r]; mask = diff(cur, base); put id, mask, changed fields
     else:        put id, all fields (naive floats or quantised)
 ```
-**Priority snapshots (E-NET-2, `SnapshotPriority`).** With `--priority=on` (default) the remotes are
+**Priority snapshots (`SnapshotPriority`).** With `--priority=on` (default) the remotes are
 chosen per viewer inside `--snapshot-budget` bytes per datagram (default 400, header included; the fixed
 part is 45 B). Each tick each car's accumulator grows by its weight for this viewer — base 1, +4 within
 600 px of track distance, +2 up to 480 px ahead, +4 for the car directly ahead/behind in the running
@@ -135,7 +135,7 @@ first — the newest N pending inputs, N = `--input-redundancy` (default 3, `Rac
 the server accepts up to `RaceCodec.MAX_INPUTS` = 8). Redundancy recovers a lost packet with zero added
 latency for 3 bytes per extra input; an input is only skipped when every packet carrying it is lost.
 The server logs `input stats <s> s: id=skipped/starved ...` per player every 10 s and when a part ends
-(E-NET-3; measured table in `docs/STATUS.md` → Measurements).
+(measured table in `docs/09-RESULTS.md`).
 
 ## 6. Client prediction (`RacePredictor`, `netclient`)
 
@@ -225,7 +225,7 @@ update phase / ticksLeft / laps.
 smoothed); the tyre loop fades in when steering or off track above 55 % of top speed. Both stop in
 `dispose()`. Missing files mean silence, as for every sound.
 
-**Drawing.** The original 2D layer plan below is kept for reference; Phase 1 replaced it with the 3D
+**Drawing.** The original 2D layer plan below is kept for reference; the game replaced it with the 3D
 night circuit, cars and broadcast HUD described in §12. The F4 debug content is unchanged.
 
 **Original 2D layers (superseded):**
@@ -253,7 +253,7 @@ target the next centreline point; switch target within 45 px; steer if heading e
 throttle when |error| < 0.9 rad or speed < 3 px/tick, else brake. Add per-bot personality: a random
 target offset of ±10 px and a 0–6 tick reaction delay so bots do not drive in a perfect line.
 
-**Traffic (2026-11-19, `RaceDriver`).** Other cars come in as x, y, heading, speed from the newest snapshot and are
+**Traffic (`RaceDriver`).** Other cars come in as x, y, heading, speed from the newest snapshot and are
 moved on by `predictor.pendingCount()` ticks first, because my predicted car is that far ahead of the snapshot (before,
 bots steered at where cars *were*, about one round trip behind, and drove into them). A car ahead in my corridor caps the
 target speed (gap 46 px, so a bot follows instead of ramming); a blocker makes the bot try the freer side only if that
@@ -262,7 +262,7 @@ centres); the lane eases at most 0.03 of the half-width per tick; steering has a
 (`BotRacingTest`: one human who ignores everyone plus five bots that see the others 6 ticks late, 12 races): touches
 with the human 857 → 85, bot-bot 4063 → 299, mean finish 99.7 s → 100.1 s.
 
-**Steering (2026-11-19).** A steering tick turns the nose 4°, so every correction is a visible twitch and bots looked
+**Steering.** A steering tick turns the nose 4°, so every correction is a visible twitch and bots looked
 like they wiggled. The driver now knows its reaction delay (`setDelay`, the brain's delay line) and judges the heading
 error after the decisions still in flight, and it turns on at 2 steps of error and off at 1. A lone bot: steering
 changes per second 4.3–7.3 → 2.9–3.7 (`BotRacingTest.aLoneBotDoesNotWiggle`), lap time +1 %.
@@ -292,7 +292,7 @@ changes per second 4.3–7.3 → 2.9–3.7 (`BotRacingTest.aLoneBotDoesNotWiggle
       (full-snapshot fallback).
 - [ ] Interpolation delay adjustable at runtime (`[` / `]`).
 
-## 12. Additions (2026-10-14, requested during development)
+## 12. Additions
 
 These extend the spec above; everything else is unchanged.
 
@@ -314,12 +314,12 @@ These extend the spec above; everything else is unchanged.
   equally and **bump**: they swap the part of their velocity along the contact normal (equal masses,
   restitution 1/4) and keep 127/128 of the rest. Side by side that is a sideways nudge (a slide the
   tyres catch) with forward speed kept; nose to tail the car behind gives speed to the one ahead.
-  (Until 2026-10-27 both cars lost 1/16 of their speed per tick of contact at any angle and kept their
+  (Earlier, both cars lost 1/16 of their speed per tick of contact at any angle and kept their
   sideways velocity, so wheel-to-wheel cars bled speed and bounced off each other every tick.)
   Finished cars are ghosts. Integer-only, fixed pair order, so deterministic. The client predicts
-  contact (E-NET-6); cars within 60–120 px of mine are drawn at the predictor's present-tick copy, and
+  contact; cars within 60–120 px of mine are drawn at the predictor's present-tick copy, and
   corrections (mine and those copies') are eased out at rate 10/s instead of snapping (a jump over
-  40 px snaps). Sparks only on a predicted contact. (2026-10-31) The remote copies carry on straight from a
+  40 px snaps). Sparks only on a predicted contact. The remote copies carry on straight from a
   snapshot a round trip old, so near a car their spot is off by p95 13 px, max 60 on the wifi preset
   (measured per tick against the snapshot of that tick, bot log "near-car present error"): many predicted
   contacts never happen. My predicted car therefore takes **half** of a predicted contact's push and speed
@@ -331,7 +331,7 @@ These extend the spec above; everything else is unchanged.
   (p95 22–45 px at 8–12 ticks) — future inputs are what is unknown — so remote copies stay straight.
 - **Camera.** On tracks larger than the screen the camera follows the local car with a short
   look-ahead (clamped to the world) and a minimap shows the whole circuit.
-- **Night-race presentation (client only, 2026-10-14).** `RaceScene3D` builds the circuit from
+- **Night-race presentation (client only).** `RaceScene3D` builds the circuit from
   `CircuitGeometry` (Catmull-Rom render path, normals, lap distance, signed corner radius) and
   `TrackDressing`: procedural tiled grass, textured asphalt (UVs along the lap), white edge lines,
   red/white kerbs where the radius is under 14 world units (both sides), gravel traps outside corners
@@ -358,7 +358,7 @@ These extend the spec above; everything else is unchanged.
 durationTicks)` where `durationTicks = --quali-seconds × 30`.
 
 - **Laps:** the track is copied with `QUALI_LAPS = 255`, so nobody finishes; `PART_START.laps` says 255.
-- **Contact:** on, as in the race (it was off until 2026-10-27).
+- **Contact:** on, as in the race.
 - **Paddock start:** the track is `withPaddock()`: start slots become garages on a tarmac strip
   beside the start straight (`Paddock`: from the road edge to the barrier line, two columns 18 px
   apart, rows 40 px apart, front slot 24 px before the line, sliding past the line on a short
@@ -377,7 +377,7 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
 - **Client:** `RaceView` sorts the timing tower by best lap (`NO TIME` last), shows lower thirds for
   PERSONAL BEST and PROVISIONAL POLE, and CHEQUERED FLAG when the clock hits zero.
 
-## 14. Slipstream (E-GAME-2)
+## 14. Slipstream
 
 - **Rule** (`Slipstream`, integer only). A car is *in the wake* of another when it is 0 < d ≤ 90 px
   behind it measured along the leader's heading, at most 14 px to either side of the leader's centre
@@ -399,9 +399,9 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
   straight, follower 40 px behind, 4 ticks lag + 3 ticks interpolation): ignoring the tow costs a
   0.36 px correction on 112 of 146 snapshots (40 px in total); predicting it with dead reckoning costs
   0 px. On track the guess is wrong only when the leader turns, brakes or the wake starts/ends between
-  the seen pose and the server's — live numbers in `docs/lanes/sim.md` → Measurements.
+  the seen pose and the server's — live numbers in `docs/09-RESULTS.md`.
 
-## 15. Handling and drift (E-GAME-3)
+## 15. Handling and drift
 
 - **State.** `CarState.lat` = sideways velocity (Q16.16 px/tick, + = to the car's left). `speed`
   stays the velocity along the nose. Position update:
@@ -424,12 +424,12 @@ durationTicks)` where `durationTicks = --quali-seconds × 30`.
   (`03-PROTOCOL.md` §10): `len u8, lat i32`, written only while sliding.
 - **Client.** The tyre loop also squeals in proportion to the slide.
 
-## 16. Tyre wear and pit stops (E-GAME-4): cut
+## 16. Tyre wear and pit stops: cut
 
-Removed on 2026-10-26 at the user's request: no tyre wear, pit lane or pit stops. The own-car extension
+Cut from scope: no tyre wear, pit lane or pit stops. The own-car extension
 is `lat i32` only (`len` 4), `EVENT 1 TRACK` flags bit0 and `ReplayFile` rules bit1 are unused.
 
-## 17. Custom tracks: file format, TRACK_DATA, editor (E-GAME-6)
+## 17. Custom tracks: file format, TRACK_DATA, editor
 
 - **File** `tracks/<name>.trk` (`TrackFile`, text, `#` comments): `name` (1–24 chars), `world W H`
   (≤ 4000), `halfwidth` (20–60, default 36), `laps` (default 3), `start x y` (the finish line,
@@ -448,7 +448,7 @@ is `lat i32` only (`len` 4), `EVENT 1 TRACK` flags bit0 and `ReplayFile` rules b
 - **Wire.** `0x17 TRACK_DATA` (reliable, CH_SESSION): `trackId u8, name str8, worldW u16, worldH u16,
   halfWidth u8, laps u8, startX i16, startY i16, n u16, {x i16, y i16}[n], ncp u8, {x, y}[ncp],
   ndrs u8, {from u16, to u16}[ndrs]` — the file's raw data, ≤ 1102 bytes for 250 points so it fits
-  one reliable message without fragmentation (more points need E-NET-10). Sent for every custom
+  one reliable message without fragmentation (more points need). Sent for every custom
   calendar track after SESSION_START (and in a reconnect catch-up), and by `RaceGame` before
   `EVENT 1 TRACK` (and again to a reconnecting driver). `ClientModel` registers it
   (`TrackFile.receive`). Because channels 1 and 2 are ordered separately, `RaceCodec.trackOf`
@@ -459,7 +459,7 @@ is `lat i32` only (`len` 4), `EVENT 1 TRACK` flags bit0 and `ReplayFile` rules b
   S saves `tracks/<name>.trk`, L loads the next file, T test-drives the built track with the real
   `CarSim` (W A S D). A hosted server (HOST on this machine) loads the same folder at start-up.
 
-## 18. Weather (E-GAME-5, `--weather=dry|wet|random`)
+## 18. Weather (`--weather=dry|wet|random`)
 
 - **Choice.** The server decides: `dry` (default), `wet`, or `random` = wet with 35 % chance per
   track from `SplittableRandom(seed × 31 + trackId)` (`ServerConfig.weatherFor`), so qualifying and
@@ -475,7 +475,7 @@ is `lat i32` only (`len` 4), `EVENT 1 TRACK` flags bit0 and `ReplayFile` rules b
   `RaceScene3D` (the wet sheen), 160 screen-space rain streaks drawn before the HUD vignette, and
   the `Sfx.RAIN` loop (`sfx/rain.ogg`, generated filtered noise; silence if the file is missing).
 
-## 19. Damage (E-GAME-12, `--damage=on`, default off)
+## 19. Damage (`--damage=on`, default off)
 
 The rule is a property of the track (`Track.damage`, TRACK flags bit3), like the weather, so every
 copy of the sim agrees on it: server, predictor, replay and cheat check. It is on in races and sprints

@@ -68,7 +68,7 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 - DRS: within 1 s of the car ahead at a DRS zone's entry, from lap 2.
 - Weather (`--weather=dry|wet|random`, default dry; random = 35 % wet per track): rain cuts grip
   and traction, laps are about 8–9 % slower. The whole round (qualifying and race) has one weather.
-- Damage (`--damage=on`, default off, E-GAME-12; races and sprints only, never qualifying): hitting a
+- Damage (`--damage=on`, default off; races and sprints only, never qualifying): hitting a
   barrier or another car harder than 1 px/tick adds 8 % damage per px/tick of impact (a scrape costs
   nothing, a head-on hit at top speed about half the car). Damage costs up to 30 % of top speed and
   acceleration at 100 %; the car is never undrivable and there is no repair. Decided by the server;
@@ -79,7 +79,7 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 - **Classification:** finished cars by finish tick; unfinished by progress. Lap times are also timed
   and the fastest lap is shown in violet on the classification screen; it scores a bonus point (§5).
 
-## 4a. Sprint (`--sprint=on`, E-GAME-10)
+## 4a. Sprint (`--sprint=on`)
 
 - Runs after the qualifying classification and before the race, as `WeekendPart.SPRINT` (code 3).
   Everything on track is race rules (contact on, DRS from lap 2, 20 s finishing window).
@@ -91,7 +91,7 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 - **The race grid is still the qualifying order**, not the sprint result.
 - The standings' "+N" chip before the next round shows sprint + race points of that weekend.
 
-## 4b. Elimination mode (`--mode=elimination`, E-GAME-8)
+## 4b. Elimination mode (`--mode=elimination`)
 
 - Applies to the race and the sprint; qualifying is unchanged.
 - The opening lap is free. Every time the leader completes a lap from lap 2 on (including the
@@ -113,7 +113,7 @@ of `Session` (`STANDINGS_TICKS`, `CLASSIFICATION_TICKS`, `FINAL_TICKS`, `START_C
 
 `Scoring.pointsFor`. Points are added at the race classification.
 
-**Teams and the constructors' championship (E-GAME-9).** Every driver is in one of four teams
+**Teams and the constructors' championship.** Every driver is in one of four teams
 (`PlayerInfo.team`, 0–3, sent in the PlayerInfo flags bits 2–3). The server deals seats round the
 teams (seat % 4); in the lobby a driver may pick another team (`SET_TEAM`, ignored once the
 championship has started). A team's total is the sum of its drivers' points
@@ -121,7 +121,7 @@ championship has started). A team's total is the sum of its drivers' points
 when at least one team has two drivers. Team totals are derived from driver points, so no new
 message carries them. Car colours stay per seat.
 
-**Fastest lap (E-GAME-1).** The driver with the fastest completed race lap scores **+1**
+**Fastest lap.** The driver with the fastest completed race lap scores **+1**
 (`Scoring.FASTEST_LAP_BONUS`) if classified in the top 10 (`FASTEST_LAP_MAX_PLACE`); otherwise
 nobody gets it. Equal best laps go to the better-placed driver, then the lower id
 (`Scoring.fastestLapBonusHolder`, shared by server and client). The bonus is already inside the
@@ -139,7 +139,7 @@ ranking 1, 1, 3).
   `RaceGame` resends `EVENT TRACK` and the next snapshot is a full one), `PART_END` or `SESSION_END`.
 - If no connected human is left (and the championship started with humans), the server returns to LOBBY.
 
-## 6a. Spectators (E-GAME-11)
+## 6a. Spectators
 
 - A client may join with **WATCH** (HELLO spectator flag). It gets no seat: an id 100–107, at most
   8 spectators (`Spectators`, `GameConstants.MAX_SPECTATORS`); a 9th is rejected "Spectators full".

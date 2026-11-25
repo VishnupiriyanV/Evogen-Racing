@@ -67,34 +67,34 @@ Branch `evogen-racing`. Turned Mini Party into **Evogen Racing**, a racing-only 
 Networking first: this is a networks course, and every later card is easier to measure once the
 transport can carry 16 cars and the experiment runner exists.
 
-1. **E-NET-1** 16 cars · 2. **E-TOOL-2** experiment runner · 3. **E-NET-2** priority snapshots ·
-4. **E-NET-3** redundant inputs · 5. **E-NET-4** adaptive interpolation · 6. **E-NET-13** LAN discovery ·
-7. **E-TOOL-1** dissector polish · 8. **E-NET-5** input buffer + time dilation · 9. **E-NET-6**
-contact prediction · 10. **E-NET-7** congestion control · 11. **E-NET-8** HMAC + challenge ·
-12. **E-TOOL-3** soak test · 13. **E-TOOL-5** replays · 14. **E-TOOL-7** cheat check ·
-15. **E-TOOL-6** ghost / time trial · 16. **E-GAME-1** fastest-lap point · 17. **E-GAME-2**
-slipstream · 18. **E-GAME-11** spectator mode · 19. **E-NET-10** fragmentation · 20. **E-NET-9** MTU
-discovery · 21. **E-TOOL-4** web dashboard · 22. **E-GAME-10** reverse-grid sprint · 23. **E-GAME-8**
-elimination · 24. **E-GAME-9** teams · 25. **E-GAME-3** handling · 26. **E-GAME-4** tyres + pits ·
-27. **E-GAME-6** track loader/editor · 28. **E-GAME-5** weather · 29. **E-GAME-7** kart mode ·
-30. **E-NET-11** IPv6 · 31. **E-NET-12** NAT hole punching · 32. **E-PLAT-1** gamepad ·
-33. **E-PLAT-3** split-screen · 34. **E-PLAT-4** browser spectator · 35. **E-PLAT-2** Android.
-Polish cards fit anywhere: **E-POL-1** prediction toggle (do it before running experiment 1),
-**E-POL-2** layered engine, **E-POL-3** helmets.
+1. **** 16 cars · 2. **** experiment runner · 3. **** priority snapshots ·
+4. **** redundant inputs · 5. **** adaptive interpolation · 6. **** LAN discovery ·
+7. **** dissector polish · 8. **** input buffer + time dilation · 9. ****
+contact prediction · 10. **** congestion control · 11. **** HMAC + challenge ·
+12. **** soak test · 13. **** replays · 14. **** cheat check ·
+15. **** ghost / time trial · 16. **** fastest-lap point · 17. ****
+slipstream · 18. **** spectator mode · 19. **** fragmentation · 20. **** MTU
+discovery · 21. **** web dashboard · 22. **** reverse-grid sprint · 23. ****
+elimination · 24. **** teams · 25. **** handling · 26. **** tyres + pits ·
+27. **** track loader/editor · 28. **** weather · 29. **** kart mode ·
+30. **** IPv6 · 31. **** NAT hole punching · 32. **** gamepad ·
+33. **** split-screen · 34. **** browser spectator · 35. **** Android.
+Polish cards fit anywhere: **** prediction toggle (do it before running experiment 1),
+**** layered engine, **** helmets.
 
 Cut order if time runs short: Android → browser spectator → kart mode → NAT punching → weather.
-Never cut E-NET-1, E-NET-2, E-TOOL-2.
+Never cut,.
 
 ---
 
 ## E-NET · Networking
 
-### E-NET-1 · Up to 16 cars
+### · Up to 16 cars
 
 **Depends on:** E00 · **Read:** `docs/03-PROTOCOL.md` §5–§6, §10; `docs/race/race-netcode.md` §3–§4; `docs/04-RACE-WEEKEND.md`
 
 **Why:** with 4 cars a snapshot is ~70 bytes and nothing interesting happens on the wire. 16 cars
-makes the 1200-byte budget, delta encoding and priority (E-NET-2) matter.
+makes the 1200-byte budget, delta encoding and priority matter.
 
 **Files**
 - modify `common/src/main/java/evogen/common/game/GameConstants.java` — `MAX_PLAYERS = 16`; add `MAX_GRID = 16`
@@ -120,9 +120,9 @@ makes the 1200-byte budget, delta encoding and priority (E-NET-2) matter.
 - [ ] Record snapshot bytes (full / delta) and kB/s per viewer at 16 cars in `docs/STATUS.md` → Measurements.
 - [ ] 🧑 Client + 15 bots: lobby, tower, classification and podium readable.
 
-### E-NET-2 · Priority snapshots with a byte budget (interest management)
+### · Priority snapshots with a byte budget (interest management)
 
-**Depends on:** E-NET-1 · **Read:** `docs/race/race-netcode.md` §3–§4; Glenn Fiedler, "State Synchronization" (priority accumulator)
+**Depends on:** · **Read:** `docs/race/race-netcode.md` §3–§4; Glenn Fiedler, "State Synchronization" (priority accumulator)
 
 **Why:** send what matters to each viewer: nearby cars every tick, far cars less often, inside a
 fixed byte budget per snapshot.
@@ -142,12 +142,12 @@ fixed byte budget per snapshot.
 
 **Acceptance**
 - [ ] `SnapshotPriorityTest`: with a 100-byte budget and 15 cars, every car is sent at least once in any 10 ticks; the two nearest cars are sent every tick.
-- [ ] Experiment (E-TOOL-2): kB/s per viewer at 16 cars, budget off vs 400 vs 200 bytes; interpolation error of near and far cars (F4 readout / CSV). Record in Measurements.
+- [ ] Experiment: kB/s per viewer at 16 cars, budget off vs 400 vs 200 bytes; interpolation error of near and far cars (F4 readout / CSV). Record in Measurements.
 - [ ] 🧑 At 200 bytes the nearest cars still look smooth; far cars may step.
 
-### E-NET-3 · Redundant inputs: measure and tune
+### · Redundant inputs: measure and tune
 
-**Depends on:** E-TOOL-2 · **Read:** `docs/race/race-netcode.md` §5–§6
+**Depends on:** · **Read:** `docs/race/race-netcode.md` §5–§6
 
 **Why:** `INPUT_CMD` already carries the last 3 inputs (`RaceCodec.MAX_INPUTS`). Prove what that buys.
 
@@ -162,9 +162,9 @@ fixed byte budget per snapshot.
 - [ ] Table in Measurements: redundancy 1/2/3/5 × loss 0/5/10/20 % → skipped inputs per minute, max correction px, upload bytes/s.
 - [ ] Default chosen from the data and written in Decisions.
 
-### E-NET-4 · Adaptive interpolation delay
+### · Adaptive interpolation delay
 
-**Depends on:** E-TOOL-2 · **Read:** `docs/race/race-netcode.md` §7; RFC 3550 §A.8 (jitter)
+**Depends on:** · **Read:** `docs/race/race-netcode.md` §7; RFC 3550 §A.8 (jitter)
 
 **Files**
 - create `netclient/src/main/java/evogen/netclient/race/InterpDelayController.java` — target delay = one tick + 2 × snapshot inter-arrival jitter + loss allowance (one extra tick per 5 % loss); change by at most 1 tick per second; clamp 1..12 ticks
@@ -175,9 +175,9 @@ fixed byte budget per snapshot.
 - [ ] Test: steady 33 ms arrivals → delay settles at ≤ 3 ticks; ±40 ms jitter → rises to ≥ 5 within 5 s; drops back within 15 s after jitter stops.
 - [ ] Experiment: per preset, % of frames extrapolating and average delay, fixed 100 ms vs adaptive.
 
-### E-NET-5 · Server input buffer and client time dilation
+### · Server input buffer and client time dilation
 
-**Depends on:** E-NET-3 · **Read:** Overwatch GDC 2017 netcode talk notes; `docs/race/race-netcode.md` §3
+**Depends on:** · **Read:** Overwatch GDC 2017 netcode talk notes; `docs/race/race-netcode.md` §3
 
 **Why:** keep 1–2 inputs waiting on the server for each player so `starved` stays near zero without
 adding fixed lag: the client runs its prediction clock slightly fast or slow.
@@ -192,9 +192,9 @@ adding fixed lag: the client runs its prediction clock slightly fast or slow.
 - [ ] `RaceCodecTest` round-trips the new field.
 - [ ] At `wifi` preset, `starved` per minute drops by ≥ 80 % versus no dilation; extra input latency ≤ 1 tick. Numbers in Measurements.
 
-### E-NET-6 · Predicting car-to-car contact
+### · Predicting car-to-car contact
 
-**Depends on:** E-NET-4 · **Read:** `docs/race/race-netcode.md` §12 (Collisions)
+**Depends on:** · **Read:** `docs/race/race-netcode.md` §12 (Collisions)
 
 **Why:** today the client does not predict contact with other cars, so every bump is a visible
 correction (`pred` in the netgraph).
@@ -208,21 +208,21 @@ correction (`pred` in the netgraph).
 - [ ] Test: two cars side by side at 150 ms RTT; mean correction per contact drops versus no contact prediction (record both).
 - [ ] Experiment: correction px histogram during a 4-bot race with contact, before/after.
 
-### E-NET-7 · Congestion control
+### · Congestion control
 
-**Depends on:** E-TOOL-2 · **Read:** RFC 8085 §3.1 (UDP guidelines), RFC 5348 (TFRC) for ideas
+**Depends on:** · **Read:** RFC 8085 §3.1 (UDP guidelines), RFC 5348 (TFRC) for ideas
 
 **Files**
 - create `common/src/main/java/evogen/common/net/RateController.java` — AIMD on a send-rate budget (bytes/s): +5 % per RTT with loss < 2 %, ×0.7 on loss ≥ 5 % or SRTT rising 50 % over its minimum; floor = 1 snapshot every 3 ticks
 - modify `common/src/main/java/evogen/common/net/Connection.java` — expose a loss estimate from acks; `RateController` advises
-- modify `server/src/main/java/evogen/server/session/Session.java` — when a viewer's budget is low, skip snapshots for that viewer (never reliable messages) and feed the budget to E-NET-2
+- modify `server/src/main/java/evogen/server/session/Session.java` — when a viewer's budget is low, skip snapshots for that viewer (never reliable messages) and feed the budget to
 - create `common/src/test/java/evogen/common/net/RateControllerTest.java`
 
 **Acceptance**
 - [ ] Test: synthetic 10 % loss halves the rate within 3 RTTs; recovers within 10 s of loss stopping.
 - [ ] Experiment with a bandwidth-limited conditioner profile (add `limitKbps` to `ConditionerProfile`): queueing delay with control on vs off.
 
-### E-NET-8 · HMAC packet authentication and challenge handshake
+### · HMAC packet authentication and challenge handshake
 
 **Depends on:** E00 · **Read:** `docs/03-PROTOCOL.md` §4
 
@@ -245,9 +245,9 @@ packet tampering on the path.
 - [ ] Measured cost: µs per packet for MAC + verify; bytes added per packet (8) → % of a 16-car snapshot.
 - [ ] 🧑 Wireshark: dissector shows the AUTH flag and trailer.
 
-### E-NET-9 · Path MTU discovery
+### · Path MTU discovery
 
-**Depends on:** E-NET-10 · **Read:** RFC 8899 (DPLPMTUD)
+**Depends on:** · **Read:** RFC 8899 (DPLPMTUD)
 
 **Files**
 - modify `common/src/main/java/evogen/common/net/Connection.java` — probe packets (PING padded to 1200, 1400, 1472) on the realtime channel; track the largest acked probe; `MAX_PACKET` becomes per-connection `pmtu`
@@ -257,7 +257,7 @@ packet tampering on the path.
 - [ ] Test: with a 1280-byte limit the connection settles at the 1200 probe and never sends larger.
 - [ ] Measured: on LAN, 16-car snapshots fit in one packet at 1472.
 
-### E-NET-10 · Fragmentation for large reliable messages
+### · Fragmentation for large reliable messages
 
 **Depends on:** E00 · **Read:** `docs/03-PROTOCOL.md` §9
 
@@ -269,7 +269,7 @@ packet tampering on the path.
 - [ ] Test: a 4 KB message on CH_SESSION arrives intact and in order at 30 % loss; 1000 such messages interleaved with small ones.
 - [ ] A 16-player `SESSION_START` (names up to 16 bytes) is sent as one message.
 
-### E-NET-11 · IPv6
+### · IPv6
 
 **Depends on:** E00
 
@@ -282,9 +282,9 @@ packet tampering on the path.
 - [ ] `ClientServerIT` variant joins `::1`.
 - [ ] 🧑 Two machines join over IPv6 link-local or Tailscale IPv6.
 
-### E-NET-12 · NAT hole punching with a rendezvous helper
+### · NAT hole punching with a rendezvous helper
 
-**Depends on:** E-NET-8 · **Read:** RFC 5128 (P2P across NATs)
+**Depends on:** · **Read:** RFC 5128 (P2P across NATs)
 
 **Why:** let friends on home routers join without Tailscale or port forwarding.
 
@@ -299,7 +299,7 @@ packet tampering on the path.
 - [ ] Unit test of the rendezvous message codecs; integration test on localhost with two fake NATs simulated by the conditioner (address rewrite).
 - [ ] 🧑 Two home networks join without Tailscale; record which NAT types worked (symmetric NAT is expected to fail — fall back to Tailscale message).
 
-### E-NET-13 · LAN discovery
+### · LAN discovery
 
 **Depends on:** E00
 
@@ -323,7 +323,7 @@ packet tampering on the path.
 
 ## E-TOOL · Tools, measurement, integrity
 
-### E-TOOL-1 · Wireshark dissector polish
+### · Wireshark dissector polish
 
 **Depends on:** E00 · **Read:** `tools/evogen.lua` (exists: header, flags, names, part byte), `docs/03-PROTOCOL.md`
 
@@ -334,7 +334,7 @@ packet tampering on the path.
 **Acceptance**
 - [ ] 🧑 Capture one weekend; screenshots of a decoded SNAPSHOT and PART_END for the report.
 
-### E-TOOL-2 · Automated experiment runner and graphs
+### · Automated experiment runner and graphs
 
 **Depends on:** E00 · **Read:** `docs/08-TESTING.md` §Experiments, `tools/plot.py`
 
@@ -348,9 +348,9 @@ packet tampering on the path.
 - [ ] `./gradlew :netclient:runExperiment --args="--bots=4 --preset=wifi --snapshot-mode=delta --laps=1"` finishes headless in < 3 min and writes CSVs.
 - [ ] `tools/experiments.sh` + `python3 tools/plot.py reports/experiments/<date>` produce PNGs (needs `pip install matplotlib`).
 
-### E-TOOL-3 · One-hour soak test
+### · One-hour soak test
 
-**Depends on:** E-TOOL-2
+**Depends on:**
 
 **Files**
 - create `netclient/src/test/java/evogen/netclient/SoakIT.java` tagged `@Tag("soak")` (excluded from `build`; run with `./gradlew :netclient:soakTest`)
@@ -362,7 +362,7 @@ packet tampering on the path.
 - [ ] No exception; heap after GC stable (± 10 %); reliable messages delivered = sent per bot; `undecodable` = 0; server tick overruns < 0.1 %.
 - [ ] Numbers in Measurements.
 
-### E-TOOL-4 · Live web dashboard for the server
+### · Live web dashboard for the server
 
 **Depends on:** E00
 
@@ -375,7 +375,7 @@ packet tampering on the path.
 - [ ] Unit test of the JSON writer (escaping names).
 - [ ] 🧑 Dashboard updates live during a 4-bot weekend.
 
-### E-TOOL-5 · Replays from inputs
+### · Replays from inputs
 
 **Depends on:** E00 · **Read:** `.claude/rules/common-determinism.md`
 
@@ -392,9 +392,9 @@ packet tampering on the path.
 - [ ] Test: replaying a recorded 4-bot race reproduces every car's final `CarState.hash()` and the placements.
 - [ ] File size of a 3-lap 4-car race recorded in Measurements.
 
-### E-TOOL-6 · Ghost car and time trial
+### · Ghost car and time trial
 
-**Depends on:** E-TOOL-5
+**Depends on:**
 
 **Files**
 - modify `server/src/main/java/evogen/server/ServerConfig.java` — `--mode=timetrial`
@@ -406,9 +406,9 @@ packet tampering on the path.
 - [ ] Ghost follows its recorded line exactly (unit test: re-sim of the ghost lap ends at the finish line at `bestTicks`).
 - [ ] 🧑 Drive against your own ghost on every track.
 
-### E-TOOL-7 · Cheat check by re-simulation
+### · Cheat check by re-simulation
 
-**Depends on:** E-TOOL-5
+**Depends on:**
 
 **Why:** an authoritative server already prevents most cheats; this proves it and catches a modified
 client claiming impossible inputs.
@@ -426,12 +426,12 @@ client claiming impossible inputs.
 
 ## E-GAME · Gameplay
 
-### E-GAME-1 · Fastest-lap bonus point
+### · Fastest-lap bonus point
 
 **Depends on:** E00 · **Files:** `Session.java` (+1 to the fastest race lap if classified in the top 10), `SessionCodec` unchanged (points field), `ClassificationScreen` ("+1 FL" chip), `docs/04-RACE-WEEKEND.md` §5
 **Acceptance:** [ ] `SessionTest.fastestLapScoresOneExtraPoint` · [ ] classification shows the chip.
 
-### E-GAME-2 · Slipstream
+### · Slipstream
 
 **Depends on:** E00 · **Read:** `.claude/rules/common-determinism.md`
 
@@ -442,57 +442,57 @@ client claiming impossible inputs.
 
 **Acceptance:** [ ] `SlipstreamTest` (geometry, integer-only) · [ ] old hash unchanged · [ ] measured extra correction px with tow on.
 
-### E-GAME-3 · Better handling and drift
+### · Better handling and drift
 
-**Depends on:** E-GAME-2 · **Files:** `CarSim.java` (lateral velocity state in `CarState`, grip limit as slip not clamp), `RacePredictor`, `RaceDriver` (bots must still lap), `CarSimTest` (**new expected hash, reason in STATUS Decisions**), `TracksTest` lap times
+**Depends on:** · **Files:** `CarSim.java` (lateral velocity state in `CarState`, grip limit as slip not clamp), `RacePredictor`, `RaceDriver` (bots must still lap), `CarSimTest` (**new expected hash, reason in STATUS Decisions**), `TracksTest` lap times
 **Acceptance:** [ ] determinism test across two JVM runs · [ ] bots still finish every track under the cap · [ ] 🧑 drifting feels controllable.
 
-### E-GAME-4 · Tyre wear and pit stops
+### · Tyre wear and pit stops
 
-**Depends on:** E-GAME-3 · **Files:** `CarState` (`tyreWear u8`), `CarSim` (grip × wear), `Track` (pit lane polyline + pit box), `RaceCodec` own-car field, `BroadcastHud` tyre gauge, `RaceGame` (pit stop = 3 s stationary in the box resets wear), `--laps` default 5 when tyres on (`--tyres=on`)
+**Depends on:** · **Files:** `CarState` (`tyreWear u8`), `CarSim` (grip × wear), `Track` (pit lane polyline + pit box), `RaceCodec` own-car field, `BroadcastHud` tyre gauge, `RaceGame` (pit stop = 3 s stationary in the box resets wear), `--laps` default 5 when tyres on (`--tyres=on`)
 **Acceptance:** [ ] wear and pit stop in unit tests · [ ] a 5-lap race where a 1-stop beats a 0-stop for the bot driver.
 
-### E-GAME-5 · Weather
+### · Weather
 
-**Depends on:** E-GAME-3 · **Files:** `Track` grip multiplier, `RaceGame` (server-chosen weather per round, sent in `PART_START` → bump: new field `weather u8`), `RaceScene3D` (rain particles, wet asphalt shine), `Sfx` rain loop (CC0)
+**Depends on:** · **Files:** `Track` grip multiplier, `RaceGame` (server-chosen weather per round, sent in `PART_START` → bump: new field `weather u8`), `RaceScene3D` (rain particles, wet asphalt shine), `Sfx` rain loop (CC0)
 **Acceptance:** [ ] codec test for the new field · [ ] wet lap times ~8 % slower for bots.
 
-### E-GAME-6 · Track loader and editor
+### · Track loader and editor
 
-**Depends on:** E00 · **Files:** `common/.../race/TrackFile.java` (text format: name, world size, half-width, centreline points, checkpoints, DRS zones, start), `Tracks.java` loads built-ins + `tracks/*.trk`, `core/.../screens/TrackEditorScreen.java` (click to place points, drag, test-drive), server sends custom track data to clients in `PART_START` (new reliable message `0x17 TRACK_DATA` on CH_SESSION; needs E-NET-10 for big tracks)
+**Depends on:** E00 · **Files:** `common/.../race/TrackFile.java` (text format: name, world size, half-width, centreline points, checkpoints, DRS zones, start), `Tracks.java` loads built-ins + `tracks/*.trk`, `core/.../screens/TrackEditorScreen.java` (click to place points, drag, test-drive), server sends custom track data to clients in `PART_START` (new reliable message `0x17 TRACK_DATA` on CH_SESSION; needs for big tracks)
 **Acceptance:** [ ] round-trip test of the file format · [ ] `TracksTest` rules applied to loaded tracks · [ ] a custom track plays end to end with bots.
 
-### E-GAME-7 · Kart mode with server-decided item boxes
+### · Kart mode with server-decided item boxes
 
-**Depends on:** E-GAME-6 · **Why:** hidden information again: only the server decides items.
+**Depends on:** · **Why:** hidden information again: only the server decides items.
 **Wire:** `EVENT 3 ITEM_GOT` (private, sent with `ctx.sendTo` to the driver only), `EVENT 4 ITEM_USED` (public), `INPUT_CMD` ACTION reused for "use item" when `--mode=kart`.
 **Files:** `server/.../games/ItemBoxes.java` (positions per track, respawn 3 s, item odds by race position via `SplittableRandom`), items: boost, oil (slows the car behind), shield; `RaceCodec` own-car `item u8`; `RaceView` item slot HUD
 **Acceptance:** [ ] test: other viewers never receive another driver's item before it is used (scan all broadcasts) · [ ] bots use items.
 
-### E-GAME-8 · Elimination mode
+### · Elimination mode
 
 **Depends on:** E00 · **Files:** `RaceGame` (`--mode=elimination`: last car at the end of each lap from lap 2 is out; becomes a spectator), `RaceView` lower third "OUT", classification order = elimination order reversed
 **Acceptance:** [ ] `RaceGameTest.eliminationRemovesLastCarEachLap`.
 
-### E-GAME-9 · Team racing
+### · Team racing
 
-**Depends on:** E-NET-1 · **Files:** `PlayerInfo` (team u8 in the flags byte bits 2–3 → bump proto), lobby team picker, `Scoring` team totals, `StandingsScreen` constructors' table, team colours
+**Depends on:** · **Files:** `PlayerInfo` (team u8 in the flags byte bits 2–3 → bump proto), lobby team picker, `Scoring` team totals, `StandingsScreen` constructors' table, team colours
 **Acceptance:** [ ] codec test · [ ] constructors' championship correct in `SessionTest`.
 
-### E-GAME-10 · Reverse-grid sprint option
+### · Reverse-grid sprint option
 
 **Depends on:** E00 · **Files:** `ServerConfig` `--sprint=on`; `Session` adds a short sprint (laps/2) after qualifying with the top half reversed; sprint points 8-7-6-5-4-3-2-1; new `WeekendPart.SPRINT(3)`; `docs/04-RACE-WEEKEND.md`
 **Acceptance:** [ ] `SessionTest` flow quali → sprint → race; [ ] grid reversal correct for 2, 3, 4 and 16 drivers.
 
-### E-GAME-11 · Spectator mode
+### · Spectator mode
 
 **Depends on:** E00 · **Wire:** HELLO flag `spectator` (proto bump); server gives no seat (ids 100+), sends snapshots for the leader's view with a larger interpolation delay; spectators cannot send INPUT_CMD
 **Files:** `Session` spectator list (max 8), `LobbyScreen` spectator count, `RaceView` TV cameras only, `ConnectScreen` "Watch" button
 **Acceptance:** [ ] `SessionTest.spectatorsGetSnapshotsButCannotDrive` · [ ] 🧑 watch a 4-bot weekend from a second machine.
 
-### E-GAME-12 · Optional damage
+### · Optional damage
 
-**Depends on:** E-GAME-3 · **Why:** contact and barriers should cost something, but only for groups that want it.
+**Depends on:** · **Why:** contact and barriers should cost something, but only for groups that want it.
 **Rule:** `--damage=on` (default off), races and sprints only. `Track.damage` carries the rule like the weather does (TRACK flags bit3, replay flag bit5), so the server, the predictor, the replay and the cheat check all step the same sim. `CarState.damage` 0..100: impact above 1 px/tick adds 8 % per px/tick; costs up to 30 % of top speed and acceleration. No repair.
 **Wire:** own-car extension gains `damage u8` (only when non-zero); remote flags bit2 = at least 50 % damaged.
 **Files:** `Track`, `CarState`, `CarSim`, `CarCollisions`, `RemoteCar`, `RaceCodec`, `ReplayFile`, `ServerConfig`, `RaceGame`, `RacePredictor`, `RaceView`/`BroadcastHud` (damage readout), `EvogenGame` (`--damage` launch option for a hosted game), docs.
@@ -502,31 +502,31 @@ client claiming impossible inputs.
 
 ## E-PLAT · Platforms and input
 
-### E-PLAT-1 · Gamepad support
+### · Gamepad support
 
-**Depends on:** E00 · **Files:** `core/build.gradle` (`com.badlogicgames.gdx-controllers:gdx-controllers-core` + desktop), `core/.../input/GamepadInput.java` (triggers = throttle/brake, stick = steer with deadzone → still digital `Buttons` bits; analogue steering is E-GAME-3 territory), `RaceView.fixedTick` merges keyboard + pad, menu navigation with the D-pad
+**Depends on:** E00 · **Files:** `core/build.gradle` (`com.badlogicgames.gdx-controllers:gdx-controllers-core` + desktop), `core/.../input/GamepadInput.java` (triggers = throttle/brake, stick = steer with deadzone → still digital `Buttons` bits; analogue steering is territory), `RaceView.fixedTick` merges keyboard + pad, menu navigation with the D-pad
 **Acceptance:** [ ] 🧑 Xbox and PlayStation pads drive and navigate menus.
 
-### E-PLAT-2 · Android build
+### · Android build
 
-**Depends on:** E-PLAT-1 · **Files:** new `android` module (liftoff layout), touch controls overlay (left/right halves steer, buttons for throttle/brake/DRS), asset sizes, `ClientSession` on Android network threads, packaging APK in the release workflow
+**Depends on:** · **Files:** new `android` module (liftoff layout), touch controls overlay (left/right halves steer, buttons for throttle/brake/DRS), asset sizes, `ClientSession` on Android network threads, packaging APK in the release workflow
 **Acceptance:** [ ] 🧑 phone joins a desktop host over Wi-Fi and finishes a race; [ ] APK in CI artifacts.
 
-### E-PLAT-3 · Split-screen local + online
+### · Split-screen local + online
 
-**Depends on:** E-PLAT-1 · **Files:** `EvogenGame` holds up to 2 `ClientSession`s (two seats from one machine), `GameScreen` renders two `RaceView`s into half viewports, keyboard (WASD vs arrows) or two pads
+**Depends on:** · **Files:** `EvogenGame` holds up to 2 `ClientSession`s (two seats from one machine), `GameScreen` renders two `RaceView`s into half viewports, keyboard (WASD vs arrows) or two pads
 **Acceptance:** [ ] 🧑 two local players + one remote player race; [ ] frame time < 16 ms with two views.
 
-### E-PLAT-4 · Browser spectator via WebSocket bridge
+### · Browser spectator via WebSocket bridge
 
-**Depends on:** E-GAME-11, E-TOOL-4 · **Files:** `server/.../web/SpectatorBridge.java` (JDK HTTP server upgrade to WebSocket written by hand — no library; frames per RFC 6455), sends compact JSON or the binary snapshot body at 10 Hz; `server/src/main/resources/spectator/index.html` (canvas top-down view, timing tower)
+**Depends on:**, · **Files:** `server/.../web/SpectatorBridge.java` (JDK HTTP server upgrade to WebSocket written by hand — no library; frames per RFC 6455), sends compact JSON or the binary snapshot body at 10 Hz; `server/src/main/resources/spectator/index.html` (canvas top-down view, timing tower)
 **Acceptance:** [ ] WebSocket handshake unit test (Sec-WebSocket-Accept) · [ ] 🧑 a phone browser shows the live race.
 
 ---
 
 ## E-POL · Polish and experiment helpers
 
-### E-POL-1 · Prediction on/off debug key (experiment 1)
+### · Prediction on/off debug key (experiment 1)
 
 **Depends on:** E00 · **Read:** `docs/race/race-netcode.md` §6–§8, `docs/08-TESTING.md` §experiments
 
@@ -544,7 +544,7 @@ client claiming impossible inputs.
 - [ ] 🧑 At the `wifi` preset (150 ms) the car visibly lags the key press with P on, and not with P off.
 - [ ] A CSV captured with P toggled shows both values in the `prediction` column.
 
-### E-POL-2 · Layered engine sound
+### · Layered engine sound
 
 **Depends on:** E00 · **Read:** `docs/06-ASSETS.md` (sounds), `core/.../services/Audio.java`
 
@@ -560,7 +560,7 @@ CC0), modify `Sfx.java`, `RaceView.java` (`updateEngineSound`), `assets/CREDITS.
 - [ ] `./gradlew build` green; the game is silent but fine with `assets/sfx` empty.
 - [ ] 🧑 Accelerating from the grid to top speed sounds continuous with no audible layer switch.
 
-### E-POL-3 · Team helmets instead of animal portraits
+### · Team helmets instead of animal portraits
 
 **Depends on:** E00 · **Read:** `docs/05-CLIENT-UX.md` (identity), `core/.../fx/AvatarRenderer.java`
 

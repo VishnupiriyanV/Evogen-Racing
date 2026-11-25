@@ -4,9 +4,9 @@
 
 | Module | Test (count) | Proves |
 |---|---|---|
-| common | `SeqTest` (4), `HeaderTest` (3), `AckTrackerTest` (6), `RttEstimatorTest` (3) (R) | wire basics, 16-bit wraparound, 12-byte header, RFC 6298 |
-| common | `ConnectionTest` (2) (R) | 10,000 ordered + 3,000 unordered reliable messages, exactly once, at 30 % loss + dup + reorder |
-| common | `FixedTrigTest` (3), `CarSimTest` (5) (R) | determinism: fixed hash, exact replay, autopilot finishes |
+| common | `SeqTest` (4), `HeaderTest` (3), `AckTrackerTest` (6), `RttEstimatorTest` (3) | wire basics, 16-bit wraparound, 12-byte header, RFC 6298 |
+| common | `ConnectionTest` (2) | 10,000 ordered + 3,000 unordered reliable messages, exactly once, at 30 % loss + dup + reorder |
+| common | `FixedTrigTest` (3), `CarSimTest` (5) | determinism: fixed hash, exact replay, autopilot finishes |
 | common | `TracksTest` (7) | every circuit: no shortcuts between road segments, grid slots and checkpoints on the road, braking autopilot finishes under the cap |
 | common | `RaceCodecTest` (8) | snapshot sizes (45 B fixed part), delta encoding, naive float bits, INPUT_CMD, EV_LAP round trip |
 | common | `SessionCodecTest` (13), `LobbyCodecTest` (7) | every session/lobby message round-trips at its field maxima; golden bytes for JOIN_REQ, PlayerInfo, PART_START |
@@ -17,7 +17,6 @@
 | netclient | `NetMetricsTest` (7), `JoinLinkTest` (5) | rates, loss window, jitter; invite codes and `evogen://` links |
 | netclient | `ClientServerIT` (2, tagged `slow`, ~2 min) | a real server + two bots play qualifying, race and podium back to the lobby; the same with one bot tunnelled over TCP |
 
-(R) = shipped in `docs/reference/tests`, copied verbatim.
 
 Quick loops: `./gradlew :common:test` (seconds), `./gradlew :server:test`, `./gradlew :netclient:test`.
 
@@ -39,7 +38,7 @@ F3 open the whole time; no exceptions in the console or `logs/client-*.log`.
 
 **Impairment sweep:** repeat the smoke at each F5 preset (perfect → 50 ms / 1 % → 150 ms / 5 % →
 250 ms / 10 % + reorder). Nothing may get stuck; your car must stay instant; remote cars smooth up to
-`wifi`. Note RTT, loss and anything ugly in `docs/STATUS.md`.
+`wifi`. Note RTT, loss and anything unusual; measured results are collected in `docs/09-RESULTS.md`.
 
 **TCP toggle:** at `wifi`, press F6 mid-race. The netgraph shows TCP; remote cars stutter after each
 loss (head-of-line blocking). F6 again → UDP → smooth.
@@ -90,9 +89,9 @@ the mean visible jump of remote cars within / beyond 600 px when a new sample fo
 `game` holds the weekend part on track (`QUALIFYING` / `RACE`), empty elsewhere. `t_ms` from
 `nanoTime` since capture start. Counters are cumulative; rates are the latest 250 ms sample.
 `pred_err_px` = last reconciliation correction; `snapshot_bytes` = size of the newest snapshot
-datagram. `prediction` = `on` / `off` (P key, E-POL-1). Unknown values: empty cell.
+datagram. `prediction` = `on` / `off` (P key). Unknown values: empty cell.
 
-**Automated runs (E-TOOL-2):** `./gradlew :netclient:runExperiment --args="--bots=4 --preset=wifi
+**Automated runs:** `./gradlew :netclient:runExperiment --args="--bots=4 --preset=wifi
 --snapshot-mode=delta --laps=1"` runs one headless race (in-process server on free ports, bots with a
 client-side preset) and writes `reports/experiments/<date>/<preset>_<mode>_r<k>[_<tag>]_rep<n>_bot<i>.csv`.
 `tools/experiments.sh` runs the matrix (env `PRESETS MODES REDUNDANCY REPS BOTS LAPS TRACK OUT EXTRA`);
@@ -111,7 +110,7 @@ Put the condition in the CSV file name.
 
 | # | Question | Conditions | Plot |
 |---|---|---|---|
-| 1 | Does prediction hide latency? | presets perfect / lan / wifi / bad; prediction on vs off (the P debug key, task E-POL-1 in docs/07) | perceived input lag & `pred_err_px` vs RTT |
+| 1 | Does prediction hide latency? | presets perfect / lan / wifi / bad; prediction on vs off (the P debug key, task in docs/07) | perceived input lag & `pred_err_px` vs RTT |
 | 2 | Smoothness vs interpolation delay | `[` / `]` at 0 / 33 / 100 / 200 ms, `wifi` preset | `extrapolating` fraction and visible jumps vs delay |
 | 3 | What does encoding save? | `--snapshot-mode=naive`, `quant`, `delta` at `perfect`, 4 cars | `bytes_in_s` and `snapshot_bytes` bar chart (expected ≈ 3.2 / 2.3 / 2.1 kB/s) |
 | 4 | Recovery after a blackout | disable the client's network for 2 s mid-race | time until `extrapolating` returns to 0; first snapshot after is full |

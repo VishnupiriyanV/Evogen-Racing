@@ -4,7 +4,7 @@
 LED barriers, and an F1-style broadcast HUD (timing tower, start lights, lower thirds, telemetry).
 Type is a motorsport sans (Titillium Web) plus Orbitron for numbers and the wordmark. Menus stay
 composed, not bouncy (`pow2Out`/`pow3Out`, no `swingOut`/`bounceOut`): team cars turn slowly on graphite plinths,
-points bars grow, rows slide in. No mascots: drivers are helmets, the podium shows the cars (redesign 2026-11-26).
+points bars grow, rows slide in. No mascots: drivers are helmets, the podium shows the cars.
 Every texture and sound has a fallback, so the look holds even with an empty `assets/`.
 
 ## 1. Viewport and scaling
@@ -168,7 +168,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
   - "Address or invite" + `TextField` (IP, IP:port, `evogen://` link or invite code).
   - **Calendar (host)**: nine toggle chips in two rows of five — Neon Loop, Monza, Spa, Silverstone, Spielberg, Hungaroring, Barcelona, Melbourne, Austin. Lit = on the
     calendar; at least one stays lit; saved in `Settings.hostCalendar`. Only used when you host.
-  - **HOST GAME** / **JOIN** / **WATCH** (150 × 52 each; WATCH joins as a spectator, E-GAME-11) and a status line (spinner, or the error + "Check: server
+  - **HOST GAME** / **JOIN** / **WATCH** (150 × 52 each; WATCH joins as a spectator) and a status line (spinner, or the error + "Check: server
     running? same network? firewall (docs/08)").
 - HOST starts an in-process server with `--calendar=<chips>` and joins 127.0.0.1.
 
@@ -180,7 +180,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 - **READY UP** toggle (Enter / Space; reads "READY  ·  WAITING" once ready). LOBBY_STATE countdown shows a big 3-2-1.
 - "n / 16 drivers · m watching" when spectators are connected. A spectator sees no READY or TEAM
   button, only "YOU ARE WATCHING" (`RACE_24`, cyan) at (480, 84).
-- Team picker (E-GAME-9): **TEAM <NAME> [T]** button (190 × 40 at 648, 52; key **T**) cycles my team
+- Team picker: **TEAM <NAME> [T]** button (190 × 40 at 648, 52; key **T**) cycles my team
   AMBER → SKY → MINT → LILAC (`Palette.team`/`teamName`: the first four seat colours). Each seat card
   shows a 14 px team tag with the team's initial left of the badge. Lobby only.
 
@@ -191,7 +191,7 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 - Next-round card (330 × 310, cyan border): track name in `RACE_24`, "QUALIFYING · RACE", and the
   circuit drawn as a chain of dots scaled into the card with a lit "car" running round it and a gold
   start/finish tick. "Qualifying in n" below.
-- Constructors' table (E-GAME-9), only when some team has two or more drivers: "CONSTRUCTORS" at
+- Constructors' table, only when some team has two or more drivers: "CONSTRUCTORS" at
   (600, 528) and up to four 159 × 26 chips in two columns ("1  AMBER   43", team-colour stripe,
   leader in gold), totals from `Scoring.teamTotals(scores, teams)`.
 
@@ -208,21 +208,21 @@ options that connect (`--autohost`, `--autoconnect`, `--join`, `--host`) skip th
 | Start lights | five lights during the countdown | same |
 | DRS box | AVAILABLE in any zone once running | AVAILABLE within 1 s of the car ahead |
 
-Spectators (E-GAME-11): TV cameras only (`C` does nothing), camera hint "SPECTATOR · CAM TV",
+Spectators: TV cameras only (`C` does nothing), camera hint "SPECTATOR · CAM TV",
 no telemetry or DRS box, interpolation delay 200 ms.
 
 Always: LIVE bug, telemetry (km/h, throttle and brake bars), minimap on the big circuits, camera hint
 (`C` cycles chase / close chase / TV), "Finish within n s!" after the leader finishes, FINISHED Pn banner. Sound: engine
 loop pitched by speed, tyre squeal when cornering hard (see `docs/race/race-netcode.md` §8).
 
-**Track editor (`TrackEditorScreen`, E-GAME-6).** From the menu's TRACK EDITOR button (bottom right,
+**Track editor (`TrackEditorScreen`).** From the menu's TRACK EDITOR button (bottom right,
 left of REPLAYS). Dark background, the world as a panel at (20, 40) scaled to 920 × 440; road in
 muted grey at its real width, points as 4.5 px dots (cyan selected, green the first = finish line),
 checkpoints gold. Title top left (`RACE_24`), name / points / width top right, status line bottom
 left, key hints bottom right (`MONO_14`). Test-drive draws the car as a player-colour arrow with
 LAP and km/h.
 
-**Rain (E-GAME-5, wet tracks).** Mood ambient `#383D52`, sun `#858FA8`; road glazed with `#8FA8C8`
+**Rain (wet tracks).** Mood ambient `#383D52`, sun `#858FA8`; road glazed with `#8FA8C8`
 at α 0.16; 160 rain streaks 1.2 × 16 px, colour `(0.72, 0.80, 0.92, 0.32)`, falling ≈ 900 px/s with a
 slight slant, drawn under the HUD; rain loop at volume 0.45.
 
@@ -294,7 +294,7 @@ classifications), `music/race.ogg` (on track). `EvogenGame.musicFor` picks it pe
 
 Driving keys: **W / ↑** throttle, **SPACE / S / ↓** brake, **A D / ← →** steer, **E / Shift** DRS.
 
-**Split-screen** (task E-PLAT-3). F9 in the lobby opens a second `ClientSession` from this machine
+**Split-screen** (task). F9 in the lobby opens a second `ClientSession` from this machine
 (`LocalSeat`, name "<you> 2", next avatar) to the same server, so the server sees an ordinary extra
 player (local + online players mix freely). Its ready flag mirrors yours. On track `GameScreen` shows two
 full 960×540 `RaceView`s side by side, each letterboxed 16:9 into half of the game's letterbox
@@ -303,9 +303,9 @@ Space/S brake, E / left Shift DRS, or pad 1. Right = driver 2: **arrows**, right
 or pad 2. Until driver 2's own PART_START arrives the right half says "WAITING FOR DRIVER 2…". The
 pause menu, F-keys and C (camera, left view) stay shared.
 
-**Gamepad** (`GamepadInput`, gdx-controllers; task E-PLAT-1). Every connected pad is merged with the
+**Gamepad** (`GamepadInput`, gdx-controllers; task). Every connected pad is merged with the
 keyboard in single-player (`DriverInput.merge(KeyboardDriver.ALL, gamepad.any)`); the pad still produces
-digital `Buttons` bits (analogue steering is E-GAME-3).
+digital `Buttons` bits (analogue steering is).
 
 | Pad | On track | In menus |
 |---|---|---|
@@ -334,7 +334,7 @@ stay 2.5 s, fade.
 
 ## 12. Avatars (driver helmets)
 
-Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
+Each driver picks one of eight helmet liveries (`AvatarRenderer`, task). The helmet is drawn
 procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat
 colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on light shells) and the
 seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
@@ -353,7 +353,7 @@ and next to each name on the podium; the 3D menu and podium show the team cars (
 | 6 | contrasting rear block | `helmet_6.png` |
 | 7 | spots | `helmet_7.png` |
 
-## 12. Browser spectator page (E-PLAT-4)
+## 12. Browser spectator page
 
 Served by the dedicated server when started with `--spectator-port=N` (`server/.../web/SpectatorBridge`,
 page `server/src/main/resources/spectator/index.html`, no build step, no libraries). `GET /` returns the
@@ -369,7 +369,7 @@ and blended between the two newest states. Below 640 px wide the tower moves und
 
 ## 13. Avatars (driver helmets)
 
-Each driver picks one of eight helmet liveries (`AvatarRenderer`, task E-POL-3). The helmet is drawn
+Each driver picks one of eight helmet liveries (`AvatarRenderer`, task). The helmet is drawn
 procedurally (`TextureFactory.helmetShell/Visor/Shine/Stripes`): a side-view shell in the **seat
 colour**, a dark visor, a gloss highlight, a stripe pattern in white (dark on light shells) and the
 seat's **shape badge** on the rear of the shell (dark outline, light fill). Identity is therefore
@@ -391,7 +391,7 @@ and next to each name on the podium; the 3D menu and podium show the team cars (
 If `avatars/helmet_<i>.png` exists it replaces the procedural helmet, tinted in the seat colour, with the
 badge still drawn on top. Bots pick a random free livery.
 
-## Race view additions (2026-11-16)
+## Race view additions
 
 - **Look:** a night race. Generated navy-to-black sky with stars (the photo panorama is no longer drawn),
   quadratic fog in the horizon colour (full at 110 units), a soft blob shadow under every car, a darker
@@ -402,9 +402,9 @@ badge still drawn on top. Bots pick a random free livery.
 - **HUD:** race position panel ("P2 / 3", "LAP 2 / 5", left, y 114–198); my lap time for 3 s after each
   lap, purple for the session best, green for a personal best; a WRONG WAY banner after 1 s against the
   track direction; name tags (team bar + 3-letter code) above other cars, fading from 14 to 40 units.
-- **Damage (E-GAME-12, only when the server runs `--damage=on`):** a DMG bar and percentage above the DRS
+- **Damage (only when the server runs `--damage=on`):** a DMG bar and percentage above the DRS
   panel (green at 0, gold below 50 %, red from 50 %); a car at 50 % or more trails smoke for everyone.
 - **Gamepad:** rumble on contact and on the grass (pads that support it).
 - **Menus:** QUIT and Leave game ask for a second click.
-- **Replay photo mode (2026-11-18):** P pauses a replay and hides every overlay for a clean F2 screenshot; the key hint shows for 2 s, P again returns.
-- **Roadside dressing (2026-11-18):** crowd terraces (six steps, crowd on the risers and dark treads) beyond the outside wall for 48 units either side of the start line and the half-lap point; skipped where the wall is open or the bank would cross another part of the circuit. Generated at runtime, no files needed. (Advertising boards were tried and removed 2026-11-19.)
+- **Replay photo mode:** P pauses a replay and hides every overlay for a clean F2 screenshot; the key hint shows for 2 s, P again returns.
+- **Roadside dressing:** crowd terraces (six steps, crowd on the risers and dark treads) beyond the outside wall for 48 units either side of the start line and the half-lap point; skipped where the wall is open or the bank would cross another part of the circuit. Generated at runtime, no files needed.
