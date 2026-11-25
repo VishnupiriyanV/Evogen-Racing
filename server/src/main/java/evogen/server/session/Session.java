@@ -122,7 +122,14 @@ public final class Session implements UdpServer.Handler {
     }
 
     public void drainLobbyEvents(long nowNs) {
-        for (LobbyEvent e; (e = lobbyEvents.poll()) != null; ) onLobbyEvent(e);
+        for (LobbyEvent e; (e = lobbyEvents.poll()) != null; ) {
+            try {
+                onLobbyEvent(e);
+            } catch (RuntimeException ex) { // one bad lobby event must not take the server loop down
+                invalidMessages++;
+                Log.warn("lobby event %s failed: %s", e.getClass().getSimpleName(), ex);
+            }
+        }
     }
 
     void onLobbyEvent(LobbyEvent e) {
@@ -260,6 +267,10 @@ public final class Session implements UdpServer.Handler {
     private void onSetAvatar(int connId, int avatarIdx) {
         PlayerSlot s = slotByConn.get(connId);
         if (s == null) return;
+        if (inSession() || avatarIdx < 0 || avatarIdx >= PlayerInfo.AVATARS) {
+            invalidMessages++;
+            return;
+        }
         s.avatarIdx = avatarIdx;
         broadcastLobbyState();
     }

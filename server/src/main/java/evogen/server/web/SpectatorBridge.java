@@ -132,7 +132,7 @@ public final class SpectatorBridge implements AutoCloseable {
         try {
             socket.setSoTimeout(HANDSHAKE_TIMEOUT_MS);
             socket.setTcpNoDelay(true);
-            InputStream in = socket.getInputStream();
+            InputStream in = new java.io.BufferedInputStream(socket.getInputStream());
             OutputStream out = socket.getOutputStream();
             Request req = readRequest(in);
             if (req == null) {
@@ -164,18 +164,24 @@ public final class SpectatorBridge implements AutoCloseable {
             socket.close();
             return;
         }
-        if (clients.size() >= MAX_CLIENTS) {
+        String response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                + "Sec-WebSocket-Accept: " + WebSocketCodec.acceptKey(key) + "\r\n\r\n";
+        Client c = null;
+        synchronized (clients) { // check and add as one step so concurrent upgrades cannot overshoot MAX_CLIENTS
+            if (clients.size() < MAX_CLIENTS) {
+                // the handshake goes out before the client is listed, or a broadcast frame could overtake it
+                out.write(response.getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                c = new Client(socket, out);
+                clients.add(c);
+            }
+        }
+        if (c == null) {
             respond(out, "503 Service Unavailable", "text/plain", "too many spectators".getBytes(StandardCharsets.US_ASCII));
             socket.close();
             return;
         }
-        String response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                + "Sec-WebSocket-Accept: " + WebSocketCodec.acceptKey(key) + "\r\n\r\n";
-        out.write(response.getBytes(StandardCharsets.US_ASCII));
-        out.flush();
         socket.setSoTimeout(0);
-        Client c = new Client(socket, out);
-        clients.add(c);
         Log.info("spectator joined from %s (%d watching)", socket.getRemoteSocketAddress(), clients.size());
         readFrames(c, in);
     }

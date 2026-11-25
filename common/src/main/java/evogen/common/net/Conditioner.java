@@ -37,7 +37,7 @@ public final class Conditioner {
     private long submitted;
     private long linkFreeAtNs = Long.MIN_VALUE;
 
-    public long dropped, duplicated, held, queueDrops;
+    public long dropped, duplicated, held, queueDrops, oversize;
 
     public Conditioner(long seed) {
         this.random = new SplittableRandom(seed);
@@ -50,6 +50,10 @@ public final class Conditioner {
     public void setRttHintNs(long ns) { rttHintNs = ns; }
 
     public void submit(byte[] data, int len, long nowNs) {
+        if (len > BUFFER_SIZE) { // never fits a pooled buffer; a peer must not be able to crash the loop with it
+            oversize++;
+            return;
+        }
         ConditionerProfile p = profile;
         if (tcpEmulation) {
             submitTcp(p, data, len, nowNs);

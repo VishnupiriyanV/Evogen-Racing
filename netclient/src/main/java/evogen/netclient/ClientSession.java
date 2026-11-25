@@ -47,7 +47,7 @@ public final class ClientSession {
 
     private Selector selector;
     private DatagramChannel udp;
-    private Connection connection;
+    private volatile Connection connection;
     private final ByteBuffer receiveBuf = ByteBuffer.allocateDirect(BUFFER_SIZE);
     private final ByteBuffer sendBuf = ByteBuffer.allocateDirect(BUFFER_SIZE);
     private final byte[] scratch = new byte[BUFFER_SIZE];

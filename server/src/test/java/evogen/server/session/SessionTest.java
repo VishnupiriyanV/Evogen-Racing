@@ -520,4 +520,20 @@ class SessionTest {
         assertEquals(7, session.spectatorCount());
         tickUntil(Session.State.CLASSIFICATION);
     }
+
+    @Test void anOversizedTunnelFrameDoesNotKillTheSession() {
+        hello(1, "Ana");
+        assertDoesNotThrow(() -> lobby(new LobbyEvent.Tunnel(1, new byte[2000])));
+        assertDoesNotThrow(() -> session.tick(tick++, 0));
+    }
+
+    @Test void aFailingLobbyEventIsCountedAndTheNextOneStillRuns() {
+        hello(1, "Ana");
+        long before = session.invalidMessages;
+        lobby(new LobbyEvent.SetTeam(1, 0)); // fine
+        lobby(new LobbyEvent.SetAvatar(1, 300)); // out of range
+        assertEquals(before + 1, session.invalidMessages);
+        lobby(new LobbyEvent.SetAvatar(1, 3));
+        assertEquals(before + 1, session.invalidMessages, "a valid avatar is accepted");
+    }
 }

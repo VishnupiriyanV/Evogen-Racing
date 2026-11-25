@@ -74,7 +74,11 @@ public final class LobbyHandler implements Runnable {
                 case MsgType.SET_AVATAR -> events.add(new LobbyEvent.SetAvatar(connId, LobbyCodec.decodeSetAvatar(b)));
                 case MsgType.SET_TEAM -> events.add(new LobbyEvent.SetTeam(connId, LobbyCodec.decodeSetTeam(b)));
                 case MsgType.SET_TRANSPORT -> events.add(new LobbyEvent.SetTransport(connId, LobbyCodec.decodeSetTransport(b)));
-                case MsgType.TUNNEL -> events.add(new LobbyEvent.Tunnel(connId, f.payload()));
+                case MsgType.TUNNEL -> {
+                    // a tunnelled datagram can never exceed one UDP payload; longer is junk
+                    if (f.payload().length <= evogen.common.net.Connection.MAX_PROBE) events.add(new LobbyEvent.Tunnel(connId, f.payload()));
+                    else Log.warn("lobby %d: dropping oversized TUNNEL frame (%d bytes)", connId, f.payload().length);
+                }
                 case MsgType.BYE -> { return false; }
                 default -> Log.warn("lobby %d: ignoring frame %s", connId, MsgType.name(f.type()));
             }

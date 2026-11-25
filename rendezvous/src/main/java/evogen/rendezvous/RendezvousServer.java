@@ -15,7 +15,9 @@ import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import evogen.common.net.MsgType;
 import evogen.common.net.RendezvousCodec;
 import evogen.common.net.TcpFrames;
@@ -32,6 +34,15 @@ import evogen.common.util.Log;
 public final class RendezvousServer implements AutoCloseable {
     public static final long ROOM_TTL_NS = 60_000_000_000L;
     public static final long TICKET_TTL_NS = 15_000_000_000L;
+    /*
+     * This runs as a public service, so everything an anonymous peer can make us hold is capped:
+     *  - MAX_TICKETS: pending LOOKUP tickets (answered ROLE_NOT_FOUND when full, none created).
+     *  - MAX_TCP_SOCKETS: accepted TCP sockets at once, each of which may own up to 3 threads.
+     *  - expire() sweeps at most once per POLL_MS, not once per datagram.
+     *  - A registered room keeps its host address until it expires; another address cannot take it over.
+     */
+    public static final int MAX_TICKETS = 4096;
+    public static final int MAX_TCP_SOCKETS = 64;
     private static final int POLL_MS = 500;
     private static final int PIPE_BUFFER = 4096;
 
@@ -42,10 +53,16 @@ public final class RendezvousServer implements AutoCloseable {
     private final Map<Long, Room> rooms = new ConcurrentHashMap<>();
     private final Map<Long, Socket> waiting = new ConcurrentHashMap<>();
     private final Map<Long, Long> ticketBorn = new ConcurrentHashMap<>();
+    private final Semaphore tcpPermits = new Semaphore(MAX_TCP_SOCKETS);
+    /** Sockets that hold a permit; releasing is idempotent because removal from this set is. */
+    private final Set<Socket> permitted = ConcurrentHashMap.newKeySet();
+    /** Package-private so a test can reach the cap without sending thousands of datagrams. */
+    volatile int maxTickets = MAX_TICKETS;
+    private long lastExpireNs = Long.MIN_VALUE;
     private final SecureRandom random = new SecureRandom();
     private volatile boolean running = true;
 
-    public volatile long registers, lookups, relays;
+    public volatile long registers, lookups, relays, refused;
 
     /** Binds TCP and UDP on the same port number (0 = pick one that is free for both). */
     public RendezvousServer(int port) throws IOException {
@@ -97,6 +114,11 @@ public final class RendezvousServer implements AutoCloseable {
                 int type = RendezvousCodec.readType(b);
                 if (type == MsgType.RV_REGISTER) {
                     long room = RendezvousCodec.decodeRegister(b).room();
+                    Room held = rooms.get(room);
+                    if (held != null && now - held.seenNs <= ROOM_TTL_NS && !held.host.equals(from)) {
+                        refused++; // someone else owns this room until it expires
+                        continue;
+                    }
                     rooms.put(room, new Room(from, now));
                     registers++;
                     send(out, new RendezvousCodec.Peer(RendezvousCodec.ROLE_SELF, 0, from), from);
@@ -104,6 +126,11 @@ public final class RendezvousServer implements AutoCloseable {
                     lookups++;
                     Room r = rooms.get(RendezvousCodec.decodeLookup(b).room());
                     if (r == null || now - r.seenNs > ROOM_TTL_NS) {
+                        send(out, new RendezvousCodec.Peer(RendezvousCodec.ROLE_NOT_FOUND, 0, null), from);
+                        continue;
+                    }
+                    if (ticketBorn.size() >= maxTickets) {
+                        refused++;
                         send(out, new RendezvousCodec.Peer(RendezvousCodec.ROLE_NOT_FOUND, 0, null), from);
                         continue;
                     }
@@ -130,6 +157,8 @@ public final class RendezvousServer implements AutoCloseable {
     }
 
     private void expire(long now) {
+        if (lastExpireNs != Long.MIN_VALUE && now - lastExpireNs < POLL_MS * 1_000_000L) return;
+        lastExpireNs = now;
         rooms.values().removeIf(r -> now - r.seenNs > ROOM_TTL_NS);
         for (Iterator<Map.Entry<Long, Long>> it = ticketBorn.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<Long, Long> e = it.next();
@@ -144,6 +173,12 @@ public final class RendezvousServer implements AutoCloseable {
         while (running) {
             try {
                 Socket s = tcp.accept();
+                if (!tcpPermits.tryAcquire()) {
+                    refused++;
+                    s.close();
+                    continue;
+                }
+                permitted.add(s);
                 Thread t = new Thread(() -> pair(s), "rv-pair");
                 t.setDaemon(true);
                 t.start();
@@ -177,7 +212,7 @@ public final class RendezvousServer implements AutoCloseable {
         }
     }
 
-    private static void pipe(Socket from, Socket to) {
+    private void pipe(Socket from, Socket to) {
         Thread t = new Thread(() -> {
             byte[] buf = new byte[PIPE_BUFFER];
             try (InputStream in = from.getInputStream(); OutputStream out = to.getOutputStream()) {
@@ -196,11 +231,12 @@ public final class RendezvousServer implements AutoCloseable {
         t.start();
     }
 
-    private static void closeQuietly(Socket s) {
+    private void closeQuietly(Socket s) {
         try {
             s.close();
         } catch (IOException ignored) {
         }
+        if (permitted.remove(s)) tcpPermits.release();
     }
 
     @Override

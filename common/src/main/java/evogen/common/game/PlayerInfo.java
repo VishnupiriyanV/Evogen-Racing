@@ -11,6 +11,8 @@ public record PlayerInfo(int id, String name, int avatarIdx, int colorIdx, boole
     public static final int TEAM_SHIFT = 2;
     public static final int TEAM_MASK = 0b11;
     public static final int TEAMS = TEAM_MASK + 1;
+    /** Avatar models / helmet patterns the client has; SET_AVATAR outside 0..AVATARS-1 is rejected. */
+    public static final int AVATARS = 8;
 
     /** A driver in team 0 (keeps pre-team call sites and golden bytes unchanged). */
     public PlayerInfo(int id, String name, int avatarIdx, int colorIdx, boolean bot, boolean connected) {

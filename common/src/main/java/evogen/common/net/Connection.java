@@ -163,6 +163,7 @@ public final class Connection {
     public void startAtSeq(int seq) {
         if (packetsSent != 0) throw new IllegalStateException("already sending");
         nextSeq = seq & Seq.MASK;
+        lossScanSeq = nextSeq; // loss detection scans from the first packet we actually send
     }
 
     public int nextSeq() { return nextSeq; }

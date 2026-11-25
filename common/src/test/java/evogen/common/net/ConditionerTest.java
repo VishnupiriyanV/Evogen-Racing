@@ -112,4 +112,17 @@ class ConditionerTest {
         assertEquals(ConditionerProfile.PERFECT, ConditionerProfile.BAD.next());
         assertEquals(ConditionerProfile.WIFI, ConditionerProfile.byName("WiFi"));
     }
+
+    @Test void anOversizedPacketIsDroppedAndCountedNotThrown() {
+        Conditioner c = new Conditioner(1);
+        byte[] big = new byte[4095];
+        assertDoesNotThrow(() -> c.submit(big, big.length, 0));
+        assertEquals(1, c.oversize);
+        c.setTcpEmulation(true);
+        assertDoesNotThrow(() -> c.submit(big, big.length, MS));
+        assertEquals(2, c.oversize);
+        int[] delivered = {0};
+        c.pump(10_000 * MS, (d, len) -> delivered[0]++);
+        assertEquals(0, delivered[0], "nothing from an oversized submit is ever delivered");
+    }
 }

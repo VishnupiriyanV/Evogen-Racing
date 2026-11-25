@@ -186,4 +186,18 @@ class ConnectionTest {
         assertFalse(c.isTimedOut(4_000_000_000L));
         assertTrue(c.isTimedOut(5_100_000_000L));
     }
+
+    @Test void lossIsDetectedWhenTheSeqSpaceStartsHigh() {
+        Wire wire = new Wire(77, 0.30, 0.0);
+        Recorder recA = new Recorder(), recB = new Recorder();
+        Connection[] ends = new Connection[2];
+        ends[0] = new Connection(p -> wire.send(p, 1), recA, 0);
+        ends[1] = new Connection(p -> wire.send(p, 0), recB, 0);
+        ends[0].startAtSeq(40_000);
+        byte[] buf = new byte[4];
+        for (int i = 0; i < 300; i++) { ByteBuffer.wrap(buf).putInt(i); ends[0].sendReliable(Connection.CH_SESSION, 0x11, buf); }
+        pump(wire, ends, () -> recB.session.size() == 300);
+        assertEquals(300, recB.session.size());
+        assertTrue(ends[0].packetsLost > 0, "loss scan starts at the first sent seq, not at 0");
+    }
 }

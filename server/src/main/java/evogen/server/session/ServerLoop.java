@@ -66,6 +66,11 @@ public final class ServerLoop implements Runnable {
             }
         } catch (IOException e) {
             Log.error("server loop stopped: %s", e);
+        } catch (RuntimeException e) {
+            // an unknown failure: say so loudly and stop, never limp on as a zombie server
+            Log.error("server loop crashed: %s", e);
+            e.printStackTrace();
+            throw e;
         }
     }
 }
