@@ -20,11 +20,13 @@
 - Particle Pack — particles/spark.png (spark_05), star.png (star_06), circle.png (circle_05), smoke.png (smoke_04)
 
 ## Photo textures, sky and scanned models (CC0 1.0, Poly Haven — polyhaven.com)
-- textures/track/asphalt.jpg — "Asphalt Track" (asphalt_track), 1k diffuse, brightened (+50 %) and slightly desaturated
-- textures/track/grass.jpg — "Leafy Grass" (leafy_grass), 1k diffuse, shifted greener for a mown circuit lawn
-- textures/track/gravel.jpg — "Gravel Floor" (gravel_floor), 1k diffuse resized to 512 px (gravel traps)
-- textures/track/concrete.jpg — "Brushed Concrete" (brushed_concrete), 1k diffuse resized to 512 px (barrier walls)
+- textures/track/asphalt.jpg — "Asphalt Track" (asphalt_track), 2k diffuse (1k until 2026-11-26), brightened and slightly desaturated
+- textures/track/grass.jpg — "Leafy Grass" (leafy_grass), 2k diffuse (1k until 2026-11-26), shifted greener for a mown circuit lawn
+- textures/track/gravel.jpg — "Gravel Floor" (gravel_floor), 1k diffuse (512 px until 2026-11-26) (gravel traps)
+- textures/track/concrete.jpg — "Brushed Concrete" (brushed_concrete), 1k diffuse (512 px until 2026-11-26) (barrier walls)
 - textures/sky/night.jpg — HDRI "Moonless Golf" (moonless_golf), Poly Haven's tonemapped JPG resized to 4096 × 2048
+- The 2026-11-26 upgrades were colour-matched per channel (mean and spread) to the previous processed files, so
+  the look is unchanged and only the detail is sharper. All four load mipmapped (Assets.tiled).
 - models/track/tyre.obj — "Old Tyre" (old_tyre), 1k glTF converted with tools/gltf2obj.py; texture resized to 512 px
 
 ## Brand (original, made for this project)
