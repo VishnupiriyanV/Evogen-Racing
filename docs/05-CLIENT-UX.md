@@ -237,8 +237,8 @@ slight slant, drawn under the HUD; rain loop at volume 0.45.
   (58 × 22, `roundedPatch(10)`, `BODY_16`; 46 × 16 in compact rows) right of the name.
 
 ### 8.8 Final (`FinalScreen`, 10 s)
-Championship podium: blocks 2nd / 1st / 3rd, each driver's team car settles onto its block (`pow3Out`, no
-hop) on a graphite plinth, ticker-tape confetti for 3 s. Title "<NAME>  ·  CHAMPION" (or "SHARED
+Championship podium: blocks 2nd / 1st / 3rd, each driver's team car appears on its block (on a graphite
+plinth) once the block's reveal finishes, 2nd/3rd/1st staggered, ticker-tape confetti for 3 s. Title "<NAME>  ·  CHAMPION" (or "SHARED
 CHAMPIONSHIP"). 4th and below shown small at the right. "Back to the lobby in n".
 
 ## 9. Juice toolkit (`evogen.client.fx`)

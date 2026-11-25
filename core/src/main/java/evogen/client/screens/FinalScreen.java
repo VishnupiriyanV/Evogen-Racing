@@ -112,8 +112,10 @@ public final class FinalScreen extends BaseScreen {
             if (standSeat[i] < 0) continue;
             PlayerInfo p = game.model.players.get(standSeat[i]);
             if (p == null) continue;
-            // the cars, not mascots, take the podium; they settle from above and then hold a three-quarter pose
-            pets.car(i, p.colorIdx(), standX[i], standY[i] - 6 + Math.max(0, standHop[i]) * 70, PODIUM_CAR_SCALE, PODIUM_CAR_YAW + (i % 2 == 0 ? 0 : -50));
+            // the cars, not mascots, take the podium. A car appears once its block's reveal has finished: PetStage
+            // places cars on the floor plane, so a "drop" would slide the car backwards rather than lower it
+            if (standHop[i] > 0) continue;
+            pets.car(i, p.colorIdx(), standX[i], standY[i] - 6, PODIUM_CAR_SCALE, PODIUM_CAR_YAW + (i % 2 == 0 ? 0 : -50));
         }
         pets.render();
     }

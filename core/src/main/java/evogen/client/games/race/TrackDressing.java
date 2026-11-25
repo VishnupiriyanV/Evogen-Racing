@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.g3d.attributes.IntAttribute;
 import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute;
 import com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
+import com.badlogic.gdx.utils.FloatArray;
 import evogen.client.services.Palette;
 import evogen.client.three.Models;
 import evogen.client.three.Scene3D;
@@ -358,6 +359,19 @@ final class TrackDressing {
         crowdStretch(t, g.length / 2f, true);
     }
 
+    /** x, z pairs along the middle of every terrace segment, so scenery can keep out of the stands. */
+    private final FloatArray crowdMid = new FloatArray();
+
+    /** True when (x, z) is within {@code margin} of a crowd terrace (valid after {@link #build}). */
+    boolean nearCrowd(float x, float z, float margin) {
+        float r = BANK_W / 2 + margin;
+        for (int k = 0; k + 1 < crowdMid.size; k += 2) {
+            float dx = crowdMid.get(k) - x, dz = crowdMid.get(k + 1) - z;
+            if (dx * dx + dz * dz < r * r) return true;
+        }
+        return false;
+    }
+
     private void crowdStretch(MeshPartBuilder p, float centre, boolean treads) {
         int n = g.n, mid = 0;
         for (int i = 1; i < n; i++) if (lapGap(g.dist[i], centre) < lapGap(g.dist[mid], centre)) mid = i;
@@ -372,6 +386,11 @@ final class TrackDressing {
             float outI = side * (off[i] + WALL_T + BANK_W), outJ = side * (off[j] + WALL_T + BANK_W);
             // never climb over another part of the circuit that runs close to the wall
             if (!g.clearOfRoad(g.ox(i, outI), g.oz(i, outI), g.hw + 0.7f) || !g.clearOfRoad(g.ox(j, outJ), g.oz(j, outJ), g.hw + 0.7f)) continue;
+            if (!treads) {
+                float midI = side * (off[i] + WALL_T + BANK_W / 2), midJ = side * (off[j] + WALL_T + BANK_W / 2);
+                crowdMid.add(g.ox(i, midI), g.oz(i, midI));
+                crowdMid.add((g.ox(i, midI) + g.ox(j, midJ)) / 2, (g.oz(i, midI) + g.oz(j, midJ)) / 2);
+            }
             float u0 = g.dist[i] / CROWD_TILE, u1 = u0 + segLen(i, j) / CROWD_TILE;
             float fx = g.nx[i] * -side, fz = g.nz[i] * -side;
             for (int k = 0; k < STEPS; k++) {

@@ -51,6 +51,8 @@ public final class RaceScene3D implements Disposable {
     private final Array<Model> owned = new Array<>();
     private final Array<ModelInstance> world = new Array<>();
     private final Array<ModelInstance> frame = new Array<>();
+    /** Only the cars cast shadows: the static circuit casting hard shadows onto itself read as seams on the road. */
+    private final Array<ModelInstance> casters = new Array<>();
     private static final int MAX = evogen.common.game.GameConstants.MAX_PLAYERS;
     private final ModelInstance[] cars = new ModelInstance[MAX];
     private final ModelInstance[] brakeLight = new ModelInstance[MAX], wingLight = new ModelInstance[MAX];
@@ -94,7 +96,7 @@ public final class RaceScene3D implements Disposable {
         buildTowers(towers);
         buildFinish(hw);
         buildCheckpoints(hw);
-        buildScenery(hw, towers);
+        buildScenery(hw, towers, dressing);
         buildTyreWalls(dressing);
         if (track.hasPaddock()) buildPaddock();
         if (track.wet()) buildWetSheen();
@@ -400,7 +402,11 @@ public final class RaceScene3D implements Disposable {
         }
     }
 
-    private void buildScenery(float hw, float[] towers) {
+    /** Trees and lamps keep this far (beyond their own trunk) from the terraces and covered grandstands. */
+    private static final float STAND_CLEARANCE = 2.5f, GRANDSTAND_HALF = 2.2f;
+
+    private void buildScenery(float hw, float[] towers, TrackDressing dressing) {
+        com.badlogic.gdx.utils.FloatArray stands = new com.badlogic.gdx.utils.FloatArray();
         Random r = new Random(track.name.hashCode());
         float deg = roadDegAt(track.cpX[0], track.cpY[0]);
         float ux = MathUtils.cosDeg(deg), uz = -MathUtils.sinDeg(deg), vx = -uz, vz = ux;
@@ -411,7 +417,10 @@ public final class RaceScene3D implements Disposable {
                 ModelInstance s = new ModelInstance(stand);
                 s.transform.setToTranslation(cx + ux * k * 3.2f + vx * (hw + 7f), 0, cz + uz * k * 3.2f + vz * (hw + 7f))
                         .rotate(Vector3.Y, deg + 180).scale(3, 3, 3);
-                if (footprintClear(s, hw + 1f)) world.add(s);
+                if (!footprintClear(s, hw + 1f)) continue;
+                world.add(s);
+                tmp2.set(-0.5f, 0, 0.5f).mul(s.transform); // the middle of the stand's one-unit footprint
+                stands.add(tmp2.x, tmp2.z);
             }
         }
         Model lamp = models.file("models/race/lightPostLarge.obj");
@@ -426,7 +435,7 @@ public final class RaceScene3D implements Disposable {
                 float nx = -(bz - az) / len, nz = (bx - ax) / len;
                 float lx = (ax + bx) / 2 + nx * (hw + LAMP_OFF), lz = (az + bz) / 2 + nz * (hw + LAMP_OFF);
                 if (!geo.clearOfRoad(lx, lz, hw + LAMP_OFF - 0.3f) || nearCamera(lx, lz, 5f) || nearAny(towers, lx, lz, 2f)
-                        || nearPaddock(lx, lz, 5f)) continue;
+                        || nearPaddock(lx, lz, 5f) || inStands(dressing, stands, lx, lz, 0.5f)) continue;
                 ModelInstance l = new ModelInstance(lamp);
                 l.transform.setToTranslation(lx, 0, lz).scale(3.5f, 3.5f, 3.5f);
                 world.add(l);
@@ -436,7 +445,8 @@ public final class RaceScene3D implements Disposable {
         float ww = track.worldW * U, wh = track.worldH * U;
         for (int t = 0, tries = 0; t < TREES && tries < TREES * 20; tries++) {
             float x = r.nextFloat() * ww, z = -r.nextFloat() * wh;
-            if (!geo.clearOfRoad(x, z, hw + 4f) || nearCamera(x, z, 4f) || nearAny(towers, x, z, 2.5f) || nearPaddock(x, z, 8f)) continue;
+            if (!geo.clearOfRoad(x, z, hw + 4f) || nearCamera(x, z, 4f) || nearAny(towers, x, z, 2.5f) || nearPaddock(x, z, 8f)
+                    || inStands(dressing, stands, x, z, STAND_CLEARANCE)) continue;
             Model m = tree != null ? (r.nextBoolean() || small == null ? tree : small) : treeFallback;
             ModelInstance inst = new ModelInstance(m);
             float s = tree != null ? 2.2f + r.nextFloat() * 1.5f : 1f;
@@ -444,6 +454,16 @@ public final class RaceScene3D implements Disposable {
             world.add(inst);
             t++;
         }
+    }
+
+    /** Seen 2026-11-26: trees grew through the crowd terraces and grandstands because nothing kept them out. */
+    private static boolean inStands(TrackDressing dressing, com.badlogic.gdx.utils.FloatArray stands, float x, float z, float margin) {
+        if (dressing.nearCrowd(x, z, margin)) return true;
+        float r = GRANDSTAND_HALF + margin;
+        for (int k = 0; k + 1 < stands.size; k += 2) {
+            if (Math.hypot(stands.get(k) - x, stands.get(k + 1) - z) < r) return true;
+        }
+        return false;
     }
 
     private boolean footprintClear(ModelInstance inst, float margin) {
@@ -559,6 +579,7 @@ public final class RaceScene3D implements Disposable {
         c.transform.setToTranslation(simX * U, 0, -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
                 .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
         frame.add(c);
+        casters.add(c);
         attach(braking ? brakeLight[id] : brakeOff[id], c, 0, BRAKE_Y, BRAKE_Z);
         attach(braking ? wingLight[id] : wingOff[id], c, 0, WING_LIGHT_Y, WING_Z);
         if (braking) attach(halo[id], c, 0, BRAKE_Y, BRAKE_Z + 0.05f);
@@ -811,8 +832,9 @@ public final class RaceScene3D implements Disposable {
         }
         fx.flush(scene.camera);
         frame.addAll(world);
-        scene.render(frame, fx.overlay(), camLook);
+        scene.render(frame, casters, fx.overlay(), camLook);
         frame.clear();
+        casters.clear();
         fx.endFrame();
         camSpeed = 0;
     }

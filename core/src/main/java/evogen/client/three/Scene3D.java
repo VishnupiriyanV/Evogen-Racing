@@ -111,6 +111,16 @@ public final class Scene3D implements Disposable {
     /** {@code overlay} (soft translucent effects) is drawn in the colour pass only, never into the shadow map. */
     public void render(Iterable<? extends RenderableProvider> things, Iterable<? extends RenderableProvider> overlay,
                        Vector3 shadowCenter) {
+        render(things, things, overlay, shadowCenter);
+    }
+
+    /**
+     * Like {@link #render(Iterable, Iterable, Vector3)}, but only {@code casters} go into the shadow map. Large
+     * static geometry should not cast: on the race track the lamp heads and terraces threw hard, straight-edged
+     * shadows across the asphalt that read as rendering seams (seen 2026-11-26).
+     */
+    public void render(Iterable<? extends RenderableProvider> things, Iterable<? extends RenderableProvider> casters,
+                       Iterable<? extends RenderableProvider> overlay, Vector3 shadowCenter) {
         viewport.apply();
         camera.viewportWidth = 960;
         camera.viewportHeight = 540;
@@ -118,7 +128,7 @@ public final class Scene3D implements Disposable {
         if (shadow != null) {
             shadow.begin(shadowCenter, tmp.set(sun.direction));
             shadowBatch.begin(shadow.getCamera());
-            for (RenderableProvider r : things) shadowBatch.render(r);
+            for (RenderableProvider r : casters) shadowBatch.render(r);
             shadowBatch.end();
             shadow.end();
             viewport.apply();
