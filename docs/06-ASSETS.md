@@ -83,7 +83,6 @@ licence on the page before adding a file, add it to `assets/CREDITS.md`, and kee
 
 | Improvement | Where to look | Licence to look for | Target |
 |---|---|---|---|
-| Serious result stingers (the finish / win / lose jingles are still Kenney NES and sax jingles) | Kenney **Music Jingles** "HIT" set (kenney.nl/assets/music-jingles, browser download only); CC0 fanfares on opengameart.org are mostly 12 s RPG pieces — trim to 1–2 s | CC0 | `sfx/finish.ogg`, `sfx/win_jingle.ogg`, `sfx/lose_jingle.ogg` |
 | A realistic race car (the biggest remaining visual gap) | no modern F1 car was found that is both CC0 and downloadable without an account. Closest: the CC0 retro open-wheeler "f2002" on itch.io (som-natalino.itch.io/low, manual download); TurboSquid's free F1 models (check each licence); Sketchfab CC-BY cars (account needed, credit the author). Convert with `tools/gltf2obj.py`, keep it under ~20k triangles, name the body material `grey` so team colours apply | CC0, or CC-BY with credit | `models/race/raceCarWhite.obj` (replace) |
 | More car shapes per team | Kenney **Car Kit** (kenney.nl/assets/car-kit) — includes race cars in OBJ | CC0 | `models/cars/` + a model choice per team |
 | Tyre stacks, barriers | Kenney **Racing Kit** has more pieces than we ship (kenney.nl/assets/racing-kit) | CC0 | `models/race/` |

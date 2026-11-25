@@ -43,7 +43,9 @@
 - Kenney (kenney.nl), CC0 1.0: UI Audio — hover (rollover2); Interface Sounds — select (select_002),
   back (back_002), ready (confirmation_001); Digital Audio — countdown (tone1), go (highUp),
   checkpoint (powerUp4); Impact Sounds — thud (impactSoft_heavy_001); Casino Audio — coin (chips-collide-2);
-  Music Jingles — finish (jingles_NES03), win_jingle (jingles_SAX00), lose_jingle (jingles_SAX10)
+  Music Jingles (orchestral "HIT" set, via opengameart.org/node/22000, licence.txt CC0) — finish (jingles_HIT15),
+  win_jingle (jingles_HIT11), lose_jingle (jingles_HIT09), peak-matched to the files they replaced (the NES/sax
+  jingles until 2026-11-26)
 
 ## Music (CC0 1.0)
 - MintoDog (opengameart.org), CC0 1.0, loudness-normalised (EBU R128, -10 LUFS) and re-encoded to Ogg Vorbis q3
