@@ -11,13 +11,13 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
-// the soak test (E-TOOL-3) never runs in `build`; use :netclient:soakTest
+// the soak test never runs in `build`; use :netclient:soakTest
 test { useJUnitPlatform { excludeTags 'soak' }; testLogging { events 'failed'; exceptionFormat 'full' } }
 
 // ./gradlew :netclient:soakTest -Dsoak.minutes=60   (16 bots, bad preset, drops every 2 min; -Dsoak.dropSeconds=N)
 tasks.register('soakTest', Test) {
     group = 'verification'
-    description = 'One-hour soak: 16 bots on the bad preset (E-TOOL-3)'
+    description = 'One-hour soak: 16 bots on the bad preset'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform { includeTags 'soak' }
@@ -37,7 +37,7 @@ tasks.register('runBot', JavaExec) {
 
 tasks.register('runExperiment', JavaExec) {
     group = 'application'
-    description = 'Headless experiment: in-process server + N bots, one race, per-bot CSV (E-TOOL-2)'
+    description = 'Headless experiment: in-process server + N bots, one race, per-bot CSV'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'evogen.netclient.bot.ExperimentMain'
     workingDir = rootProject.projectDir

@@ -4,7 +4,7 @@ tasks.withType(JavaCompile).configureEach { options.release = 25; options.encodi
 
 dependencies {
     implementation project(':common')
-    implementation project(':rendezvous')   // E-NET-12: --rendezvous-only runs the helper from the same zip
+    implementation project(':rendezvous')   // --rendezvous-only runs the helper from the same zip
     testImplementation platform('org.junit:junit-bom:5.11.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -32,7 +32,7 @@ ext.pkg = [name: 'EvogenRacingServer', jarTask: 'serverJar', jarName: 'server-al
                          'packaging/server/evogen-rendezvous.service']]
 apply from: rootProject.file('packaging/jpackage.gradle')
 
-// ./gradlew :server:verifyReplay --args="replays/"  (E-TOOL-7: re-run replays, compare with the logged classification)
+// ./gradlew :server:verifyReplay --args="replays/"  (re-run replays, compare with the logged classification)
 tasks.register('verifyReplay', JavaExec) {
     group = 'verification'
     classpath = sourceSets.main.runtimeClasspath
