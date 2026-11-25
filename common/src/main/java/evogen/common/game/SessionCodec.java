@@ -11,12 +11,12 @@ public final class SessionCodec {
     public static final int REASON_KICKED = 2;
     public static final int REASON_SHUTDOWN = 3;
 
-    /** E-NET-8: the cookie (16 bytes as two u64 halves) is zero on the first try, then the one from CHALLENGE. */
+    /** The cookie (16 bytes as two u64 halves) is zero on the first try, then the one from CHALLENGE. */
     public record JoinReq(long token, int playerId, long cookieHi, long cookieLo) {
         public JoinReq(long token, int playerId) { this(token, playerId, 0, 0); }
     }
 
-    /** E-NET-8 CHALLENGE (0x05): the server's stateless cookie for this address. */
+    /** CHALLENGE (0x05): the server's stateless cookie for this address. */
     public record Challenge(long cookieHi, long cookieLo) {}
 
     /** JOIN_REQ body: token u32, playerId u8, cookie bytes[16]. */
@@ -33,7 +33,7 @@ public final class SessionCodec {
 
     public record Standings(int round, int rounds, int nextTrackId, int durationTicks, List<StandingsEntry> entries) {}
 
-    /** weather: 0 dry, 1 wet (E-GAME-5; appended, absent from older servers = dry). */
+    /** weather: 0 dry, 1 wet (appended, absent from older servers = dry). */
     public record PartStart(int part, int trackId, int laps, int countdownTicks, int durationTicks, List<Integer> grid,
                             int weather) {
         public PartStart(int part, int trackId, int laps, int countdownTicks, int durationTicks, List<Integer> grid) {

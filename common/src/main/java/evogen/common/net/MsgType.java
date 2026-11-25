@@ -13,7 +13,7 @@ public final class MsgType {
     public static final int PART_END = 0x14;
     public static final int SESSION_END = 0x15;
     public static final int PLAYER_STATUS = 0x16;
-    /** A custom circuit's data (E-GAME-6): sent before anything names its track id. */
+    /** A custom circuit's data: sent before anything names its track id. */
     public static final int TRACK_DATA = 0x17;
 
     public static final int EVENT = 0x25;
@@ -30,16 +30,16 @@ public final class MsgType {
     public static final int BYE = 0x56;
     public static final int SET_TRANSPORT = 0x57;
     public static final int TUNNEL = 0x58;
-    /** TCP lobby, C→S: pick a team (E-GAME-9). From the lane's assigned 0x18–0x1B block. */
+    /** TCP lobby, C→S: pick a team. */
     public static final int SET_TEAM = 0x18;
     /** Channel 2, C→S: {@code part u8, vote u8} — vote (1) or take back (0) a vote to end qualifying now. */
     public static final int VOTE_SKIP = 0x19;
 
-    /** E-NET-13 LAN discovery, UDP 47002, outside the game Connection (DiscoveryCodec). */
+    /** LAN discovery, UDP 47002, outside the game Connection (DiscoveryCodec). */
     public static final int DISCOVER = 0x5A;
     public static final int ANNOUNCE = 0x5B;
 
-    /** E-NET-12 rendezvous (RendezvousCodec): UDP 47010 datagrams, plus the first frame on its TCP relay. */
+    /** Rendezvous (RendezvousCodec): UDP 47010 datagrams, plus the first frame on its TCP relay. */
     public static final int RV_REGISTER = 0x59;
     public static final int RV_LOOKUP = 0x5C;
     public static final int RV_PEER = 0x5D;

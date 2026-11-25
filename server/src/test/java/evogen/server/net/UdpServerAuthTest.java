@@ -16,7 +16,7 @@ import evogen.common.net.MsgType;
 import evogen.common.net.PacketAuth;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** E-NET-8: the challenge handshake on a real loopback socket. */
+/** The challenge handshake on a real loopback socket. */
 class UdpServerAuthTest {
     private static final long TOKEN = 42;
     private static final byte[] KEY = PacketAuth.key(7, 8);

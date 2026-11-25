@@ -377,7 +377,7 @@ local function dissect_packet(buf, pinfo, tree, tunneled)
   ft:add(f.rel, buf(1, 1)); ft:add(f.ord, buf(1, 1)); ft:add(f.frag, buf(1, 1))
   ft:add(f.last, buf(1, 1)); ft:add(f.delta, buf(1, 1)); ft:add(f.auth, buf(1, 1))
   local whole = buf:len()
-  -- E-NET-8: an AUTH packet ends with an 8-byte tag; parse the body without it.
+  --: an AUTH packet ends with an 8-byte tag; parse the body without it.
   if band(flags, 32) and whole >= 20 then
     t:add(f.tag, buf(whole - 8, 8))
     buf = buf(0, whole - 8):tvb()

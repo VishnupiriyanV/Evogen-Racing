@@ -47,7 +47,7 @@ public final class Palette {
 
     private static final String[] TEAM_NAMES = {"AMBER", "SKY", "MINT", "LILAC"};
 
-    /** Constructor colour: the four colour-blind-safe seat colours, one per team (E-GAME-9). */
+    /** Constructor colour: the four colour-blind-safe seat colours, one per team. */
     public static Color team(int team) {
         return PLAYERS[Math.floorMod(team, TEAM_NAMES.length)];
     }

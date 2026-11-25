@@ -44,11 +44,11 @@ public final class CarSim {
 
     public static final int DRS_MAX_SPEED = 471859;
 
-    // Weather (E-GAME-5, Track.withWeather(Track.WET)): Q16.16 multipliers on grip and traction.
+    // Weather (Track.withWeather(Track.WET)): Q16.16 multipliers on grip and traction.
     public static final int WET_GRIP = 32768, WET_TRACTION = 42598;   // grip x0.50 (0.70 while dry grip was 0.25): wet laps ~8 % slower
 
     /**
-     * Damage (E-GAME-12, only on a track with {@link Track#damage}): an impact faster than
+     * Damage (only on a track with {@link Track#damage}): an impact faster than
      * {@link #DAMAGE_MIN_IMPACT} (Q16.16 px/tick into a barrier, or closing speed between two cars) adds
      * {@link #DAMAGE_PER_PX} percent per px/tick, so a scrape costs nothing and a head-on hit at top speed about
      * half the car. A fully damaged car loses {@link #DAMAGE_TOP_LOSS_PCT} % of its top speed and

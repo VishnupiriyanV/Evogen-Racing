@@ -15,7 +15,7 @@ import evogen.common.net.MsgType;
 import evogen.common.util.Log;
 
 /**
- * E-NET-13: answers LAN DISCOVER broadcasts with an ANNOUNCE on its own small socket and thread (not
+ * Answers LAN DISCOVER broadcasts with an ANNOUNCE on its own small socket and thread (not
  * the game Connection). At most 10 replies per second, so a broadcast storm or a spoofed-source flood
  * cannot turn the server into an amplifier. Lobby facts come from a supplier the loop thread keeps
  * current; this thread never touches Session.

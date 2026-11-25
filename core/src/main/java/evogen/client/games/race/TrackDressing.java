@@ -159,7 +159,7 @@ final class TrackDressing {
 
     /**
      * The grass, in cells of GROUND_CELL: the default shader fogs per vertex, so one quad with its corners
-     * past the fog distance would be fog-coloured all over (seen 2026-11-16: the grass went flat navy).
+     * past the fog distance would be fog-coloured all over.
      */
     private void buildGround(ModelBuilder mb, float ww, float wh) {
         MeshPartBuilder p = part(mb, "grass", GL20.GL_TRIANGLES, UV_ATTRS, textured(tex.grass));

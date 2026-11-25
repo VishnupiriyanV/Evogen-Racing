@@ -21,7 +21,7 @@ final class BroadcastHud {
     private static final int L3_QUEUE = 6;
     private static final float TEL_X = 794, TEL_Y = 14, TEL_W = 154, TEL_H = 74;
     private static final float DRS_Y = TEL_Y + TEL_H + 6, DRS_H = 24;
-    /** Damage readout (E-GAME-12), above the DRS panel; the bar turns red from half damage, where the car starts to smoke. */
+    /** Damage readout, above the DRS panel; the bar turns red from half damage, where the car starts to smoke. */
     private static final float DMG_Y = DRS_Y + DRS_H + 6, DMG_H = 24, DMG_BAR_X = 46, DMG_BAR_W = 62, DMG_BAR_H = 8;
     private static final int DMG_MAX = 100, DMG_RED_FROM = 50;
     private static final float POS_X = 12, POS_Y = 114, POS_W = 150, POS_H = 84;
@@ -369,7 +369,7 @@ final class BroadcastHud {
     private final StringBuilder ghostText = new StringBuilder(16);
     private int ghostTicksShown = Integer.MIN_VALUE;
 
-    /** Time trial: gap to the ghost at the last checkpoint, green when ahead, red when behind (E-TOOL-6). */
+    /** Time trial: gap to the ghost at the last checkpoint, green when ahead, red when behind. */
     void drawGhostDelta(Batch b, int deltaTicks) {
         if (deltaTicks != ghostTicksShown) {
             ghostTicksShown = deltaTicks;

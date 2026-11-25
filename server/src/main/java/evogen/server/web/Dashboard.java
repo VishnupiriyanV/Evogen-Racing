@@ -20,7 +20,7 @@ import evogen.server.session.PlayerSlot;
 import evogen.server.session.Session;
 
 /**
- * Live web dashboard (E-TOOL-4): JDK HttpServer serving {@code /} (static page) and {@code /state.json}.
+ * Live web dashboard: JDK HttpServer serving {@code /} (static page) and {@code /state.json}.
  * The loop thread calls {@link #sample} a few times a second; it reads Session and the connections
  * there and publishes an immutable JSON string through a volatile field. The HTTP thread only ever
  * reads that string, so it never touches game state.

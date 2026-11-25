@@ -5,7 +5,7 @@ import java.util.Map;
 import evogen.common.game.GameConstants;
 
 /**
- * The spectator list (E-GAME-11): up to {@link GameConstants#MAX_SPECTATORS} viewers with ids
+ * The spectator list: up to {@link GameConstants#MAX_SPECTATORS} viewers with ids
  * 100..107. They never take a seat, never drive and never count for readiness or "nobody left".
  */
 final class Spectators {
@@ -14,7 +14,7 @@ final class Spectators {
         boolean occupied;
         String name = "";
         long token;
-        /** E-NET-8 session key (HMAC on every UDP packet), like a driver's. */
+        /** Session key (HMAC on every UDP packet), like a driver's. */
         long keyHi, keyLo;
         int connId = -1;
         boolean udpConnected;

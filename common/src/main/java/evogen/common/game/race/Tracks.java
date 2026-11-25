@@ -242,7 +242,7 @@ public final class Tracks {
         throw new IllegalArgumentException("unknown track " + name);
     }
 
-    // ---- custom tracks (E-GAME-6) ----
+    // ---- custom tracks ----
 
     /** Ids from {@link #FIRST_CUSTOM_ID}; never iterated inside a simulation step. */
     private static final java.util.Map<Integer, Track> CUSTOM = new java.util.concurrent.ConcurrentSkipListMap<>();

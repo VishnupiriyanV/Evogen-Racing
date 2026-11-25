@@ -9,7 +9,7 @@ import javax.crypto.ShortBufferException;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * HMAC-SHA256 truncated to 8 bytes over header + payload (E-NET-8). One instance per connection and
+ * HMAC-SHA256 truncated to 8 bytes over header + payload. One instance per connection and
  * thread: the {@link Mac} and the 32-byte output are preallocated, so signing and verifying a packet
  * allocate nothing. The tag only proves the sender knows the per-seat session key from WELCOME; it
  * does not hide anything (no encryption).

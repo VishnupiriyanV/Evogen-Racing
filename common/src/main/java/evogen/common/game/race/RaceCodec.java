@@ -6,7 +6,7 @@ import java.nio.ByteBuffer;
 public final class RaceCodec {
     public static final int FORMAT_NAIVE = 0, FORMAT_QUANT = 1;
     public static final int MAX_PLAYERS = GameConstants.MAX_PLAYERS;
-    /** INPUT_CMD redundancy (E-NET-3): each packet carries the newest 1..MAX_INPUTS inputs; the wire count is u8. */
+    /** INPUT_CMD redundancy: each packet carries the newest 1..MAX_INPUTS inputs; the wire count is u8. */
     public static final int MAX_INPUTS = 8;
     public static final int DEFAULT_INPUT_REDUNDANCY = 3;
     private static final long TWO_PI_Q16 = 411775L;
@@ -21,7 +21,7 @@ public final class RaceCodec {
     }
 
     public static final int OWN_FINISHED = 1, OWN_DRS_ELIGIBLE = 1 << 1, OWN_DRS_OPEN = 1 << 2;
-    /** E-NET-5: an {@code inputBuffer u8} (this driver's inputs waiting on the server) follows the own flags byte. */
+    /** An {@code inputBuffer u8} (this driver's inputs waiting on the server) follows the own flags byte. */
     public static final int OWN_INPUT_BUFFER = 1 << 3;
     /** No input-buffer report (spectator views, old writers). */
     public static final int NO_INPUT_BUFFER = -1;
@@ -35,10 +35,10 @@ public final class RaceCodec {
     /** Every car. */
     public static final int ALL_CARS = -1;
     /** Bytes before the remote cars in a SNAPSHOT datagram: header 12 + part, serverTick, baselineTick 9 + 6 + own 17 + inputBuffer 1 + count 1. */
-    public static final int SNAPSHOT_FIXED_BYTES = 46;   // + inputBuffer u8 (E-NET-5), always sent to drivers
+    public static final int SNAPSHOT_FIXED_BYTES = 46;   // + inputBuffer u8, always sent to drivers
 
     /**
-     * Interest management (E-NET-2): only cars whose bit is set in sendMask are written; the others are left out
+     * Interest management: only cars whose bit is set in sendMask are written; the others are left out
      * of this snapshot (the remote count says how many follow) and the client keeps their previous value.
      * In a delta snapshot a car whose base entry is null or not present is written in full (mask = all fields).
      */
@@ -83,7 +83,7 @@ public final class RaceCodec {
      * block has no room for. Written only when some field is non-zero, so a snapshot of a car that is
      * not sliding is byte-for-byte the old layout; a reader that finds no bytes left leaves them 0.
      * Layout: {@code len u8} then, in order, as many fields as fit in {@code len}:
-     * {@code lat i32} (sideways velocity, E-GAME-3), {@code damage u8} (percent, E-GAME-12; sent only when
+     * {@code lat i32} (sideways velocity), {@code damage u8} (percent; sent only when
      * non-zero, so {@code len} is 4 for an undamaged car). Readers skip bytes past the fields they know.
      */
     public static final int OWN_EXT_LEN = 4, OWN_EXT_LEN_DAMAGE = 5;
@@ -237,7 +237,7 @@ public final class RaceCodec {
 
     public static final int EV_TRACK = 1;
 
-    /** EVENT 1 TRACK flags byte (appended), bit1: the track is wet (E-GAME-5), bit2: cars start in the paddock, bit3: the damage rule is on (E-GAME-12). Bit0 is unused (tyres were cut). */
+    /** EVENT 1 TRACK flags byte (appended), bit1: the track is wet, bit2: cars start in the paddock, bit3: the damage rule is on. Bit0 is unused (tyres were cut). */
     public static final int TRACK_WET = 1 << 1, TRACK_PADDOCK = 1 << 2, TRACK_DAMAGE = 1 << 3;
 
     /** The flags byte that describes a track's rules. */

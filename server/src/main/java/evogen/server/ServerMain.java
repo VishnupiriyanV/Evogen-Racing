@@ -52,7 +52,7 @@ public final class ServerMain {
         public int tcpPort() { return tcpPort; }
 
         /**
-         * E-NET-12: register this game as {@code room} with the rendezvous at {@code rv} (UDP and TCP,
+         * Register this game as {@code room} with the rendezvous at {@code rv} (UDP and TCP,
          * same port) so joiners behind NATs can find it, punch, and reach the lobby through the relay.
          */
         public void enableRendezvous(InetSocketAddress rv, long room) {
@@ -136,7 +136,7 @@ public final class ServerMain {
 
     /** {@code --discovery-port=N} (0 = ephemeral, -1 = off); kept out of ServerConfig on purpose. */
     public static final String DISCOVERY_OPTION = "--discovery-port=";
-    /** E-NET-12: {@code --rendezvous=host[:47010]} and optional {@code --room=ABCDEFG} (else random). */
+    /** {@code --rendezvous=host[:47010]} and optional {@code --room=ABCDEFG} (else random). */
     public static final String RENDEZVOUS_OPTION = "--rendezvous=";
     public static final String ROOM_OPTION = "--room=";
     /** Run only the rendezvous helper (packaging/server/evogen-rendezvous.service). */

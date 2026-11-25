@@ -28,7 +28,7 @@ import evogen.common.game.race.TrackFile;
 import evogen.common.util.Log;
 
 /**
- * E-GAME-6: draw a circuit with the mouse and test-drive it. Left click adds a point after the
+ * Draw a circuit with the mouse and test-drive it. Left click adds a point after the
  * selected one (or picks a point to drag), right click / Delete removes it, T test-drives
  * (W A S D, the real CarSim on the built track), N names it, S saves {@code tracks/<name>.trk},
  * L loads the next saved file, +/- road width, Esc back. The server loads the folder at start-up,

@@ -16,7 +16,7 @@ import evogen.netclient.ClientModel;
 import evogen.netclient.ClientSession;
 
 /**
- * Two side-by-side race views (E-PLAT-3). Each half is a full 960×540 virtual screen with its own
+ * Two side-by-side race views. Each half is a full 960×540 virtual screen with its own
  * viewport, 3D scene, particles, shake, flash and banner, so {@code RaceView} and its HUD run unchanged;
  * the halves are letterboxed 16:9 inside the left and right halves of the game's own letterbox.
  */

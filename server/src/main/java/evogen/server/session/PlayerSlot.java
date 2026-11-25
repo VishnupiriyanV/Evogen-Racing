@@ -9,7 +9,7 @@ public final class PlayerSlot {
     public int avatarIdx;
     public boolean bot;
     public long token;
-    /** E-NET-8 session key halves, sent in WELCOME; keys this seat's UDP packet tags. */
+    /** Session key halves, sent in WELCOME; keys this seat's UDP packet tags. */
     public long keyHi, keyLo;
     public int connId = -1;
     public boolean udpConnected;

@@ -3,7 +3,7 @@ package evogen.common.game.race;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** E-GAME-3: grip is a limit on sideways velocity (a slide), not a clamp on the steering. */
+/** Grip is a limit on sideways velocity (a slide), not a clamp on the steering. */
 class HandlingTest {
     private static CarState atSpeed(Track t, int speed) {
         CarState s = new CarState();
@@ -40,7 +40,7 @@ class HandlingTest {
             ticks++;
         }
         assertEquals(0, s.lat, "grip catches the slide");
-        // grip 0.35 (2026-10-27): a slide from 8 ticks of full lock at top speed is caught on the first straight tick
+        // grip 0.35: a slide from 8 ticks of full lock at top speed is caught on the first straight tick
         assertTrue(ticks >= 1 && ticks < 30, "in a controllable time: " + ticks + " ticks");
     }
 

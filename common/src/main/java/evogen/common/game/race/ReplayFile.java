@@ -24,9 +24,9 @@ public final class ReplayFile {
     public static final int VERSION = 2;
     /** Version 1 files (no flags byte) still load. */
     public static final int FIRST_VERSION = 1;
-    /** Elimination mode: the last car is out each time the leader completes a lap from lap 2 (E-GAME-8). */
+    /** Elimination mode: the last car is out each time the leader completes a lap from lap 2. */
     public static final int FLAG_ELIMINATION = 1;
-    /** Track rules in the flags byte (sim lane): wet (E-GAME-5), the qualifying paddock start, the damage rule (E-GAME-12). Bits 1 and 3 are unused (tyres and kart mode were cut). */
+    /** Track rules in the flags byte wet, the qualifying paddock start, the damage rule. Bits 1 and 3 are unused (tyres and kart mode were cut). */
     public static final int FLAG_WET = 1 << 2, FLAG_PADDOCK = 1 << 4, FLAG_DAMAGE = 1 << 5;
     public static final int RULE_WET = FLAG_WET;
     public static final int BUTTON_BITS = 0x1F;

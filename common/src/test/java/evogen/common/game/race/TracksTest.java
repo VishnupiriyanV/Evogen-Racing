@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TracksTest {
-    /** The built-ins plus every custom circuit shipped in the repo's tracks/ folder (E-GAME-6): same rules. */
+    /** The built-ins plus every custom circuit shipped in the repo's tracks/ folder: same rules. */
     static Track[] everyTrack() {
         java.util.List<Track> all = new java.util.ArrayList<>(java.util.List.of(Tracks.ALL));
         java.nio.file.Path dir = java.nio.file.Path.of("..", "tracks");
@@ -103,7 +103,7 @@ class TracksTest {
     }
 
     @Test void fullLockAtTopSpeedStillSlides() {
-        // grip 0.35 (2026-10-27, players found 0.25 too slippery): the car holds every normal line, but full lock
+        // grip 0.35 (0.25 felt too slippery): the car holds every normal line, but full lock
         // at top speed asks for 6 px/tick x 0.07 rad = 0.42 px/tick^2 sideways and the car slides wide
         Track t = Tracks.MONZA;
         CarState s = new CarState();

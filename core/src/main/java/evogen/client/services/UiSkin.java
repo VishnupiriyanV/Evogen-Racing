@@ -22,7 +22,7 @@ import com.badlogic.gdx.utils.Disposable;
 import evogen.client.fx.TextureFactory;
 
 public final class UiSkin implements Disposable {
-    /** Tight corners read as motorsport graphics; big pill radii read as a party game. */
+    /** Tight corners, in the style of motorsport TV graphics. */
     private static final int BUTTON_RADIUS = 3, SMALL_RADIUS = 2, PANEL_RADIUS = 4;
     /** A small, firm hover/press response; the old 1.05 swing-out bounce felt toy-like. */
     private static final float HOVER_SCALE = 1.02f, PRESS_SCALE = 0.97f;

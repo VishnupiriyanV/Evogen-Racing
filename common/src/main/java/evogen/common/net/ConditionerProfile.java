@@ -3,7 +3,7 @@ package evogen.common.net;
 /**
  * One direction's impairments. {@code limitKbps} (0 = unlimited) models a bottleneck link: packets
  * are serialised at that rate behind a drop-tail queue, so an over-full link shows queueing delay
- * first and loss second, as a real home uplink does (E-NET-7 experiment).
+ * first and loss second, as a real home uplink does.
  */
 public record ConditionerProfile(String name, String label, int oneWayDelayMs, int jitterMs,
                                  int lossPermille, int dupPermille, boolean reorder, int limitKbps) {

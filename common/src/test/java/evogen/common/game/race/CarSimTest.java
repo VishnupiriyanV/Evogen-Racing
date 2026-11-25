@@ -34,9 +34,8 @@ class CarSimTest {
     @Test void matchesKnownHash() {
         assertEquals(EXPECTED_HASH_600, run(inputs(42, 600)));
     }
-    // E-GAME-3 (2026-10-24): sideways velocity (CarState.lat, in the hash) and slip-based grip changed
-    // every state; was 30097980775894341L. 2026-10-25: barriers (cars held at Track.barrierDistance) and
-    // lower grip (0.15 px/tick^2, slide scrub 1311); was 926218457613282211L.
+    // Changes on purpose whenever the handling model changes (sideways velocity and slip-based grip,
+    // then barriers); every client and the server must agree on it.
     static final long EXPECTED_HASH_600 = 1002184256042727511L;
 
     /** Entry point for the second JVM: prints the 600-input hash of every track. */

@@ -6,7 +6,7 @@ import evogen.client.services.Palette;
 
 /**
  * The menus' backdrop: a graphite gradient, a faint cyan horizon glow and a few thin diagonal "speed lines"
- * drifting slowly, under the vignette. Deliberately quiet: it should read as a broadcast set, not a party.
+ * drifting slowly, under the vignette. Deliberately quiet, like a TV broadcast set.
  */
 public final class MenuBackground {
     private static final float W = 960, H = 540;

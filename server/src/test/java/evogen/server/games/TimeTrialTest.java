@@ -11,7 +11,7 @@ import evogen.common.game.race.GhostLap;
 import evogen.common.game.race.ReplayFile;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** E-TOOL-6: the ghost of a time trial's best lap. */
+/** The ghost of a time trial's best lap. */
 class TimeTrialTest {
     private static final int MINUTES_2 = 2 * 60 * 30;
 

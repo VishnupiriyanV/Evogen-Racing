@@ -29,7 +29,7 @@ public final class RacePredictor {
     public boolean hasAuthoritative;
     public boolean drsEligible;
 
-    /** The other cars on a given server tick, for contact prediction (E-NET-6). */
+    /** The other cars on a given server tick, for contact prediction. */
     public interface Remotes {
         /** Writes the remote cars on {@code serverTick} into {@code out}, returns how many. */
         int fill(int serverTick, CarState[] out);
@@ -118,7 +118,7 @@ public final class RacePredictor {
         if (k <= 1) return false;
         int x0 = predicted.x, y0 = predicted.y, s0 = predicted.speed, l0 = predicted.lat, d0 = predicted.damage;
         boolean touched = (CarCollisions.resolve(contactSet, track) & 1) != 0;
-        predicted.damage = d0;   // contact here is a guess; damage from it is the server's to give (E-GAME-12)
+        predicted.damage = d0;   // contact here is a guess; damage from it is the server's to give
         if (touched) {
             predicted.x = x0 + (predicted.x - x0) * OWN_CONTACT_NUM / OWN_CONTACT_DEN;
             predicted.y = y0 + (predicted.y - y0) * OWN_CONTACT_NUM / OWN_CONTACT_DEN;

@@ -70,7 +70,7 @@ public final class Session implements UdpServer.Handler {
 
     public long invalidMessages;
 
-    /** E-NET-13: what LAN discovery announces; written by the loop thread, read by the discovery thread. */
+    /** What LAN discovery announces; written by the loop thread, read by the discovery thread. */
     public record LobbyInfo(int players, int phase, int trackId) {}
     private volatile LobbyInfo lobbyInfo;
 
@@ -581,8 +581,8 @@ public final class Session implements UdpServer.Handler {
     static final double QUALI_PACE_PX_S = 130, QUALI_LAPS_WORTH = 3.2;
 
     /**
-     * --quali-seconds if given, else time for about three laps at a typical pace on this track (two until 2026-10-27;
-     * drivers can vote to end it early), plus the time the last garage waits to be released.
+     * --quali-seconds if given, else time for about three laps at a typical pace on this track (drivers
+     * can vote to end it early), plus the time the last garage waits to be released.
      */
     private int qualiSeconds(int trackId) {
         if (config.timeTrial()) return config.timeTrialMinutes() * 60;
@@ -824,7 +824,7 @@ public final class Session implements UdpServer.Handler {
         }
     }
 
-    /** TRACK_DATA for every custom circuit on the calendar (E-GAME-6), so screens can name it; -1 = everyone. */
+    /** TRACK_DATA for every custom circuit on the calendar, so screens can name it; -1 = everyone. */
     private void sendCustomTracks(int playerId) {
         for (int id : config.calendar().stream().distinct().toList()) {
             if (!evogen.common.game.race.Tracks.isCustom(id)) continue;

@@ -17,7 +17,7 @@ import evogen.server.ServerMain;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * E-TOOL-3 soak: 16 bots, the server on the "bad" conditioner (250 ms / 10 % + reorder), back-to-back
+ * Soak: 16 bots, the server on the "bad" conditioner (250 ms / 10 % + reorder), back-to-back
  * championships, and every couple of minutes a random bot drops its connection and reconnects with
  * its token. Excluded from {@code build}; run {@code ./gradlew :netclient:soakTest -Dsoak.minutes=60}.
  * Checks: no error logged and no uncaught exception, heap after GC within ±10 % of the warm-up

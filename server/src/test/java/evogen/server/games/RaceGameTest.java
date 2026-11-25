@@ -122,7 +122,7 @@ class RaceGameTest {
     @Test void lostInputIsSkippedAndStarvationRepeats() {
         start(1);
         for (int i = 0; i < COUNTDOWN; i++) game.tick(++ctx.tick);
-        assertEquals(0, game.starved, "no inputs during the countdown is not starvation (E-NET-5)");
+        assertEquals(0, game.starved, "no inputs during the countdown is not starvation");
         seq[0] = 0;
         send(0, 1);
         seq[0] = 2;
@@ -285,7 +285,7 @@ class RaceGameTest {
         assertTrue(ctx.ofType(MsgType.EVENT).stream().noneMatch(x -> x.body()[1] == RaceCodec.EV_ELIMINATED));
     }
 
-    // --- E-NET-3: redundant inputs under loss ---
+    // --- redundant inputs under loss ---
 
     /** One car driven for 30 s with INPUT_CMD carrying the newest {@code redundancy} inputs; lost packets never arrive. */
     private long skippedUnderLoss(int redundancy, java.util.function.IntPredicate lost) {

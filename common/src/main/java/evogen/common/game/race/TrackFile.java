@@ -7,7 +7,7 @@ import evogen.common.net.ByteIO;
 import evogen.common.math.FixedTrig;
 
 /**
- * Custom circuits (E-GAME-6): a small text format for {@code tracks/*.trk}, the same data as bytes
+ * Custom circuits: a small text format for {@code tracks/*.trk}, the same data as bytes
  * for {@code TRACK_DATA} (0x17), and the integer-only build into a {@link Track} that the server and
  * every client run identically (smoothing, checkpoints, grid and DRS are derived, not shipped).
  *

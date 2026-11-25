@@ -29,7 +29,7 @@ public final class ClientModel {
     public int trackId = -1;
     public int nextTrackId = -1;
     public int laps;
-    /** Weather of the part on track: 0 dry, 1 wet (E-GAME-5). */
+    /** Weather of the part on track: 0 dry, 1 wet. */
     public int weather;
     public int phaseDurationTicks;
     public int partDurationTicks;

@@ -26,7 +26,7 @@ public final class FinalScreen extends BaseScreen {
     private final float seconds;
     private float confettiTimer;
     private String title = "";
-    private final PetStage pets;
+    private final CarStage stage3d;
     private static final int MAX = GameConstants.MAX_PLAYERS;
     private static final float REST_X = 744, REST_TOP = 330, REST_ROW = 20;
     private final float[] standX = new float[MAX], standY = new float[MAX], standHop = new float[MAX];
@@ -45,7 +45,7 @@ public final class FinalScreen extends BaseScreen {
         }
         title = winners.size() == 1 ? winners.get(0).toUpperCase() + "  ·  CHAMPION" : "SHARED CHAMPIONSHIP";
         game.particles.clear();
-        pets = new PetStage(game);
+        stage3d = new CarStage(game);
     }
 
     private String name(int id) {
@@ -107,17 +107,17 @@ public final class FinalScreen extends BaseScreen {
 
     @Override
     protected void render3D(float delta) {
-        pets.begin();
+        stage3d.begin();
         for (int i = 0; i < entries.size(); i++) {
             if (standSeat[i] < 0) continue;
             PlayerInfo p = game.model.players.get(standSeat[i]);
             if (p == null) continue;
-            // the cars, not mascots, take the podium. A car appears once its block's reveal has finished: PetStage
+            // a car appears once its block's reveal has finished: CarStage
             // places cars on the floor plane, so a "drop" would slide the car backwards rather than lower it
             if (standHop[i] > 0) continue;
-            pets.car(i, p.colorIdx(), standX[i], standY[i] - 6, PODIUM_CAR_SCALE, PODIUM_CAR_YAW + (i % 2 == 0 ? 0 : -50));
+            stage3d.car(i, p.colorIdx(), standX[i], standY[i] - 6, PODIUM_CAR_SCALE, PODIUM_CAR_YAW + (i % 2 == 0 ? 0 : -50));
         }
-        pets.render();
+        stage3d.render();
     }
 
     @Override

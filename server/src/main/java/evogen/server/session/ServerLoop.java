@@ -13,11 +13,11 @@ public final class ServerLoop implements Runnable {
     private final UdpServer udp;
     private final Session session;
     private volatile boolean running = true;
-    /** Ticks run, and ticks that started more than one tick period late (E-TOOL-3 soak check). */
+    /** Ticks run, and ticks that started more than one tick period late (soak check). */
     public volatile long ticksRun, overruns;
     private evogen.server.web.Dashboard dashboard;
 
-    /** Set before the loop starts; sampled on this thread (E-TOOL-4). */
+    /** Set before the loop starts; sampled on this thread. */
     public void setDashboard(evogen.server.web.Dashboard d) { dashboard = d; }
     /** Optional read-only observer run on this thread after each session tick (spectator feed). */
     private volatile java.util.function.IntConsumer afterTick;

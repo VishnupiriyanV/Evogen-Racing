@@ -101,7 +101,7 @@ class BotRacingTest {
             }
         }
         System.out.printf("  TOTAL human touches %d, bot touches %d, mean finish %.1f s, unfinished %d%n", human, bots, time / runs, unfinished);
-        // before the driver looked ahead (2026-11-19): human 857, bots 4063, mean finish 99.7 s over the same 12 races
+        // before the driver looked ahead: human 857, bots 4063, mean finish 99.7 s over the same 12 races
         assertEquals(0, unfinished, "every bot finishes");
         assertTrue(human <= 200, "bots touched the human " + human + " times");
         assertTrue(bots <= 800, "bots touched each other " + bots + " times");
@@ -134,7 +134,7 @@ class BotRacingTest {
         for (Track tr : new Track[] {Tracks.MONZA, Tracks.SPA, Tracks.HUNGARORING}) {
             double one = steerChangesPerSecond(tr, 1), two = steerChangesPerSecond(tr, 2);
             System.out.printf("  WIGGLE %-12s delay1 %.2f  delay2 %.2f steering changes per second%n", tr.name, one, two);
-            // before the dead band and delay compensation (2026-11-19): 4.3 to 7.3 changes a second
+            // before the dead band and delay compensation: 4.3 to 7.3 changes a second
             assertTrue(one <= 4.0 && two <= 4.0, tr.name + " steering changes per second " + one + " / " + two);
         }
     }

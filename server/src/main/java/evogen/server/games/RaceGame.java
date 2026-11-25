@@ -111,12 +111,12 @@ public final class RaceGame {
     private int tick;
 
     public long skipped, starved;
-    /** Per player (E-NET-3), logged every {@link #STATS_LOG_TICKS} and when the part ends. */
+    /** Per player, logged every {@link #STATS_LOG_TICKS} and when the part ends. */
     private final long[] skippedBy = new long[GameConstants.MAX_PLAYERS], starvedBy = new long[GameConstants.MAX_PLAYERS];
     public static final int STATS_LOG_TICKS = 10 * GameConstants.TICK_HZ;
     private int statsTicks;
 
-    // Interest management (E-NET-2)
+    // Interest management
     private final SnapshotPriority priority = new SnapshotPriority(GameConstants.MAX_PLAYERS, GameConstants.MAX_PLAYERS);
     private boolean priorityOn;
     private int snapshotBudget;
@@ -131,7 +131,7 @@ public final class RaceGame {
     private final int[] pDist = new int[GameConstants.MAX_PLAYERS];
     private final int[] pCost = new int[GameConstants.MAX_PLAYERS];
 
-    // Replay: the value each car was stepped with, per tick (E-TOOL-5).
+    // Replay: the value each car was stepped with, per tick.
     private ReplayFile.Recorder recorder;
     private final int[] recordRow = new int[GameConstants.MAX_PLAYERS];
     private int startTick;
@@ -147,7 +147,7 @@ public final class RaceGame {
     public WeekendPart part() { return part; }
     public int trackId() { return trackId; }
     public int laps() { return track.laps; }
-    /** Track.DRY or Track.WET for this part (E-GAME-5). */
+    /** Track.DRY or Track.WET for this part. */
     public int weather() { return track.weather; }
 
     private boolean qualifying() { return part == WeekendPart.QUALIFYING; }
@@ -207,7 +207,7 @@ public final class RaceGame {
 
     private void sendTrack(int playerId) {
         if (Tracks.isCustom(trackId)) {
-            // a custom circuit's data first, so the client can build it before the event names it (E-GAME-6)
+            // a custom circuit's data first, so the client can build it before the event names it
             byte[] data = TrackFile.message(trackId);
             if (playerId < 0) ctx.broadcast(Connection.CH_SESSION, MsgType.TRACK_DATA, data, data.length);
             else ctx.sendTo(playerId, Connection.CH_SESSION, MsgType.TRACK_DATA, data, data.length);
@@ -492,7 +492,7 @@ public final class RaceGame {
         }
     }
 
-    /** Inputs left waiting after each tick, summed per player (average = input latency the buffer adds, E-NET-5). */
+    /** Inputs left waiting after each tick, summed per player (average = input latency the buffer adds). */
     private final long[] bufferedSum = new long[GameConstants.MAX_PLAYERS];
 
     /** Cumulative for this part: "input stats 40.0 s: id=skipped/starved/avgBuffer ...", parsed by experiment scripts. */
@@ -727,7 +727,7 @@ public final class RaceGame {
     }
 
     /**
-     * Time trial (E-TOOL-6): the grid-slot-0 driver from the start to the end of their best lap, as a
+     * Time trial: the grid-slot-0 driver from the start to the end of their best lap, as a
      * one-car replay whose result holds the lap's end tick and length. Null without a timed lap.
      */
     public ReplayFile ghostReplay() {
@@ -771,7 +771,7 @@ public final class RaceGame {
     CarState car(int id) { return cars[id]; }
     boolean eliminated(int id) { return isOut(id); }
 
-    // Read-only views for the browser spectator feed (E-PLAT-4); server loop thread only.
+    // Read-only views for the browser spectator feed; server loop thread only.
     public Track track() { return track; }
     public CarState carView(int id) { return seated[id] ? cars[id] : null; }
     public double progressOf(int id) { return seated[id] ? progress(cars[id]) : 0; }

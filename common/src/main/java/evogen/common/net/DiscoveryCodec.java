@@ -3,7 +3,7 @@ package evogen.common.net;
 import java.nio.ByteBuffer;
 
 /**
- * E-NET-13 LAN discovery datagrams on UDP {@link Ports#DISCOVERY}, outside any game Connection:
+ * LAN discovery datagrams on UDP {@link Ports#DISCOVERY}, outside any game Connection:
  * {@code magic u8 (0xA7), type u8, payload}. A client broadcasts DISCOVER; every server answers the
  * sender with ANNOUNCE.
  */

@@ -1,4 +1,4 @@
-# Optional Evogen Racing rendezvous helper for NAT hole punching (E-NET-12), installed by
+# Optional Evogen Racing rendezvous helper for NAT hole punching, installed by
 # install-server.sh when run with WITH_RENDEZVOUS=1. Run it on a machine with a public IP; hosts start
 # with --rendezvous=<that ip> and share the online invite (ON-...) they print.
 # Logs: journalctl -u evogen-rendezvous -f

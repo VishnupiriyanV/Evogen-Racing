@@ -29,7 +29,7 @@ public final class UdpServer implements AutoCloseable {
         void onMessage(int playerId, int channel, int type, ByteBuffer body);
         void onPacketAcked(int playerId, int tag);
         void onTimeout(int playerId);
-        /** E-NET-8: the seat's 16-byte session key, or null to run that seat without packet tags. */
+        /** The seat's 16-byte session key, or null to run that seat without packet tags. */
         default byte[] sessionKey(int playerId) { return null; }
     }
 
@@ -97,7 +97,7 @@ public final class UdpServer implements AutoCloseable {
 
     public long droppedUnknown, challengesSent, authFailures;
 
-    // E-NET-12: hole punching through a rendezvous helper; all set once before or by the loop thread
+    // Hole punching through a rendezvous helper; all set once before or by the loop thread
     public static final long REGISTER_EVERY_NS = 20_000_000_000L;
     public static final int PUNCHES = 3;
     private volatile InetSocketAddress rendezvous;
@@ -123,7 +123,7 @@ public final class UdpServer implements AutoCloseable {
     }
 
     /**
-     * E-NET-11: an INET6 socket bound to the wildcard is dual-stack ({@code ::}, IPv4 arrives as
+     * An INET6 socket bound to the wildcard is dual-stack ({@code ::}, IPv4 arrives as
      * mapped addresses); a host without IPv6 falls back to plain IPv4.
      */
     private static DatagramChannel openDualStack() throws IOException {
@@ -237,7 +237,7 @@ public final class UdpServer implements AutoCloseable {
     }
 
     /**
-     * E-NET-12: register {@code room} with the rendezvous from this game socket (so it sees our NAT's
+     * Register {@code room} with the rendezvous from this game socket (so it sees our NAT's
      * public mapping) and keep it registered; on each PUNCH notice send PUNCHES datagrams towards the
      * joiner and hand the ticket to {@code onPunchTicket} (the lobby relay).
      */

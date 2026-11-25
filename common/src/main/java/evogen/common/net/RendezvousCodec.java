@@ -6,7 +6,7 @@ import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 
 /**
- * E-NET-12 rendezvous messages (RFC 5128 style hole punching). UDP datagrams are
+ * Rendezvous messages (RFC 5128 style hole punching). UDP datagrams are
  * {@code magic u8 (0xA7), type u8, payload}, outside any game Connection; the TCP relay's first frame
  * is a normal {@link TcpFrames} frame of type RELAY. Addresses: {@code family u8 (4|6), addr bytes[4|16], port u16}.
  */

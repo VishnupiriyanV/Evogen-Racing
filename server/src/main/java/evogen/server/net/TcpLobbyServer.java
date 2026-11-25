@@ -35,7 +35,7 @@ public final class TcpLobbyServer implements AutoCloseable {
         acceptThread.setDaemon(true);
     }
 
-    /** E-NET-11: bind {@code ::} (dual-stack) when the host has IPv6, else 0.0.0.0. */
+    /** Bind {@code ::} (dual-stack) when the host has IPv6, else 0.0.0.0. */
     private static InetSocketAddress dualStack(int port) {
         try {
             return new InetSocketAddress(InetAddress.getByName("::"), port);
@@ -83,7 +83,7 @@ public final class TcpLobbyServer implements AutoCloseable {
     }
 
     /**
-     * E-NET-12: the joiner behind a NAT cannot reach our TCP port, so we dial out to the rendezvous
+     * The joiner behind a NAT cannot reach our TCP port, so we dial out to the rendezvous
      * relay with the ticket; once it splices us to the joiner this socket is an ordinary lobby connection.
      */
     public void connectRelay(InetSocketAddress relay, long ticket) {

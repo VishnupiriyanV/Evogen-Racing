@@ -7,7 +7,7 @@ import evogen.common.game.race.Track;
 import evogen.common.game.race.Tracks;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** E-GAME-5 acceptance: the bot driver is about 8 % slower in the wet. */
+/** Acceptance: the bot driver is about 8 % slower in the wet. */
 class WetLapTimeTest {
     private static final int LAPS = 2, CAP = 30 * 60 * 10;
 

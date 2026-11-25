@@ -11,7 +11,7 @@ import evogen.server.ServerMain;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * E-NET-12 on localhost: host and joiner each sit behind a fake port-restricted cone NAT (inbound
+ * On localhost: host and joiner each sit behind a fake port-restricted cone NAT (inbound
  * datagrams only from endpoints they sent to). A direct join fails; through the rendezvous it works.
  */
 @Tag("slow")

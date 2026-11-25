@@ -30,7 +30,7 @@ public final class ReplaySim {
     private final int[] lastLap = new int[MAX];
     private final int[] lapsDone = new int[MAX];
     private final int[] tow = new int[MAX];
-    // elimination mode, mirrored from the server's RaceGame/Elimination (E-GAME-8)
+    // elimination mode, mirrored from the server's RaceGame/Elimination
     private static final int FIRST_ELIMINATION_LAP = 2;
     private static final long ELIMINATED_KEY = 1L << 44;
     private final boolean elimination;
@@ -92,7 +92,7 @@ public final class ReplaySim {
         int index = tick;
         tick++;
         boolean frozen = !running;
-        // RaceGame decides every car's tow from the positions before anyone moves (E-GAME-2)
+        // RaceGame decides every car's tow from the positions before anyone moves
         for (int id : file.grid) tow[id] = Slipstream.towFactor(cars[id], cars);
         for (int s = 0; s < file.grid.length; s++) {
             int id = file.grid[s];

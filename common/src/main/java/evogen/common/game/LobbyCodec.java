@@ -7,9 +7,9 @@ import evogen.common.net.ByteIO;
 
 public final class LobbyCodec {
     /**
-     * 2: E-NET-8 session key in WELCOME, cookie in JOIN_REQ, AUTH trailer.
-     * 3: PlayerInfo flags carry the team, SET_TEAM (E-GAME-9); HELLO flags byte gains bit1 spectator,
-     *    LOBBY_STATE ends with the spectator count (E-GAME-11).
+     * 2: session key in WELCOME, cookie in JOIN_REQ, AUTH trailer.
+     * 3: PlayerInfo flags carry the team, SET_TEAM; HELLO flags byte gains bit1 spectator,
+     *    LOBBY_STATE ends with the spectator count.
      */
     public static final int PROTO_VERSION = 3;
     public static final int HELLO_BOT = 1, HELLO_SPECTATOR = 1 << 1;
@@ -33,7 +33,7 @@ public final class LobbyCodec {
         }
     }
 
-    /** sessionKey (16 bytes as two u64 halves) keys the HMAC trailer on every UDP packet (E-NET-8). */
+    /** sessionKey (16 bytes as two u64 halves) keys the HMAC trailer on every UDP packet. */
     public record Welcome(int playerId, long token, int udpPort, int tickHz, boolean inSession, long keyHi, long keyLo) {
         public Welcome(int playerId, long token, int udpPort, int tickHz, boolean inSession) {
             this(playerId, token, udpPort, tickHz, inSession, 0, 0);

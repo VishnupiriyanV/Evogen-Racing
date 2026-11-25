@@ -3,7 +3,7 @@ package evogen.common.game;
 import java.nio.ByteBuffer;
 import evogen.common.net.ByteIO;
 
-/** team: 0..{@link #TEAMS}-1, sent in bits 2-3 of the flags byte (E-GAME-9, protocol 2). */
+/** team: 0..{@link #TEAMS}-1, sent in bits 2-3 of the flags byte (protocol 2). */
 public record PlayerInfo(int id, String name, int avatarIdx, int colorIdx, boolean bot, boolean connected, int team) {
     public static final int MAX_NAME_BYTES = 16;
     public static final int FLAG_BOT = 1;

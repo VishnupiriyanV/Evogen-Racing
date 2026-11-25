@@ -24,7 +24,7 @@ import evogen.common.net.TcpFrames;
 import evogen.common.util.Log;
 
 /**
- * E-NET-12 rendezvous helper (RFC 5128 §3.3). Hosts REGISTER a room from their game UDP socket, so
+ * Rendezvous helper (RFC 5128 §3.3). Hosts REGISTER a room from their game UDP socket, so
  * the address we see is their NAT's public mapping. A joiner's LOOKUP (from its game UDP socket) gets
  * the host's public address and a ticket; the host at the same moment gets the joiner's public
  * address (the PUNCH notice). Both then send PUNCH datagrams to each other, which opens both NATs.

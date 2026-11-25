@@ -54,7 +54,7 @@ public final class RateController {
     public long rateBps() { return rateBps; }
     public int lastLossPermille() { return lastLossPermille; }
 
-    /** Bytes one tick may spend at the current rate (the budget E-NET-2's priority snapshots fill). */
+    /** Bytes one tick may spend at the current rate (the budget the priority snapshots fill). */
     public int bytesPerTick(int tickHz) {
         return (int) Math.min(Integer.MAX_VALUE, rateBps / tickHz);
     }

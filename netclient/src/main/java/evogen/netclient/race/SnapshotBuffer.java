@@ -8,7 +8,7 @@ public final class SnapshotBuffer implements RaceCodec.Baselines {
     public static final int SIZE = 64;
     public static final float MAX_EXTRAPOLATION_TICKS = 7.5f;
     /**
-     * With priority snapshots (E-NET-2) a far car may arrive only every few ticks; it may dead-reckon across its
+     * With priority snapshots a far car may arrive only every few ticks; it may dead-reckon across its
      * own update interval plus one tick before freezing, up to this cap.
      */
     public static final float MAX_ADAPTIVE_EXTRAPOLATION_TICKS = 12f;
@@ -97,7 +97,7 @@ public final class SnapshotBuffer implements RaceCodec.Baselines {
     }
 
     /**
-     * Where a remote car is on server tick {@code tick} as far as we know (E-NET-6): its newest stored sample at
+     * Where a remote car is on server tick {@code tick} as far as we know: its newest stored sample at
      * or before that tick, dead-reckoned along its heading at its speed for the gap (capped like extrapolation).
      * Written into {@code out} as a CarState (Q16.16) for CarCollisions. False when the car was never seen.
      */

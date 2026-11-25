@@ -100,7 +100,7 @@ class RateControllerTest {
     }
 
     /**
-     * Experiment (E-NET-7): a server sends 262-byte snapshots at 30 Hz (63 kbps) over a 48 kbps
+     * Experiment: a server sends 262-byte snapshots at 30 Hz (63 kbps) over a 48 kbps
      * bottleneck with a 1 s drop-tail queue and 25 ms each way. Without control the queue fills and every
      * snapshot is a second old; with control the server skips snapshots and the queue stays short.
      */

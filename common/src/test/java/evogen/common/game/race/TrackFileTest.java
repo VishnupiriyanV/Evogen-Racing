@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import evogen.common.net.Connection;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** E-GAME-6: the .trk text format, the TRACK_DATA bytes and the deterministic build. */
+/** The .trk text format, the TRACK_DATA bytes and the deterministic build. */
 class TrackFileTest {
     private static final String KIDNEY = "../tracks/kidney.trk";
 

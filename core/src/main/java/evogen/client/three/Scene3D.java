@@ -117,7 +117,7 @@ public final class Scene3D implements Disposable {
     /**
      * Like {@link #render(Iterable, Iterable, Vector3)}, but only {@code casters} go into the shadow map. Large
      * static geometry should not cast: on the race track the lamp heads and terraces threw hard, straight-edged
-     * shadows across the asphalt that read as rendering seams (seen 2026-11-26).
+     * shadows across the asphalt that read as rendering seams.
      */
     public void render(Iterable<? extends RenderableProvider> things, Iterable<? extends RenderableProvider> casters,
                        Iterable<? extends RenderableProvider> overlay, Vector3 shadowCenter) {

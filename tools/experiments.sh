@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The standard experiment matrix (E-TOOL-2): preset x snapshot mode x input redundancy x repetitions.
+# The standard experiment matrix: preset x snapshot mode x input redundancy x repetitions.
 # Every run is one headless race (in-process server on free ports + bots); one CSV per bot.
 #
 #   tools/experiments.sh                       # full matrix: 4 presets x 3 modes x 1 redundancy x 3 reps

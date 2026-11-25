@@ -16,7 +16,7 @@ import evogen.server.ServerConfig;
 import evogen.server.ServerMain;
 
 /**
- * Headless experiment runner (E-TOOL-2): an in-process server on free ports, N bots with one client-side
+ * Headless experiment runner: an in-process server on free ports, N bots with one client-side
  * network preset, one race (no qualifying), and one CSV per bot with exactly the client's F7 columns.
  * Exit code 0 when every bot is back in the lobby, 1 on timeout or a bad option.
  */

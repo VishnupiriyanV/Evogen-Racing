@@ -20,9 +20,9 @@ public interface ServerOutbox {
 
     void tunnelIn(int playerId, byte[] packet);
 
-    /** E-NET-7: false when this viewer's congestion budget is spent; the snapshot is skipped (never a reliable message). */
+    /** False when this viewer's congestion budget is spent; the snapshot is skipped (never a reliable message). */
     default boolean allowSnapshot(int playerId, int bytes) { return true; }
 
-    /** E-NET-7: bytes per tick this viewer's link can take, the budget for E-NET-2's priority snapshots. */
+    /** Bytes per tick this viewer's link can take, the budget for the priority snapshots. */
     default int snapshotBudget(int playerId) { return Connection.MAX_PAYLOAD; }
 }

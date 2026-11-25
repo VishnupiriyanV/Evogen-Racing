@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Generate the circuit props as OBJ + MTL (replacing the Kenney Racing Kit props, 2026-11-26).
+"""Generate the circuit props as OBJ + MTL for the race circuits.
 
-Every model keeps the footprint and height of the Kenney piece it replaces, so RaceScene3D places them
-with the same transforms:
+Every model is built on a one-unit footprint that RaceScene3D scales and places:
   grandstand.obj     x -1..0, z 0..1, front (low) edge at z = 0, seats rising towards +z, roof ~1.18 high
   garage.obj         x -1..0, z 0..1, open door facing -z, 0.70 high
   garageOffice.obj   x -1..0, z 0..1, glazed front facing -z, 0.85 high (one at each end of the pit row)

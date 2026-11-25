@@ -19,12 +19,12 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public static final int AUTO_QUALI = -1;
     /** The real circuits; the short Neon Loop is opt-in (--calendar=neon or the host's chips). */
     public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
-    /** Bytes per SNAPSHOT datagram (header included) that interest management aims for (E-NET-2). */
+    /** Bytes per SNAPSHOT datagram (header included) that interest management aims for. */
     public static final int DEFAULT_SNAPSHOT_BUDGET = 400;
     public static final int MIN_SNAPSHOT_BUDGET = 64;
     /** Replays are off unless a folder is given; ServerMain defaults it to "replays" (tests write nothing). */
     public static final String NO_REPLAYS = "", DEFAULT_REPLAY_DIR = "replays";
-    /** --mode=timetrial: one driver, qualifying only, ghost of the best lap (E-TOOL-6). */
+    /** --mode=timetrial: one driver, qualifying only, ghost of the best lap. */
     public static final String MODE_TIME_TRIAL = "timetrial";
     public static final int DEFAULT_TT_MINUTES = 5, MAX_TT_MINUTES = 30;
     public static final String DEFAULT_GHOST_DIR = "ghosts";
@@ -33,10 +33,10 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public boolean timeTrial() { return MODE_TIME_TRIAL.equals(mode); }
 
-    /** Folder of custom {@code *.trk} circuits (E-GAME-6), relative to the working directory. */
+    /** Folder of custom {@code *.trk} circuits, relative to the working directory. */
     public static final String DEFAULT_TRACKS_DIR = "tracks";
 
-    /** --weather values (E-GAME-5): always dry, always wet, or per track from the seed. */
+    /** --weather values: always dry, always wet, or per track from the seed. */
     public static final String WEATHER_DRY = "dry", WEATHER_WET = "wet", WEATHER_RANDOM = "random";
     /** Chance of rain per track with --weather=random, in percent. */
     public static final int WET_CHANCE_PERCENT = 35;
@@ -51,7 +51,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         };
     }
 
-    /** --mode values: a normal race weekend, or elimination races (E-GAME-8). */
+    /** --mode values: a normal race weekend, or elimination races. */
     public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
 
     public boolean elimination() { return MODE_ELIMINATION.equals(mode); }
@@ -99,16 +99,16 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--tt-minutes" -> ttMinutes = Integer.parseInt(value);
                 case "--ghost-dir" -> ghostDir = value;
                 case "--dashboard-port" -> dashboardPort = Integer.parseInt(value);
-                case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge (E-PLAT-4)
+                case "--spectator-port" -> { } // read by ServerMain: browser spectator bridge
                 case "--snapshot-budget" -> snapshotBudget = Integer.parseInt(value);
                 case "--priority" -> priority = onOff(key, value);
                 case "--tracks-dir" -> tracksDir = value;
                 case "--weather" -> weather = value.toLowerCase();
-                case "--damage" -> damage = onOff(key, value);   // E-GAME-12: off unless asked for
+                case "--damage" -> damage = onOff(key, value);   // off unless asked for
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
-        // custom circuits (E-GAME-6) must be registered before the calendar names them
+        // custom circuits must be registered before the calendar names them
         for (String problem : Tracks.loadDirectory(java.nio.file.Path.of(tracksDir))) Log.warn("track file skipped: %s", problem);
         if (!List.of(WEATHER_DRY, WEATHER_WET, WEATHER_RANDOM).contains(weather)) throw new IllegalArgumentException("weather must be dry, wet or random");
         if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION) && !mode.equals(MODE_TIME_TRIAL)) {

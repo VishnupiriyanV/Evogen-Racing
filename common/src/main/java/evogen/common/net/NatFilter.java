@@ -5,7 +5,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * E-NET-12 test aid: the inbound filtering of a port-restricted cone NAT. A datagram from a remote
+ * Test aid: the inbound filtering of a port-restricted cone NAT. A datagram from a remote
  * endpoint is let in only after this side has sent to that exact endpoint. With it on at both ends, a
  * direct join fails on localhost exactly as it does between two home routers, and only hole punching
  * makes it work. Off (null) in normal runs.

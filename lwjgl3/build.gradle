@@ -31,7 +31,7 @@ jar {
 }
 
 run {
-  // GC log for the T11 performance check; native access silences the JDK 25 LWJGL warning
+  // GC log for performance checks; native access silences the JDK 25 LWJGL warning
   jvmArgs += ['--enable-native-access=ALL-UNNAMED', "-Xlog:gc:file=${rootProject.file('logs/gc.log')}"]
   doFirst { rootProject.file('logs').mkdirs() }
 }

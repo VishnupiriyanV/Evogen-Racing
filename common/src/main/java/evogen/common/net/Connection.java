@@ -6,10 +6,10 @@ import java.util.ArrayList;
 
 public final class Connection {
     public static final int MAX_PACKET = 1200;
-    /** Room is always kept for the E-NET-8 auth trailer, so a message fits whether auth is on or off. */
+    /** Room is always kept for the auth trailer, so a message fits whether auth is on or off. */
     public static final int MAX_PAYLOAD = MAX_PACKET - Header.SIZE - PacketAuth.TAG_BYTES;
     public static final int MAX_RELIABLE_BODY = MAX_PAYLOAD - 2;
-    /** E-NET-10: a fragment's body starts with {@code group u16, index u8, count u8}. */
+    /** A fragment's body starts with {@code group u16, index u8, count u8}. */
     public static final int FRAG_PREFIX = 4;
     public static final int FRAG_CHUNK = MAX_RELIABLE_BODY - FRAG_PREFIX;
     public static final int MAX_FRAGMENTS = 255;
@@ -21,7 +21,7 @@ public final class Connection {
      */
     public static final int MAX_ASSEMBLIES = 128;
 
-    /** E-NET-9 probe sizes (whole datagram, UDP payload): 1472 = 1500 Ethernet − 20 IP − 8 UDP. */
+    /** Probe sizes (whole datagram, UDP payload): 1472 = 1500 Ethernet − 20 IP − 8 UDP. */
     public static final int[] PROBE_SIZES = {1200, 1400, 1472};
     public static final int MAX_PROBE = 1472;
     /** A probe not acked within this long has failed; after PROBE_ATTEMPTS failures at a size the search stops. */
@@ -88,7 +88,7 @@ public final class Connection {
     private final boolean[] ringLost = new boolean[RING];
     private final int[] ringProbe = new int[RING];
 
-    /** E-NET-9 DPLPMTUD state (RFC 8899, simplified): the largest datagram known to get through. */
+    /** DPLPMTUD state (RFC 8899, simplified): the largest datagram known to get through. */
     private boolean pmtuDiscovery = true;
     private int pmtu = MAX_PACKET;
     private int probeIndex;
@@ -130,14 +130,14 @@ public final class Connection {
     private int receivedSinceSend;
 
     public long packetsSent, packetsReceived, bytesSent, bytesReceived;
-    /** Whole reliable messages handed to sendReliable / delivered to the listener (E-TOOL-3 soak check). */
+    /** Whole reliable messages handed to sendReliable / delivered to the listener (soak check). */
     public long reliableQueued, reliableDelivered;
     public long resends, duplicates, outOfOrder, badPackets, acksReceived;
     /** Packets declared lost (acked later = spurious, subtracted again). Feeds {@link RateController}. */
     public long packetsLost, spuriousLosses;
-    /** Packets dropped because their AUTH tag was missing or wrong (E-NET-8). */
+    /** Packets dropped because their AUTH tag was missing or wrong. */
     public long authFailures;
-    /** E-NET-10 fragmentation counters. */
+    /** Fragmentation counters. */
     public long fragmentsReceived, messagesReassembled, fragGroupsDropped;
 
     @SuppressWarnings("unchecked")
@@ -155,7 +155,7 @@ public final class Connection {
         }
     }
 
-    /** E-NET-8: sign every outgoing packet and drop every incoming one without a valid tag. */
+    /** Sign every outgoing packet and drop every incoming one without a valid tag. */
     public void setAuth(PacketAuth auth) { this.auth = auth; }
     public PacketAuth auth() { return auth; }
 

@@ -19,7 +19,7 @@ import evogen.server.games.InputAudit;
 import evogen.server.games.RaceGame;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** E-TOOL-7: the real bot brain (RaceBotBrain: prediction, delay line, RaceDriver) over a full race is never flagged, and its replay verifies. */
+/** The real bot brain (RaceBotBrain: prediction, delay line, RaceDriver) over a full race is never flagged, and its replay verifies. */
 class BotInputAuditTest {
     private static final int CARS = 4, COUNTDOWN = 90;
 

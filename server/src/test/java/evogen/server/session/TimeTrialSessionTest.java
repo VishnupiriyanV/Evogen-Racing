@@ -13,7 +13,7 @@ import evogen.server.ServerConfig;
 import evogen.server.net.LobbyEvent;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** E-TOOL-6: --mode=timetrial is one driver, qualifying only, N minutes per track. */
+/** --mode=timetrial is one driver, qualifying only, N minutes per track. */
 class TimeTrialSessionTest {
     private final RecordingOutbox out = new RecordingOutbox();
     private final Session session = new Session(ServerConfig.parse(new String[] {

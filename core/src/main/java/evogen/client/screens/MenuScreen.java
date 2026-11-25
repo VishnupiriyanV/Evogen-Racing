@@ -19,8 +19,8 @@ import evogen.client.services.Palette;
 public final class MenuScreen extends BaseScreen {
     private static final float LOGO_BOTTOM = 318, LOGO_WIDTH = 440;
     private static final float BUTTON_W = 300, PLAY_H = 60, BUTTON_H = 48, BUTTON_GAP = 10, BUTTONS_TOP = 284;
-    private static final float[] PET_X = {95, 195, 765, 865};
-    private static final float PET_Y = 70, PET_SCALE = 0.62f, TURNTABLE_DEG_S = 12f;
+    private static final float[] CAR_X = {95, 195, 765, 865};
+    private static final float CAR_Y = 70, CAR_SCALE = 0.62f, TURNTABLE_DEG_S = 12f;
     private static final float VOLUME_STEP = 0.1f;
     private static final float SETTINGS_W = 420, SETTINGS_H = 300, SCRIM_ALPHA = 0.7f;
     private static final float QUIT_CONFIRM_SECONDS = 3f;
@@ -28,7 +28,7 @@ public final class MenuScreen extends BaseScreen {
     private static final float EDITOR_W = 150;
     private static final float REPLAYS_W = 120, REPLAYS_H = 34, REPLAYS_MARGIN = 16;
 
-    private final PetStage pets;
+    private final CarStage stage3d;
     private final Table menu = new Table(), settings = new Table();
     private final Label fullscreenValue;
     private final TextButton replays, editor, quit;
@@ -37,7 +37,7 @@ public final class MenuScreen extends BaseScreen {
 
     public MenuScreen(EvogenGame game) {
         super(game);
-        pets = new PetStage(game);
+        stage3d = new CarStage(game);
         var skin = game.ui.skin;
 
         menu.setBounds(480 - BUTTON_W / 2, 0, BUTTON_W, BUTTONS_TOP);
@@ -162,11 +162,11 @@ public final class MenuScreen extends BaseScreen {
 
     @Override
     protected void render3D(float delta) {
-        pets.begin();
-        for (int i = 0; i < PET_X.length; i++) {
+        stage3d.begin();
+        for (int i = 0; i < CAR_X.length; i++) {
             float turn = time * TURNTABLE_DEG_S * (i % 2 == 0 ? 1 : -1) + i * 90;
-            pets.car(i, i, PET_X[i], PET_Y, PET_SCALE, turn);
+            stage3d.car(i, i, CAR_X[i], CAR_Y, CAR_SCALE, turn);
         }
-        pets.render();
+        stage3d.render();
     }
 }

@@ -15,7 +15,7 @@ public record JoinLink(String host, int port, String alt) {
         this(host, port, null);
     }
 
-    // E-NET-12 "online" links: host = "online/<room7>@<rendezvous host>", port = rendezvous port
+    // "online" links: host = "online/<room7>@<rendezvous host>", port = rendezvous port
     public static final String ONLINE = "online/";
     private static final String ONLINE_CODE = "ON";
 

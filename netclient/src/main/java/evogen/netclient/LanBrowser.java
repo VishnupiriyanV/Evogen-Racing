@@ -25,7 +25,7 @@ import evogen.common.net.Ports;
 import evogen.common.util.Log;
 
 /**
- * E-NET-13: finds Evogen servers on this network. One scan broadcasts DISCOVER to 255.255.255.255,
+ * Finds Evogen servers on this network. One scan broadcasts DISCOVER to 255.255.255.255,
  * to every interface's broadcast address and to 127.0.0.1 (a server on this machine; loopback has no
  * broadcast), then collects ANNOUNCE replies for a second. {@link #start()} repeats that on its own
  * thread every few seconds; the render thread only reads {@link #games()}.

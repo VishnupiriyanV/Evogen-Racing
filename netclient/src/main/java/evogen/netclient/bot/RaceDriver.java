@@ -26,7 +26,7 @@ public final class RaceDriver {
     private final Track track;
     /** The line being followed: the centreline. */
     private final int[] pathX, pathY;
-    /** Grip left for cornering: 1, or the wet multiplier (E-GAME-5). */
+    /** Grip left for cornering: 1, or the wet multiplier. */
     private final double gripKeep;
     private final double baseLane;
     private final double nerve;

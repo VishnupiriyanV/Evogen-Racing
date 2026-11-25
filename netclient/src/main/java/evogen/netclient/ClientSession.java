@@ -80,7 +80,7 @@ public final class ClientSession {
 
     private boolean spectator;
 
-    /** Joins as a spectator (E-GAME-11): no seat, no inputs, every car in the snapshots. */
+    /** Joins as a spectator: no seat, no inputs, every car in the snapshots. */
     public void connectAsSpectator(String host, int tcpPort, String name, int avatarIdx, long prevToken) {
         spectator = true;
         connect(host, tcpPort, name, avatarIdx, false, prevToken);
@@ -188,7 +188,7 @@ public final class ClientSession {
         }
     }
 
-    // E-NET-12 online join: the game UDP socket is opened first, so the rendezvous sees (and the host
+    // Online join: the game UDP socket is opened first, so the rendezvous sees (and the host
     // punches towards) the same NAT mapping that JOIN_REQ will use later.
     private static final long LOOKUP_EVERY_NS = 500_000_000L;
     private static final long LOOKUP_TIMEOUT_NS = 3_000_000_000L;
@@ -328,7 +328,7 @@ public final class ClientSession {
     }
 
     /**
-     * E-NET-8: the server wants proof that we receive at this address. Start a fresh Connection whose
+     * The server wants proof that we receive at this address. Start a fresh Connection whose
      * SEQs continue the old one's (so its stale JOIN_REQ copies look old to the server) and ask again
      * with the cookie. The same cookie twice (our retransmits crossing) is ignored.
      */

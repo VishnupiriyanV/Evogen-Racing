@@ -3,7 +3,7 @@ package evogen.server.games;
 import java.util.Arrays;
 
 /**
- * Interest management for race snapshots (E-NET-2): a per-viewer x car priority accumulator
+ * Interest management for race snapshots: a per-viewer x car priority accumulator
  * (Glenn Fiedler, "State Synchronization"). Every tick each car's accumulator grows by its weight for this
  * viewer; cars are picked by highest accumulator until the byte budget is used, and picked cars restart at 0.
  * Integers only.

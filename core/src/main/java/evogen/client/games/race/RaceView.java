@@ -119,7 +119,7 @@ public final class RaceView {
     private int ticksLeft;
     private int lastAppliedTick = Integer.MIN_VALUE;
     private int interpDelay = DEFAULT_DELAY_TICKS;
-    /** E-NET-4: the delay follows snapshot jitter and loss until [ or ] is pressed (manual override). */
+    /** The delay follows snapshot jitter and loss until [ or ] is pressed (manual override). */
     private final InterpDelayController delayController = new InterpDelayController(DEFAULT_DELAY_TICKS);
     private boolean manualDelay;
     private final TimeDilation dilation = new TimeDilation();
@@ -323,7 +323,7 @@ public final class RaceView {
         scene3d = new RaceScene3D(track, ctx.scene, ctx.models);
         timing = new RaceTiming(track, seats);
         if (track.wet()) {
-            // rain (E-GAME-5): a darker, bluer night and a dimmer sun; the road gets a wet sheen in RaceScene3D
+            // rain: a darker, bluer night and a dimmer sun; the road gets a wet sheen in RaceScene3D
             ctx.scene.setMood(new Color(0.22f, 0.24f, 0.32f, 1f), new Color(0.52f, 0.56f, 0.66f, 1f));
             rainId = ctx.audio.loop(Sfx.RAIN);
             ctx.audio.shapeLoop(Sfx.RAIN, rainId, RAIN_VOLUME, 1f);
@@ -334,7 +334,7 @@ public final class RaceView {
         ctx.scene.enableShadows(50);
         int seat = seatOf(myId);
         if (seat >= 0) predictor = new RacePredictor(track, seat);
-        // E-NET-6: predict bumps with the other cars (every part has contact)
+        // Predict bumps with the other cars (every part has contact)
         if (predictor != null) predictor.setRemotes(this::remotesAt);
         tvCameras = predictor == null;
         if (qualifying && seats.length == 1 && predictor != null) ghostView = GhostView.load(track);
@@ -540,7 +540,7 @@ public final class RaceView {
         float k = Math.min(1f, delta * SOUND_SMOOTHING);
         boolean steering = (lastButtons & (Buttons.LEFT | Buttons.RIGHT)) != 0;
         boolean offTrack = !track.isOnTrack(p.x >> 16, p.y >> 16);
-        // a slide (sideways velocity, E-GAME-3) squeals at any speed, louder the more the car is sideways
+        // a slide (sideways velocity) squeals at any speed, louder the more the car is sideways
         float slide = Math.min(1f, Math.abs(p.lat) / (float) CarSim.MAX_SPEED * 3f);
         // ordinary steering is only a faint hiss; the squeal belongs to a real slide or the grass, and a small
         // slide is ignored (the old mix squealed on every corner, which was shrill and constant)
@@ -1119,7 +1119,7 @@ public final class RaceView {
         return true;
     }
 
-    /** Tick length multiplier for the fixed-step loop (E-NET-5 time dilation). */
+    /** Tick length multiplier for the fixed-step loop (time dilation). */
     public float tickLengthFactor() { return predictor == null ? 1f : (float) dilation.factor(); }
 
     /** The other cars still racing on a server tick, for contact prediction. */

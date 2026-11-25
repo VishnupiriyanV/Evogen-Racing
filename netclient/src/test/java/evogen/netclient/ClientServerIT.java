@@ -55,7 +55,7 @@ class ClientServerIT {
         }
     }
 
-    /** E-NET-11: the server binds :: dual-stack, so bots can join over the IPv6 loopback. */
+    /** The server binds :: dual-stack, so bots can join over the IPv6 loopback. */
     @Test void botsJoinOverIpv6Loopback() throws Exception {
         ServerConfig config = ServerConfig.parse(new String[] {
                 "--udp-port=0", "--tcp-port=0", "--calendar=neon", "--laps=1", "--quali-seconds=0", "--seed=11", "--log-dir=build/test-logs"});

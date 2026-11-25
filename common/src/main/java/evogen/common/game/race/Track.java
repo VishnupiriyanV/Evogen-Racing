@@ -12,10 +12,10 @@ public final class Track {
     public final int worldW, worldH;
     public final int[] drsFrom, drsTo;
     public final boolean gripLimited;
-    /** Weather (E-GAME-5): {@link #DRY} or {@link #WET}; a wet track has less grip and traction ({@link CarSim}). */
+    /** Weather: {@link #DRY} or {@link #WET}; a wet track has less grip and traction ({@link CarSim}). */
     public final int weather;
     public static final int DRY = 0, WET = 1;
-    /** Damage rule (E-GAME-12, optional): hard hits on barriers and cars cost top speed and acceleration ({@link CarSim}). */
+    /** Damage rule (optional): hard hits on barriers and cars cost top speed and acceleration ({@link CarSim}). */
     public final boolean damage;
     /**
      * The qualifying paddock ({@link Paddock}): the middle line of pit lane plus garages (empty on a track without

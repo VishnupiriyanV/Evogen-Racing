@@ -9,7 +9,7 @@ import evogen.common.game.race.ReplaySim;
 import evogen.common.game.race.Tracks;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** E-TOOL-5: a race recorded by RaceGame and re-run by ReplaySim ends bit-identical. */
+/** A race recorded by RaceGame and re-run by ReplaySim ends bit-identical. */
 class RaceReplayTest {
 
     private static ReplaySim replayAndCheck(RecordedRace race) {

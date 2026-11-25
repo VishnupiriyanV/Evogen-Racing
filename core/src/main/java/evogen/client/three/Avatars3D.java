@@ -31,8 +31,8 @@ public final class Avatars3D {
         return new ModelInstance(models.cylinder("plinth-" + colorIdx, 1.8f, 0.12f, 1.8f, 48, m));
     }
 
-    public static void place(ModelInstance pet, ModelInstance base, Vector3 at, float yawDeg, float scale) {
-        pet.transform.setToTranslation(at.x, at.y + (base != null ? 0.12f * scale : 0), at.z).rotate(Vector3.Y, yawDeg).scale(scale, scale, scale);
+    public static void place(ModelInstance model, ModelInstance base, Vector3 at, float yawDeg, float scale) {
+        model.transform.setToTranslation(at.x, at.y + (base != null ? 0.12f * scale : 0), at.z).rotate(Vector3.Y, yawDeg).scale(scale, scale, scale);
         if (base != null) base.transform.setToTranslation(at.x, at.y + 0.06f * scale, at.z).scale(scale, scale, scale);
     }
 }

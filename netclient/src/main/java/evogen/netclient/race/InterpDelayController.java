@@ -3,7 +3,7 @@ package evogen.netclient.race;
 import evogen.common.game.GameConstants;
 
 /**
- * Adaptive interpolation delay (E-NET-4). Target = one tick + 2 x snapshot inter-arrival jitter + one extra tick
+ * Adaptive interpolation delay. Target = one tick + 2 x snapshot inter-arrival jitter + one extra tick
  * per 5 % snapshot loss; the delay moves toward the target by at most one tick per second and stays in 1..12 ticks.
  *
  * <p>Jitter here is the peak of the inter-arrival deviation |D| (RFC 3550 §A.8's transit difference,
@@ -11,7 +11,7 @@ import evogen.common.game.GameConstants;
  * The RFC's smoothed mean (J += (|D| - J) / 16) is also kept for display, but the buffer has to cover the late
  * snapshots, not the average one, so the peak is what sizes the delay. Loss comes from the connection's ack-based
  * estimate when the caller provides it ({@link #setTransportLossPct}); server-tick gaps are only a fallback,
- * because congestion control (E-NET-7) skips snapshots on purpose and those gaps are not loss.
+ * because congestion control skips snapshots on purpose and those gaps are not loss.
  * Doubles are fine here: netclient is not simulation code.
  */
 public final class InterpDelayController {

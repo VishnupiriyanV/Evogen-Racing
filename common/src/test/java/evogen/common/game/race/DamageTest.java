@@ -3,7 +3,7 @@ package evogen.common.game.race;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** E-GAME-12: the optional damage rule (Track.damage) in CarSim and CarCollisions. */
+/** The optional damage rule (Track.damage) in CarSim and CarCollisions. */
 class DamageTest {
     private static final Track PLAIN = Tracks.MONZA, RULE = Tracks.MONZA.withDamage(true);
     /** Long enough at full throttle with no steering to leave the start straight and meet a barrier. */

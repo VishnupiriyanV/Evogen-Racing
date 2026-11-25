@@ -3,7 +3,7 @@ package evogen.rendezvous;
 import evogen.common.net.Ports;
 import evogen.common.util.Log;
 
-/** {@code java -jar rendezvous-all.jar [--port=47010]}: a public helper for NAT hole punching (E-NET-12). */
+/** {@code java -jar rendezvous-all.jar [--port=47010]}: a public helper for NAT hole punching. */
 public final class RendezvousMain {
     private static final String PORT_OPTION = "--port=";
 

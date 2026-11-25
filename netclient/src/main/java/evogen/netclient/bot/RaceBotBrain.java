@@ -47,10 +47,10 @@ public final class RaceBotBrain {
     private int delayPos;
     private final int partCode;
     private int interpDelayTicks = DEFAULT_INTERP_DELAY_TICKS;
-    /** E-NET-4: null = fixed delay (default, like a client after [ / ]); set = adaptive. */
+    /** Null = fixed delay (default, like a client after [ / ]); set = adaptive. */
     private InterpDelayController delayController;
     private int lastSnapshotBytes;
-    /** Remote cars within this distance of my car count as near for the jump statistics (E-NET-2). */
+    /** Remote cars within this distance of my car count as near for the jump statistics. */
     public static final double NEAR_PX = 600;
     private final float[] beforeX = new float[RaceCodec.MAX_PLAYERS], beforeY = new float[RaceCodec.MAX_PLAYERS];
     private final boolean[] hadPose = new boolean[RaceCodec.MAX_PLAYERS];
@@ -62,7 +62,7 @@ public final class RaceBotBrain {
         this.partCode = partCode;
     }
 
-    /** Adaptive interpolation delay (E-NET-4) instead of the fixed 3 ticks. */
+    /** Adaptive interpolation delay instead of the fixed 3 ticks. */
     /** Inbound loss from the bot's connection, for the adaptive delay (gaps from skipped snapshots are not loss). */
     public void setTransportLossPct(double pct) {
         if (delayController != null) delayController.setTransportLossPct(pct);
@@ -72,7 +72,7 @@ public final class RaceBotBrain {
         delayController = on ? new InterpDelayController(DEFAULT_INTERP_DELAY_TICKS) : null;
     }
 
-    /** How many of the newest inputs each INPUT_CMD repeats (E-NET-3), 1..RaceCodec.MAX_INPUTS. */
+    /** How many of the newest inputs each INPUT_CMD repeats, 1..RaceCodec.MAX_INPUTS. */
     public void setInputRedundancy(int n) {
         inputRedundancy = Math.max(1, Math.min(RaceCodec.MAX_INPUTS, n));
     }
@@ -80,13 +80,13 @@ public final class RaceBotBrain {
     private boolean contactPrediction = true;
     private final evogen.netclient.race.TimeDilation dilation = new evogen.netclient.race.TimeDilation();
 
-    /** E-NET-5 time dilation (on by default, off for the before/after experiment). */
+    /** Time dilation (on by default, off for the before/after experiment). */
     public void setTimeDilation(boolean on) { dilation.setEnabled(on); }
 
     /** Tick length multiplier for the bot's 30 Hz loop. */
     public double tickLengthFactor() { return predictor == null ? 1 : dilation.factor(); }
 
-    /** Predict bumps with the other cars in a race (E-NET-6); on by default, off for the before/after experiment. */
+    /** Predict bumps with the other cars in a race; on by default, off for the before/after experiment. */
     public void setContactPrediction(boolean on) { contactPrediction = on; }
 
     /** grid: player ids in starting order; my index in it is my grid slot. */
@@ -194,7 +194,7 @@ public final class RaceBotBrain {
     }
 
     /** One line for the bot log when the part ends: prediction corrections and slipstream use. */
-    /** Snapshots whose delta baseline was missing (should stay 0; E-TOOL-3 soak check). */
+    /** Snapshots whose delta baseline was missing (should stay 0; soak check). */
     public long undecodable;
 
     public String summary() {

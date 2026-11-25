@@ -37,7 +37,7 @@ public final class GameScreen extends BaseScreen {
     private final GameRenderContext ctx;
     private final Table pause;
     private float acc;
-    /** Split-screen (E-PLAT-3): set when a second local driver joined with F9; view2 is theirs. */
+    /** Split-screen: set when a second local driver joined with F9; view2 is theirs. */
     private final SplitScreenViews split;
     private RaceView view2;
     private TextButton leaveButton;
@@ -157,7 +157,7 @@ public final class GameScreen extends BaseScreen {
             view.pollVote();
             if (view2 != null) view2.pollVote();
         }
-        // E-NET-5: the prediction clock runs up to 3 % fast or slow to keep ~2 of my inputs waiting on the server
+        // The prediction clock runs up to 3 % fast or slow to keep ~2 of my inputs waiting on the server
         float tick = TICK * view.tickLengthFactor();
         while (acc >= tick) {
             view.fixedTick();

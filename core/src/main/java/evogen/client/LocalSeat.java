@@ -7,7 +7,7 @@ import evogen.netclient.ClientSession;
 import evogen.netclient.NetEvent;
 
 /**
- * The second driver on this machine (split-screen, E-PLAT-3): its own {@link ClientSession} and
+ * The second driver on this machine (split-screen): its own {@link ClientSession} and
  * {@link ClientModel}, so the server sees an ordinary second player and writes it its own snapshots.
  * The first driver's session decides which screen is shown; this seat only mirrors the first
  * driver's ready flag and hands its track messages to the right half of {@code GameScreen}.

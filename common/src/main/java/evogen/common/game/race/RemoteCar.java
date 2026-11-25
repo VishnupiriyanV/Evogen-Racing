@@ -6,7 +6,7 @@ public final class RemoteCar {
     public static final int ALL = 0x7F;
     public static final int FLAG_FINISHED = 1;
     public static final int FLAG_DRS_OPEN = 1 << 1;
-    /** The car is at least {@link #DAMAGED_SHOWN} % damaged (E-GAME-12): other drivers see it smoke. */
+    /** The car is at least {@link #DAMAGED_SHOWN} % damaged: other drivers see it smoke. */
     public static final int FLAG_DAMAGED = 1 << 2;
     public static final int DAMAGED_SHOWN = 50;
 

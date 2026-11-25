@@ -311,7 +311,7 @@ public final class RaceScene3D implements Disposable {
 
     /**
      * The qualifying paddock: asphalt from the road edge to the garages' back wall with a white line along the road,
-     * a Kenney pit garage (open side to the lane) round every pair of start slots, and a team office at each end.
+     * a pit garage (open side to the lane) round every pair of start slots, and a team office at each end.
      * The barrier is open along it (TrackDressing leaves the wall out there).
      */
     private void buildPaddock() {
@@ -371,7 +371,7 @@ public final class RaceScene3D implements Disposable {
     private static final Color WET_SHEEN = Color.valueOf("8FA8C8");
     private static final float WET_ALPHA = 0.16f, WET_Y = 0.02f;
 
-    /** E-GAME-5: a thin translucent blue-grey glaze over the road so the wet asphalt catches the floodlights. */
+    /** A thin translucent blue-grey glaze over the road so the wet asphalt catches the floodlights. */
     private void buildWetSheen() {
         float w = track.halfWidth * 2 * U;
         Material glaze = Models.translucent(WET_SHEEN, WET_ALPHA);
@@ -456,7 +456,7 @@ public final class RaceScene3D implements Disposable {
         }
     }
 
-    /** Seen 2026-11-26: trees grew through the crowd terraces and grandstands because nothing kept them out. */
+    /** Keeps trees and lamps out of the crowd terraces and grandstands. */
     private static boolean inStands(TrackDressing dressing, com.badlogic.gdx.utils.FloatArray stands, float x, float z, float margin) {
         if (dressing.nearCrowd(x, z, margin)) return true;
         float r = GRANDSTAND_HALF + margin;
@@ -597,7 +597,7 @@ public final class RaceScene3D implements Disposable {
         } else {
             fx.skid(id, c, false);
         }
-        if (damagedCar[id]) fx.smoke(c);   // E-GAME-12: a badly damaged car trails smoke for everyone
+        if (damagedCar[id]) fx.smoke(c);   // a badly damaged car trails smoke for everyone
     }
 
     /** Whether a car is at least half damaged (the server's flag for other cars, the predicted state for mine). */

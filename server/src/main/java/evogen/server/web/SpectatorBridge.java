@@ -19,7 +19,7 @@ import java.util.concurrent.locks.LockSupport;
 import evogen.common.util.Log;
 
 /**
- * Browser spectators (E-PLAT-4): a tiny HTTP server on its own port that serves the spectator page at
+ * Browser spectators: a tiny HTTP server on its own port that serves the spectator page at
  * {@code /} and upgrades {@code /ws} to a WebSocket (RFC 6455, written by hand on {@link ServerSocket}).
  * The server loop thread only calls {@link #publishTrack} / {@link #publishState} with finished JSON;
  * a sender thread pushes the newest state to every browser, so a slow phone never stalls the 30 Hz loop.

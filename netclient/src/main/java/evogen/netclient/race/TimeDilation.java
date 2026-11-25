@@ -1,7 +1,7 @@
 package evogen.netclient.race;
 
 /**
- * Client time dilation (E-NET-5): the server reports how many of my inputs wait in its buffer after each tick;
+ * Client time dilation: the server reports how many of my inputs wait in its buffer after each tick;
  * the prediction clock runs up to 3 % fast when the buffer runs low (inputs arrive just in time, or late and the
  * server starves) and up to 3 % slow when it grows (each extra input waiting is a tick of input latency).
  * Doubles are fine here: netclient is not simulation code.

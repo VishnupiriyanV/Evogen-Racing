@@ -18,9 +18,8 @@ public final class CarCollisions {
      * Contact is a bump, not a brake: the cars swap the part of their velocity along the contact normal (equal
      * masses) with a little bounce, restitution {@link #BOUNCE_NUM}/{@link #BOUNCE_DEN}. Side by side that is a
      * sideways nudge the tyres soon catch, and forward speed is kept; nose to tail the car behind gives speed
-     * to the one ahead. (Until 2026-10-27 both cars lost 1/16 of their speed every tick of contact, whatever
-     * the angle, and nothing changed their sideways velocity: wheel-to-wheel cars bled speed and bounced off
-     * each other every tick.) Rubbing costs a little: {@link #RUB_KEEP_NUM}/{@link #RUB_KEEP_DEN} per tick.
+     * to the one ahead. (A flat speed loss per tick of contact, whatever the angle, made wheel-to-wheel cars
+     * bleed speed and bounce off each other every tick.) Rubbing costs a little: {@link #RUB_KEEP_NUM}/{@link #RUB_KEEP_DEN} per tick.
      */
     private static final int BOUNCE_NUM = 1, BOUNCE_DEN = 4;
     private static final int RUB_KEEP_NUM = 127, RUB_KEEP_DEN = 128;

@@ -8,8 +8,8 @@ import evogen.client.EvogenGame;
 import evogen.client.three.Avatars3D;
 import evogen.client.three.Scene3D;
 
-/** The 3D stand for the menu and podium cars (the Cube Pet mascots were removed 2026-11-26; the name stayed). */
-final class PetStage {
+/** The 3D stand for the cars on the menu and the championship podium. */
+final class CarStage {
     private static final int MAX = evogen.common.game.GameConstants.MAX_PLAYERS;
     private static final float REFERENCE_DISTANCE = 11f;
 
@@ -21,7 +21,7 @@ final class PetStage {
     private final Array<ModelInstance> frame = new Array<>();
     private final Vector3 at = new Vector3(), center = new Vector3();
 
-    PetStage(EvogenGame game) {
+    CarStage(EvogenGame game) {
         this.game = game;
         this.scene = game.scene3D;
     }

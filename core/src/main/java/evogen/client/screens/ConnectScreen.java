@@ -42,7 +42,7 @@ public final class ConnectScreen extends BaseScreen {
     private int avatar;
     private boolean connecting;
 
-    // E-NET-13: "Games on this network", right of the panel; the scan runs on LanBrowser's own thread
+    // "Games on this network", right of the panel; the scan runs on LanBrowser's own thread
     private static final float LAN_X = 772, LAN_W = 176, LAN_ROW_H = 30;
     private static final int LAN_ROWS = 6;
     private final LanBrowser lan = new LanBrowser();
@@ -203,7 +203,7 @@ public final class ConnectScreen extends BaseScreen {
         joinOrWatch(false);
     }
 
-    /** E-GAME-11: join the address as a spectator. */
+    /** Join the address as a spectator. */
     private void watch() {
         joinOrWatch(true);
     }

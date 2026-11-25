@@ -125,7 +125,7 @@ public final class EvogenGame extends Game {
     private int tcpPort = Ports.TCP;
     private String playerName = "Player";
     private int avatar;
-    /** Joined with WATCH: a spectator (E-GAME-11), also on reconnect. */
+    /** Joined with WATCH: a spectator, also on reconnect. */
     private boolean spectating;
 
     private Screen nextScreen;
@@ -361,7 +361,7 @@ public final class EvogenGame extends Game {
         if (hosted == null) {
             try {
                 String damage = launchOption("damage");
-                // --damage on the client's command line turns the optional damage rule on for games it hosts (E-GAME-12)
+                // --damage on the client's command line turns the optional damage rule on for games it hosts
                 hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv,
                         "--replay-dir=" + outputPath(evogen.client.screens.ReplayScreen.DIR),
                         "--damage=" + (damage != null && !damage.equals("off") ? "on" : "off")}));
@@ -446,7 +446,7 @@ public final class EvogenGame extends Game {
     /** The second local driver (split-screen), or null. */
     public LocalSeat localSeat() { return localSeat; }
 
-    /** F9 in the lobby: add or remove a second driver on this machine (split-screen, E-PLAT-3). */
+    /** F9 in the lobby: add or remove a second driver on this machine (split-screen). */
     public void toggleLocalPlayer() {
         if (localSeat != null) {
             if (model.isInSession()) {

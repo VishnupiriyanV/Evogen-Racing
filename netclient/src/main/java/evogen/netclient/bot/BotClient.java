@@ -72,7 +72,7 @@ public final class BotClient {
     }
 
     public int sessionsCompleted() { return sessionsCompleted; }
-    /** Undecodable snapshots over the bot's whole life (E-TOOL-3). */
+    /** Undecodable snapshots over the bot's whole life. */
     public long undecodable() {
         RaceBotBrain b = brain;
         return undecodableBefore + (b != null ? b.undecodable : 0);
@@ -92,16 +92,16 @@ public final class BotClient {
         if (s != null) s.setPreset(p);
     }
 
-    /** INPUT_CMD redundancy for every brain this bot starts (E-NET-3). */
+    /** INPUT_CMD redundancy for every brain this bot starts. */
     public void setInputRedundancy(int n) { inputRedundancy = n; }
 
-    /** Time dilation for every brain this bot starts (E-NET-5, on by default). */
+    /** Time dilation for every brain this bot starts (on by default). */
     public void setTimeDilation(boolean on) { timeDilation = on; }
 
-    /** Contact prediction for every brain this bot starts (E-NET-6, on by default). */
+    /** Contact prediction for every brain this bot starts (on by default). */
     public void setContactPrediction(boolean on) { contactPrediction = on; }
 
-    /** Adaptive interpolation delay for every brain this bot starts (E-NET-4). */
+    /** Adaptive interpolation delay for every brain this bot starts. */
     public void setAdaptiveDelay(boolean on) { adaptiveDelay = on; }
 
     /** The weekend part this bot is driving ("QUALIFYING" / "RACE"), or "" when not on track. */

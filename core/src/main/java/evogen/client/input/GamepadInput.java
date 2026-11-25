@@ -24,8 +24,8 @@ import evogen.common.util.Log;
 /**
  * Gamepads through gdx-controllers (input only). On track a pad gives the same digital
  * {@link Buttons} bits as the keyboard: right trigger / A = throttle, left trigger / B / X = brake,
- * left stick (with a deadzone) or D-pad = steer, right bumper / Y = DRS, left bumper = look behind, Back = vote to end qualifying. Analogue steering is
- * E-GAME-3 territory, so the stick is thresholded. In menus the D-pad (or stick) moves a focus ring
+ * left stick (with a deadzone) or D-pad = steer, right bumper / Y = DRS, left bumper = look behind, Back = vote to end qualifying. Analogue steering would
+ * change the simulation, so the stick is thresholded. In menus the D-pad (or stick) moves a focus ring
  * between Scene2D buttons and A clicks; B is Esc while a menu is showing, Start is Esc while none is
  * (on track: opens the pause menu). Everything runs on the render thread.
  */

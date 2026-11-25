@@ -12,7 +12,7 @@ import evogen.common.game.race.Track;
 import evogen.common.util.Log;
 
 /**
- * Time trial (E-TOOL-6): the best lap saved by the server in ghosts/&lt;track&gt;.evr, re-simulated
+ * Time trial: the best lap saved by the server in ghosts/&lt;track&gt;.evr, re-simulated
  * locally one tick per prediction tick and restarted every time the driver starts a lap, plus the
  * gap to it at each checkpoint. Shown in a qualifying with a single driver when the file exists
  * on this machine (a hosted server or a server started from the same folder).
