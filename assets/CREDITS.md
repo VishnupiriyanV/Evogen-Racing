@@ -12,11 +12,8 @@
   buildings, light post and trees, on the same footprints.
 
 ## Art (CC0 1.0, Kenney — kenney.nl)
-- Racing Kit — models/race/: raceCarWhite (every car, tinted per team in code), grandStandCovered,
-  overheadLights, lightPostLarge, bannerTowerGreen, bannerTowerRed, flagCheckers, pylon, tentLong,
-  treeLarge, treeSmall (+ Textures)
-- Cube Pets — models/pets/pet_0..7 (drivers on the championship podium)
-- Animal Pack Remastered — avatars/avatar_0..7.png (driver portraits: duck, penguin, frog, panda, pig, rabbit, monkey, bear)
+- Racing Kit — models/race/raceCarWhite (the fallback car when the f2002 model is missing). The kit's other
+  props, the Cube Pets and the Animal Pack portraits were removed on 2026-11-26 (see "Circuit props").
 - Particle Pack — particles/spark.png (spark_05), star.png (star_06), circle.png (circle_05), smoke.png (smoke_04)
 
 ## Photo textures, sky and scanned models (CC0 1.0, Poly Haven — polyhaven.com)

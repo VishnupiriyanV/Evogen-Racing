@@ -16,13 +16,7 @@ public final class Avatars3D {
         this.models = models;
     }
 
-    public ModelInstance pet(int avatarIdx, int colorIdx) {
-        Model m = models.file("models/pets/pet_" + Math.floorMod(avatarIdx, 8) + ".obj");
-        if (m != null) return new ModelInstance(m);
-        return new ModelInstance(models.box("pet-fallback-" + colorIdx, 1.2f, 1.3f, 1.2f, Models.plain(Palette.player(colorIdx))));
-    }
-
-    /** The Racing Kit car with its grey body panels painted in the player's team colour. */
+    /** The team car (f2002 livery, or the fallback car's grey panels) in the player's team colour. */
     public ModelInstance car(int colorIdx) {
         return models.teamCar(colorIdx);
     }

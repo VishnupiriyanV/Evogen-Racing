@@ -12,13 +12,9 @@ assets/
   brand/        evogen-mark.svg  evogen-app-icon.svg  LOGO.md
     png/        evogen-stacked-1200.png  evogen-symbol-512.png  icon-512.png  icon-192.png  favicon-32.png  favicon-16.png
   fonts/        TitilliumWeb-Black.ttf  TitilliumWeb-Bold.ttf  Orbitron-Black.ttf  JetBrainsMono-Regular.ttf
-  avatars/      avatar_0.png … avatar_7.png            Kenney Animal Pack portraits (no longer drawn: helmets are procedural, E-POL-3)
-                helmet_0.png … helmet_7.png (optional)  white helmet art, tinted per team; absent → procedural helmet
-  models/race/  grandstand, garage, garageOffice, floodlightPost, pine, pineSmall (tools/make_props.py, CC0);
-                raceCarWhite (car fallback), grandStandCovered, overheadLights, lightPostLarge, bannerTowerGreen/Red,
-                flagCheckers, pylon, tentLong, treeLarge, treeSmall,
-                pitsGarage, pitsOfficeRoof (+ Textures/tankco.png)  (.obj/.mtl + Textures/)   Kenney Racing Kit
-  models/pets/  pet_0 … pet_7 (.obj/.mtl + Textures/colormap.png)                               Kenney Cube Pets
+  avatars/      helmet_0.png … helmet_7.png (optional)  white helmet art, tinted per team; absent → procedural helmet
+  models/race/  grandstand, garage, garageOffice, floodlightPost, pine, pineSmall (.obj/.mtl)   tools/make_props.py (CC0)
+                raceCarWhite (.obj/.mtl)                                                    Kenney Racing Kit (car fallback)
   models/track/ tyre.obj/.mtl + textures/   scanned tyre for corner tyre stacks              Poly Haven
   textures/track/ asphalt.jpg  grass.jpg  gravel.jpg  concrete.jpg   photo-scanned surfaces   Poly Haven
   textures/sky/ night.jpg (4096 × 2048 panorama)                                              Poly Haven
@@ -85,7 +81,7 @@ licence on the page before adding a file, add it to `assets/CREDITS.md`, and kee
 |---|---|---|---|
 | A realistic race car (the biggest remaining visual gap) | no modern F1 car was found that is both CC0 and downloadable without an account. Closest: the CC0 retro open-wheeler "f2002" on itch.io (som-natalino.itch.io/low, manual download); TurboSquid's free F1 models (check each licence); Sketchfab CC-BY cars (account needed, credit the author). Convert with `tools/gltf2obj.py`, keep it under ~20k triangles, name the body material `grey` so team colours apply | CC0, or CC-BY with credit | `models/race/raceCarWhite.obj` (replace) |
 | More car shapes per team | Kenney **Car Kit** (kenney.nl/assets/car-kit) — includes race cars in OBJ | CC0 | `models/cars/` + a model choice per team |
-| Tyre stacks, barriers | Kenney **Racing Kit** has more pieces than we ship (kenney.nl/assets/racing-kit) | CC0 | `models/race/` |
+| More circuit props (tyre stacks, marshal posts, gantries) | extend `tools/make_props.py` (keeps the look consistent); Poly Haven models are photo-real but 20k–17M triangles | CC0 | `models/race/` |
 | Hand-drawn driver helmets (procedural ones ship since E-POL-3) | no verified CC0 helmet set yet; draw white art facing right on a transparent square | CC0 / OFL | `avatars/helmet_0..7.png` |
 | Crowd / ambience bed under the race | opengameart.org or freesound.org, *ambience* + CC0 | CC0 | `sfx/crowd.ogg` (loop) |
 | Collision and kerb sounds | Kenney **Impact Sounds** (kenney.nl/assets/impact-sounds), already the source of `thud` | CC0 | `sfx/kerb.ogg`, `sfx/crash.ogg` |

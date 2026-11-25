@@ -11,7 +11,6 @@ public final class AssetPaths {
     public static final String PARTICLE_CIRCLE = "particles/circle.png";
     public static final String PARTICLE_SMOKE = "particles/smoke.png";
 
-    public static final String CROWN = "icons/crown.png";
     public static final String TEX_ASPHALT = "textures/track/asphalt.jpg";
     public static final String TEX_GRASS = "textures/track/grass.jpg";
     public static final String TEX_GRAVEL = "textures/track/gravel.jpg";
@@ -36,15 +35,12 @@ public final class AssetPaths {
 
     private AssetPaths() {}
 
-    public static String avatar(int idx) { return "avatars/avatar_" + idx + ".png"; }
     /** Optional white helmet art, tinted in the team colour; the procedural helmet is used when absent. */
     public static String helmet(int idx) { return "avatars/helmet_" + idx + ".png"; }
     public static String sfx(String name) { return "sfx/" + name + ".ogg"; }
 
     public static String[] allTextures() {
         java.util.List<String> all = new java.util.ArrayList<>();
-        for (int i = 0; i < 8; i++) all.add(avatar(i));
-        all.add(CROWN);
         all.add(LOGO_SYMBOL);
         all.add(LOGO_STACKED);
         all.add(PARTICLE_SPARK);
