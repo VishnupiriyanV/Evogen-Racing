@@ -11,11 +11,5 @@ bin/
 .settings/
 .DS_Store
 
-# personal Claude Code files
-CLAUDE.local.md
-.claude/settings.local.json
-
-# agent worktrees
-.claude/worktrees/
 replays/
 ghosts/
