@@ -106,7 +106,7 @@ public final class TrackFile {
     }
 
     public static String write(Data d) {
-        StringBuilder sb = new StringBuilder("# Evogen Racing track (docs/race/race-netcode.md §17)\n");
+        StringBuilder sb = new StringBuilder("# Evogen Racing track\n");
         sb.append("name ").append(d.name()).append('\n');
         sb.append("world ").append(d.worldW()).append(' ').append(d.worldH()).append('\n');
         sb.append("halfwidth ").append(d.halfWidth()).append('\n');
@@ -132,7 +132,7 @@ public final class TrackFile {
         return out;
     }
 
-    // ---- bytes (TRACK_DATA body, docs/03-PROTOCOL.md) ----
+    // ---- bytes (TRACK_DATA body) ----
 
     public static void encode(ByteBuffer b, int trackId, Data d) {
         b.put((byte) trackId);

@@ -31,7 +31,7 @@ public final class ConnectScreen extends BaseScreen {
     private static final float SPINNER_Y = 60;
     /** Nine tracks do not fit across the panel: wrap the calendar chips. */
     private static final int CHIPS_PER_ROW = 5;
-    private static final String HINT = "Check: server running? same network? firewall (docs/08)";
+    private static final String HINT = "Check: server running? same network? firewall? (see README)";
 
     private final TextField nameField;
     private final TextField hostField;

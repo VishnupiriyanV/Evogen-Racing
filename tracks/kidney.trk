@@ -1,4 +1,4 @@
-# Evogen Racing track (docs/race/race-netcode.md §17)
+# Evogen Racing track
 # An example custom circuit: load it with --calendar=kidney (the server reads tracks/*.trk).
 name Kidney
 world 1600 1100

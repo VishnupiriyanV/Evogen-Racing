@@ -17,7 +17,7 @@ public final class Connection {
     /**
      * At most this many half-built messages per channel; beyond it the stalest is evicted. An honest
      * sender cannot exceed it (2+ msgIds per group, all within SPAN = 256), so this bounds memory
-     * without the 2 s timer of docs/03 §9, which loses reliable data under heavy loss (see Decisions).
+     * without the 2 s timer which loses reliable data under heavy loss.
      */
     public static final int MAX_ASSEMBLIES = 128;
 
@@ -171,7 +171,7 @@ public final class Connection {
     /**
      * Queue a reliable message. Bodies over {@link #MAX_RELIABLE_BODY} are split into up to 255
      * fragments of {@link #FRAG_CHUNK} bytes on consecutive msgIds (FLAGS.FRAG, FRAG_LAST on the last);
-     * the receiver hands the listener the whole message once (docs/03 §9).
+     * the receiver hands the listener the whole message once.
      */
     public void sendReliable(int channel, int type, byte[] body, int off, int len) {
         if (!isReliable(channel)) throw new IllegalArgumentException("channel " + channel + " is not reliable");

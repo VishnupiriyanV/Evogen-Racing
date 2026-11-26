@@ -12,7 +12,7 @@
 ![libGDX](https://img.shields.io/badge/libGDX-1.14.2-e74a45)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Download](#download) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Results](docs/09-RESULTS.md) · [Protocol spec](docs/03-PROTOCOL.md)
+[Download](#download) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Results](#measured-results) · [Build](#building-from-source)
 
 <img src="docs/images/race.png" alt="Racing at night on Monza" width="820">
 
@@ -163,8 +163,8 @@ flowchart LR
 - **The part byte.** Every game message starts with the weekend part (qualifying, race, sprint), so
   a late qualifying packet can never touch the race.
 
-The full design is in [`docs/`](docs): requirements, architecture, every byte of the protocol, the
-race rules, the netcode and the measured [results](docs/09-RESULTS.md).
+The wire format is plain big-endian: a 12-byte header (protocol id, flags, type, channel, sequence,
+ack and a 32-bit ack field), then message bodies written field by field with `ByteBuffer`.
 
 ### Measured results
 
@@ -257,15 +257,15 @@ core/        libGDX game: screens, 3D race view, HUD, audio
 lwjgl3/      desktop launcher
 rendezvous/  small public helper for NAT hole punching
 tools/       Wireshark dissector, experiment scripts and plots, asset generators
-docs/        design documents and measured results
+docs/images/ screenshots used in this README
 ```
 
 ## Testing
 
 `./gradlew build` runs over 300 unit and integration tests, including a 10,000-message reliability
 test at 30 % loss with duplication and reordering, a full client–server weekend with bots, replay
-verification and a determinism hash. `tools/experiments.sh` reproduces the measurements in
-[`docs/09-RESULTS.md`](docs/09-RESULTS.md), and `tools/plot.py` turns the CSV logs into graphs.
+verification and a determinism hash. `tools/experiments.sh` reproduces the measurements above,
+and `tools/plot.py` turns the CSV logs into graphs.
 
 ## Contributing
 

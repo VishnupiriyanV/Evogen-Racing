@@ -9,7 +9,7 @@
 --   evogen_lobby.type == 0x52          lobby state        evogen.event.code == 2   lap times
 --   evogen.part == 2 && evogen.chan == 3   race realtime traffic
 -- Non-default ports: Decode As... > UDP port > EVOGEN (or EVOGEN_LOBBY for TCP).
--- Written against docs/03-PROTOCOL.md (protocol version 3). Works on Lua 5.1-5.4 (no bit library).
+-- Written for protocol version 3. Works on Lua 5.1-5.4 (no bit library).
 
 local UDP_PORT, TCP_PORT = 47000, 47001
 
