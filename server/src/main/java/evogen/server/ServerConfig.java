@@ -12,7 +12,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
                            String replayDir, boolean sprint, String mode, int timeTrialMinutes, String ghostDir,
                            int dashboardPort, int snapshotBudget, boolean priority,
-                           String weather, boolean damage) {
+                           String weather, boolean damage, String timeOfDay) {
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
@@ -51,6 +51,22 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         };
     }
 
+    /** --time values: the look on track. Purely visual; the simulation never sees it. */
+    public static final String TIME_NIGHT = "night", TIME_DAY = "day", TIME_DUSK = "dusk", TIME_RANDOM = "random";
+    private static final List<String> TIMES = List.of(TIME_NIGHT, TIME_DAY, TIME_DUSK, TIME_RANDOM);
+    /** A different stream from the weather's, so rain and the time of day do not always fall together. */
+    private static final long TIME_SEED_SALT = 0x5EEDDA7EL;
+
+    /** The time of day (SessionCodec.NIGHT / DAY / DUSK) for a track: qualifying and the race of a round share it. */
+    public int timeFor(int trackId) {
+        return switch (timeOfDay) {
+            case TIME_DAY -> evogen.common.game.SessionCodec.DAY;
+            case TIME_DUSK -> evogen.common.game.SessionCodec.DUSK;
+            case TIME_RANDOM -> new SplittableRandom((seed ^ TIME_SEED_SALT) * 37 + trackId).nextInt(3);
+            default -> evogen.common.game.SessionCodec.NIGHT;
+        };
+    }
+
     /** --mode values: a normal race weekend, or elimination races. */
     public static final String MODE_RACE = "race", MODE_ELIMINATION = "elimination";
 
@@ -74,6 +90,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         String tracksDir = DEFAULT_TRACKS_DIR;
         String weather = WEATHER_DRY;
         boolean damage = false;
+        String timeOfDay = TIME_NIGHT;
 
         for (String arg : args) {
             String key = arg, value = "";
@@ -104,6 +121,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--priority" -> priority = onOff(key, value);
                 case "--tracks-dir" -> tracksDir = value;
                 case "--weather" -> weather = value.toLowerCase();
+                case "--time" -> timeOfDay = value.toLowerCase();
                 case "--damage" -> damage = onOff(key, value);   // off unless asked for
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
@@ -111,6 +129,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         // custom circuits must be registered before the calendar names them
         for (String problem : Tracks.loadDirectory(java.nio.file.Path.of(tracksDir))) Log.warn("track file skipped: %s", problem);
         if (!List.of(WEATHER_DRY, WEATHER_WET, WEATHER_RANDOM).contains(weather)) throw new IllegalArgumentException("weather must be dry, wet or random");
+        if (!TIMES.contains(timeOfDay)) throw new IllegalArgumentException("time must be night, day, dusk or random");
         if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION) && !mode.equals(MODE_TIME_TRIAL)) {
             throw new IllegalArgumentException("mode must be race, elimination or timetrial");
         }
@@ -122,7 +141,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         }
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
                 conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, ttMinutes, ghostDir, dashboardPort,
-                snapshotBudget, priority, weather, damage);
+                snapshotBudget, priority, weather, damage, timeOfDay);
     }
 
     /** "time-trial" and "TimeTrial" mean timetrial; "championship" is the normal race weekend. */
@@ -166,6 +185,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
                 replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort, snapshotBudget, priority,
-                weather, damage);
+                weather, damage, timeOfDay);
     }
 }

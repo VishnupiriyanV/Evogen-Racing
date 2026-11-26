@@ -32,10 +32,9 @@ final class TrackDressing {
     /** Gravel fits between the kerb and the barriers (Track.BARRIER_GAP_PX = 2.2 units past the road edge). */
     private static final float GRAVEL_W = 1.5f;
     private static final float WALL_H = 0.42f, WALL_T = 0.18f, LED_LO = 0.27f, LED_HI = 0.35f, LED_GLOW_W = 0.7f;
-    private static final float Y_ROAD = 0.02f, Y_LINE = 0.026f, Y_KERB = 0.03f, Y_GRAVEL = 0.012f, Y_POOL = 0.07f, Y_RUBBER = 0.023f;
-    private static final float RUBBER_ALPHA = 0.3f, RUBBER_HALF = 0.28f;
+    private static final float Y_ROAD = 0.02f, Y_LINE = 0.026f, Y_KERB = 0.03f, Y_GRAVEL = 0.012f, Y_POOL = 0.07f;
     /** Crowd terraces beyond the wall near the start and half-lap. */
-    private static final float CROWD_LEN = 48f, BANK_W = 3.4f, BANK_TOP = 1.9f, CROWD_TILE = 6f, CROWD_GLOW = 0.32f;
+    private static final float CROWD_LEN = 48f, BANK_W = 3.4f, BANK_TOP = 1.9f, CROWD_TILE = 6f;
     private static final Color CONCRETE = Color.valueOf("5D6070");
     private static final Color KERB_RED = Color.valueOf("C8202A"), KERB_WHITE = Color.valueOf("E8E8EC");
     private static final Color LINE = Color.valueOf("E6E6EA");
@@ -55,7 +54,11 @@ final class TrackDressing {
 
     private final float grassTile, asphaltTile, gravelTile;
 
-    TrackDressing(CircuitGeometry g, RaceTextures tex) {
+    /** Emissive lift on the crowd terraces, so they read under floodlights; lower by day. */
+    private final float crowdGlow;
+
+    TrackDressing(CircuitGeometry g, RaceTextures tex, float crowdGlow) {
+        this.crowdGlow = crowdGlow;
         this.g = g;
         this.tex = tex;
         boolean photo = tex.photographic();
@@ -112,7 +115,6 @@ final class TrackDressing {
         mb.begin();
         buildGround(mb, worldW, worldH);
         buildRoad(mb);
-        buildRubber(mb);
         buildLines(mb);
         buildKerbs(mb, KERB_RED, 0);
         buildKerbs(mb, KERB_WHITE, 1);
@@ -177,17 +179,20 @@ final class TrackDressing {
         }
     }
 
+    /** A wet road is the same asphalt, cooler, darker and shinier, so it catches the light as one surface. */
+    private static final Color WET_ROAD = Color.valueOf("9AA6B8");
+    private static final float WET_SPECULAR = 0.35f, WET_SHININESS = 28f;
+
     private void buildRoad(ModelBuilder mb) {
-        MeshPartBuilder p = part(mb, "road", GL20.GL_TRIANGLES, UV_ATTRS, textured(tex.asphalt));
+        Material road = textured(tex.asphalt);
+        if (g.track.wet()) {
+            road.set(ColorAttribute.createDiffuse(WET_ROAD), ColorAttribute.createSpecular(WET_SPECULAR, WET_SPECULAR, WET_SPECULAR, 1f),
+                    com.badlogic.gdx.graphics.g3d.attributes.FloatAttribute.createShininess(WET_SHININESS));
+        }
+        MeshPartBuilder p = part(mb, "road", GL20.GL_TRIANGLES, UV_ATTRS, road);
         for (int i = 0; i < g.n; i++) strip(p, i, 0, 1, -g.hw, g.hw, Y_ROAD, Y_ROAD, asphaltTile);
     }
 
-    /** A narrow translucent dark strip down the middle: the rubbered-in line. Under the paint and kerbs. */
-    private void buildRubber(ModelBuilder mb) {
-        Material m = Models.doubleSided(Models.translucent(Color.BLACK, RUBBER_ALPHA));
-        MeshPartBuilder p = part(mb, "rubber", GL20.GL_TRIANGLES, UV_ATTRS, m);
-        for (int i = 0; i < g.n; i++) strip(p, i, 0, 1, -g.hw * RUBBER_HALF, g.hw * RUBBER_HALF, Y_RUBBER, Y_RUBBER, 1);
-    }
 
     private void buildLines(ModelBuilder mb) {
         MeshPartBuilder p = part(mb, "lines", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(painted(LINE)));
@@ -351,7 +356,7 @@ final class TrackDressing {
     private static final Color TREAD = Color.valueOf("171923");
 
     private void buildCrowd(ModelBuilder mb) {
-        MeshPartBuilder p = part(mb, "crowd", GL20.GL_TRIANGLES, UV_ATTRS, lit(tex.crowd, CROWD_GLOW));
+        MeshPartBuilder p = part(mb, "crowd", GL20.GL_TRIANGLES, UV_ATTRS, lit(tex.crowd, crowdGlow));
         crowdStretch(p, 0f, false);
         crowdStretch(p, g.length / 2f, false);
         MeshPartBuilder t = part(mb, "crowd-treads", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(Models.plain(TREAD)));

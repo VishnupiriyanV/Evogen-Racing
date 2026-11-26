@@ -369,6 +369,15 @@ class SessionTest {
         assertEquals(s, session.state());
     }
 
+    @Test void partStartCarriesTheTimeOfDay() {
+        session = newSession("--calendar=neon", "--quali-seconds=0", "--laps=1", "--seed=1", "--time=dusk");
+        twoReady();
+        ticks(Session.COUNTDOWN_TICKS);
+        tickUntil(Session.State.ON_TRACK);
+        SessionCodec.PartStart start = SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf());
+        assertEquals(SessionCodec.DUSK, start.timeOfDay());
+    }
+
     @Test void fastestLapScoresOneExtraPoint() {
         session = newSession("--calendar=neon", "--quali-seconds=0", "--laps=2", "--seed=1");
         twoReady();

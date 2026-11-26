@@ -15,11 +15,11 @@ final class RaceTextures implements Disposable {
     private static final long SEED = 0x5EED_CAFEL;
 
     /** Photo textures from the asset service when present, otherwise generated ones; concrete may be null. */
-    final Texture grass, asphalt, gravel, concrete, lightPool, nightSky, crowd;
+    final Texture grass, asphalt, gravel, concrete, lightPool, sky, crowd;
     private final boolean photo;
     private final List<Texture> generated = new ArrayList<>();
 
-    RaceTextures(Assets assets) {
+    RaceTextures(Assets assets, Lighting lighting) {
         Texture g = assets.tiled(AssetPaths.TEX_GRASS), a = assets.tiled(AssetPaths.TEX_ASPHALT);
         Texture gr = assets.tiled(AssetPaths.TEX_GRAVEL);
         photo = g != null && a != null && gr != null;
@@ -28,7 +28,7 @@ final class RaceTextures implements Disposable {
         gravel = gr != null ? gr : own(repeat(gravel()));
         concrete = assets.tiled(AssetPaths.TEX_CONCRETE);
         lightPool = own(clamp(lightPool()));
-        nightSky = own(clamp(nightSky()));
+        sky = own(clamp(sky(lighting)));
         crowd = own(repeat(crowd()));
     }
 
@@ -123,21 +123,24 @@ final class RaceTextures implements Disposable {
         return p;
     }
 
-    /** Navy at the horizon (the fog colour) to near-black overhead, mirrored about v = 0.5 so the sphere's UV direction cannot matter. */
-    static final Color SKY_HORIZON = Color.valueOf("0C1630"), SKY_ZENITH = Color.valueOf("010206");
+    /**
+     * The lighting's horizon colour (the fog colour) to its zenith colour, mirrored about v = 0.5 so the sphere's UV
+     * direction cannot matter; stars at night.
+     */
     private static final int SKY_W = 1024, SKY_H = 512, STARS = 380;
     private static final float STAR_CLEAR = 0.1f;
 
-    private static Pixmap nightSky() {
+    private static Pixmap sky(Lighting l) {
         Pixmap p = new Pixmap(SKY_W, SKY_H, Pixmap.Format.RGBA8888);
         p.setBlending(Pixmap.Blending.None);
         Color c = new Color();
         for (int y = 0; y < SKY_H; y++) {
             float up = Math.abs(y / (SKY_H - 1f) * 2f - 1f);
-            c.set(SKY_HORIZON).lerp(SKY_ZENITH, (float) Math.sqrt(up));
+            c.set(l.skyHorizon()).lerp(l.skyZenith(), (float) Math.sqrt(up));
             p.setColor(c);
             p.fillRectangle(0, y, SKY_W, 1);
         }
+        if (!l.stars()) return p;
         Random r = new Random(SEED + 7);
         for (int i = 0; i < STARS; i++) {
             int y = r.nextInt(SKY_H);

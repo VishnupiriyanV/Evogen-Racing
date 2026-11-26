@@ -29,6 +29,8 @@ local lobby_types = {
   [0x55]="REJECT", [0x56]="BYE", [0x57]="SET_TRANSPORT", [0x58]="TUNNEL", [0x18]="SET_TEAM"
 }
 local parts   = { [1]="QUALIFYING", [2]="RACE", [3]="SPRINT" }
+local weathers = { [0]="DRY", [1]="WET" }
+local times    = { [0]="NIGHT", [1]="DAY", [2]="DUSK" }
 local chans   = { [0]="CONTROL", [1]="SESSION", [2]="EVENTS", [3]="REALTIME" }
 local events  = { [1]="TRACK", [2]="LAP", [5]="ELIMINATED", [6]="SKIP_VOTES" }
 local phases  = { [0]="COUNTDOWN", [1]="RUNNING", [2]="FINISHING", [3]="DONE" }
@@ -72,6 +74,8 @@ local f = {
   round   = F("round", "Round", u8, base.DEC),
   track   = F("track", "Track", u8, base.DEC, tracks),
   laps    = F("laps", "Laps", u8, base.DEC),
+  weather = F("weather", "Weather", u8, base.DEC, weathers),
+  tod     = F("time_of_day", "Time of day", u8, base.DEC, times),
   count   = F("count", "Count", u8, base.DEC),
   dur     = F("duration_ticks", "Duration (ticks)", u16, base.DEC),
   cdown   = F("countdown_ticks", "Countdown (ticks)", u16, base.DEC),
@@ -238,7 +242,12 @@ body[0x13] = function(buf, r, t)
   local part = r:u(f.part, 1, t); local track = r:u(f.track, 1, t); local laps = r:u(f.laps, 1, t)
   r:u(f.cdown, 2, t); r:u(f.dur, 2, t)
   u8_list(r, t, "Grid (pole first)", f.pid)
-  return string.format("%s at %s, %d laps", name_of(parts, part), name_of(tracks, track), laps)
+  -- optional trailing bytes: weather, then time of day (absent = dry, night)
+  local weather, tod = 0, 0
+  if r:has(1) then weather = r:u(f.weather, 1, t) end
+  if r:has(1) then tod = r:u(f.tod, 1, t) end
+  return string.format("%s at %s, %d laps, %s, %s", name_of(parts, part), name_of(tracks, track), laps,
+    name_of(weathers, weather), name_of(times, tod))
 end
 
 body[0x14] = function(buf, r, t)

@@ -31,6 +31,8 @@ public final class ClientModel {
     public int laps;
     /** Weather of the part on track: 0 dry, 1 wet. */
     public int weather;
+    /** SessionCodec.NIGHT / DAY / DUSK for the part on track (visual only). */
+    public int timeOfDay;
     public int phaseDurationTicks;
     public int partDurationTicks;
     public int lobbyCountdownTicks;
@@ -107,6 +109,7 @@ public final class ClientModel {
                 trackId = s.trackId();
                 laps = s.laps();
                 weather = s.weather();
+                timeOfDay = s.timeOfDay();
                 grid = s.grid().stream().mapToInt(Integer::intValue).toArray();
                 phaseDurationTicks = s.countdownTicks();
                 partDurationTicks = s.durationTicks();

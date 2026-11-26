@@ -67,7 +67,8 @@ public final class RaceScene3D implements Disposable {
     private Shot shot = Shot.CHASE;
     private float fov = CHASE_FOV;
     private final RaceFx fx;
-    private final ColorAttribute fog = ColorAttribute.createFog(RaceTextures.SKY_HORIZON);
+    private final Lighting lighting;
+    private final ColorAttribute fog;
     private boolean wideView;
     private float[] towerHeads = new float[0];
     private float camSpeed, fovBoost, shakePhase, shakeX, shakeY;
@@ -75,22 +76,25 @@ public final class RaceScene3D implements Disposable {
     private final boolean[] driven = new boolean[MAX];
     private final boolean[] damagedCar = new boolean[MAX];
 
-    public RaceScene3D(Track track, Scene3D scene, Models models) {
+    public RaceScene3D(Track track, Scene3D scene, Models models, Lighting lighting) {
         this.track = track;
+        this.lighting = lighting;
+        this.fog = ColorAttribute.createFog(lighting.skyHorizon());
         this.scene = scene;
         this.models = models;
         this.geo = new CircuitGeometry(track);
-        this.textures = new RaceTextures(models.assets());
+        this.textures = new RaceTextures(models.assets(), lighting);
         this.fx = new RaceFx(models.assets(), MAX);
         build();
     }
 
     private void build() {
         float hw = geo.hw;
-        TrackDressing dressing = new TrackDressing(geo, textures);
+        TrackDressing dressing = new TrackDressing(geo, textures, lighting.crowdGlow());
         float[] towers = placeTowers(dressing);
         placeTvCameras(dressing, towers);
-        Model surfaces = dressing.build(track.worldW * U, track.worldH * U, pools(towers));
+        // the floodlights' pools of light are additive and would wash out a daylit road
+        Model surfaces = dressing.build(track.worldW * U, track.worldH * U, lighting.floodlights() ? pools(towers) : new float[0]);
         owned.add(surfaces);
         world.add(new ModelInstance(surfaces));
         buildTowers(towers);
@@ -99,7 +103,6 @@ public final class RaceScene3D implements Disposable {
         buildScenery(hw, towers, dressing);
         buildTyreWalls(dressing);
         if (track.hasPaddock()) buildPaddock();
-        if (track.wet()) buildWetSheen();
         buildSky();
         checkpointRing = new ModelInstance(models.cylinder("race-cp-ring", 1, 0.05f, 1, 32,
                 Models.translucent(Palette.TEXT, CP_RING_MIN)));
@@ -108,7 +111,7 @@ public final class RaceScene3D implements Disposable {
 
     /** Inside the fog distance, and the sphere follows the camera so its size only has to stay under camera.far. */
     private static final float SKY_RADIUS = 100f;
-    /** Night race: fog reaches full strength at FOG_FAR (quadratic), in the sky's horizon colour. */
+    /** Fog reaches full strength at FOG_FAR (quadratic), in the sky's horizon colour. */
     private static final float FOG_FAR = 110f, OVERVIEW_FAR = 400f;
     /** Speed cues (chase and close cameras only): FOV widening, a tiny shake near top speed, an extra vignette. */
     private static final float FOV_BOOST = 11f, FOV_RATE = 3f, SPEED_FROM = 0.25f;
@@ -120,9 +123,9 @@ public final class RaceScene3D implements Disposable {
     private static final float TYRE_SPACING = 1.1f, TYRE_INSET = 0.32f, TYRE_SCALE = 0.62f, TYRE_HEIGHT = 0.103f;
     private static final int TYRE_STACKS_MAX = 18, TYRES_PER_STACK = 3;
 
-    /** A generated navy-to-black night sky with sparse stars on an inward-facing sphere (the photo is not used). */
+    /** The generated sky (see {@link Lighting}) on an inward-facing sphere. */
     private void buildSky() {
-        Material m = new Material(com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute.createDiffuse(textures.nightSky),
+        Material m = new Material(com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute.createDiffuse(textures.sky),
                 com.badlogic.gdx.graphics.g3d.attributes.IntAttribute.createCullFace(com.badlogic.gdx.graphics.GL20.GL_NONE));
         Model sphere = new com.badlogic.gdx.graphics.g3d.utils.ModelBuilder().createSphere(2 * SKY_RADIUS, 2 * SKY_RADIUS,
                 2 * SKY_RADIUS, 48, 24, m, com.badlogic.gdx.graphics.VertexAttributes.Usage.Position
@@ -191,7 +194,9 @@ public final class RaceScene3D implements Disposable {
     private void buildTowers(float[] towers) {
         Model pole = models.cylinder("race-tower-pole", 0.3f, TOWER_H, 0.3f, 8, Models.plain(Color.valueOf("4A4E5C")));
         Model frameBox = models.box("race-tower-frame", 2.6f, 1.3f, 0.35f, Models.plain(Color.valueOf("23252E")));
-        Model lamps = models.box("race-tower-lamps", 2.3f, 1.05f, 0.06f, Models.glow(Color.valueOf("FFF6DC")));
+        Model lamps = lighting.floodlights()
+                ? models.box("race-tower-lamps", 2.3f, 1.05f, 0.06f, Models.glow(Color.valueOf("FFF6DC")))
+                : models.box("race-tower-lamps-off", 2.3f, 1.05f, 0.06f, Models.plain(Color.valueOf("C9CDD2")));
         towerHeads = new float[towers.length];
         for (int k = 0; k < towers.length; k += 3) {
             float x = towers[k], z = towers[k + 1];
@@ -368,25 +373,7 @@ public final class RaceScene3D implements Disposable {
         return false;
     }
 
-    private static final Color WET_SHEEN = Color.valueOf("8FA8C8");
-    private static final float WET_ALPHA = 0.16f, WET_Y = 0.02f;
 
-    /** A thin translucent blue-grey glaze over the road so the wet asphalt catches the floodlights. */
-    private void buildWetSheen() {
-        float w = track.halfWidth * 2 * U;
-        Material glaze = Models.translucent(WET_SHEEN, WET_ALPHA);
-        for (int i = 0; i < track.xs.length; i++) {
-            int j = (i + 1) % track.xs.length;
-            float ax = track.xs[i] * U, az = -track.ys[i] * U, bx = track.xs[j] * U, bz = -track.ys[j] * U;
-            float len = (float) Math.hypot(bx - ax, bz - az);
-            if (len < 1e-3f) continue;
-            float deg = MathUtils.atan2(-(bz - az), bx - ax) * MathUtils.radiansToDegrees;
-            Model strip = models.box("race-wet-" + Math.round(len * 100) + "-" + Math.round(w * 100), len + w * 0.2f, 0.01f, w, glaze);
-            ModelInstance m = new ModelInstance(strip);
-            m.transform.setToTranslation((ax + bx) / 2, WET_Y, (az + bz) / 2).rotate(Vector3.Y, deg);
-            world.add(m);
-        }
-    }
 
     private void buildCheckpoints(float hw) {
         Model pillar = models.cylinder("race-cp-pillar", 0.18f, 1.6f, 0.18f, 10, Models.plain(CHECKPOINT));
@@ -826,7 +813,7 @@ public final class RaceScene3D implements Disposable {
         scene.camera.far = wideView ? OVERVIEW_FAR : FOG_FAR;
         scene.camera.update();
         scene.environment.set(fog);
-        for (int k = 0; k + 2 < towerHeads.length; k += 3) {
+        for (int k = 0; lighting.floodlights() && k + 2 < towerHeads.length; k += 3) {
             if (Math.abs(towerHeads[k] - camPos.x) > GLOW_RANGE || Math.abs(towerHeads[k + 2] - camPos.z) > GLOW_RANGE) continue;
             fx.glow(towerHeads[k], towerHeads[k + 1], towerHeads[k + 2], HEAD_GLOW, LAMP_WARM, HEAD_GLOW_ALPHA);
         }

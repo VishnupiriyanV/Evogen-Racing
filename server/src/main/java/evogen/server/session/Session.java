@@ -617,7 +617,7 @@ public final class Session implements UdpServer.Handler {
             raceCrashed("onStart", e);
         }
         lastStart = new SessionCodec.PartStart(p.code, race.trackId(), raceFailed ? 0 : race.laps(),
-                START_COUNTDOWN_TICKS, duration, grid, raceFailed ? 0 : race.weather());
+                START_COUNTDOWN_TICKS, duration, grid, raceFailed ? 0 : race.weather(), config.timeFor(race.trackId()));
         Log.info("%s starts, grid %s", p.displayName, grid);
         scratch.clear();
         SessionCodec.encodePartStart(scratch, lastStart);
@@ -802,7 +802,8 @@ public final class Session implements UdpServer.Handler {
             case ON_TRACK -> {
                 remaining = Math.max(0, START_COUNTDOWN_TICKS - ticksInState());
                 SessionCodec.encodePartStart(scratch, new SessionCodec.PartStart(lastStart.part(), lastStart.trackId(),
-                        lastStart.laps(), remaining, lastStart.durationTicks(), lastStart.grid(), lastStart.weather()));
+                        lastStart.laps(), remaining, lastStart.durationTicks(), lastStart.grid(), lastStart.weather(),
+                        lastStart.timeOfDay()));
                 sendSession(id, MsgType.PART_START);
                 try {
                     race.onConnectionChanged(id, true);

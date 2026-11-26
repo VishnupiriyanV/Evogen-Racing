@@ -40,7 +40,8 @@ duplication.
 - Championship of race weekends on nine circuits (Monza, Spa, Silverstone, Spielberg, Hungaroring,
   Barcelona, Melbourne, Austin and the short Neon Loop), from real centrelines
 - Qualifying from the pit garages, reverse-grid sprints, elimination races, teams and a
-  constructors' championship, fastest-lap bonus, slipstream, DRS, rain, optional damage
+  constructors' championship, fastest-lap bonus, slipstream, DRS, rain, optional damage, and
+  night, dusk or day racing
 - Up to 16 drivers, headless bots that race properly, local split-screen, gamepad support
 - Replays and a ghost-car time trial, re-simulated bit-for-bit from recorded inputs
 - A track editor and custom `.trk` circuits
@@ -199,6 +200,7 @@ Requires **JDK 25**.
 | `--sprint` | off | `on`: a reverse-grid sprint between qualifying and the race |
 | `--mode` | race | `elimination`: the last car is out every lap from lap 2 |
 | `--weather` | dry | `wet` or `random` |
+| `--time` | night | `day`, `dusk` or `random`: time of day on track (visual only; the host picks it with the TIME chip) |
 | `--damage` | off | `on`: hard hits cost top speed and acceleration |
 | `--tracks-dir` | `tracks` | folder of custom `*.trk` circuits |
 | `--conditioner` | perfect | server-side network preset: `perfect`, `lan`, `wifi`, `bad` |

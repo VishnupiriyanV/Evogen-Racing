@@ -320,17 +320,16 @@ public final class RaceView {
         pendingTrack = null;
         track = t;
         trackRenderer = new TrackRenderer(track);
-        scene3d = new RaceScene3D(track, ctx.scene, ctx.models);
+        Lighting lighting = Lighting.of(ctx.model.timeOfDay, track.wet());
+        scene3d = new RaceScene3D(track, ctx.scene, ctx.models, lighting);
         timing = new RaceTiming(track, seats);
+        ctx.scene.setMood(lighting.ambient(), lighting.sun());
+        ctx.scene.setSunDirection(lighting.sunX(), lighting.sunY(), lighting.sunZ());
         if (track.wet()) {
-            // rain: a darker, bluer night and a dimmer sun; the road gets a wet sheen in RaceScene3D
-            ctx.scene.setMood(new Color(0.22f, 0.24f, 0.32f, 1f), new Color(0.52f, 0.56f, 0.66f, 1f));
+            // rain: the road gets a wet sheen in RaceScene3D
             rainId = ctx.audio.loop(Sfx.RAIN);
             ctx.audio.shapeLoop(Sfx.RAIN, rainId, RAIN_VOLUME, 1f);
-        } else {
-            ctx.scene.setMood(new Color(0.30f, 0.30f, 0.42f, 1f), new Color(0.78f, 0.78f, 0.86f, 1f));
         }
-        ctx.scene.setSunDirection(-0.25f, -1f, -0.4f);
         ctx.scene.enableShadows(50);
         int seat = seatOf(myId);
         if (seat >= 0) predictor = new RacePredictor(track, seat);

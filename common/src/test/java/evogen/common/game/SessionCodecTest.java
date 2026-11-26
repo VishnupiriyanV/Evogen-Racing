@@ -95,7 +95,29 @@ class SessionCodecTest {
 
     @Test void partStartFromAnOlderServerIsDry() {
         java.nio.ByteBuffer old = java.nio.ByteBuffer.wrap(new byte[] {1, 2, 3, 0, 90, 0x07, 0x08, 2, 1, 0});
-        assertEquals(0, SessionCodec.decodePartStart(old).weather());
+        var m = SessionCodec.decodePartStart(old);
+        assertEquals(0, m.weather());
+        assertEquals(SessionCodec.NIGHT, m.timeOfDay());
+    }
+
+    @Test void partStartCarriesTheTimeOfDay() {
+        var day = new SessionCodec.PartStart(2, 5, 3, 90, 0, List.of(1, 0), 0, SessionCodec.DAY);
+        SessionCodec.encodePartStart(b, day);
+        assertArrayEquals(new byte[] {2, 5, 3, 0, 90, 0, 0, 2, 1, 0, 0, 1}, written(), "dry weather written before the time");
+        assertEquals(day, SessionCodec.decodePartStart(flipped()));
+        assertDone();
+    }
+
+    @Test void wetDuskRoundTrips() {
+        var m = new SessionCodec.PartStart(1, 0, 2, 90, 1800, List.of(0), 1, SessionCodec.DUSK);
+        SessionCodec.encodePartStart(b, m);
+        assertEquals(m, SessionCodec.decodePartStart(flipped()));
+        assertDone();
+    }
+
+    @Test void dryNightAddsNoBytes() {
+        SessionCodec.encodePartStart(b, new SessionCodec.PartStart(1, 2, 3, 90, 1800, List.of(1, 0), 0, SessionCodec.NIGHT));
+        assertArrayEquals(new byte[] {1, 2, 3, 0, 90, 0x07, 0x08, 2, 1, 0}, written());
     }
 
     @Test void partEnd() {

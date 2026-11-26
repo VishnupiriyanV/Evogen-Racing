@@ -356,7 +356,7 @@ public final class EvogenGame extends Game {
         batch.dispose();
     }
 
-    public String hostGame(String name, int avatarIdx, String calendarCsv) {
+    public String hostGame(String name, int avatarIdx, String calendarCsv, String timeOfDay) {
         spectating = false;
         if (hosted == null) {
             try {
@@ -364,7 +364,8 @@ public final class EvogenGame extends Game {
                 // --damage on the client's command line turns the optional damage rule on for games it hosts
                 hosted = ServerMain.startInBackground(ServerConfig.parse(new String[] {"--calendar=" + calendarCsv,
                         "--replay-dir=" + outputPath(evogen.client.screens.ReplayScreen.DIR),
-                        "--damage=" + (damage != null && !damage.equals("off") ? "on" : "off")}));
+                        "--damage=" + (damage != null && !damage.equals("off") ? "on" : "off"),
+                        "--time=" + timeOfDay}));
             } catch (IOException e) {
                 return "Cannot host: " + e.getMessage() + " (is another server running?)";
             }

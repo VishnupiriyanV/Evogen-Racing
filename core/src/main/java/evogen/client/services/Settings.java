@@ -9,6 +9,7 @@ public final class Settings {
     private static final String FULLSCREEN = "fullscreen";
     private static final String TOKEN = "lastToken", TOKEN_HOST = "lastTokenHost";
     private static final String CALENDAR = "hostCalendar", ALL_TRACKS = "1,2,3";
+    private static final String TIME = "hostTime", NIGHT = "night";
 
     private final Preferences prefs = Gdx.app.getPreferences("evogen-racing");
 
@@ -26,6 +27,11 @@ public final class Settings {
     public String hostCalendar() { return prefs.getString(CALENDAR, ALL_TRACKS); }
 
     public void setHostCalendar(String csv) { prefs.putString(CALENDAR, csv).flush(); }
+
+    /** The server's --time value for games this client hosts: night, day, dusk or random. */
+    public String hostTime() { return prefs.getString(TIME, NIGHT); }
+
+    public void setHostTime(String time) { prefs.putString(TIME, time).flush(); }
 
     public boolean fullscreen() { return prefs.getBoolean(FULLSCREEN, false); }
     public void setFullscreen(boolean on) { prefs.putBoolean(FULLSCREEN, on).flush(); }

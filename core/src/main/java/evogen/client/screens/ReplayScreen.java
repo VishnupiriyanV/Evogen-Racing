@@ -98,9 +98,12 @@ public final class ReplayScreen extends BaseScreen {
             ReplayFile f = ReplayFile.read(ByteBuffer.wrap(Files.readAllBytes(file)));
             WeekendPart part = WeekendPart.fromCode(f.part);
             sim = new ReplaySim(f);
-            scene = new RaceScene3D(sim.track(), game.scene3D, game.models3D);
-            game.scene3D.setMood(new Color(0.30f, 0.30f, 0.42f, 1f), new Color(0.78f, 0.78f, 0.86f, 1f));
-            game.scene3D.setSunDirection(-0.25f, -1f, -0.4f);
+            // replays do not record the time of day: they play back at night
+            evogen.client.games.race.Lighting lighting = evogen.client.games.race.Lighting.of(
+                    evogen.common.game.SessionCodec.NIGHT, sim.track().wet());
+            scene = new RaceScene3D(sim.track(), game.scene3D, game.models3D, lighting);
+            game.scene3D.setMood(lighting.ambient(), lighting.sun());
+            game.scene3D.setSunDirection(lighting.sunX(), lighting.sunY(), lighting.sunZ());
             game.scene3D.enableShadows(50);
             title = "REPLAY · " + sim.track().name.toUpperCase() + " · " + part.displayName.toUpperCase();
             followed = 0;

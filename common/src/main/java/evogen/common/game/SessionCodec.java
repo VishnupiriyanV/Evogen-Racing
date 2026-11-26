@@ -33,13 +33,24 @@ public final class SessionCodec {
 
     public record Standings(int round, int rounds, int nextTrackId, int durationTicks, List<StandingsEntry> entries) {}
 
-    /** weather: 0 dry, 1 wet (appended, absent from older servers = dry). */
+    /**
+     * weather: 0 dry, 1 wet. timeOfDay: {@link #NIGHT}, {@link #DAY} or {@link #DUSK}; purely visual, never part
+     * of the simulation. Both are appended and absent from older servers (dry, night).
+     */
     public record PartStart(int part, int trackId, int laps, int countdownTicks, int durationTicks, List<Integer> grid,
-                            int weather) {
+                            int weather, int timeOfDay) {
         public PartStart(int part, int trackId, int laps, int countdownTicks, int durationTicks, List<Integer> grid) {
-            this(part, trackId, laps, countdownTicks, durationTicks, grid, 0);
+            this(part, trackId, laps, countdownTicks, durationTicks, grid, 0, NIGHT);
+        }
+
+        public PartStart(int part, int trackId, int laps, int countdownTicks, int durationTicks, List<Integer> grid,
+                         int weather) {
+            this(part, trackId, laps, countdownTicks, durationTicks, grid, weather, NIGHT);
         }
     }
+
+    /** Time of day on track (the PART_START byte). */
+    public static final int NIGHT = 0, DAY = 1, DUSK = 2;
 
     public record ResultEntry(int id, int placement, int points, int total, int bestLapTicks) {}
 
@@ -135,8 +146,10 @@ public final class SessionCodec {
         ByteIO.putU16(b, m.countdownTicks());
         ByteIO.putU16(b, m.durationTicks());
         putU8List(b, m.grid());
-        // appended only when wet, so a dry PART_START is byte-for-byte the old message
-        if (m.weather() != 0) ByteIO.putU8(b, m.weather());
+        // appended only when needed, so a dry night PART_START is byte-for-byte the old message; the fields are
+        // positional, so weather is written whenever the time of day follows it
+        if (m.weather() != 0 || m.timeOfDay() != NIGHT) ByteIO.putU8(b, m.weather());
+        if (m.timeOfDay() != NIGHT) ByteIO.putU8(b, m.timeOfDay());
     }
 
     public static PartStart decodePartStart(ByteBuffer b) {
@@ -144,7 +157,8 @@ public final class SessionCodec {
         int countdown = ByteIO.getU16(b), duration = ByteIO.getU16(b);
         List<Integer> grid = getU8List(b);
         int weather = b.hasRemaining() ? ByteIO.getU8(b) : 0;
-        return new PartStart(part, track, laps, countdown, duration, grid, weather);
+        int timeOfDay = b.hasRemaining() ? ByteIO.getU8(b) : NIGHT;
+        return new PartStart(part, track, laps, countdown, duration, grid, weather, timeOfDay);
     }
 
     public static void encodePartEnd(ByteBuffer b, PartEnd m) {

@@ -31,6 +31,10 @@ public final class ConnectScreen extends BaseScreen {
     private static final float SPINNER_Y = 60;
     /** Nine tracks do not fit across the panel: wrap the calendar chips. */
     private static final int CHIPS_PER_ROW = 5;
+    /** The host's time-of-day chip cycles through the server's --time values. */
+    private static final String[] TIMES = {"night", "day", "dusk", "random"};
+    private TextButton timeChip;
+    private int timeIdx;
     private static final String HINT = "Check: server running? same network? firewall? (see README)";
 
     private final TextField nameField;
@@ -117,8 +121,18 @@ public final class ConnectScreen extends BaseScreen {
             trackToggles.add(self[0]);
             chips.add(self[0]).height(30).padLeft(4);
         }
+        timeIdx = Math.max(0, java.util.Arrays.asList(TIMES).indexOf(game.settings.hostTime()));
+        timeChip = game.ui.button(timeLabel(), "small", () -> {
+            timeIdx = (timeIdx + 1) % TIMES.length;
+            timeChip.setText(timeLabel());
+        });
+        chips.add(timeChip).height(30).padLeft(12);
         if (calendarCsv().isEmpty()) trackToggles.forEach(t -> t.setChecked(true));
         return row;
+    }
+
+    private String timeLabel() {
+        return "TIME: " + TIMES[timeIdx].toUpperCase();
     }
 
     private void keepOneChecked(TextButton clicked) {
@@ -194,7 +208,8 @@ public final class ConnectScreen extends BaseScreen {
         save("127.0.0.1");
         String calendar = calendarCsv();
         game.settings.setHostCalendar(calendar);
-        String err = game.hostGame(nameField.getText().trim(), avatar, calendar);
+        game.settings.setHostTime(TIMES[timeIdx]);
+        String err = game.hostGame(nameField.getText().trim(), avatar, calendar, TIMES[timeIdx]);
         if (err != null) showError(err);
         else setConnecting();
     }
