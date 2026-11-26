@@ -4,7 +4,7 @@
 
 # Evogen Racing
 
-**A 2–16 driver LAN racing championship built on a hand-written reliable-UDP protocol.**
+**A 2–16 driver LAN racing championship built on a reliable-UDP protocol.**
 
 [![CI](https://github.com/VishnupiriyanV/Mini-Party/actions/workflows/ci.yml/badge.svg?branch=evogen-racing)](https://github.com/VishnupiriyanV/Mini-Party/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/VishnupiriyanV/Mini-Party?label=release)](https://github.com/VishnupiriyanV/Mini-Party/releases/latest)
