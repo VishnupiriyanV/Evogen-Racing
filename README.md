@@ -6,8 +6,8 @@
 
 **A 2–16 driver LAN racing championship built on a reliable-UDP protocol.**
 
-[![CI](https://github.com/VishnupiriyanV/Mini-Party/actions/workflows/ci.yml/badge.svg?branch=evogen-racing)](https://github.com/VishnupiriyanV/Mini-Party/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/VishnupiriyanV/Mini-Party?label=release)](https://github.com/VishnupiriyanV/Mini-Party/releases/latest)
+[![CI](https://github.com/VishnupiriyanV/Evogen-Racing/actions/workflows/ci.yml/badge.svg?branch=evogen-racing)](https://github.com/VishnupiriyanV/Evogen-Racing/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/VishnupiriyanV/Evogen-Racing?label=release)](https://github.com/VishnupiriyanV/Evogen-Racing/releases/latest)
 ![Java](https://img.shields.io/badge/Java-25-orange)
 ![libGDX](https://img.shields.io/badge/libGDX-1.14.2-e74a45)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -23,7 +23,7 @@
 Every track on the calendar is a **race weekend**: qualifying sets the grid, then the race scores F1
 points. The client is a 3D libGDX game; the server is headless, pure Java and authoritative over
 everything that matters. There is **no networking or serialisation library** anywhere: every byte on
-the wire is written by hand, and the transport is tested under loss, jitter, reordering and
+the wire is encoded explicitly with `ByteBuffer`, and the transport is tested under loss, jitter, reordering and
 duplication.
 
 | What you see | The networking behind it |
@@ -52,7 +52,7 @@ duplication.
 - Interest management with a per-packet byte budget, AIMD congestion control, fragmentation
 - HMAC-authenticated packets, stateless join cookies, path MTU discovery (RFC 8899), IPv6
 - LAN discovery, invite codes, NAT hole punching through a small rendezvous server, a TCP fallback
-- Spectators, a browser live map over a hand-written WebSocket, and a Wireshark dissector
+- Spectators, a browser live map over WebSocket, and a Wireshark dissector
 
 <table>
   <tr>
@@ -71,7 +71,7 @@ duplication.
 
 ## Download
 
-Grab the zip for your system from the [latest release](https://github.com/VishnupiriyanV/Mini-Party/releases/latest).
+Grab the zip for your system from the [latest release](https://github.com/VishnupiriyanV/Evogen-Racing/releases/latest).
 Each zip ships its own Java runtime, so nothing else needs to be installed.
 
 | System | Game | Dedicated server |
@@ -271,7 +271,7 @@ and `tools/plot.py` turns the CSV logs into graphs.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules (pure-Java modules, hand-written wire
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules (pure-Java modules, explicit wire
 format, deterministic simulation).
 
 ## Credits and licence
