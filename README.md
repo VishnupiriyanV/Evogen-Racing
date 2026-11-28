@@ -111,7 +111,9 @@ netsh advfirewall firewall add rule name="Evogen UDP" dir=in action=allow protoc
 netsh advfirewall firewall add rule name="Evogen TCP" dir=in action=allow protocol=TCP localport=47001 profile=any
 ```
 
-Campus and guest Wi-Fi often isolate devices from each other; if a friend cannot `ping` you, use a
+If a join fails, the game checks the connection step by step (address, lobby on TCP, game packets on
+UDP) and says exactly what to fix; **CHECK CONNECTION** on the connect screen runs the same test at any
+time. Campus and guest Wi-Fi often isolate devices from each other; if a friend cannot `ping` you, use a
 phone hotspot or Tailscale.
 
 ### Controls

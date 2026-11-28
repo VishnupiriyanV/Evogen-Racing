@@ -13,6 +13,8 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import evogen.client.EvogenGame;
 import evogen.client.services.FontStyle;
 import evogen.client.services.Palette;
@@ -21,21 +23,33 @@ import evogen.common.game.GameConstants;
 import evogen.common.game.race.Tracks;
 import evogen.common.net.Ports;
 import evogen.common.game.LobbyCodec;
+import evogen.netclient.ConnectionCheck;
 import evogen.netclient.JoinLink;
 import evogen.netclient.LanBrowser;
 import evogen.netclient.NetEvent;
 
 public final class ConnectScreen extends BaseScreen {
-    private static final float PANEL_X = 200, PANEL_Y = 82, PANEL_W = 560, PANEL_H = 328;
+    private static final float PANEL_X = 200, PANEL_Y = 40, PANEL_W = 560, PANEL_H = 372;
     private static final int AVATAR_SIZE = 56, AVATAR_GAP = 10;
-    private static final float SPINNER_Y = 60;
+    /** The spinner takes the footer line while a join is in progress. */
+    private static final float SPINNER_Y = 20;
     /** Nine tracks do not fit across the panel: wrap the calendar chips. */
     private static final int CHIPS_PER_ROW = 5;
+    private static final float CHIP_H = 28, CHIP_GAP = 6;
     /** The host's time-of-day chip cycles through the server's --time values. */
     private static final String[] TIMES = {"night", "day", "dusk", "random"};
     private TextButton timeChip;
     private int timeIdx;
-    private static final String HINT = "Check: server running? same network? firewall? (see README)";
+    private static final String HINT = "press CHECK CONNECTION to find out why";
+
+    // connection checker: runs on its own thread (it opens sockets), the result is polled in update()
+    private static final float CHECK_H = 32, CHECK_PANEL_W = 600, CHECK_PANEL_H = 330, SCRIM_ALPHA = 0.75f;
+    private final AtomicReference<ConnectionCheck.Report> checkResult = new AtomicReference<>();
+    private final Table checkPanel = new Table();
+    private final Image checkScrim;
+    private boolean checking;
+    /** The last attempt was JOIN or WATCH (not HOST): a failure then runs the check on its own. */
+    private boolean lastAttemptJoined;
 
     private final TextField nameField;
     private final TextField hostField;
@@ -84,7 +98,7 @@ public final class ConnectScreen extends BaseScreen {
         panel.add(avatars).colspan(2).height(AVATAR_SIZE + 8).row();
         panel.add(new Label("Address or invite", skin, "muted")).left();
         panel.add(hostField).width(330).height(40).left().row();
-        panel.add(calendarPicker(game.settings.hostCalendar())).colspan(2).height(66).row();
+        panel.add(calendarPicker(game.settings.hostCalendar())).colspan(2).growX().row();
         Table buttons = new Table();
         buttons.add(hostButton).size(BUTTON_W, BUTTON_H).padRight(BUTTON_GAP);
         buttons.add(joinButton).size(BUTTON_W, BUTTON_H).padRight(BUTTON_GAP);
@@ -99,6 +113,20 @@ public final class ConnectScreen extends BaseScreen {
         TextButton back = game.ui.button("< MENU", "small", this::backToMenu);
         back.setPosition(20, 540 - 20 - back.getPrefHeight());
         stage.addActor(back);
+        TextButton check = game.ui.button("CHECK CONNECTION", "small", this::startCheck);
+        // under the "Games on this network" list, so the panel keeps its height
+        check.setBounds(LAN_X, PANEL_Y, LAN_W, CHECK_H);
+        stage.addActor(check);
+        checkScrim = new Image(game.ui.skin.getDrawable("white"));
+        checkScrim.setColor(0, 0, 0, SCRIM_ALPHA);
+        checkScrim.setBounds(0, 0, 960, 540);
+        checkScrim.setVisible(false);
+        stage.addActor(checkScrim);
+        checkPanel.setBackground(game.ui.panel());
+        checkPanel.setBounds(480 - CHECK_PANEL_W / 2, 270 - CHECK_PANEL_H / 2, CHECK_PANEL_W, CHECK_PANEL_H);
+        checkPanel.pad(18, 24, 16, 24);
+        checkPanel.setVisible(false);
+        stage.addActor(checkPanel);
 
         hostField.setMessageText("192.168.1.23 or 7K3MQ-2PAXB");
         if (game.launchOption("autohost") != null) host();
@@ -106,29 +134,30 @@ public final class ConnectScreen extends BaseScreen {
         else if (launchWatch != null) watch();
     }
 
+    /** "Calendar (host)" with the time-of-day chip on one line, then the track chips in rows across the panel. */
     private Table calendarPicker(String savedCsv) {
         List<String> saved = List.of(savedCsv.split(","));
-        Table row = new Table();
-        row.add(new Label("Calendar (host)", game.ui.skin, "muted")).padRight(10).top().padTop(6);
-        Table chips = new Table();
-        row.add(chips);
-        for (int i = 0; i < Tracks.ALL.length; i++) {
-            if (i > 0 && i % CHIPS_PER_ROW == 0) chips.row().padTop(4);
-            String code = String.valueOf(i);
-            TextButton[] self = new TextButton[1];
-            self[0] = game.ui.button(Tracks.ALL[i].name, "toggle", () -> keepOneChecked(self[0]));
-            self[0].setChecked(saved.contains(code));
-            trackToggles.add(self[0]);
-            chips.add(self[0]).height(30).padLeft(4);
-        }
+        Table block = new Table();
+        block.add(new Label("Calendar (host)", game.ui.skin, "muted")).left().expandX();
         timeIdx = Math.max(0, java.util.Arrays.asList(TIMES).indexOf(game.settings.hostTime()));
         timeChip = game.ui.button(timeLabel(), "small", () -> {
             timeIdx = (timeIdx + 1) % TIMES.length;
             timeChip.setText(timeLabel());
         });
-        chips.add(timeChip).height(30).padLeft(12);
+        block.add(timeChip).height(CHIP_H).right().row();
+        Table chips = new Table();
+        for (int i = 0; i < Tracks.ALL.length; i++) {
+            if (i > 0 && i % CHIPS_PER_ROW == 0) chips.row();
+            String code = String.valueOf(i);
+            TextButton[] self = new TextButton[1];
+            self[0] = game.ui.button(Tracks.ALL[i].name, "toggle", () -> keepOneChecked(self[0]));
+            self[0].setChecked(saved.contains(code));
+            trackToggles.add(self[0]);
+            chips.add(self[0]).height(CHIP_H).growX().pad(CHIP_GAP / 2f);
+        }
+        block.add(chips).colspan(2).growX().padTop(4);
         if (calendarCsv().isEmpty()) trackToggles.forEach(t -> t.setChecked(true));
-        return row;
+        return block;
     }
 
     private String timeLabel() {
@@ -158,8 +187,68 @@ public final class ConnectScreen extends BaseScreen {
 
     @Override
     protected void update(float delta) {
+        ConnectionCheck.Report report = checkResult.getAndSet(null);
+        if (report != null) showReport(report);
         List<LanBrowser.Game> games = lan.games();
         if (!games.equals(lanShown)) rebuildLanList(games);
+    }
+
+    /** Tests the address in the box step by step and says what to fix (off the render thread: it opens sockets). */
+    private void startCheck() {
+        if (checking || connecting) return;
+        String target = hostField.getText().trim();
+        checking = true;
+        checkPanel.clearChildren();
+        checkPanel.add(new Label("CONNECTION CHECK", game.ui.skin)).left().padBottom(10).row();
+        checkPanel.add(new Label("Checking " + (target.isEmpty() ? "?" : target) + "… this takes up to 10 seconds.",
+                game.ui.skin, "muted")).left().expand().top().row();
+        checkScrim.setVisible(true);
+        checkPanel.setVisible(true);
+        Thread t = new Thread(() -> checkResult.set(ConnectionCheck.run(target, Ports.TCP)), "connection-check");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void showReport(ConnectionCheck.Report r) {
+        checking = false;
+        status.setText(r.verdict());
+        var skin = game.ui.skin;
+        float textW = CHECK_PANEL_W - 48;
+        checkPanel.clearChildren();
+        checkPanel.defaults().left();
+        checkPanel.add(new Label("CONNECTION CHECK", skin)).colspan(3).padBottom(10).row();
+        for (ConnectionCheck.Line l : r.lines()) {
+            Label outcome = new Label(switch (l.outcome()) {
+                case OK -> "OK";
+                case FAILED -> "FAILED";
+                case NOT_TESTED -> "NOT TESTED";
+            }, skin, "muted");
+            outcome.setColor(l.outcome() == ConnectionCheck.Outcome.OK ? Palette.SUCCESS
+                    : l.outcome() == ConnectionCheck.Outcome.FAILED ? Palette.DANGER : Palette.TEXT_MUTED);
+            Label detail = new Label(l.detail(), skin, "muted");
+            detail.setWrap(true);
+            checkPanel.add(new Label(l.label(), skin, "muted")).width(160);
+            checkPanel.add(outcome).width(110);
+            checkPanel.add(detail).width(textW - 270).padBottom(4).row();
+        }
+        Label verdict = new Label(r.verdict(), skin);
+        verdict.setWrap(true);
+        verdict.setColor(r.ok() ? Palette.SUCCESS : Palette.TEXT);
+        checkPanel.add(verdict).colspan(3).width(textW).padTop(12).row();
+        Label fix = new Label(r.fix(), skin, "muted");
+        fix.setWrap(true);
+        checkPanel.add(fix).colspan(3).width(textW).padTop(6).expandY().top().row();
+        Table buttons = new Table();
+        buttons.add(game.ui.button("CHECK AGAIN", "secondary", this::startCheck)).size(170, 42).padRight(12);
+        buttons.add(game.ui.button("CLOSE", "default", this::closeCheck)).size(130, 42);
+        checkPanel.add(buttons).colspan(3).right();
+        game.audio.play(r.ok() ? Sfx.READY : Sfx.BACK);
+    }
+
+    private void closeCheck() {
+        if (checking) return;
+        checkPanel.setVisible(false);
+        checkScrim.setVisible(false);
     }
 
     private void rebuildLanList(List<LanBrowser.Game> games) {
@@ -191,6 +280,10 @@ public final class ConnectScreen extends BaseScreen {
 
     @Override
     protected boolean onBack() {
+        if (checkPanel.isVisible()) {
+            closeCheck();
+            return true;
+        }
         backToMenu();
         return true;
     }
@@ -207,6 +300,7 @@ public final class ConnectScreen extends BaseScreen {
         if (connecting || !validName()) return;
         save("127.0.0.1");
         String calendar = calendarCsv();
+        lastAttemptJoined = false;
         game.settings.setHostCalendar(calendar);
         game.settings.setHostTime(TIMES[timeIdx]);
         String err = game.hostGame(nameField.getText().trim(), avatar, calendar, TIMES[timeIdx]);
@@ -225,6 +319,7 @@ public final class ConnectScreen extends BaseScreen {
 
     private void joinOrWatch(boolean spectator) {
         if (connecting || !validName()) return;
+        lastAttemptJoined = true;
         String text = hostField.getText().trim();
         JoinLink target;
         try {
@@ -262,8 +357,15 @@ public final class ConnectScreen extends BaseScreen {
         joinButton.setDisabled(false);
         watchButton.setDisabled(false);
         status.setStyle(game.ui.skin.get("danger", Label.LabelStyle.class));
-        status.setText(reason + "  ·  " + HINT);
         game.audio.play(Sfx.BACK);
+        if (withHint && lastAttemptJoined) {
+            // a failed join: find out why and say what to do, instead of leaving the player to guess
+            status.setText("Could not connect. Checking why…");
+            lastAttemptJoined = false;
+            startCheck();
+            return;
+        }
+        status.setText(reason + (withHint ? "  ·  " + HINT : ""));
     }
 
     @Override
@@ -283,7 +385,7 @@ public final class ConnectScreen extends BaseScreen {
             }
             b.setColor(Color.WHITE);
         }
-        game.fonts.draw(b, FontStyle.BODY_16, "? or F1: how to play · F11 fullscreen", 480, 26, Palette.TEXT_MUTED, Align.center);
+        if (!connecting) game.fonts.draw(b, FontStyle.BODY_16, "? or F1: how to play · F11 fullscreen", 480, 26, Palette.TEXT_MUTED, Align.center);
     }
 
     private final class AvatarButton extends Actor {
