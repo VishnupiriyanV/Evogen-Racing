@@ -13,6 +13,8 @@ public final class RaceDriver {
     private static final double SCAN_MARGIN = 60, SCAN_STEP = 16;
     private static final double CURVE_SPAN = 36;
     private static final double BRAKE_USE = 0.8;
+    /** Brake level (of Buttons.PEDAL_FULL) while turning. */
+    private static final int TRAIL_BRAKE = 8;
     private static final double SPEED_SLACK = 0.15;
     private static final double LOOK_AHEAD = 160, LOOK_SIDE = 70;
     /** Following: keep this gap (centre to centre, a car is 30 px long) and close or open it by this much of the error per tick. */
@@ -96,7 +98,11 @@ public final class RaceDriver {
         if (steer != 0) b |= steer > 0 ? Buttons.LEFT : Buttons.RIGHT;
 
         double target = Math.min(safeSpeed(along, Math.max(0, speed)), followSpeed(goLat));
-        if (speed > target + SPEED_SLACK) b |= Buttons.BRAKE;
+        if (speed > target + SPEED_SLACK) {
+            // trail braking: with the wheel turned, a lighter brake keeps grip for the corner (CarSim.combined)
+            if (steer != 0) return Buttons.analog(0, TRAIL_BRAKE, steer * Buttons.STEER_FULL, false);
+            b |= Buttons.BRAKE;
+        }
         else if (speed < target) b |= Buttons.THROTTLE | Buttons.ACTION;
         return b;
     }

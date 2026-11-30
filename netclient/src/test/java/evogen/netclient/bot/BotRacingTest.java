@@ -105,7 +105,9 @@ class BotRacingTest {
         assertEquals(0, unfinished, "every bot finishes");
         assertTrue(human <= 200, "bots touched the human " + human + " times");
         assertTrue(bots <= 800, "bots touched each other " + bots + " times");
-        assertTrue(time / runs <= 99.7 * 1.03, "bots stay within 3 % of the old pace: " + time / runs + " s");
+        // 99.7 s until 2026-12-01; the engine power curve (CarSim.engine) made every car slower out of corners:
+        // 103.1 s with trail braking (104.3 s without), human 42 / bot-bot 251 touches
+        assertTrue(time / runs <= 103.1 * 1.03, "bots stay within 3 % of the pace: " + time / runs + " s");
     }
 
     /** Steering button changes per second of a lone bot, with the given delay between deciding and the car acting. */

@@ -39,10 +39,10 @@ class DamageTest {
         CarState s = new CarState();
         s.reset(RULE, 0);
         s.damage = CarSim.DAMAGE_MAX;
-        for (int i = 0; i < 40; i++) CarSim.step(s, Buttons.THROTTLE, false, RULE);
+        for (int i = 0; i < 120; i++) CarSim.step(s, Buttons.THROTTLE, false, RULE);   // the engine fades near top speed
         assertEquals(CarSim.damaged(CarSim.MAX_SPEED, CarSim.DAMAGE_MAX, CarSim.DAMAGE_TOP_LOSS_PCT), s.speed);
         assertEquals(CarSim.MAX_SPEED * 7 / 10, s.speed, 1, "30 % off the top speed");
-        assertEquals(CarSim.MAX_SPEED, drive(RULE, 40, Buttons.THROTTLE).speed, "an undamaged car reaches full speed");
+        assertEquals(CarSim.MAX_SPEED, drive(RULE, 120, Buttons.THROTTLE).speed, "an undamaged car reaches full speed");
     }
 
     @Test void scrapesCostNothingAndDamageIsCapped() {

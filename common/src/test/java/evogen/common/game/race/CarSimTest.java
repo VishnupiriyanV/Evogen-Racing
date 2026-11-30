@@ -85,8 +85,9 @@ class CarSimTest {
         assertEquals(EXPECTED_HASH_600, run(inputs(42, 600)));
     }
     // Changes on purpose whenever the handling model changes (sideways velocity and slip-based grip,
-    // then barriers); every client and the server must agree on it.
-    static final long EXPECTED_HASH_600 = 1002184256042727511L;
+    // then barriers, then the engine power curve and combined grip on 2026-12-01); every client and the
+    // server must agree on it.
+    static final long EXPECTED_HASH_600 = 876777630167737476L;
 
     /** Entry point for the second JVM: prints the 600-input hash of every track. */
     public static void main(String[] args) {

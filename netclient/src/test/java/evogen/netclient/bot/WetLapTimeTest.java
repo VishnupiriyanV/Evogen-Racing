@@ -38,6 +38,7 @@ class WetLapTimeTest {
         }
         double mean = sum / n;
         System.out.printf("  mean +%.1f %%%n", (mean - 1) * 100);
-        assertEquals(1.08, mean, 0.03, "about 8 % slower on average");
+        // 8 % until 2026-12-01; with combined grip (CarSim.combined) the slower corner exits cost more: 11 %
+        assertEquals(1.11, mean, 0.03, "about 11 % slower on average");
     }
 }

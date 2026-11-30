@@ -11,7 +11,15 @@ public final class CarSim {
     public static final int MAX_SPEED          = 6 << 16;
     public static final int OFFTRACK_MAX_SPEED = 5 << 15;
     public static final int REVERSE_MAX        = 2 << 16;
-    public static final int ACCEL              = 16384;     // 0.25 px/tick^2 -> full speed in 0.8 s
+    /** Reverse, and the drag that brings an over-speed car (DRS closed, tow lost) back to its top speed. */
+    public static final int ACCEL              = 16384;     // 0.25 px/tick^2
+    /**
+     * The engine's push falls with speed: {@link #ACCEL_LAUNCH} from a standstill down to {@link #ACCEL_TOP} at
+     * {@link #MAX_SPEED} (linear between). 0 to top speed takes ~1.9 s instead of the old flat 0.8 s, so the
+     * speed a corner is left at carries down the whole straight: a good exit is worth more than a late brake.
+     */
+    public static final int ACCEL_LAUNCH       = 15729;     // 0.24 px/tick^2
+    public static final int ACCEL_TOP          = 2621;      // 0.04 px/tick^2
     public static final int BRAKE              = 32768;
     public static final int FRICTION           = 6554;
     public static final int OFFTRACK_FRICTION  = 13107;
@@ -70,6 +78,30 @@ public final class CarSim {
         return value - (int) ((long) value * damage * lossPct / (DAMAGE_MAX * 100L));
     }
 
+    /**
+     * Combined grip: what the engine or the brakes change the speed by this tick takes a share of the sideways
+     * grip, {@link #COMBINED_PCT} % of it at full braking ({@link #BRAKE}) and in proportion below, never under
+     * {@link #GRIP_FLOOR_PCT} %. Full braking leaves 0.105 of the road's 0.35: a car braked hard while turned in
+     * slides wide, so brake in a straight line or trail the brake off (a pad's trigger) as the wheel goes in.
+     * Full throttle out of a slow corner (0.2 px/tick^2) leaves 0.25: power on too early and the car runs wide.
+     * Coasting keeps all of it. Proportional, so the wet (half the grip) loses the same share as the dry.
+     * Arcade tracks (Neon Loop, grip 1.0) keep more than any turn asks for, so they still never slide.
+     */
+    public static final int COMBINED_PCT = 70, GRIP_FLOOR_PCT = 30;
+
+    static int combined(int grip, int used) {
+        int floor = grip * GRIP_FLOOR_PCT / 100;
+        long lost = (long) grip * used * COMBINED_PCT / (100L * BRAKE);
+        return (int) Math.max(floor, grip - lost);
+    }
+
+    /** Engine push at {@code speed} (Q16.16 px/tick): ACCEL_LAUNCH at rest falling to ACCEL_TOP at MAX_SPEED. */
+    public static int engine(int speed) {
+        if (speed <= 0) return ACCEL_LAUNCH;
+        if (speed >= MAX_SPEED) return ACCEL_TOP;
+        return ACCEL_TOP + (int) ((long) (ACCEL_LAUNCH - ACCEL_TOP) * (MAX_SPEED - speed) / MAX_SPEED);
+    }
+
     /** Tyre grip available this tick. */
     public static int gripOf(Track t, boolean onTrack) {
         if (!t.gripLimited) return ARCADE_GRIP;
@@ -116,8 +148,9 @@ public final class CarSim {
 
         // part throttle holds a part of top speed: above it the car coasts as if off the throttle
         boolean held = thrL < Buttons.PEDAL_FULL && s.speed > (int) ((long) MAX_SPEED * thrL / Buttons.PEDAL_FULL);
+        int before = s.speed;
         if (thr && !brk && !held) {
-            int accel = ACCEL;
+            int accel = engine(s.speed);
             if (t.weather == Track.WET) accel = (int) (((long) accel * WET_TRACTION) >> 16);
             if (s.damage != 0) accel = damaged(accel, s.damage, DAMAGE_ACCEL_LOSS_PCT);
             s.speed += accel * thrL / Buttons.PEDAL_FULL;
@@ -146,6 +179,9 @@ public final class CarSim {
         }
         int grip = gripOf(t, onTrack);
         if (t.weather == Track.WET) grip = (int) (((long) grip * WET_GRIP) >> 16);
+        // the tyres share one budget: what the engine or the brakes used this tick is not there for cornering
+        boolean pedal = (thr && !brk && !held) || (brk && !thr);
+        if (pedal) grip = combined(grip, Math.abs(s.speed - before));
         slide(s, turned, grip);
 
         s.x += (int) (((long) FixedTrig.cos(s.heading) * s.speed - (long) FixedTrig.sin(s.heading) * s.lat) >> 16);

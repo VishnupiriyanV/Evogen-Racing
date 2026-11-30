@@ -115,8 +115,10 @@ class HandlingTest {
         }
         assertTrue(hit, "the car reached the barrier");
         for (int i = 0; i < 30; i++) CarSim.step(s, Buttons.THROTTLE, false, t);   // keep leaning on it
-        assertTrue(s.speed >= CarSim.OFFTRACK_MAX_SPEED * 9 / 10,
-                "scraping along keeps (grass) speed: " + s.speed / 65536.0);
+        // a scrape slows, it does not stop: with combined grip the throttle leaves less grip to pull off the wall,
+        // so the car keeps leaning on it and holds about 70 % of grass speed (90 % before)
+        assertTrue(s.speed >= CarSim.OFFTRACK_MAX_SPEED * 6 / 10,
+                "scraping along keeps most of grass speed: " + s.speed / 65536.0);
     }
 
     @Test void slidingStateReplaysExactly() {
