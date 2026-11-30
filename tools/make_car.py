@@ -361,9 +361,25 @@ def sidepods():
         # the inlet mouth: a dark rounded recess set into the pod's front face
         body_part("inlet", "cockpit", loft([(0.1712, side * 0.128, 0.036, 0.095, 0.061), (0.1690, side * 0.128, 0.036, 0.095, 0.061)],
                                            n=16, exp=3.6))
-        body_part("mirror", "paint", box(side * 0.112, 0.205, 0.150, 0.036, 0.014, 0.018), smooth=False)
-        body_part("mirror_glass", "carbon", box(side * 0.112, 0.197, 0.150, 0.030, 0.002, 0.013), smooth=False)
-        body_part("mirror_stalk", "carbon", tube([(side * 0.080, 0.205, 0.118), (side * 0.104, 0.205, 0.148)], 0.004, 6))
+        mirror(side)
+
+
+MIRROR_Y, MIRROR_X, MIRROR_Z = 0.140, 0.130, 0.148
+
+
+def mirror(side):
+    """A rounded mirror pod on two stalks: one down into the sidepod's top, one in to the cockpit side (the first
+    version was a slab on a single stalk that ended in the air ahead of the sidepod). Glass faces the driver."""
+    y, x, z = MIRROR_Y, side * MIRROR_X, MIRROR_Z
+    body_part("mirror", "paint", loft([(y + 0.016, x, 0.012, z + 0.004, z - 0.004),
+                                       (y + 0.007, x, 0.023, z + 0.009, z - 0.009),
+                                       (y - 0.002, x, 0.024, z + 0.0095, z - 0.0095),
+                                       (y - 0.003, x, 0.023, z + 0.009, z - 0.009)], n=16, exp=2.6))
+    body_part("mirror_glass", "visor", loft([(y - 0.0029, x, 0.021, z + 0.0075, z - 0.0075),
+                                             (y - 0.0034, x, 0.021, z + 0.0075, z - 0.0075)], n=16, exp=2.6))
+    body_part("mirror_stalk", "carbon", merge(
+        tube([(x, y + 0.004, z - 0.006), (x - side * 0.002, y - 0.002, 0.098)], 0.0032, 6),
+        tube([(x - side * 0.020, y + 0.002, z - 0.002), (side * 0.050, y + 0.004, 0.098)], 0.0026, 6)))
 
 
 def floor_and_diffuser():
@@ -422,22 +438,25 @@ def halo():
 
 
 UPRIGHT_GAP = 0.014      # from the tyre's inner face to the upright's inner face
-LOWER_Z, UPPER_Z = WHEEL_R - 0.032, WHEEL_R + 0.034
+# ball joints close to the axle line, so the wishbones run level or down to the wheel from pickups on the raised
+# chassis, as on the real cars (with the upper joint high on the upright they rose outwards and crossed the push rod
+# in an X across the onboard view)
+LOWER_Z, UPPER_Z = WHEEL_R - 0.030, WHEEL_R + 0.020
 
 
 def suspension():
     """Double wishbones: each an A of two legs from pickups set into the chassis to one ball joint on the upright
     (the upright itself is part of the wheel, so it turns with it), a push rod, and at the front a track rod."""
     arms = []
-    for y, x, w, inner, lo, hi in ((FRONT_Y, FRONT_X, FRONT_W, 0.046, 0.040, 0.078),
+    for y, x, w, inner, lo, hi in ((FRONT_Y, FRONT_X, FRONT_W, 0.044, 0.050, 0.084),
                                    (REAR_Y, REAR_X, REAR_W, 0.042, 0.045, 0.085)):
         xu = x - w / 2 - UPRIGHT_GAP
         for side in (1, -1):
             for zi, zo in ((lo, LOWER_Z), (hi, UPPER_Z)):
                 joint = (side * xu, y, zo)
-                arms.append(tube([(side * inner, y + 0.055, zi), joint], 0.0032, 6))
-                arms.append(tube([(side * inner, y - 0.050, zi), joint], 0.0032, 6))
-            arms.append(tube([(side * xu, y - 0.004, LOWER_Z + 0.004), (side * (inner - 0.004), y - 0.010, hi + 0.012)], 0.0028, 6))
+                arms.append(tube([(side * inner, y + 0.055, zi), joint], 0.0028, 6))
+                arms.append(tube([(side * inner, y - 0.050, zi), joint], 0.0028, 6))
+            arms.append(tube([(side * xu, y - 0.004, LOWER_Z + 0.004), (side * (inner - 0.012), y - 0.012, hi - 0.008)], 0.0024, 6))
             if y > 0:
                 arms.append(tube([(side * inner, y + 0.035, 0.062), (side * xu, y + 0.028, WHEEL_R)], 0.0026, 6))
     body_part("suspension", "carbon", merge(*arms))
@@ -462,7 +481,7 @@ def wheel(name, x, y, width):
         (cylinder_x(in_x, y, WHEEL_R, RIM_R, 0.003, 32), "carbon", False),
         # the round brake-duct drum inside the rim and the upright the wishbones meet (ball joints at LOWER_Z/UPPER_Z)
         (cylinder_x(in_x - side * 0.006, y, WHEEL_R, 0.050, 0.012, 24), "carbon", False),
-        (box(in_x - side * (UPRIGHT_GAP - 0.004), y, WHEEL_R, 0.008, 0.024, UPPER_Z - LOWER_Z + 0.012), "rim", False),
+        (box(in_x - side * (UPRIGHT_GAP - 0.004), y, (LOWER_Z + UPPER_Z) / 2, 0.008, 0.018, UPPER_Z - LOWER_Z + 0.010), "halo", False),
     ]
     obs = [finish(bm, name + "_" + str(i), colour, smooth) for i, (bm, colour, smooth) in enumerate(parts_w)]
     return join(obs, name)
@@ -549,6 +568,9 @@ VIEWS = {  # name: (camera location, lens, look at)
     "side": ((2.6, 0.02, 0.12), 50, (0, 0.02, 0.09)),
     "cockpit": ((0.30, -0.42, 0.42), 60, (0, 0.05, 0.14)),
     "frontsusp": ((0.55, 0.85, 0.28), 70, (0.12, 0.45, 0.08)),
+    # the game's cockpit camera (RaceScene3D EYE_FORWARD / EYE_UP / COCKPIT_LOOK over CAR_SCALE), 68 degrees vertical
+    "onboard": ((0, 0.040, 0.245), -68, (0, 6.67, 0.152)),
+    "mirror": ((0.32, 0.02, 0.26), 60, (0.12, 0.14, 0.13)),
 }
 
 
@@ -564,7 +586,13 @@ def preview(path):
     scene.collection.objects.link(cam)
     scene.camera = cam
     for name, (loc, lens, target) in VIEWS.items():
-        cam.data.lens = lens
+        if lens > 0:
+            cam.data.sensor_fit = "AUTO"
+            cam.data.lens = lens
+        else:   # a negative lens is a vertical field of view in degrees, as libGDX sets it
+            cam.data.sensor_fit = "VERTICAL"
+            cam.data.angle_y = math.radians(-lens)
+        cam.data.clip_start = 0.01
         cam.location = loc
         cam.rotation_euler = (Vector(target) - cam.location).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = path.replace(".png", "-" + name + ".png")
