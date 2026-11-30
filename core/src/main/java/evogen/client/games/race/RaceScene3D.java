@@ -101,6 +101,15 @@ public final class RaceScene3D implements Disposable {
     private final RaceFx fx;
     /** Ground height (hills): the track surfaces are displaced by it once, everything placed on it reads it. */
     private final Terrain terrain;
+    /** The drawn surface the cars stand on, and each car's last nearest centreline segment (-1: none yet). */
+    private RoadSurface surface;
+    private final int[] segHint = new int[MAX];
+    {
+        java.util.Arrays.fill(segHint, -1);
+    }
+    /** The tyres' contact points on the evo26 model (tools/make_car.py FRONT_Y / REAR_Y / FRONT_X / REAR_X), scaled. */
+    private static final float AXLE_FRONT = 0.45f * CAR_SCALE, AXLE_REAR = -0.40f * CAR_SCALE;
+    private static final float TRACK_FRONT = 0.200f * CAR_SCALE, TRACK_REAR = 0.192f * CAR_SCALE;
     private final Lighting lighting;
     private final ColorAttribute fog;
     private boolean wideView;
@@ -126,6 +135,7 @@ public final class RaceScene3D implements Disposable {
     private void build() {
         float hw = geo.hw;
         TrackDressing dressing = new TrackDressing(geo, textures, lighting.crowdGlow());
+        surface = new RoadSurface(geo, terrain, dressing.kerb);
         if (!terrain.flat) dressing.fineGround();
         float[] towers = placeTowers(dressing);
         placeTvCameras(dressing, towers);
@@ -668,7 +678,7 @@ public final class RaceScene3D implements Disposable {
     public void placeCar(int id, int colorIdx, float simX, float simY, float headingRad, boolean braking, boolean drsOpen, float steer) {
         ModelInstance c = car(id, colorIdx);
         steerWheels(id, c, simX, simY, headingRad, steer);
-        orient(c.transform, simX, simY, headingRad, 0f);
+        orient(c.transform, id, simX, simY, headingRad);
         frame.add(c);
         casters.add(c);
         if (lens[id] != null) {
@@ -722,17 +732,44 @@ public final class RaceScene3D implements Disposable {
         return VIGNETTE_MAX * fovBoost / FOV_BOOST;
     }
 
-    /** A car on the ground: at its height, yawed to the heading, pitched and rolled with the slope under it. */
-    private void orient(com.badlogic.gdx.math.Matrix4 m, float simX, float simY, float headingRad, float lift) {
+    /**
+     * A car standing on the drawn surface: the surface height (road, kerb or ground) is read under each of the four
+     * tyres, the car pitches and rolls to the planes through them and rises until no tyre is under the surface. Read
+     * at the car's centre alone (the first version), the tyres sank into the asphalt, which is drawn above the
+     * ground, and deeper into kerbs.
+     */
+    private void orient(com.badlogic.gdx.math.Matrix4 m, int id, float simX, float simY, float headingRad) {
         float x = simX * U, z = -simY * U;
-        m.setToTranslation(x, terrain.at(x, z) + lift, z).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90);
-        if (!terrain.flat) {
-            float fx = MathUtils.cos(headingRad), fz = -MathUtils.sin(headingRad);
-            float pitch = (float) Math.atan(terrain.grade(x, z, fx, fz)) * MathUtils.radiansToDegrees;
-            float roll = (float) Math.atan(terrain.grade(x, z, -fz, fx)) * MathUtils.radiansToDegrees;   // model +x
-            m.rotate(Vector3.X, pitch).rotate(Vector3.Z, roll);
-        }
+        float fx = MathUtils.cos(headingRad), fz = -MathUtils.sin(headingRad);
+        float rx = -fz, rz = fx;   // the model's +x side
+        int seg = segHint[id] = surface.nearest(segHint[id], x, z);
+        float fl = contact(seg, x, z, fx, fz, rx, rz, AXLE_FRONT, -TRACK_FRONT);
+        float fr = contact(seg, x, z, fx, fz, rx, rz, AXLE_FRONT, TRACK_FRONT);
+        float rl = contact(seg, x, z, fx, fz, rx, rz, AXLE_REAR, -TRACK_REAR);
+        float rr = contact(seg, x, z, fx, fz, rx, rz, AXLE_REAR, TRACK_REAR);
+        float wheelbase = AXLE_FRONT - AXLE_REAR;
+        float pitchSlope = ((fl + fr) - (rl + rr)) / (2 * wheelbase);
+        float rollSlope = ((fr - fl) / (2 * TRACK_FRONT) + (rr - rl) / (2 * TRACK_REAR)) / 2;
+        // the plane through the four tyres' mean, at the car's centre, then up until every tyre is on or above
+        float centre = (fl + fr + rl + rr) / 4 - pitchSlope * (AXLE_FRONT + AXLE_REAR) / 2;
+        float raise = 0;
+        raise = Math.max(raise, fl - plane(centre, pitchSlope, rollSlope, AXLE_FRONT, -TRACK_FRONT));
+        raise = Math.max(raise, fr - plane(centre, pitchSlope, rollSlope, AXLE_FRONT, TRACK_FRONT));
+        raise = Math.max(raise, rl - plane(centre, pitchSlope, rollSlope, AXLE_REAR, -TRACK_REAR));
+        raise = Math.max(raise, rr - plane(centre, pitchSlope, rollSlope, AXLE_REAR, TRACK_REAR));
+        m.setToTranslation(x, centre + raise, z).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90);
+        m.rotate(Vector3.X, (float) Math.atan(pitchSlope) * MathUtils.radiansToDegrees)
+                .rotate(Vector3.Z, (float) Math.atan(rollSlope) * MathUtils.radiansToDegrees);
         m.scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
+    }
+
+    private float contact(int seg, float x, float z, float fx, float fz, float rx, float rz, float along, float side) {
+        float px = x + fx * along + rx * side, pz = z + fz * along + rz * side;
+        return surface.height(seg, px, pz);
+    }
+
+    private static float plane(float centre, float pitchSlope, float rollSlope, float along, float side) {
+        return centre + pitchSlope * along + rollSlope * side;
     }
 
     private void attach(ModelInstance part, ModelInstance car, float x, float y, float z) {
@@ -755,7 +792,7 @@ public final class RaceScene3D implements Disposable {
                 ghost = new ModelInstance(models.box("race-ghost", 0.7f, 0.35f, 1.4f, Models.translucent(Palette.DIAGNOSTIC, 0.3f)));
             }
         }
-        ghost.transform.setToTranslation(simX * U, 0.01f + terrain.atSim(simX, simY), -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
+        ghost.transform.setToTranslation(simX * U, TrackDressing.Y_ROAD + 0.01f + terrain.atSim(simX, simY), -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
                 .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
         frame.add(ghost);
     }
@@ -779,7 +816,7 @@ public final class RaceScene3D implements Disposable {
                         Models.translucent(Palette.SILVER, TT_GHOST_ALPHA)));
             }
         }
-        timeTrialGhost.transform.setToTranslation(simX * U, 0.012f + terrain.atSim(simX, simY), -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
+        timeTrialGhost.transform.setToTranslation(simX * U, TrackDressing.Y_ROAD + 0.012f + terrain.atSim(simX, simY), -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
                 .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
         frame.add(timeTrialGhost);
     }

@@ -33,12 +33,12 @@ final class TrackDressing {
     void fineGround() { groundCell = GROUND_CELL_HILLS; }
     private static final float KERB_RADIUS = 14f, GRAVEL_RADIUS = 9f;
     private static final int KERB_DILATE = 2, GRAVEL_DILATE = 4;
-    private static final float LINE_IN = 0.24f, LINE_OUT = 0.12f;
-    private static final float KERB_OUT = 0.5f, KERB_BLOCK = 0.9f, KERB_RISE = 0.03f;
+    static final float LINE_IN = 0.24f, LINE_OUT = 0.12f;
+    static final float KERB_OUT = 0.5f, KERB_BLOCK = 0.9f, KERB_RISE = 0.03f;
     /** Gravel fits between the kerb and the barriers (Track.BARRIER_GAP_PX = 2.2 units past the road edge). */
     private static final float GRAVEL_W = 1.5f;
     private static final float WALL_H = 0.42f, WALL_T = 0.18f, LED_LO = 0.27f, LED_HI = 0.35f, LED_GLOW_W = 0.7f;
-    private static final float Y_ROAD = 0.02f, Y_LINE = 0.026f, Y_KERB = 0.03f, Y_GRAVEL = 0.012f, Y_POOL = 0.07f;
+    static final float Y_ROAD = 0.02f, Y_LINE = 0.026f, Y_KERB = 0.03f, Y_GRAVEL = 0.012f, Y_POOL = 0.07f;
     /** Crowd terraces beyond the wall near the start and half-lap. */
     private static final float CROWD_LEN = 48f, BANK_W = 3.4f, BANK_TOP = 1.9f, CROWD_TILE = 6f;
     private static final Color CONCRETE = Color.valueOf("5D6070");
