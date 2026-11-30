@@ -26,6 +26,8 @@ public final class RaceScene3D implements Disposable {
     private static final String CAR = "models/race/raceCarWhite.obj";
     private static final float CAR_SCALE = 1.05f;
     private static final float CHASE_BACK = 6.5f, CHASE_UP = 3.2f, LOOK_AHEAD = 4f, CAM_RATE = 6f;
+    /** A chase camera stays at least this far above the ground under it (a crest behind the car). */
+    private static final float CAM_CLEARANCE = 0.8f;
     private static final float CHASE_FOV = 50f;
     /** The close chase camera: just behind and above the car, a little wider so the car does not fill the frame. */
     private static final float CLOSE_BACK = 3.4f, CLOSE_UP = 1.45f, CLOSE_LOOK_AHEAD = 6f, CLOSE_RATE = 10f, CLOSE_FOV = 60f;
@@ -97,6 +99,8 @@ public final class RaceScene3D implements Disposable {
     private Shot shot = Shot.CHASE;
     private float fov = CHASE_FOV;
     private final RaceFx fx;
+    /** Ground height (hills): the track surfaces are displaced by it once, everything placed on it reads it. */
+    private final Terrain terrain;
     private final Lighting lighting;
     private final ColorAttribute fog;
     private boolean wideView;
@@ -113,6 +117,7 @@ public final class RaceScene3D implements Disposable {
         this.scene = scene;
         this.models = models;
         this.geo = new CircuitGeometry(track);
+        this.terrain = new Terrain(track, geo);
         this.textures = new RaceTextures(models.assets(), lighting);
         this.fx = new RaceFx(models.assets(), MAX);
         build();
@@ -121,11 +126,14 @@ public final class RaceScene3D implements Disposable {
     private void build() {
         float hw = geo.hw;
         TrackDressing dressing = new TrackDressing(geo, textures, lighting.crowdGlow());
+        if (!terrain.flat) dressing.fineGround();
         float[] towers = placeTowers(dressing);
         placeTvCameras(dressing, towers);
         // the floodlights' pools of light are additive and would wash out a daylit road
         Model surfaces = dressing.build(track.worldW * U, track.worldH * U, lighting.floodlights() ? pools(towers) : new float[0]);
         owned.add(surfaces);
+        if (!terrain.flat) displace(surfaces);
+        int flatFrom = world.size;
         world.add(new ModelInstance(surfaces));
         buildTowers(towers);
         buildFinish(hw);
@@ -133,11 +141,59 @@ public final class RaceScene3D implements Disposable {
         buildScenery(hw, towers, dressing);
         buildTyreWalls(dressing);
         if (track.hasPaddock()) buildPaddock();
+        if (!terrain.flat) {
+            // every prop stands on the ground under its origin (the surfaces model is displaced vertex by vertex)
+            for (int i = flatFrom + 1; i < world.size; i++) if (!grounded.contains(world.get(i))) lift(world.get(i));
+            for (int k = 0; k + 2 < towerHeads.length; k += 3) towerHeads[k + 1] += terrain.at(towerHeads[k], towerHeads[k + 2]);
+            for (int k = 0; k < tvCount; k++) tvCams[k * 3 + 1] += terrain.at(tvCams[k * 3], tvCams[k * 3 + 2]);
+        }
         buildSky();
         checkpointRing = new ModelInstance(models.cylinder("race-cp-ring", 1, 0.05f, 1, 32,
                 Models.translucent(Palette.TEXT, CP_RING_MIN)));
         buildCarLights();
     }
+
+    private final Vector3 liftAt = new Vector3();
+    /** Props already placed on the ground when built (the leaning paddock strips): the lift pass skips them. */
+    private final java.util.Set<ModelInstance> grounded = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    private void lift(ModelInstance m) {
+        m.transform.getTranslation(liftAt);
+        m.transform.trn(0, terrain.at(liftAt.x, liftAt.z), 0);
+    }
+
+    /**
+     * Raises every vertex of the track surfaces (road, kerbs, walls, grass, gravel, crowd, pools) onto the ground and
+     * tilts the up-facing normals with the slope, so hills are shaded. Vertical faces keep their normals.
+     */
+    private void displace(Model m) {
+        for (com.badlogic.gdx.graphics.Mesh mesh : m.meshes) {
+            com.badlogic.gdx.graphics.VertexAttributes attrs = mesh.getVertexAttributes();
+            int stride = attrs.vertexSize / 4;
+            com.badlogic.gdx.graphics.VertexAttribute pos = attrs.findByUsage(com.badlogic.gdx.graphics.VertexAttributes.Usage.Position);
+            com.badlogic.gdx.graphics.VertexAttribute nor = attrs.findByUsage(com.badlogic.gdx.graphics.VertexAttributes.Usage.Normal);
+            if (pos == null) continue;
+            int po = pos.offset / 4, no = nor == null ? -1 : nor.offset / 4;
+            float[] v = new float[mesh.getNumVertices() * stride];
+            mesh.getVertices(v);
+            for (int k = 0; k < v.length; k += stride) {
+                float x = v[k + po], y = v[k + po + 1], z = v[k + po + 2];
+                // y == 0: the grass and the foot of walls and stands; they dip under the road's edge (Terrain.verge)
+                v[k + po + 1] += terrain.at(x, z) - (y == 0f ? terrain.verge(x, z) : 0f);
+                if (no >= 0 && v[k + no + 1] > 0.9f) {
+                    float gx = terrain.grade(x, z, 1, 0), gz = terrain.grade(x, z, 0, 1);
+                    float len = (float) Math.sqrt(gx * gx + 1 + gz * gz);
+                    v[k + no] = -gx / len;
+                    v[k + no + 1] = 1 / len;
+                    v[k + no + 2] = -gz / len;
+                }
+            }
+            mesh.setVertices(v);
+        }
+    }
+
+    /** Ground height under a simulation position (px), for things the view draws on the track (name tags). */
+    public float groundAtSim(float simX, float simY) { return terrain.atSim(simX, simY); }
 
     /** Inside the fog distance, and the sphere follows the camera so its size only has to stay under camera.far. */
     private static final float SKY_RADIUS = 100f;
@@ -365,15 +421,20 @@ public final class RaceScene3D implements Disposable {
             float deg = MathUtils.atan2(-(bz - az), bx - ax) * MathUtils.radiansToDegrees;
             int key = Math.round(len * 100);
             Model strip = models.box("race-paddock-strip-" + key, len + 0.3f, 0.02f, w, Models.plain(PADDOCK_ASPHALT));
+            // on a hill each strip leans from the ground height at one end to the other's
+            float ha = terrain.at(ax, az), hb = terrain.at(bx, bz), lean = (float) Math.atan2(hb - ha, len) * MathUtils.radiansToDegrees;
             ModelInstance m = new ModelInstance(strip);
-            m.transform.setToTranslation((ax + bx) / 2, PADDOCK_Y, (az + bz) / 2).rotate(Vector3.Y, deg);
+            m.transform.setToTranslation((ax + bx) / 2, PADDOCK_Y + (ha + hb) / 2, (az + bz) / 2).rotate(Vector3.Y, deg).rotate(Vector3.Z, lean);
             world.add(m);
+            grounded.add(m);
             Model line = models.box("race-paddock-line-" + key, len, 0.025f, PADDOCK_LINE_W, Models.plain(PADDOCK_LINE));
             // the line on the road side: the strip's left normal in the world is (-sin, -cos), times -side
             float vx = -MathUtils.sinDeg(deg) * -track.paddockSide * w / 2, vz = -MathUtils.cosDeg(deg) * -track.paddockSide * w / 2;
             ModelInstance l = new ModelInstance(line);
-            l.transform.setToTranslation((ax + bx) / 2 + vx, PADDOCK_Y + 0.005f, (az + bz) / 2 + vz).rotate(Vector3.Y, deg);
+            l.transform.setToTranslation((ax + bx) / 2 + vx, PADDOCK_Y + 0.005f + (ha + hb) / 2, (az + bz) / 2 + vz).rotate(Vector3.Y, deg)
+                    .rotate(Vector3.Z, lean);
             world.add(l);
+            grounded.add(l);
         }
         Model garage = models.file(evogen.client.services.AssetPaths.MODEL_PIT_GARAGE);
         Model office = models.file(evogen.client.services.AssetPaths.MODEL_PIT_OFFICE);
@@ -607,8 +668,7 @@ public final class RaceScene3D implements Disposable {
     public void placeCar(int id, int colorIdx, float simX, float simY, float headingRad, boolean braking, boolean drsOpen, float steer) {
         ModelInstance c = car(id, colorIdx);
         steerWheels(id, c, simX, simY, headingRad, steer);
-        c.transform.setToTranslation(simX * U, 0, -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
-                .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
+        orient(c.transform, simX, simY, headingRad, 0f);
         frame.add(c);
         casters.add(c);
         if (lens[id] != null) {
@@ -662,6 +722,19 @@ public final class RaceScene3D implements Disposable {
         return VIGNETTE_MAX * fovBoost / FOV_BOOST;
     }
 
+    /** A car on the ground: at its height, yawed to the heading, pitched and rolled with the slope under it. */
+    private void orient(com.badlogic.gdx.math.Matrix4 m, float simX, float simY, float headingRad, float lift) {
+        float x = simX * U, z = -simY * U;
+        m.setToTranslation(x, terrain.at(x, z) + lift, z).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90);
+        if (!terrain.flat) {
+            float fx = MathUtils.cos(headingRad), fz = -MathUtils.sin(headingRad);
+            float pitch = (float) Math.atan(terrain.grade(x, z, fx, fz)) * MathUtils.radiansToDegrees;
+            float roll = (float) Math.atan(terrain.grade(x, z, -fz, fx)) * MathUtils.radiansToDegrees;   // model +x
+            m.rotate(Vector3.X, pitch).rotate(Vector3.Z, roll);
+        }
+        m.scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
+    }
+
     private void attach(ModelInstance part, ModelInstance car, float x, float y, float z) {
         part.transform.set(car.transform).translate(x, y, z);
         frame.add(part);
@@ -682,7 +755,7 @@ public final class RaceScene3D implements Disposable {
                 ghost = new ModelInstance(models.box("race-ghost", 0.7f, 0.35f, 1.4f, Models.translucent(Palette.DIAGNOSTIC, 0.3f)));
             }
         }
-        ghost.transform.setToTranslation(simX * U, 0.01f, -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
+        ghost.transform.setToTranslation(simX * U, 0.01f + terrain.atSim(simX, simY), -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
                 .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
         frame.add(ghost);
     }
@@ -706,7 +779,7 @@ public final class RaceScene3D implements Disposable {
                         Models.translucent(Palette.SILVER, TT_GHOST_ALPHA)));
             }
         }
-        timeTrialGhost.transform.setToTranslation(simX * U, 0.012f, -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
+        timeTrialGhost.transform.setToTranslation(simX * U, 0.012f + terrain.atSim(simX, simY), -simY * U).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90)
                 .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
         frame.add(timeTrialGhost);
     }
@@ -714,7 +787,8 @@ public final class RaceScene3D implements Disposable {
     public void showCheckpoint(int cp, float pulse) {
         ((BlendingAttribute) checkpointRing.materials.get(0).get(BlendingAttribute.Type)).opacity = CP_RING_MIN + CP_RING_PULSE * pulse;
         float d = track.cpRadius * 2 * U;
-        checkpointRing.transform.setToTranslation(track.cpX[cp] * U, 0.06f, -track.cpY[cp] * U).scale(d, 1, d);
+        checkpointRing.transform.setToTranslation(track.cpX[cp] * U, 0.06f + terrain.atSim(track.cpX[cp], track.cpY[cp]), -track.cpY[cp] * U)
+                .scale(d, 1, d);
         frame.add(checkpointRing);
     }
 
@@ -755,8 +829,11 @@ public final class RaceScene3D implements Disposable {
             camYaw += d * (1f - (float) Math.exp(-rate * YAW_RATE_FACTOR * delta));
         }
         float fx = MathUtils.cos(camYaw), fz = -MathUtils.sin(camYaw);
-        tmp.set(simX * U - fx * back, close ? CLOSE_UP : CHASE_UP, -simY * U - fz * back);
+        float ground = terrain.atSim(simX, simY);
+        tmp.set(simX * U - fx * back, ground + (close ? CLOSE_UP : CHASE_UP), -simY * U - fz * back);
+        tmp.y = Math.max(tmp.y, terrain.at(tmp.x, tmp.z) + CAM_CLEARANCE);   // over a crest behind the car
         tmp2.set(simX * U + fx * ahead, close ? 0.7f : 0.5f, -simY * U + fz * ahead);
+        tmp2.y += (ground + terrain.at(tmp2.x, tmp2.z)) / 2;
         glide(delta, rate);
         lockIn = Math.min(1f, lockIn + delta / LOCK_IN_SECONDS);
         float w = lockIn * lockIn * (3f - 2f * lockIn);
@@ -780,8 +857,11 @@ public final class RaceScene3D implements Disposable {
         }
         float fx = MathUtils.cos(camYaw), fz = -MathUtils.sin(camYaw);
         float cx = simX * U, cz = -simY * U;
-        camPos.set(cx + fx * EYE_FORWARD, EYE_UP, cz + fz * EYE_FORWARD);
+        float ground = terrain.at(cx, cz);
+        camPos.set(cx + fx * EYE_FORWARD, ground + EYE_UP, cz + fz * EYE_FORWARD);
         camLook.set(cx + fx * COCKPIT_LOOK, COCKPIT_LOOK_Y, cz + fz * COCKPIT_LOOK);
+        // look along the slope: over a crest the road ahead drops away, into a dip it rises
+        camLook.y += ground + terrain.grade(cx, cz, MathUtils.cos(headingRad), -MathUtils.sin(headingRad)) * COCKPIT_LOOK;
         camPlaced = true;
     }
 
@@ -809,8 +889,9 @@ public final class RaceScene3D implements Disposable {
         float nx = uy * track.paddockSide, ny = -ux * track.paddockSide;
         float toLane = Math.max(0f, distanceFromRoad(simX, simY) - Paddock.LANE / 2f);
         float cx = simX + nx * toLane - ux * CHASE_BACK / U, cy = simY + ny * toLane - uy * CHASE_BACK / U;
-        tmp.set(cx * U, CHASE_UP, -cy * U);
-        tmp2.set((simX + ux * LOOK_AHEAD / U) * U, 0.5f, -(simY + uy * LOOK_AHEAD / U) * U);
+        float ground = terrain.atSim(simX, simY);
+        tmp.set(cx * U, CHASE_UP + ground, -cy * U);
+        tmp2.set((simX + ux * LOOK_AHEAD / U) * U, 0.5f + ground, -(simY + uy * LOOK_AHEAD / U) * U);
         glide(delta, CAM_RATE);
     }
 
@@ -847,7 +928,7 @@ public final class RaceScene3D implements Disposable {
         tvCurrent = best;
         float lead = 0.8f;
         tmp.set(tvCams[best * 3], tvCams[best * 3 + 1], tvCams[best * 3 + 2]);
-        tmp2.set(cx + MathUtils.cos(headingRad) * lead, 0.35f, cz - MathUtils.sin(headingRad) * lead);
+        tmp2.set(cx + MathUtils.cos(headingRad) * lead, 0.35f + terrain.at(cx, cz), cz - MathUtils.sin(headingRad) * lead);
         float dist = tmp.dst(tmp2);
         fov = MathUtils.clamp(2 * MathUtils.atan2(TV_FRAME / 2, dist) * MathUtils.radiansToDegrees, TV_FOV_MIN, TV_FOV_MAX);
         if (!camPlaced) {
@@ -874,8 +955,9 @@ public final class RaceScene3D implements Disposable {
         float h = track.startHeading / 65536f * MathUtils.PI2;
         float fx = MathUtils.cos(h), fz = -MathUtils.sin(h);
         float up = GRID_UP - GRID_DROP * MathUtils.clamp(t, 0, 1);
-        camPos.set(gx - fx * GRID_BACK, up, gz - fz * GRID_BACK);
-        camLook.set(gx + fx * GRID_LOOK, 0, gz + fz * GRID_LOOK);
+        float ground = terrain.at(gx, gz);
+        camPos.set(gx - fx * GRID_BACK, up + ground, gz - fz * GRID_BACK);
+        camLook.set(gx + fx * GRID_LOOK, ground, gz + fz * GRID_LOOK);
         camPlaced = true;
     }
 

@@ -205,7 +205,8 @@ public final class EvogenGame extends Game {
                 debug.inputRedundancy = Math.max(1, Math.min(evogen.common.game.race.RaceCodec.MAX_INPUTS,
                         Integer.parseInt(a.substring("--input-redundancy=".length()))));
             }
-            if (a.equals("--cockpit")) debug.cockpitCamera = true;
+            if (a.equals("--cockpit")) debug.startCamera = "cockpit";
+            if (a.startsWith("--camera=")) debug.startCamera = a.substring("--camera=".length()).toLowerCase();
             if (a.equals("--debug")) {
                 debug.netGraph = true;
                 debug.debug = true;

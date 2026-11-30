@@ -133,7 +133,7 @@ final class RaceFx implements Disposable {
             if (len > SKID_MAX_GAP) {
                 remember(id, w);
             } else if (len >= SKID_MIN_STEP) {
-                lay(lastX[id][w] + dx * 0.5f, lastZ[id][w] + dz * 0.5f, MathUtils.atan2(dx, dz), len);
+                lay(lastX[id][w] + dx * 0.5f, tmp.y, lastZ[id][w] + dz * 0.5f, MathUtils.atan2(dx, dz), len);
                 remember(id, w);
             }
         }
@@ -145,10 +145,11 @@ final class RaceFx implements Disposable {
         hasLast[id][w] = true;
     }
 
-    private void lay(float x, float z, float yawRad, float len) {
+    /** groundY: the height of the road under the wheel (hills); the mark sits SKID_Y above it. */
+    private void lay(float x, float groundY, float z, float yawRad, float len) {
         int i = skidHead;
         skidHead = (skidHead + 1) % SKID_MAX;
-        skids[i].transform.setToTranslation(x, SKID_Y, z).rotateRad(0, 1, 0, yawRad).scale(SKID_W, 1f, len + SKID_W * 0.5f);
+        skids[i].transform.setToTranslation(x, groundY + SKID_Y, z).rotateRad(0, 1, 0, yawRad).scale(SKID_W, 1f, len + SKID_W * 0.5f);
         skidBorn[i] = clock;
         skidUsed[i] = true;
     }

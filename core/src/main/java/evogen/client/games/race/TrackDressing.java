@@ -25,7 +25,12 @@ final class TrackDressing {
     /** Photo textures are real-world scans of a few metres; tile them tighter so the grain reads at car scale. */
     private static final float PHOTO_GRASS_TILE = 2.2f, PHOTO_ASPHALT_TILE = 1.6f, PHOTO_GRAVEL_TILE = 1.2f;
     private static final float GROUND_MARGIN = 150f; // reaches past the fog distance so the ground never ends in view
-    private static final float GROUND_CELL = 16f;
+    private static final float GROUND_CELL = 16f, GROUND_CELL_HILLS = 4f;
+    /** Grass cell size: finer on a circuit with hills, so the ground can follow the slopes. */
+    private float groundCell = GROUND_CELL;
+
+    /** Called before {@link #build} on a circuit with hills. */
+    void fineGround() { groundCell = GROUND_CELL_HILLS; }
     private static final float KERB_RADIUS = 14f, GRAVEL_RADIUS = 9f;
     private static final int KERB_DILATE = 2, GRAVEL_DILATE = 4;
     private static final float LINE_IN = 0.24f, LINE_OUT = 0.12f;
@@ -169,10 +174,10 @@ final class TrackDressing {
     private void buildGround(ModelBuilder mb, float ww, float wh) {
         MeshPartBuilder p = part(mb, "grass", GL20.GL_TRIANGLES, UV_ATTRS, textured(tex.grass));
         float x0 = -GROUND_MARGIN, x1 = ww + GROUND_MARGIN, z0 = GROUND_MARGIN, z1 = -wh - GROUND_MARGIN;
-        for (float xa = x0; xa < x1; xa += GROUND_CELL) {
-            float xb = Math.min(x1, xa + GROUND_CELL);
-            for (float za = z0; za > z1; za -= GROUND_CELL) {
-                float zb = Math.max(z1, za - GROUND_CELL);
+        for (float xa = x0; xa < x1; xa += groundCell) {
+            float xb = Math.min(x1, xa + groundCell);
+            for (float za = z0; za > z1; za -= groundCell) {
+                float zb = Math.max(z1, za - groundCell);
                 v00.setPos(xa, 0, za).setNor(0, 1, 0).setUV(xa / grassTile, za / grassTile);
                 v10.setPos(xb, 0, za).setNor(0, 1, 0).setUV(xb / grassTile, za / grassTile);
                 v11.setPos(xb, 0, zb).setNor(0, 1, 0).setUV(xb / grassTile, zb / grassTile);

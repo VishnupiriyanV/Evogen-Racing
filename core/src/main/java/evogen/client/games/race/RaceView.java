@@ -351,7 +351,13 @@ public final class RaceView {
         // Predict bumps with the other cars (every part has contact)
         if (predictor != null) predictor.setRemotes(this::remotesAt);
         tvCameras = predictor == null;
-        cockpitCamera = predictor != null && ctx.debug.cockpitCamera;
+        cockpitCamera = false;
+        String start = ctx.debug.startCamera;
+        if (start != null) {
+            tvCameras = start.equals("tv");
+            closeCamera = start.equals("close");
+            cockpitCamera = start.equals("cockpit") && predictor != null;
+        }
         if (qualifying && seats.length == 1 && predictor != null) ghostView = GhostView.load(track);
         ctx.banner.show(qualifying ? "QUALIFYING" : track.name.toUpperCase(), Palette.NEON_CYAN, 1.0f);
         cameraHintLeft = CAMERA_HINT_HOLD + CAMERA_HINT_FADE;
@@ -433,7 +439,7 @@ public final class RaceView {
         voteWas = held;
         // the pad's camera button (D-pad up) cycles the camera like C
         boolean cam = input.cameraHeld();
-        if (cam && !cameraWas && !spectator) cycleCamera();
+        if (cam && !cameraWas) cycleCamera();
         cameraWas = cam;
     }
 
@@ -450,7 +456,7 @@ public final class RaceView {
                 : "END QUALIFYING: " + skipVotes + "/" + skipNeeded + " votes  ·  " + voteLabel + (myVote ? " to take back" : " to vote");
     }
 
-    /** C: chase, close chase, cockpit, TV. */
+    /** C: chase, close chase, cockpit (own car only, so not for spectators), TV. */
     private void cycleCamera() {
         if (tvCameras) {
             tvCameras = false;
@@ -459,7 +465,8 @@ public final class RaceView {
             tvCameras = true;
         } else if (closeCamera) {
             closeCamera = false;
-            cockpitCamera = true;
+            if (predictor != null) cockpitCamera = true;
+            else tvCameras = true;
         } else {
             closeCamera = true;
         }
@@ -469,9 +476,9 @@ public final class RaceView {
 
     private void updateCameraHint() {
         cameraHint.setLength(0);
-        if (spectator) cameraHint.append("SPECTATOR  ·  CAM  TV");
-        else cameraHint.append(tvCameras ? "CAM  TV" : cockpitCamera ? "CAM  COCKPIT" : closeCamera ? "CAM  CLOSE" : "CAM  CHASE")
-                .append("   [C] switch");
+        String cam = tvCameras ? "CAM  TV" : cockpitCamera ? "CAM  COCKPIT" : closeCamera ? "CAM  CLOSE" : "CAM  CHASE";
+        if (spectator) cameraHint.append("SPECTATOR  ·  ").append(cam).append("   [C]");
+        else cameraHint.append(cam).append("   [C] switch");
     }
 
     /** Spectators keep the label (it says who is watching); drivers get it for a moment after a change. */
@@ -482,7 +489,7 @@ public final class RaceView {
     public boolean keyDown(int keycode) {
         // V / Enter (vote) is polled in pollVote(): split-screen gives each driver their own key
         if (keycode == Input.Keys.C) {
-            if (!spectator) cycleCamera();
+            cycleCamera();
             return true;
         }
         if (keycode == Input.Keys.LEFT_BRACKET) interpDelay = Math.max(0, interpDelay - 1);
@@ -650,7 +657,7 @@ public final class RaceView {
                 cx = at[0];
                 cy = at[1];
             }
-            Scene3D.toWorld(cx, cy, TAG_HEIGHT, w3);
+            Scene3D.toWorld(cx, cy, TAG_HEIGHT + scene3d.groundAtSim(cx, cy), w3);
             float dist = ctx.scene.camera.position.dst(w3);
             if (dist >= TAG_CUTOFF || !ctx.scene.toScreen(w3, s2)) continue;
             if (s2.x < -TAG_MARGIN || s2.x > VIEW_W + TAG_MARGIN || s2.y < -TAG_MARGIN || s2.y > VIEW_H + TAG_MARGIN) continue;
