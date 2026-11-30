@@ -149,6 +149,8 @@ public final class RaceView {
     private boolean tvCameras;
     /** C cycles chase, close chase, TV. */
     private boolean closeCamera;
+    /** Onboard at the driver's eyes; only for my own car (a followed remote car falls back to the chase camera). */
+    private boolean cockpitCamera;
     private boolean spectator;
     private int followed = -1;
     private float hudDelta;
@@ -349,6 +351,7 @@ public final class RaceView {
         // Predict bumps with the other cars (every part has contact)
         if (predictor != null) predictor.setRemotes(this::remotesAt);
         tvCameras = predictor == null;
+        cockpitCamera = predictor != null && ctx.debug.cockpitCamera;
         if (qualifying && seats.length == 1 && predictor != null) ghostView = GhostView.load(track);
         ctx.banner.show(qualifying ? "QUALIFYING" : track.name.toUpperCase(), Palette.NEON_CYAN, 1.0f);
         cameraHintLeft = CAMERA_HINT_HOLD + CAMERA_HINT_FADE;
@@ -441,15 +444,18 @@ public final class RaceView {
                 : "END QUALIFYING: " + skipVotes + "/" + skipNeeded + " votes  ·  " + voteLabel + (myVote ? " to take back" : " to vote");
     }
 
+    /** C: chase, close chase, cockpit, TV. */
     private void cycleCamera() {
         if (tvCameras) {
             tvCameras = false;
-            closeCamera = false;
-        } else if (!closeCamera) {
-            closeCamera = true;
-        } else {
-            closeCamera = false;
+        } else if (cockpitCamera) {
+            cockpitCamera = false;
             tvCameras = true;
+        } else if (closeCamera) {
+            closeCamera = false;
+            cockpitCamera = true;
+        } else {
+            closeCamera = true;
         }
         cameraHintLeft = CAMERA_HINT_HOLD + CAMERA_HINT_FADE;
         updateCameraHint();
@@ -458,7 +464,8 @@ public final class RaceView {
     private void updateCameraHint() {
         cameraHint.setLength(0);
         if (spectator) cameraHint.append("SPECTATOR  ·  CAM  TV");
-        else cameraHint.append(tvCameras ? "CAM  TV" : closeCamera ? "CAM  CLOSE" : "CAM  CHASE").append("   [C] switch");
+        else cameraHint.append(tvCameras ? "CAM  TV" : cockpitCamera ? "CAM  COCKPIT" : closeCamera ? "CAM  CLOSE" : "CAM  CHASE")
+                .append("   [C] switch");
     }
 
     /** Spectators keep the label (it says who is watching); drivers get it for a moment after a change. */
@@ -796,7 +803,7 @@ public final class RaceView {
         }
         boolean inPaddock = paddockStart && track.inPaddock(Math.round(x), Math.round(y)) && !track.isOnRoad(Math.round(x), Math.round(y));
         if (tvCameras) scene3d.tv(x, y, h, delta);
-        else if (inPaddock) scene3d.followInPaddock(x, y, delta);
+        else if (inPaddock && !(cockpitCamera && followed == myId)) scene3d.followInPaddock(x, y, delta);
         else {
             // look-back: face the camera the other way while the key is held, cutting instead of gliding through the car
             boolean back = followed == myId && predictor != null && input.lookBackHeld();
@@ -804,7 +811,8 @@ public final class RaceView {
                 lookingBack = back;
                 scene3d.snapCamera();
             }
-            scene3d.follow(x, y, back ? h + MathUtils.PI : h, delta, closeCamera);
+            if (cockpitCamera && followed == myId && !back) scene3d.cockpit(x, y, h, delta);
+            else scene3d.follow(x, y, back ? h + MathUtils.PI : h, delta, closeCamera);
         }
     }
 

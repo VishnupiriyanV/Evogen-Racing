@@ -52,7 +52,7 @@ public final class GamepadInput {
     private boolean initDone, available;
     private final boolean[] held = new boolean[DIRECTIONS], now = new boolean[DIRECTIONS];
     private final float[] repeatAt = new float[DIRECTIONS];
-    private boolean aWas, bWas, startWas;
+    private boolean aWas, bWas, startWas, restLogged;
     private float clock;
     private Stage focusStage;
     private Actor focus;
@@ -139,10 +139,24 @@ public final class GamepadInput {
             Array<Controller> pads = Controllers.getControllers();
             available = true;
             Log.info("gamepads: %d connected", pads.size);
+            for (int i = 0; i < pads.size; i++) logPad(pads.get(i));
         } catch (Throwable e) {
             // missing natives or an unsupported platform: play with the keyboard, never crash
             available = false;
             Log.info("gamepads unavailable: %s", e.getMessage());
+        }
+    }
+
+    /** Name, mapping and resting axes of a pad: a trigger or stick that does not rest at 0 shows up here. */
+    private static void logPad(Controller c) {
+        try {
+            StringBuilder axes = new StringBuilder();
+            for (int a = 0; a < c.getAxisCount(); a++) axes.append(a == 0 ? "" : " ").append(String.format("%.2f", c.getAxis(a)));
+            ControllerMapping m = c.getMapping();
+            Log.info("gamepad '%s': %d axes at rest [%s], L2/R2 buttons %d/%d", c.getName(), c.getAxisCount(), axes,
+                    m.buttonL2, m.buttonR2);
+        } catch (RuntimeException e) {
+            Log.info("gamepad: could not read its axes (%s)", e.getMessage());
         }
     }
 
@@ -220,6 +234,10 @@ public final class GamepadInput {
     public void update(float delta, Stage stage) {
         clock += delta;
         Array<Controller> pads = pads();
+        if (clock > 3f && !restLogged) {   // a second look once the backend has polled the pad
+            restLogged = true;
+            for (int i = 0; i < pads.size; i++) logPad(pads.get(i));
+        }
         if (stage != focusStage) {
             focusStage = stage;
             focus = null;

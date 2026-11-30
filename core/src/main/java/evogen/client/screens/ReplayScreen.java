@@ -43,7 +43,7 @@ public final class ReplayScreen extends BaseScreen {
     private final Table list = new Table();
     private ReplaySim sim;
     private RaceScene3D scene;
-    private boolean playing = true, tvCamera, closeCamera;
+    private boolean playing = true, tvCamera, closeCamera, cockpitCamera;
     private int speed = 1, followed;
     private float acc, hudWait;
     /** Photo mode: playback paused and every overlay hidden for a clean F2 screenshot; the hint fades after this many seconds. */
@@ -159,13 +159,15 @@ public final class ReplayScreen extends BaseScreen {
             case Input.Keys.HOME -> scrub(-sim.tick());
             case Input.Keys.TAB -> followed = (followed + 1) % sim.file().cars();
             case Input.Keys.C -> {
-                // chase, close chase, TV
+                // chase, close chase, cockpit, TV
                 if (tvCamera) tvCamera = false;
-                else if (!closeCamera) closeCamera = true;
-                else {
-                    closeCamera = false;
+                else if (cockpitCamera) {
+                    cockpitCamera = false;
                     tvCamera = true;
-                }
+                } else if (closeCamera) {
+                    closeCamera = false;
+                    cockpitCamera = true;
+                } else closeCamera = true;
             }
             default -> { return false; }
         }
@@ -247,6 +249,7 @@ public final class ReplayScreen extends BaseScreen {
         }
         if (!sim.running() && sim.tick() < sim.file().countdownTicks / 2) scene.gridShot((float) sim.tick() / sim.file().countdownTicks * 2);
         else if (tvCamera) scene.tv(fx, fy, fh, Gdx.graphics.getDeltaTime());
+        else if (cockpitCamera) scene.cockpit(fx, fy, fh, Gdx.graphics.getDeltaTime());
         else scene.follow(fx, fy, fh, Gdx.graphics.getDeltaTime(), closeCamera);
         scene.render(0, 0);
     }

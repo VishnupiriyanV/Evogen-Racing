@@ -29,6 +29,13 @@ public final class RaceScene3D implements Disposable {
     private static final float CHASE_FOV = 50f;
     /** The close chase camera: just behind and above the car, a little wider so the car does not fill the frame. */
     private static final float CLOSE_BACK = 3.4f, CLOSE_UP = 1.45f, CLOSE_LOOK_AHEAD = 6f, CLOSE_RATE = 10f, CLOSE_FOV = 60f;
+    /**
+     * The cockpit camera: at the driver's eyes on the evo26 model (just ahead of the visor, model units times
+     * CAR_SCALE), fixed to the car, looking over the nose through the halo. Its near plane comes in from 0.3 so the
+     * halo and mirrors are not cut away; it shakes a little more than the chase camera.
+     */
+    private static final float EYE_FORWARD = 0.058f * 1.05f, EYE_UP = 0.172f * 1.05f, COCKPIT_LOOK = 6f, COCKPIT_LOOK_Y = 0.11f;
+    private static final float COCKPIT_FOV = 72f, COCKPIT_NEAR = 0.06f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 1.8f;
     private static final int TREES = 60;
     private static final float LAMP_OFF = 2.4f;
     /** Floodlight towers: one per this many world units of lap, at least nine. */
@@ -41,7 +48,7 @@ public final class RaceScene3D implements Disposable {
     private static final float BRAKE_Y = 0.16f, BRAKE_Z = 0.67f, WING_LIGHT_Y = 0.32f, WING_Z = 0.69f;
     private static final Color BRAKE_ON = new Color(1f, 0.08f, 0.06f, 1f), BRAKE_OFF = Color.valueOf("3A0B0B");
 
-    public enum Shot { CHASE, CLOSE, TV, GRID }
+    public enum Shot { CHASE, CLOSE, COCKPIT, TV, GRID }
 
     private final Track track;
     private final Scene3D scene;
@@ -752,6 +759,19 @@ public final class RaceScene3D implements Disposable {
         yawLive = true;
     }
 
+    /** The onboard camera at the driver's eyes; rigid to the car (the car's own motion is the camera's). */
+    public void cockpit(float simX, float simY, float headingRad, float delta) {
+        cutTo(Shot.COCKPIT);
+        yawLive = false;
+        speedCues(delta);
+        fov = COCKPIT_FOV + fovBoost;
+        float fx = MathUtils.cos(headingRad), fz = -MathUtils.sin(headingRad);
+        float cx = simX * U, cz = -simY * U;
+        camPos.set(cx + fx * EYE_FORWARD, EYE_UP, cz + fz * EYE_FORWARD);
+        camLook.set(cx + fx * COCKPIT_LOOK, COCKPIT_LOOK_Y, cz + fz * COCKPIT_LOOK);
+        camPlaced = true;
+    }
+
     private void speedCues(float delta) {
         float s = MathUtils.clamp((camSpeed - SPEED_FROM) / (1f - SPEED_FROM), 0f, 1f);
         float target = FOV_BOOST * s * s * (3f - 2f * s);
@@ -872,6 +892,8 @@ public final class RaceScene3D implements Disposable {
     public void render(float shakeX, float shakeY) {
         scene.camera.position.set(camPos).add(shakeX * 0.02f, shakeY * 0.02f, 0);
         if (shot == Shot.CHASE || shot == Shot.CLOSE) scene.camera.position.add(this.shakeX, this.shakeY, 0);
+        if (shot == Shot.COCKPIT) scene.camera.position.add(this.shakeX * COCKPIT_SHAKE, this.shakeY * COCKPIT_SHAKE, 0);
+        scene.camera.near = shot == Shot.COCKPIT ? COCKPIT_NEAR : DEFAULT_NEAR;
         scene.camera.up.set(Vector3.Y);
         scene.camera.lookAt(camLook);
         scene.camera.fieldOfView = fov;
