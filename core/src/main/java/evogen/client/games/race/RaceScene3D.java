@@ -30,12 +30,18 @@ public final class RaceScene3D implements Disposable {
     /** The close chase camera: just behind and above the car, a little wider so the car does not fill the frame. */
     private static final float CLOSE_BACK = 3.4f, CLOSE_UP = 1.45f, CLOSE_LOOK_AHEAD = 6f, CLOSE_RATE = 10f, CLOSE_FOV = 60f;
     /**
-     * The cockpit camera: at the driver's eyes on the evo26 model (just ahead of the visor, model units times
-     * CAR_SCALE), fixed to the car, looking over the nose through the halo. Its near plane comes in from 0.3 so the
+     * The cockpit camera: the classic onboard spot just above and ahead of the driver's helmet on the evo26 model
+     * (model units times CAR_SCALE), looking over the halo and the nose. At eye height (the first version) the nose
+     * and front tyres filled half the picture. Its near plane comes in from 0.3 so the
      * halo and mirrors are not cut away; it shakes a little more than the chase camera.
      */
-    private static final float EYE_FORWARD = 0.058f * 1.05f, EYE_UP = 0.172f * 1.05f, COCKPIT_LOOK = 6f, COCKPIT_LOOK_Y = 0.11f;
-    private static final float COCKPIT_FOV = 72f, COCKPIT_NEAR = 0.06f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 1.8f;
+    private static final float EYE_FORWARD = 0.040f * 1.05f, EYE_UP = 0.245f * 1.05f, COCKPIT_LOOK = 7f, COCKPIT_LOOK_Y = 0.16f;
+    private static final float COCKPIT_FOV = 68f, COCKPIT_NEAR = 0.06f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 0.8f;
+    /**
+     * The onboard view follows the car's heading through a short low-pass (1/s): fixed rigidly, every small heading
+     * change (a noisy stick, a steering step, an eased correction) rotated the whole picture and it shook.
+     */
+    private static final float COCKPIT_YAW_RATE = 16f;
     private static final int TREES = 60;
     private static final float LAMP_OFF = 2.4f;
     /** Floodlight towers: one per this many world units of lap, at least nine. */
@@ -759,13 +765,20 @@ public final class RaceScene3D implements Disposable {
         yawLive = true;
     }
 
-    /** The onboard camera at the driver's eyes; rigid to the car (the car's own motion is the camera's). */
+    /** The onboard camera just above the driver's helmet; its position is fixed to the car, its yaw lightly smoothed. */
     public void cockpit(float simX, float simY, float headingRad, float delta) {
+        boolean continuing = shot == Shot.COCKPIT && camPlaced;
         cutTo(Shot.COCKPIT);
         yawLive = false;
         speedCues(delta);
         fov = COCKPIT_FOV + fovBoost;
-        float fx = MathUtils.cos(headingRad), fz = -MathUtils.sin(headingRad);
+        if (!continuing) {
+            camYaw = headingRad;
+        } else {
+            float d = (float) Math.atan2(Math.sin(headingRad - camYaw), Math.cos(headingRad - camYaw));
+            camYaw += d * (1f - (float) Math.exp(-COCKPIT_YAW_RATE * delta));
+        }
+        float fx = MathUtils.cos(camYaw), fz = -MathUtils.sin(camYaw);
         float cx = simX * U, cz = -simY * U;
         camPos.set(cx + fx * EYE_FORWARD, EYE_UP, cz + fz * EYE_FORWARD);
         camLook.set(cx + fx * COCKPIT_LOOK, COCKPIT_LOOK_Y, cz + fz * COCKPIT_LOOK);

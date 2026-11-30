@@ -38,7 +38,7 @@ public final class GamepadInput {
      * (a trigger that never quite reads 1.0 still gives full throttle). The stick is curved (level = x^1.5) so
      * small corrections at speed are finer than full lock.
      */
-    public static final float ANALOG_STEER_DEADZONE = 0.10f, ANALOG_TRIGGER_DEADZONE = 0.06f, ANALOG_SATURATION = 0.04f;
+    public static final float ANALOG_STEER_DEADZONE = 0.16f, ANALOG_TRIGGER_DEADZONE = 0.06f, ANALOG_SATURATION = 0.04f;
     public static final float STEER_CURVE = 1.5f;
     /** Jamepad (desktop) reports the triggers as axes 4 and 5 and has no L2/R2 buttons. */
     private static final int AXIS_TRIGGER_LEFT = 4, AXIS_TRIGGER_RIGHT = 5;
