@@ -243,10 +243,11 @@ final class BroadcastHud {
         b.setColor(Color.WHITE);
     }
 
-    void drawTelemetry(Batch b, float delta, boolean throttleOn, boolean brakeOn) {
+    /** Pedal bars show the level pressed, 0..1 (a pad's trigger travel, or full for a key). */
+    void drawTelemetry(Batch b, float delta, float throttleLevel, float brakeLevel) {
         float k = 1f - (float) Math.exp(-14f * delta);
-        throttle += ((throttleOn ? 1 : 0) - throttle) * k;
-        brake += ((brakeOn ? 1 : 0) - brake) * k;
+        throttle += (throttleLevel - throttle) * k;
+        brake += (brakeLevel - brake) * k;
         rect(b, TEL_X, TEL_Y, TEL_W, TEL_H, PANEL, 0.9f);
         rect(b, TEL_X, TEL_Y + TEL_H - 3, TEL_W, 3, LIVE_RED, 1f);
         fonts.draw(b, FontStyle.RACE_24, speedText, TEL_X + 86, TEL_Y + 52, Palette.TEXT, Align.right);

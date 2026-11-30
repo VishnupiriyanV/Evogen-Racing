@@ -107,20 +107,22 @@ public final class CarSim {
     /** towFactor: Q16.16 top-speed multiplier from {@link Slipstream} ({@link Slipstream#NONE} = no tow). */
     public static void step(CarState s, int buttons, boolean frozen, Track t, boolean drsAllowed, int towFactor) {
         if (frozen) return;
-        boolean thr = (buttons & Buttons.THROTTLE) != 0;
-        boolean brk = (buttons & Buttons.BRAKE) != 0;
-        int steer = ((buttons & Buttons.LEFT) != 0 ? 1 : 0) - ((buttons & Buttons.RIGHT) != 0 ? 1 : 0);
-        if (s.finished) { thr = false; brk = false; steer = 0; }
+        // levels: a digital input reads as full levels, so a keyboard steps exactly as it always has
+        int thrL = Buttons.throttle(buttons), brkL = Buttons.brake(buttons), steerL = Buttons.steer(buttons);
+        if (s.finished) { thrL = 0; brkL = 0; steerL = 0; }
+        boolean thr = thrL > 0, brk = brkL > 0;
 
         boolean onTrack = t.isOnTrack(s.x >> 16, s.y >> 16);
 
-        if (thr && !brk) {
+        // part throttle holds a part of top speed: above it the car coasts as if off the throttle
+        boolean held = thrL < Buttons.PEDAL_FULL && s.speed > (int) ((long) MAX_SPEED * thrL / Buttons.PEDAL_FULL);
+        if (thr && !brk && !held) {
             int accel = ACCEL;
             if (t.weather == Track.WET) accel = (int) (((long) accel * WET_TRACTION) >> 16);
             if (s.damage != 0) accel = damaged(accel, s.damage, DAMAGE_ACCEL_LOSS_PCT);
-            s.speed += accel;
+            s.speed += accel * thrL / Buttons.PEDAL_FULL;
         } else if (brk && !thr) {
-            s.speed -= (s.speed > 0) ? BRAKE : ACCEL;
+            s.speed -= ((s.speed > 0) ? BRAKE : ACCEL) * brkL / Buttons.PEDAL_FULL;
         } else {
             s.speed = Fixed.approachZero(s.speed, onTrack ? FRICTION : OFFTRACK_FRICTION);
         }
@@ -135,11 +137,11 @@ public final class CarSim {
         if (s.speed < -REVERSE_MAX) s.speed = -REVERSE_MAX;
 
         int turned = 0;
-        if (steer != 0 && s.speed != 0) {
+        if (steerL != 0 && s.speed != 0) {
             int abs = Math.abs(s.speed);
             int turn = (int) ((long) TURN_RATE * Math.min(abs, TURN_FULL_SPEED) / TURN_FULL_SPEED);
-            if (s.speed < 0) steer = -steer;
-            turned = steer * turn;
+            if (s.speed < 0) steerL = -steerL;
+            turned = turn * steerL / Buttons.STEER_FULL;
             s.heading = (s.heading + turned) & 0xFFFF;
         }
         int grip = gripOf(t, onTrack);

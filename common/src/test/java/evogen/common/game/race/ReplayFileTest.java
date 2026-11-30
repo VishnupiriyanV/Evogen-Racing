@@ -61,6 +61,28 @@ class ReplayFileTest {
         assertEquals(Buttons.THROTTLE, b.value(0, b.ticks - 1));
     }
 
+    @Test void analogTicksRoundTripWithTheDrsDecision() {
+        ReplayFile.Recorder rec = new ReplayFile.Recorder(new int[] {0, 1});
+        int[][] rows = {
+                {Buttons.analog(9, 0, -40, false) | ReplayFile.DRS_ALLOWED, Buttons.THROTTLE},
+                {Buttons.analog(9, 0, -40, false), Buttons.THROTTLE},
+                {Buttons.analog(0, 15, 127, true), Buttons.BRAKE | ReplayFile.DRS_ALLOWED}};
+        for (int[] r : rows) rec.tick(r);
+        ReplayFile a = rec.build(1, WeekendPart.RACE.code, 1, COUNTDOWN, 0, 3L, new ReplayFile.Result[0]);
+        byte[] bytes = a.toBytes();
+        assertEquals(a.encodedSize(), bytes.length);
+        ReplayFile b = ReplayFile.read(ByteBuffer.wrap(bytes));
+        for (int t = 0; t < rows.length; t++) for (int s = 0; s < 2; s++) assertEquals(rows[t][s], b.value(s, t), "tick " + t + " slot " + s);
+    }
+
+    @Test void versionTwoFilesStillLoad() {
+        ReplayFile a = synthetic(2, 50, 5);
+        byte[] bytes = a.toBytes();
+        bytes[4] = 2;   // the version byte: a keyboard-only file has the same layout in version 2
+        ReplayFile b = ReplayFile.read(ByteBuffer.wrap(bytes));
+        for (int t = 0; t < a.ticks; t++) assertEquals(a.value(0, t), b.value(0, t));
+    }
+
     @Test void rejectsGarbageAndTruncatedFiles() {
         byte[] bytes = synthetic(2, 500, 1).toBytes();
         byte[] bad = bytes.clone();

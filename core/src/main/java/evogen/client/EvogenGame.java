@@ -137,6 +137,16 @@ public final class EvogenGame extends Game {
     private float reconnectElapsed, reconnectWait;
     private boolean screenshotRequested;
     private float autoShotEvery, autoShotWait;
+    /** --frame-stats: log frame pacing (delta min/mean/max/stddev, ) every FRAME_STATS_EVERY seconds. */
+    private static final float FRAME_STATS_EVERY = 5f;
+    private boolean frameStats;
+    /** Null when the launch options set the frame rate or turned vsync off. */
+    private FramePacer pacer;
+    private com.badlogic.gdx.Screen pacedScreen;
+    private float statsWait, statsMin = Float.MAX_VALUE, statsMax;
+    private double statsSum, statsSq, statsCpu;
+    private float statsCpuMax;
+    private int statsFrames;
     private float csvAcc;
     private long csvStartNs;
     private int csvTick;
@@ -179,6 +189,11 @@ public final class EvogenGame extends Game {
         applyLaunchArgs();
         String shots = launchOption("autoshot");
         if (shots != null && !shots.isEmpty()) autoShotEvery = Float.parseFloat(shots);
+        frameStats = launchOption("frame-stats") != null;
+        if (launchOption("fps") == null && !"off".equals(launchOption("vsync"))) {
+            pacer = new FramePacer(Gdx.graphics.getDisplayMode().refreshRate);
+        }
+        if (frameStats) Log.info("frame stats: display reports %d Hz", Gdx.graphics.getDisplayMode().refreshRate);
         audio.music(AssetPaths.MUSIC_MENU);
         setScreen(new SplashScreen(this));
     }
@@ -208,6 +223,9 @@ public final class EvogenGame extends Game {
     @Override
     public void render() {
         float delta = Math.min(Gdx.graphics.getDeltaTime(), MAX_DELTA);
+        long cpuFrom = frameStats ? System.nanoTime() : 0;
+        if (frameStats) frameStats(delta);
+        pace(delta);
         drainEvents();
         updateLocalSeat();
         gamepad.update(delta, nextScreen == null && screen instanceof BaseScreen bs ? bs.stage() : null);
@@ -234,6 +252,49 @@ public final class EvogenGame extends Game {
             screenshotRequested = false;
             screenshot();
         }
+        if (frameStats) {
+            // GL calls are queued, so this is the CPU side of the frame; the rest of the frame time is the swap
+            float cpu = (System.nanoTime() - cpuFrom) / 1e9f;
+            statsCpu += cpu;
+            statsCpuMax = Math.max(statsCpuMax, cpu);
+        }
+    }
+
+    /** Races measure their own frame pacing (FramePacer); every other screen runs at the display rate. */
+    private void pace(float delta) {
+        if (pacer == null) return;
+        if (screen != pacedScreen) {
+            pacedScreen = screen;
+            int was = pacer.cap();
+            if (screen instanceof GameScreen) pacer.restart();
+            else pacer.stop();
+            if (pacer.cap() != was) Gdx.graphics.setForegroundFPS(pacer.cap());
+            return;
+        }
+        if (screen instanceof GameScreen && pacer.frame(delta)) {
+            Gdx.graphics.setForegroundFPS(pacer.cap());
+            Log.info("frame pacing: frames slower than the display, capped at %d fps for even motion", pacer.cap());
+        }
+    }
+
+    private void frameStats(float delta) {
+        statsFrames++;
+        statsSum += delta;
+        statsSq += (double) delta * delta;
+        statsMin = Math.min(statsMin, delta);
+        statsMax = Math.max(statsMax, delta);
+        statsWait += delta;
+        if (statsWait < FRAME_STATS_EVERY) return;
+        double mean = statsSum / statsFrames, sd = Math.sqrt(Math.max(0, statsSq / statsFrames - mean * mean));
+        Log.info("frame stats: %d frames, mean %.2f ms, sd %.2f ms, min %.2f ms, max %.2f ms, cpu mean %.2f ms max %.2f ms",
+                statsFrames, mean * 1000, sd * 1000, statsMin * 1000, statsMax * 1000,
+                statsCpu / statsFrames * 1000, statsCpuMax * 1000f);
+        statsWait = 0;
+        statsFrames = 0;
+        statsSum = statsSq = statsCpu = 0;
+        statsCpuMax = 0;
+        statsMin = Float.MAX_VALUE;
+        statsMax = 0;
     }
 
     private void drawOverlays(float delta) {

@@ -101,7 +101,7 @@ public final class ReplaySim {
             previous[id].copyFrom(c);
             int lapBefore = c.lap;
             if (out[id]) continue;
-            CarSim.step(c, v & ReplayFile.BUTTON_BITS, frozen, track, (v & ReplayFile.DRS_ALLOWED) != 0, tow[id]);
+            CarSim.step(c, v & ReplayFile.INPUT_BITS, frozen, track, (v & ReplayFile.DRS_ALLOWED) != 0, tow[id]);
             if (c.lap > lapBefore) completedLap(id);
             if (c.finished && finishTick[id] < 0) finishTick[id] = tick;
         }

@@ -41,7 +41,7 @@ public final class InputAudit {
         public Stream(int playerId) { this.playerId = playerId; }
 
         public void feed(int value) {
-            int buttons = value & ReplayFile.BUTTON_BITS, steer = buttons & STEER;
+            int buttons = value & Buttons.DIGITAL_BITS, steer = buttons & STEER;
             if (prev >= 0 && buttons != prev) changesThisSecond++;
             if (prevSteer >= 0 && steer != prevSteer) steerStreak++;
             else steerStreak = 0;

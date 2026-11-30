@@ -64,6 +64,15 @@ public final class RaceScene3D implements Disposable {
     private int tvCount, tvCurrent = -1;
     private final Vector3 camPos = new Vector3(), camLook = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3();
     private boolean camPlaced;
+    /** Chase camera yaw (radians), eased toward the car's heading; live only while {@link #follow} runs every frame. */
+    private float camYaw;
+    private boolean yawLive;
+    /** 0..1 while the chase camera blends from where another shot left it onto the car; 1 = locked on. */
+    private float lockIn = 1f;
+    /** The yaw eases this much faster than the old position glide did, so corners feel as before. */
+    private static final float YAW_RATE_FACTOR = 1.2f;
+    /** Seconds the chase camera takes to lock on after another shot (the paddock lane, a TV camera). */
+    private static final float LOCK_IN_SECONDS = 0.6f;
     private Shot shot = Shot.CHASE;
     private float fov = CHASE_FOV;
     private final RaceFx fx;
@@ -118,6 +127,13 @@ public final class RaceScene3D implements Disposable {
     private static final float SHAKE_FROM = 0.92f, SHAKE_AMP = 0.003f, SHAKE_FREQ_X = 47f, SHAKE_FREQ_Y = 61f;
     private static final float VIGNETTE_MAX = 0.55f;
     private static final float SLIDE_SKID = 0.12f, BRAKE_SKID_SPEED = 0.55f, SMOKE_SLIDE = 0.2f, SMOKE_MIN_SPEED = 0.2f;
+    /**
+     * Floodlight head glows. They used to switch on and off at the edge of a 70-unit box around the camera (a
+     * row of lamps blinking as the car drove along) and sat 0.35 in front of a tilted frame, so the frame cut
+     * the camera-facing quad differently every frame. Now each glow fades out between GLOW_FADE_FROM and
+     * GLOW_RANGE (round, not a box) and is drawn GLOW_PULL toward the camera, clear of its own frame.
+     */
+    private static final float GLOW_FADE_FROM = 50f, GLOW_PULL = 1.2f;
     private static final float GLOW_RANGE = 70f, HEAD_GLOW = 3.6f, HEAD_GLOW_ALPHA = 0.6f, BRAKE_GLOW = 0.9f, BRAKE_GLOW_ALPHA = 0.9f;
     private static final Color LAMP_WARM = new Color(1f, 0.92f, 0.72f, 1f);
     private static final float TYRE_SPACING = 1.1f, TYRE_INSET = 0.32f, TYRE_SCALE = 0.62f, TYRE_HEIGHT = 0.103f;
@@ -679,16 +695,36 @@ public final class RaceScene3D implements Disposable {
         follow(simX, simY, headingRad, delta, false);
     }
 
-    /** The chase camera; {@code close} rides low just behind the car instead of high and further back. */
+    /**
+     * The chase camera; {@code close} rides low just behind the car instead of high and further back.
+     * It is fixed to the car's position and smooths only its yaw: a camera that eased its world position fell
+     * behind by speed x frame time, so uneven frame times (vsync on a 144 Hz panel at ~60 fps) shook the car in
+     * the frame. From the paddock lane (the same shot) it glides in and locks on over {@link #LOCK_IN_SECONDS}; any other shot is a cut.
+     */
     public void follow(float simX, float simY, float headingRad, float delta, boolean close) {
         cutTo(close ? Shot.CLOSE : Shot.CHASE);
         speedCues(delta);
         fov = (close ? CLOSE_FOV : CHASE_FOV) + fovBoost;
         float back = close ? CLOSE_BACK : CHASE_BACK, ahead = close ? CLOSE_LOOK_AHEAD : LOOK_AHEAD;
-        float fx = MathUtils.cos(headingRad), fz = -MathUtils.sin(headingRad);
+        float rate = close ? CLOSE_RATE : CAM_RATE;
+        boolean continuing = camPlaced && yawLive;
+        if (!continuing) {
+            camYaw = headingRad;
+            lockIn = camPlaced ? 0f : 1f;   // a hard cut is placed at once; from another shot it glides in
+        } else {
+            float d = headingRad - camYaw;
+            d = (float) Math.atan2(Math.sin(d), Math.cos(d));
+            camYaw += d * (1f - (float) Math.exp(-rate * YAW_RATE_FACTOR * delta));
+        }
+        float fx = MathUtils.cos(camYaw), fz = -MathUtils.sin(camYaw);
         tmp.set(simX * U - fx * back, close ? CLOSE_UP : CHASE_UP, -simY * U - fz * back);
         tmp2.set(simX * U + fx * ahead, close ? 0.7f : 0.5f, -simY * U + fz * ahead);
-        glide(delta, close ? CLOSE_RATE : CAM_RATE);
+        glide(delta, rate);
+        lockIn = Math.min(1f, lockIn + delta / LOCK_IN_SECONDS);
+        float w = lockIn * lockIn * (3f - 2f * lockIn);
+        camPos.lerp(tmp, w);
+        camLook.lerp(tmp2, w);
+        yawLive = true;
     }
 
     private void speedCues(float delta) {
@@ -706,6 +742,7 @@ public final class RaceScene3D implements Disposable {
      * the road (a chase camera behind a car facing out of its garage would sit inside the building).
      */
     public void followInPaddock(float simX, float simY, float delta) {
+        yawLive = false;
         cutTo(Shot.CHASE);
         fov = CHASE_FOV;
         float deg = roadDegAt(Math.round(simX), Math.round(simY));
@@ -728,6 +765,7 @@ public final class RaceScene3D implements Disposable {
     }
 
     public void tv(float simX, float simY, float headingRad, float delta) {
+        yawLive = false;
         if (tvCount == 0) {
             follow(simX, simY, headingRad, delta);
             return;
@@ -765,6 +803,7 @@ public final class RaceScene3D implements Disposable {
     }
 
     public void gridShot(float t) {
+        yawLive = false;
         cutTo(Shot.GRID);
         fov = GRID_FOV;
         float gx = 0, gy = 0;
@@ -783,6 +822,7 @@ public final class RaceScene3D implements Disposable {
     }
 
     public void overview() {
+        yawLive = false;
         cutTo(Shot.GRID);
         wideView = true;
         fov = CHASE_FOV;
@@ -814,8 +854,13 @@ public final class RaceScene3D implements Disposable {
         scene.camera.update();
         scene.environment.set(fog);
         for (int k = 0; lighting.floodlights() && k + 2 < towerHeads.length; k += 3) {
-            if (Math.abs(towerHeads[k] - camPos.x) > GLOW_RANGE || Math.abs(towerHeads[k + 2] - camPos.z) > GLOW_RANGE) continue;
-            fx.glow(towerHeads[k], towerHeads[k + 1], towerHeads[k + 2], HEAD_GLOW, LAMP_WARM, HEAD_GLOW_ALPHA);
+            float hx = towerHeads[k], hy = towerHeads[k + 1], hz = towerHeads[k + 2];
+            float dx = scene.camera.position.x - hx, dy = scene.camera.position.y - hy, dz = scene.camera.position.z - hz;
+            float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d >= GLOW_RANGE || d < GLOW_PULL * 2) continue;
+            float fade = MathUtils.clamp((GLOW_RANGE - d) / (GLOW_RANGE - GLOW_FADE_FROM), 0f, 1f);
+            float pull = GLOW_PULL / d;
+            fx.lampGlow(hx + dx * pull, hy + dy * pull, hz + dz * pull, HEAD_GLOW, LAMP_WARM, HEAD_GLOW_ALPHA * fade);
         }
         fx.flush(scene.camera);
         frame.addAll(world);

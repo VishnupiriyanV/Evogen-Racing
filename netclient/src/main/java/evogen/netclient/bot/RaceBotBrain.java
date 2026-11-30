@@ -29,7 +29,7 @@ public final class RaceBotBrain {
     private final SnapshotBuffer snapshots = new SnapshotBuffer();
     private final SnapshotBuffer.Pose pose = new SnapshotBuffer.Pose();
     private final ServerClock clock = new ServerClock();
-    private final ByteBuffer out = ByteBuffer.allocate(2 + 3 * RaceCodec.MAX_INPUTS);
+    private final ByteBuffer out = ByteBuffer.allocate(RaceCodec.MAX_INPUT_BODY);
     private final int[] seqs = new int[RaceCodec.MAX_INPUTS], buttons = new int[RaceCodec.MAX_INPUTS];
     private int inputRedundancy = RaceCodec.DEFAULT_INPUT_REDUNDANCY;
     private RacePredictor predictor;

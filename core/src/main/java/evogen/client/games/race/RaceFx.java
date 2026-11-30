@@ -50,7 +50,13 @@ final class RaceFx implements Disposable {
     private static final float SMOKE_RISE = 0.6f, SMOKE_EVERY = 0.05f, SMOKE_Y = 0.12f, SMOKE_SPREAD = 0.15f;
     private static final Color SMOKE_TINT = new Color(0.62f, 0.62f, 0.68f, 1f);
 
-    private static final int GLOW_MAX = 96;
+    /**
+     * Glow billboards: brake lights first ({@link #glow}), floodlight heads ({@link #lampGlow}) in their own
+     * share. When both shared one 96 pool, a pack of braking cars used it up and the lamps the pool had no
+     * room for went dark until the cars let off the brakes: floodlights flickering with the traffic.
+     */
+    private static final int BRAKE_GLOW_MAX = 2 * evogen.common.game.GameConstants.MAX_PLAYERS, LAMP_GLOW_MAX = 96;
+    private static final int GLOW_MAX = BRAKE_GLOW_MAX + LAMP_GLOW_MAX;
     private static final float MIN_FACING = 0.0025f;
 
     private final Array<ModelInstance> overlay = new Array<>();
@@ -77,7 +83,7 @@ final class RaceFx implements Disposable {
     private final ModelInstance[] glows = new ModelInstance[GLOW_MAX];
     private final float[] glowX = new float[GLOW_MAX], glowY = new float[GLOW_MAX], glowZ = new float[GLOW_MAX],
             glowSize = new float[GLOW_MAX];
-    private int glowCount;
+    private int glowCount, brakeGlows, lampGlows;
     private float clock;
 
     RaceFx(Assets assets, int maxCars) {
@@ -163,7 +169,19 @@ final class RaceFx implements Disposable {
 
     /** An additive glow sprite for this frame only; ignored once the pool is full. */
     void glow(float x, float y, float z, float size, Color tint, float alpha) {
-        if (glowCount >= GLOW_MAX) return;
+        if (brakeGlows >= BRAKE_GLOW_MAX) return;
+        brakeGlows++;
+        addGlow(x, y, z, size, tint, alpha);
+    }
+
+    /** A floodlight head; never takes the brake lights' share. */
+    void lampGlow(float x, float y, float z, float size, Color tint, float alpha) {
+        if (alpha <= 0 || lampGlows >= LAMP_GLOW_MAX) return;
+        lampGlows++;
+        addGlow(x, y, z, size, tint, alpha);
+    }
+
+    private void addGlow(float x, float y, float z, float size, Color tint, float alpha) {
         int i = glowCount++;
         glowX[i] = x;
         glowY[i] = y;
@@ -206,7 +224,7 @@ final class RaceFx implements Disposable {
         for (int i = 0; i < glowCount; i++) {
             if (billboard(glows[i], cam, glowX[i], glowY[i], glowZ[i], glowSize[i])) overlay.add(glows[i]);
         }
-        glowCount = 0;
+        glowCount = brakeGlows = lampGlows = 0;
     }
 
     void endFrame() {

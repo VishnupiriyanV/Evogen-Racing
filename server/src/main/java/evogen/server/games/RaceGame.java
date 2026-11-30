@@ -10,6 +10,7 @@ import evogen.common.game.GameConstants;
 import evogen.common.game.WeekendPart;
 import evogen.common.game.SessionCodec;
 import evogen.common.game.PlayerInfo;
+import evogen.common.game.race.Buttons;
 import evogen.common.game.race.CarCollisions;
 import evogen.common.game.race.CarSim;
 import evogen.common.game.race.CarState;
@@ -37,7 +38,6 @@ public final class RaceGame {
     /** Ranks every eliminated car behind every running one (progress keys stay below 2^41). */
     private static final long ELIMINATED_KEY = 1L << 44;
     private static final int NO_INPUT = 0xFFFF;
-    private static final int BUTTON_MASK = 0x1F;
 
     private enum Mode { NAIVE, QUANT, DELTA }
 
@@ -238,7 +238,7 @@ public final class RaceGame {
             for (int i = 0; i < n; i++) {
                 int s = inSeq[i];
                 boolean fresh = lastProcessed[playerId] == NO_INPUT || Seq.isMoreRecent(s, lastProcessed[playerId]);
-                if (fresh && !buf.contains(s)) buf.add(s, inButtons[i] & BUTTON_MASK);
+                if (fresh && !buf.contains(s)) buf.add(s, Buttons.sanitize(inButtons[i]));
             }
         } catch (BufferUnderflowException e) {
             ctx.log("short input from " + playerId);

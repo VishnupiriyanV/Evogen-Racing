@@ -230,6 +230,42 @@ class RaceCodecTest {
         assertEquals(0, RaceCodec.readInput(ByteBuffer.wrap(new byte[] {9}), s, bt));
     }
 
+    @Test void keyboardInputsKeepTheirThreeByteLayout() {
+        ByteBuffer b = ByteBuffer.allocate(16);
+        RaceCodec.writeInput(b, new int[] {0x1234}, new int[] {Buttons.THROTTLE | Buttons.LEFT}, 1);
+        assertArrayEquals(new byte[] {1, 0x12, 0x34, 5}, java.util.Arrays.copyOf(b.array(), b.position()));
+    }
+
+    @Test void analogInputsCarryTheirLevels() {
+        int a = Buttons.analog(9, 0, -100, true), k = Buttons.BRAKE, c = Buttons.analog(0, 15, 127, false);
+        ByteBuffer b = ByteBuffer.allocate(32);
+        RaceCodec.writeInput(b, new int[] {7, 6, 5}, new int[] {a, k, c}, 3);
+        assertEquals(1 + 5 + 3 + 5, b.position(), "an analog entry adds levels u8 + steer s8");
+        byte[] wire = java.util.Arrays.copyOf(b.array(), b.position());
+        assertArrayEquals(new byte[] {(byte) 0x90, (byte) -100}, java.util.Arrays.copyOfRange(wire, 4, 6), "levels then steer");
+        b.flip();
+        int[] s = new int[3], bt = new int[3];
+        assertEquals(3, RaceCodec.readInput(b, s, bt));
+        assertArrayEquals(new int[] {7, 6, 5}, s);
+        assertArrayEquals(new int[] {a, k, c}, bt);
+    }
+
+    @Test void eightAnalogInputsFitTheLargestBody() {
+        ByteBuffer b = ByteBuffer.allocate(RaceCodec.MAX_INPUT_BODY);
+        b.put((byte) 2);
+        int[] seqs = new int[RaceCodec.MAX_INPUTS], in = new int[RaceCodec.MAX_INPUTS];
+        for (int i = 0; i < in.length; i++) in[i] = Buttons.analog(i, 15 - i, -127 + 30 * i, i % 2 == 0);
+        RaceCodec.writeInput(b, seqs, in, in.length);
+        assertEquals(RaceCodec.MAX_INPUT_BODY, b.position());
+    }
+
+    @Test void truncatedAnalogInputIsRejected() {
+        ByteBuffer b = ByteBuffer.allocate(16);
+        RaceCodec.writeInput(b, new int[] {1}, new int[] {Buttons.analog(3, 0, 0, false)}, 1);
+        byte[] cut = java.util.Arrays.copyOf(b.array(), b.position() - 1);
+        assertEquals(0, RaceCodec.readInput(ByteBuffer.wrap(cut), new int[1], new int[1]));
+    }
+
     private static final class SnapshotHeading {
         static int diff(int a, int b) { return ((a - b + 128) & 255) - 128; }
     }

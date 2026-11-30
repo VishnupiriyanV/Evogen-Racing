@@ -12,6 +12,7 @@ import com.badlogic.gdx.utils.Align;
 import java.nio.ByteBuffer;
 import evogen.client.games.GameRenderContext;
 import evogen.client.input.DriverInput;
+import evogen.client.input.SteeringRamp;
 import evogen.client.input.KeyboardDriver;
 import evogen.client.services.FontStyle;
 import evogen.client.services.Palette;
@@ -76,7 +77,7 @@ public final class RaceView {
     private final SnapshotBuffer snapshots = new SnapshotBuffer();
     private final ServerClock clock = new ServerClock();
     private final SnapshotBuffer.Pose pose = new SnapshotBuffer.Pose();
-    private final ByteBuffer out = ByteBuffer.allocate(2 + 3 * RaceCodec.MAX_INPUTS);
+    private final ByteBuffer out = ByteBuffer.allocate(RaceCodec.MAX_INPUT_BODY);
     private final int[] seqs = new int[RaceCodec.MAX_INPUTS], buttons = new int[RaceCodec.MAX_INPUTS];
     private final Color tmp = new Color();
     private final float[][] trailX = new float[MAX][TRAIL], trailY = new float[MAX][TRAIL];
@@ -119,6 +120,16 @@ public final class RaceView {
     private int ticksLeft;
     private int lastAppliedTick = Integer.MIN_VALUE;
     private int interpDelay = DEFAULT_DELAY_TICKS;
+    /**
+     * The server tick the remote cars are drawn at. It runs at real time and is pulled toward
+     * clock - interpDelay at most {@link #RENDER_TICK_SLEW} ticks a second: the adaptive delay moves in whole
+     * ticks and the clock offset moves on every snapshot, and drawing those steps directly made every other car
+     * jump a tick's travel (~6 px at speed) whenever the delay changed. A gap over {@link #RENDER_TICK_SNAP}
+     * ticks (a resync, the first snapshot) is taken at once.
+     */
+    private static final double RENDER_TICK_SLEW = 1.5, RENDER_TICK_GAIN = 4.0, RENDER_TICK_SNAP = 6.0;
+    private double renderTick;
+    private boolean renderTickSet;
     /** The delay follows snapshot jitter and loss until [ or ] is pressed (manual override). */
     private final InterpDelayController delayController = new InterpDelayController(DEFAULT_DELAY_TICKS);
     private boolean manualDelay;
@@ -133,6 +144,8 @@ public final class RaceView {
     private float dustTimer;
     private float sparkCooldown;
     private int lastButtons;
+    /** Keyboard steering builds up over a few ticks; a pad's analog input passes through. */
+    private final SteeringRamp steeringRamp = new SteeringRamp();
     private boolean tvCameras;
     /** C cycles chase, close chase, TV. */
     private boolean closeCamera;
@@ -344,8 +357,9 @@ public final class RaceView {
 
     public void fixedTick() {
         if (predictor == null || ctx.session() == null) return;
-        int b = input.buttons();
         boolean allowed = (phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING) && releaseIn() <= 0;
+        if (!allowed) steeringRamp.reset();   // a key held on the grid still starts from the first step
+        int b = allowed ? steeringRamp.apply(input.buttons()) : input.buttons();
         lastButtons = allowed && !predictor.predicted.finished ? b : 0;
         feedTowCars();
         predictor.predict(b, allowed);
@@ -374,7 +388,9 @@ public final class RaceView {
             towHs[n] = remoteH[id];
             towSs[n++] = latest != null ? latest.qs / 256f : 0f;
         }
-        predictor.setTowCarsPx(towXs, towYs, towHs, towSs, n, interpDelay + predictor.pendingCount());
+        // the remotes are drawn at renderTick, which may still be easing toward clock - interpDelay
+        int lag = clock.isSynced() ? (int) Math.round(clock.estimateTick(System.nanoTime()) - renderTick) : interpDelay;
+        predictor.setTowCarsPx(towXs, towYs, towHs, towSs, n, lag + predictor.pendingCount());
     }
 
     /**
@@ -479,6 +495,7 @@ public final class RaceView {
             interpDelay = delayController.update(System.nanoTime());
         }
         startLightSounds();
+        advanceRenderTick(delta);
         sampleRemotes();
         if (predictor != null) {
             decayCorrections(delta);
@@ -510,8 +527,24 @@ public final class RaceView {
         lastLit = lit;
     }
 
+    private void advanceRenderTick(float delta) {
+        if (!clock.isSynced()) {
+            renderTickSet = false;
+            renderTick = 0;
+            return;
+        }
+        double target = clock.estimateTick(System.nanoTime()) - interpDelay;
+        if (!renderTickSet || Math.abs(target - renderTick) > RENDER_TICK_SNAP) {
+            renderTick = target;
+            renderTickSet = true;
+            return;
+        }
+        renderTick += delta * GameConstants.TICK_HZ;
+        double maxStep = RENDER_TICK_SLEW * delta;
+        renderTick += Math.max(-maxStep, Math.min(maxStep, (target - renderTick) * RENDER_TICK_GAIN * delta));
+    }
+
     private void sampleRemotes() {
-        double renderTick = clock.isSynced() ? clock.estimateTick(System.nanoTime()) - interpDelay : 0;
         for (int id : seats) {
             if (id == myId) continue;
             if (outPosition[id] != 0 || !snapshots.sample(id, renderTick, pose)) {
@@ -537,7 +570,7 @@ public final class RaceView {
         CarState p = predictor.predicted;
         float speed = Math.min(1.5f, Math.abs(p.speed) / (float) CarSim.MAX_SPEED);
         float k = Math.min(1f, delta * SOUND_SMOOTHING);
-        boolean steering = (lastButtons & (Buttons.LEFT | Buttons.RIGHT)) != 0;
+        boolean steering = Buttons.steer(lastButtons) != 0;
         boolean offTrack = !track.isOnTrack(p.x >> 16, p.y >> 16);
         // a slide (sideways velocity) squeals at any speed, louder the more the car is sideways
         float slide = Math.min(1f, Math.abs(p.lat) / (float) CarSim.MAX_SPEED * 3f);
@@ -714,8 +747,8 @@ public final class RaceView {
             else scene3d.placeCar(id, colorOf(id), remoteX[id], remoteY[id], remoteH[id], braking, rc != null && rc.drsOpen());
         }
         if (predictor != null) {
-            boolean braking = (lastButtons & Buttons.BRAKE) != 0;
-            float steer = ((lastButtons & Buttons.LEFT) != 0 ? 1 : 0) - ((lastButtons & Buttons.RIGHT) != 0 ? 1 : 0);
+            boolean braking = Buttons.brake(lastButtons) != 0;
+            float steer = Buttons.steer(lastButtons) / (float) Buttons.STEER_FULL;
             scene3d.setDamaged(myId, predictor.predicted.damage >= RemoteCar.DAMAGED_SHOWN);
             scene3d.setDrive(myId, Math.min(1f, Math.abs(predictor.predicted.speed) / (float) CarSim.MAX_SPEED),
                     Math.min(1f, Math.abs(predictor.predicted.lat) / (float) CarSim.MAX_SPEED * 3f));
@@ -744,7 +777,9 @@ public final class RaceView {
             scene3d.gridShot(1f - (left - GRID_SHOT_END) / len);
             return;
         }
+        int was = followed;
         followed = followedCar();
+        if (followed != was) scene3d.snapCamera();   // a new car: cut, do not swing the old car's heading round
         float x, y, h;
         if (followed < 0) {
             scene3d.overview();
@@ -918,7 +953,8 @@ public final class RaceView {
         hud.drawLowerThird(b);
         if (predictor != null && wrongWayShown) hud.drawWrongWay(b, time);
         if (predictor != null) {
-            hud.drawTelemetry(b, hudDelta, (lastButtons & Buttons.THROTTLE) != 0, (lastButtons & Buttons.BRAKE) != 0);
+            hud.drawTelemetry(b, hudDelta, Buttons.throttle(lastButtons) / (float) Buttons.PEDAL_FULL,
+                    Buttons.brake(lastButtons) / (float) Buttons.PEDAL_FULL);
             hud.drawDrs(b, drsState());
             if (track.damage) hud.drawDamage(b);
             if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());
@@ -1059,7 +1095,6 @@ public final class RaceView {
     public void drawDebug(GameRenderContext r) {
         Batch b = r.batch;
         if (track == null) return;
-        double renderTick = clock.isSynced() ? clock.estimateTick(System.nanoTime()) - interpDelay : 0;
         if (predictor != null && predictor.hasAuthoritative) {
             CarState g = predictor.lastAuthoritative;
             float[] q = fx(g.x / 65536f, g.y / 65536f);
@@ -1101,7 +1136,7 @@ public final class RaceView {
     }
 
     private int minBufferDepth() {
-        double renderTick = clock.isSynced() ? clock.estimateTick(System.nanoTime()) - interpDelay : 0;
+        double renderTick = this.renderTick;
         int min = Integer.MAX_VALUE;
         for (int id : seats) if (id != myId) min = Math.min(min, snapshots.bufferDepth(id, renderTick));
         return min == Integer.MAX_VALUE ? 0 : min;

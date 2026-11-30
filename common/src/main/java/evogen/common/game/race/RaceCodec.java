@@ -9,6 +9,10 @@ public final class RaceCodec {
     /** INPUT_CMD redundancy: each packet carries the newest 1..MAX_INPUTS inputs; the wire count is u8. */
     public static final int MAX_INPUTS = 8;
     public static final int DEFAULT_INPUT_REDUNDANCY = 3;
+    /** Bytes of one INPUT_CMD entry (seq u16 + buttons u8), and the levels an analog entry adds (pedals u8 + steer s8). */
+    public static final int INPUT_BYTES = 3, INPUT_LEVEL_BYTES = 2;
+    /** Largest INPUT_CMD body: part u8, count u8, MAX_INPUTS analog entries. */
+    public static final int MAX_INPUT_BODY = 2 + MAX_INPUTS * (INPUT_BYTES + INPUT_LEVEL_BYTES);
     private static final long TWO_PI_Q16 = 411775L;
 
     public interface Baselines { RemoteCar[] remotesAt(int tick); }
@@ -328,20 +332,38 @@ public final class RaceCodec {
         return (b.get() & 0xFF) != 0;
     }
 
+    /**
+     * INPUT_CMD body after the part byte: count u8, then per input seq u16, buttons u8 and, when the buttons
+     * byte has {@link Buttons#ANALOG}, levels u8 (throttle << 4 | brake) and steer s8. A keyboard input is the
+     * same 3 bytes as in protocol 3.
+     */
     public static void writeInput(ByteBuffer b, int[] seqs, int[] buttons, int count) {
         b.put((byte) count);
         for (int i = 0; i < count; i++) {
             b.putShort((short) seqs[i]);
-            b.put((byte) buttons[i]);
+            int in = buttons[i];
+            b.put((byte) in);
+            if (Buttons.isAnalog(in)) {
+                b.put((byte) (Buttons.throttle(in) << 4 | Buttons.brake(in)));
+                b.put((byte) Buttons.steer(in));
+            }
         }
     }
 
+    /** Reads what {@link #writeInput} wrote, each input {@link Buttons#sanitize sanitized}; 0 on a bad count or a short body. */
     public static int readInput(ByteBuffer b, int[] seqs, int[] buttons) {
         int count = b.get() & 0xFF;
-        if (count < 1 || count > MAX_INPUTS || b.remaining() < count * 3) return 0;
+        if (count < 1 || count > MAX_INPUTS) return 0;
         for (int i = 0; i < count; i++) {
+            if (b.remaining() < INPUT_BYTES) return 0;
             seqs[i] = b.getShort() & 0xFFFF;
-            buttons[i] = b.get() & 0xFF;
+            int in = b.get() & 0xFF;
+            if (Buttons.isAnalog(in)) {
+                if (b.remaining() < INPUT_LEVEL_BYTES) return 0;
+                int pedals = b.get() & 0xFF, steer = b.get();
+                in = Buttons.analog(pedals >> 4, pedals & 0xF, steer, (in & Buttons.ACTION) != 0);
+            }
+            buttons[i] = Buttons.sanitize(in);
         }
         return count;
     }

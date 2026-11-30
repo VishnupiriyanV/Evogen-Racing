@@ -134,7 +134,7 @@ public final class RacePredictor {
         if (lastProcessed != 0xFFFF) {
             while (pendCount > 0 && !Seq.isMoreRecent(pendSeq[pendStart], lastProcessed)) popFront();
         }
-        int bx = predicted.x, by = predicted.y;
+        int bx = predicted.x, by = predicted.y, bh = predicted.heading;
         predicted.copyFrom(authoritative);
         loadRemotes();
         for (int i = 0; i < pendCount; i++) {
@@ -145,8 +145,11 @@ public final class RacePredictor {
         float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;
         lastCorrectionPx = (float) Math.sqrt(dx * dx + dy * dy);
         maxCorrectionPx = Math.max(maxCorrectionPx, lastCorrectionPx);
+        // the drawn car lerps previous -> predicted; moving both by the correction keeps the in-between frames
+        // consistent with the view's eased offset (a heading left behind popped the car and the chase camera)
         previous.x += predicted.x - bx;
         previous.y += predicted.y - by;
+        previous.heading = (previous.heading + predicted.heading - bh) & 0xFFFF;
     }
 
     /**

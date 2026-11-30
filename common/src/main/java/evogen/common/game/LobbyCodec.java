@@ -10,8 +10,9 @@ public final class LobbyCodec {
      * 2: session key in WELCOME, cookie in JOIN_REQ, AUTH trailer.
      * 3: PlayerInfo flags carry the team, SET_TEAM; HELLO flags byte gains bit1 spectator,
      *    LOBBY_STATE ends with the spectator count.
+     * 4: INPUT_CMD entries may carry analog levels (Buttons.ANALOG).
      */
-    public static final int PROTO_VERSION = 3;
+    public static final int PROTO_VERSION = 4;
     public static final int HELLO_BOT = 1, HELLO_SPECTATOR = 1 << 1;
 
     public static final int PHASE_LOBBY = 0;

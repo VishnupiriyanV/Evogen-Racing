@@ -22,16 +22,24 @@ import evogen.common.game.race.Buttons;
 import evogen.common.util.Log;
 
 /**
- * Gamepads through gdx-controllers (input only). On track a pad gives the same digital
- * {@link Buttons} bits as the keyboard: right trigger / A = throttle, left trigger / B / X = brake,
- * left stick (with a deadzone) or D-pad = steer, right bumper / Y = DRS, left bumper = look behind, Back = vote to end qualifying. Analogue steering would
- * change the simulation, so the stick is thresholded. In menus the D-pad (or stick) moves a focus ring
+ * Gamepads through gdx-controllers (input only). On track a pad is analog ({@link Buttons#analog}): how far the
+ * right trigger is pressed sets the throttle level, the left trigger the brake level, the left stick the steering
+ * level; A = full throttle, B / X = full brake, D-pad = full lock, right bumper / Y = DRS, left bumper = look
+ * behind, Back = vote to end qualifying. In menus the D-pad (or stick) moves a focus ring
  * between Scene2D buttons and A clicks; B is Esc while a menu is showing, Start is Esc while none is
  * (on track: opens the pause menu). Everything runs on the render thread.
  */
 public final class GamepadInput {
     public static final float STEER_DEADZONE = 0.25f;
     public static final float TRIGGER_THRESHOLD = 0.3f;
+    /**
+     * Analog mapping. Below the deadzone a stick or trigger reads 0 (worn sticks rest off centre, triggers rest a
+     * little pressed); the rest of the travel is rescaled to the full range, and the last bit of travel is full
+     * (a trigger that never quite reads 1.0 still gives full throttle). The stick is curved (level = x^1.5) so
+     * small corrections at speed are finer than full lock.
+     */
+    public static final float ANALOG_STEER_DEADZONE = 0.10f, ANALOG_TRIGGER_DEADZONE = 0.06f, ANALOG_SATURATION = 0.04f;
+    public static final float STEER_CURVE = 1.5f;
     /** Jamepad (desktop) reports the triggers as axes 4 and 5 and has no L2/R2 buttons. */
     private static final int AXIS_TRIGGER_LEFT = 4, AXIS_TRIGGER_RIGHT = 5;
     private static final float REPEAT_DELAY = 0.40f, REPEAT_EVERY = 0.15f;
@@ -57,7 +65,7 @@ public final class GamepadInput {
         @Override public int buttons() {
             int b = 0;
             Array<Controller> pads = pads();
-            for (int i = 0; i < pads.size; i++) b |= GamepadInput.buttons(pads.get(i));
+            for (int i = 0; i < pads.size; i++) b = Buttons.merge(b, GamepadInput.buttons(pads.get(i)));
             return b;
         }
 
@@ -143,7 +151,7 @@ public final class GamepadInput {
         float stick = c.getAxis(m.axisLeftX);
         float throttle = trigger(c, m.buttonR2, AXIS_TRIGGER_RIGHT);
         float brake = trigger(c, m.buttonL2, AXIS_TRIGGER_LEFT);
-        return toButtons(stick, throttle, brake,
+        return toInput(stick, throttle, brake,
                 c.getButton(m.buttonDpadLeft), c.getButton(m.buttonDpadRight),
                 c.getButton(m.buttonA), c.getButton(m.buttonB) || c.getButton(m.buttonX),
                 c.getButton(m.buttonR1) || c.getButton(m.buttonY));
@@ -175,7 +183,28 @@ public final class GamepadInput {
         return axis < c.getAxisCount() ? c.getAxis(axis) : 0f;
     }
 
-    /** Pure mapping from pad state to the digital buttons the protocol carries. */
+    /**
+     * Pure mapping from pad state to the analog input the protocol carries; 0 for an idle pad (so a pad lying
+     * on the desk never turns the keyboard's input analog). Buttons and the D-pad give full levels.
+     */
+    public static int toInput(float stickX, float throttleAxis, float brakeAxis, boolean dpadLeft, boolean dpadRight,
+                              boolean throttleButton, boolean brakeButton, boolean drsButton) {
+        int throttle = throttleButton ? Buttons.PEDAL_FULL : Math.round(travel(throttleAxis, ANALOG_TRIGGER_DEADZONE) * Buttons.PEDAL_FULL);
+        int brake = brakeButton ? Buttons.PEDAL_FULL : Math.round(travel(brakeAxis, ANALOG_TRIGGER_DEADZONE) * Buttons.PEDAL_FULL);
+        float x = travel(Math.abs(stickX), ANALOG_STEER_DEADZONE);
+        int steer = Math.round((float) Math.pow(x, STEER_CURVE) * Buttons.STEER_FULL) * (stickX < 0 ? 1 : -1);   // + = left
+        if (dpadLeft != dpadRight) steer = dpadLeft ? Buttons.STEER_FULL : -Buttons.STEER_FULL;
+        if (throttle == 0 && brake == 0 && steer == 0 && !drsButton) return 0;
+        return Buttons.analog(throttle, brake, steer, drsButton);
+    }
+
+    /** 0..1 of the travel past the deadzone; negative rest values (some backends report triggers as -1..1) read 0. */
+    static float travel(float axis, float deadzone) {
+        if (Float.isNaN(axis)) return 0;
+        return Math.max(0f, Math.min(1f, (axis - deadzone) / (1f - deadzone - ANALOG_SATURATION)));
+    }
+
+    /** Digital thresholds of the same pad state (the meaning the pad had before analog input). */
     public static int toButtons(float stickX, float throttleAxis, float brakeAxis, boolean dpadLeft, boolean dpadRight,
                                 boolean throttleButton, boolean brakeButton, boolean drsButton) {
         int b = 0;

@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.g3d.Material;
 import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.DepthTestAttribute;
 import com.badlogic.gdx.graphics.g3d.attributes.IntAttribute;
 import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute;
 import com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder;
@@ -40,6 +41,8 @@ final class TrackDressing {
     private static final Color LINE = Color.valueOf("E6E6EA");
     private static final float PAINT_GLOW = 0.3f;
     private static final float LED_GLOW_ALPHA = 0.08f, POOL_OPACITY = 0.28f;
+    /** The LED wash on the ground sat 0.004 above the gravel and z-fought with it at a distance. */
+    private static final float LED_GLOW_LIFT = 0.02f;
 
     private final CircuitGeometry g;
     private final RaceTextures tex;
@@ -275,23 +278,26 @@ final class TrackDressing {
         for (int i = 0; i < g.n; i++) {
             int j = wrap(i + 1);
             if (wallPos[i] && wallPos[j]) {
-                quad(glow, g.ox(i, barrierPos[i] - LED_GLOW_W), Y_GRAVEL + 0.004f, g.oz(i, barrierPos[i] - LED_GLOW_W),
-                        g.ox(i, barrierPos[i]), Y_GRAVEL + 0.004f, g.oz(i, barrierPos[i]),
-                        g.ox(j, barrierPos[j]), Y_GRAVEL + 0.004f, g.oz(j, barrierPos[j]),
-                        g.ox(j, barrierPos[j] - LED_GLOW_W), Y_GRAVEL + 0.004f, g.oz(j, barrierPos[j] - LED_GLOW_W), 0, 1, 0);
+                quad(glow, g.ox(i, barrierPos[i] - LED_GLOW_W), Y_GRAVEL + LED_GLOW_LIFT, g.oz(i, barrierPos[i] - LED_GLOW_W),
+                        g.ox(i, barrierPos[i]), Y_GRAVEL + LED_GLOW_LIFT, g.oz(i, barrierPos[i]),
+                        g.ox(j, barrierPos[j]), Y_GRAVEL + LED_GLOW_LIFT, g.oz(j, barrierPos[j]),
+                        g.ox(j, barrierPos[j] - LED_GLOW_W), Y_GRAVEL + LED_GLOW_LIFT, g.oz(j, barrierPos[j] - LED_GLOW_W), 0, 1, 0);
             }
             if (wallNeg[i] && wallNeg[j]) {
-                quad(glow, g.ox(i, -barrierNeg[i]), Y_GRAVEL + 0.004f, g.oz(i, -barrierNeg[i]),
-                        g.ox(i, -barrierNeg[i] + LED_GLOW_W), Y_GRAVEL + 0.004f, g.oz(i, -barrierNeg[i] + LED_GLOW_W),
-                        g.ox(j, -barrierNeg[j] + LED_GLOW_W), Y_GRAVEL + 0.004f, g.oz(j, -barrierNeg[j] + LED_GLOW_W),
-                        g.ox(j, -barrierNeg[j]), Y_GRAVEL + 0.004f, g.oz(j, -barrierNeg[j]), 0, 1, 0);
+                quad(glow, g.ox(i, -barrierNeg[i]), Y_GRAVEL + LED_GLOW_LIFT, g.oz(i, -barrierNeg[i]),
+                        g.ox(i, -barrierNeg[i] + LED_GLOW_W), Y_GRAVEL + LED_GLOW_LIFT, g.oz(i, -barrierNeg[i] + LED_GLOW_W),
+                        g.ox(j, -barrierNeg[j] + LED_GLOW_W), Y_GRAVEL + LED_GLOW_LIFT, g.oz(j, -barrierNeg[j] + LED_GLOW_W),
+                        g.ox(j, -barrierNeg[j]), Y_GRAVEL + LED_GLOW_LIFT, g.oz(j, -barrierNeg[j]), 0, 1, 0);
             }
         }
     }
 
     private void buildPools(ModelBuilder mb, float[] pools) {
         Material m = new Material(TextureAttribute.createDiffuse(tex.lightPool), ColorAttribute.createDiffuse(Color.WHITE),
-                new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE, POOL_OPACITY), IntAttribute.createCullFace(GL20.GL_NONE));
+                new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE, POOL_OPACITY), IntAttribute.createCullFace(GL20.GL_NONE),
+                // overlapping pools lie in one plane: with depth writes on, whether the second one added its light
+                // depended on per-pixel depth rounding, so the overlaps sparkled as the camera moved
+                new DepthTestAttribute(GL20.GL_LEQUAL, false));
         MeshPartBuilder p = part(mb, "pools", GL20.GL_TRIANGLES, UV_ATTRS, m);
         for (int k = 0; k + 2 < pools.length; k += 3) {
             float x = pools[k], z = pools[k + 1], r = pools[k + 2];

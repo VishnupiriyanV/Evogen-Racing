@@ -9,7 +9,7 @@
 --   evogen_lobby.type == 0x52          lobby state        evogen.event.code == 2   lap times
 --   evogen.part == 2 && evogen.chan == 3   race realtime traffic
 -- Non-default ports: Decode As... > UDP port > EVOGEN (or EVOGEN_LOBBY for TCP).
--- Written for protocol version 3. Works on Lua 5.1-5.4 (no bit library).
+-- Written for protocol version 4. Works on Lua 5.1-5.4 (no bit library).
 
 local UDP_PORT, TCP_PORT = 47000, 47001
 
@@ -324,6 +324,12 @@ body[0x30] = function(buf, r, t)
     local s, b = buf(r.off, 2):uint(), buf(r.off + 2, 1):uint()
     local e = t:add(p, buf(r.off, 3), string.format("Input %d: %s", s, buttons_text(b)))
     r:u(f.iseq, 2, e); r:u(f.btns, 1, e)
+    if b % 128 >= 64 then   -- bit6 ANALOG: levels u8 (throttle << 4 | brake), steer s8
+      if not r:has(2) then break end
+      local lv, st = buf(r.off, 1):uint(), buf(r.off + 1, 1):int()
+      e:add(p, buf(r.off, 2), string.format("Analog: throttle %d/15, brake %d/15, steer %d", math.floor(lv / 16), lv % 16, st))
+      r.off = r.off + 2
+    end
     first = first or string.format("seq %d %s", s, buttons_text(b))
   end
   return string.format("%d inputs, newest %s", n, first or "?")

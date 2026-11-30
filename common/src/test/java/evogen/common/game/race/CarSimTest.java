@@ -26,6 +26,56 @@ class CarSimTest {
         return s.hash();
     }
 
+    /** The same inputs as full analog levels. */
+    static int[] asAnalog(int[] in) {
+        int[] out = new int[in.length];
+        for (int i = 0; i < in.length; i++) {
+            int b = in[i];
+            out[i] = Buttons.analog(Buttons.throttle(b), Buttons.brake(b), Buttons.steer(b), (b & Buttons.ACTION) != 0);
+        }
+        return out;
+    }
+
+    @Test void fullAnalogLevelsDriveExactlyLikeButtons() {
+        int[] in = inputs(42, 600);
+        assertEquals(run(in), run(asAnalog(in)));
+    }
+
+    private static CarState straight(int input, int ticks) {
+        CarState s = new CarState();
+        s.reset(Tracks.NEON_LOOP, 0);
+        for (int i = 0; i < ticks; i++) CarSim.step(s, input, false, Tracks.NEON_LOOP);
+        return s;
+    }
+
+    @Test void partThrottleAcceleratesSlowerAndHoldsAPartOfTopSpeed() {
+        CarState half = straight(Buttons.analog(8, 0, 0, false), 4);
+        CarState full = straight(Buttons.THROTTLE, 4);
+        assertTrue(half.speed < full.speed, half.speed + " vs " + full.speed);
+        CarState held = straight(Buttons.analog(5, 0, 0, false), 90);
+        int limit = (int) ((long) CarSim.MAX_SPEED * 5 / Buttons.PEDAL_FULL);
+        assertTrue(Math.abs(held.speed - limit) <= CarSim.ACCEL, "held near " + limit + ", was " + held.speed);
+    }
+
+    @Test void partBrakeSlowsLessThanFullBrake() {
+        CarState a = straight(Buttons.THROTTLE, 30), b = new CarState();
+        b.copyFrom(a);
+        CarSim.step(a, Buttons.analog(0, 5, 0, false), false, Tracks.NEON_LOOP);
+        CarSim.step(b, Buttons.BRAKE, false, Tracks.NEON_LOOP);
+        assertTrue(a.speed > b.speed);
+    }
+
+    @Test void halfLockTurnsAboutHalfAsMuch() {
+        CarState a = straight(Buttons.THROTTLE, 30), b = new CarState();
+        b.copyFrom(a);
+        int h0 = a.heading;
+        CarSim.step(a, Buttons.analog(Buttons.PEDAL_FULL, 0, 64, false), false, Tracks.NEON_LOOP);
+        CarSim.step(b, Buttons.THROTTLE | Buttons.LEFT, false, Tracks.NEON_LOOP);
+        int half = (short) (a.heading - h0), full = (short) (b.heading - h0);
+        assertTrue(full > 0 && half > 0);
+        assertEquals(full * 64 / Buttons.STEER_FULL, half, 1);
+    }
+
     @Test void sixHundredInputsAreDeterministic() {
         int[] in = inputs(42, 600);
         assertEquals(run(in), run(in));
