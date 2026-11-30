@@ -251,9 +251,8 @@ def pine(name, height, seed):
 
 
 if __name__ == "__main__":
-    grandstand()
-    garage()
-    garage_office()
+    # grandstand, garage and garageOffice are now built in Blender by tools/make_env.py (same footprints); the
+    # simple versions here are kept as a reference and are no longer written
     floodlight_post()
     pine("pine", 1.5, 11)
     pine("pineSmall", 1.07, 23)
