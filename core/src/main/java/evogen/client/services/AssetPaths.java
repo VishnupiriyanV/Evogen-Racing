@@ -23,8 +23,8 @@ public final class AssetPaths {
     public static final String MODEL_PIT_GARAGE = "models/race/garage.obj", MODEL_PIT_OFFICE = "models/race/garageOffice.obj";
     public static final String MODEL_GRANDSTAND = "models/race/grandstand.obj", MODEL_LAMP_POST = "models/race/floodlightPost.obj";
     public static final String MODEL_TREE = "models/race/pine.obj", MODEL_TREE_SMALL = "models/race/pineSmall.obj";
-    public static final String CAR_MODEL = "models/race/f2002/f2002.obj";
-    public static final String CAR_LIVERY = "models/race/f2002/livery.png";
+    public static final String CAR_MODEL = "models/race/evo26/evo26.obj";
+    public static final String CAR_LIVERY = "models/race/evo26/livery.png";
     public static final String CAR_FALLBACK = "models/race/raceCarWhite.obj";
     public static final String LOGO_SYMBOL = "brand/png/evogen-symbol-512.png";
     public static final String LOGO_STACKED = "brand/png/evogen-stacked-1200.png";

@@ -56,6 +56,14 @@ public final class RaceScene3D implements Disposable {
     private static final int MAX = evogen.common.game.GameConstants.MAX_PLAYERS;
     private final ModelInstance[] cars = new ModelInstance[MAX];
     private final ModelInstance[] brakeLight = new ModelInstance[MAX], wingLight = new ModelInstance[MAX];
+    /**
+     * Built-in brake lights: a car model with a material named {@link #BRAKE_LENS} (evo26: rain light and rear-wing
+     * endplate LEDs) has it lit while braking instead of the add-on light bar. LENS_Y/Z is the rain light in model units.
+     */
+    static final String BRAKE_LENS = "brakelight";
+    private static final float LENS_Y = 0.075f, LENS_Z = 0.653f, LENS_GLOW_BACK = 0.04f, LENS_GLOW = 0.55f;
+    private final com.badlogic.gdx.graphics.g3d.Material[] lens = new com.badlogic.gdx.graphics.g3d.Material[MAX];
+    private final ColorAttribute[] lensGlow = new ColorAttribute[MAX];
     private final ModelInstance[] brakeOff = new ModelInstance[MAX], wingOff = new ModelInstance[MAX];
     private final ModelInstance[] halo = new ModelInstance[MAX];
     private ModelInstance ghost;
@@ -498,6 +506,13 @@ public final class RaceScene3D implements Disposable {
         ModelInstance inst = models.teamCar(colorIdx);
         cars[id] = inst;
         findFrontWheels(id, inst);
+        lens[id] = null;
+        for (com.badlogic.gdx.graphics.g3d.Material m : inst.materials) {
+            if (!BRAKE_LENS.equals(m.id)) continue;
+            lensGlow[id] = ColorAttribute.createEmissive(Color.BLACK);
+            m.set(lensGlow[id]);
+            lens[id] = m;
+        }
         return inst;
     }
 
@@ -583,14 +598,24 @@ public final class RaceScene3D implements Disposable {
                 .scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
         frame.add(c);
         casters.add(c);
-        attach(braking ? brakeLight[id] : brakeOff[id], c, 0, BRAKE_Y, BRAKE_Z);
-        attach(braking ? wingLight[id] : wingOff[id], c, 0, WING_LIGHT_Y, WING_Z);
-        if (braking) attach(halo[id], c, 0, BRAKE_Y, BRAKE_Z + 0.05f);
-        fx.blob(id, c);
-        if (braking) {
-            tmp.set(0, BRAKE_Y, BRAKE_Z + 0.1f).mul(c.transform);
-            fx.glow(tmp.x, tmp.y, tmp.z, BRAKE_GLOW, BRAKE_ON, BRAKE_GLOW_ALPHA);
+        if (lens[id] != null) {
+            // the car's own rain light and endplate LEDs light up; a soft glow sits just behind the rain light
+            lensGlow[id].color.set(braking ? BRAKE_ON : Color.BLACK);
+            if (braking) {
+                tmp.set(0, LENS_Y, LENS_Z + LENS_GLOW_BACK).mul(c.transform);
+                fx.glow(tmp.x, tmp.y, tmp.z, LENS_GLOW, BRAKE_ON, BRAKE_GLOW_ALPHA);
+            }
+        } else {
+            // a fallback car without built-in lights carries the old add-on light bar
+            attach(braking ? brakeLight[id] : brakeOff[id], c, 0, BRAKE_Y, BRAKE_Z);
+            attach(braking ? wingLight[id] : wingOff[id], c, 0, WING_LIGHT_Y, WING_Z);
+            if (braking) attach(halo[id], c, 0, BRAKE_Y, BRAKE_Z + 0.05f);
+            if (braking) {
+                tmp.set(0, BRAKE_Y, BRAKE_Z + 0.1f).mul(c.transform);
+                fx.glow(tmp.x, tmp.y, tmp.z, BRAKE_GLOW, BRAKE_ON, BRAKE_GLOW_ALPHA);
+            }
         }
+        fx.blob(id, c);
         if (driven[id]) {
             boolean sliding = driveSlide[id] > SLIDE_SKID;
             boolean hardBrake = braking && driveSpeed[id] > BRAKE_SKID_SPEED;
