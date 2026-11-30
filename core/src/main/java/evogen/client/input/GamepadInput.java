@@ -25,7 +25,7 @@ import evogen.common.util.Log;
  * Gamepads through gdx-controllers (input only). On track a pad is analog ({@link Buttons#analog}): how far the
  * right trigger is pressed sets the throttle level, the left trigger the brake level, the left stick the steering
  * level; A = full throttle, B / X = full brake, D-pad = full lock, right bumper / Y = DRS, left bumper = look
- * behind, Back = vote to end qualifying. In menus the D-pad (or stick) moves a focus ring
+ * behind, D-pad up = next camera, Back = vote to end qualifying. In menus the D-pad (or stick) moves a focus ring
  * between Scene2D buttons and A clicks; B is Esc while a menu is showing, Start is Esc while none is
  * (on track: opens the pause menu). Everything runs on the render thread.
  */
@@ -81,6 +81,12 @@ public final class GamepadInput {
             return false;
         }
 
+        @Override public boolean cameraHeld() {
+            Array<Controller> pads = pads();
+            for (int i = 0; i < pads.size; i++) if (GamepadInput.cameraHeld(pads.get(i))) return true;
+            return false;
+        }
+
         @Override public void rumble(int millis, float strength) {
             Array<Controller> pads = pads();
             for (int i = 0; i < pads.size; i++) GamepadInput.vibrate(pads.get(i), millis, strength);
@@ -108,6 +114,11 @@ public final class GamepadInput {
             @Override public boolean lookBackHeld() {
                 Controller c = mine();
                 return c != null && GamepadInput.lookBackHeld(c);
+            }
+
+            @Override public boolean cameraHeld() {
+                Controller c = mine();
+                return c != null && GamepadInput.cameraHeld(c);
             }
 
             @Override public void rumble(int millis, float strength) {
@@ -177,7 +188,13 @@ public final class GamepadInput {
         return b != ControllerMapping.UNDEFINED && c.getButton(b);
     }
 
-    /** Left bumper held = look behind. */
+    /** D-pad up = next camera (free on track: left and right steer). */
+    static boolean cameraHeld(Controller c) {
+        int b = c.getMapping().buttonDpadUp;
+        return b != ControllerMapping.UNDEFINED && c.getButton(b);
+    }
+
+        /** Left bumper held = look behind. */
     static boolean lookBackHeld(Controller c) {
         int b = c.getMapping().buttonL1;
         return b != ControllerMapping.UNDEFINED && c.getButton(b);

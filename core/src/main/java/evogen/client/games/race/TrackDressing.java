@@ -309,8 +309,52 @@ final class TrackDressing {
         }
     }
 
+    /**
+     * Ground strips (road, lines, kerbs) are offset from the centreline with mitred normals and a per-vertex limit.
+     * Plain unit normals fall short on the outside of a sharp corner (the strips left a notch) and on the inside of a
+     * corner tighter than the offset an edge turns back on itself and its quad folds into a bowtie (kerbs at chicanes
+     * showed red triangles crossing the white blocks). The limit is shared by both segments at a vertex, so strips
+     * stay joined: on the inside of a hairpin the kerb narrows to a point instead of folding.
+     */
+    private static final float FOLD_KEEP = 0.2f, MITER_MAX = 2.5f;
+    private float[] miterX, miterZ, posLimit, negLimit;
+
+    private void ensureOffsets() {
+        if (miterX != null) return;
+        int n = g.n;
+        miterX = new float[n];
+        miterZ = new float[n];
+        for (int i = 0; i < n; i++) {
+            int j = wrap(i + 1);
+            float ex = g.x[j] - g.x[i], ez = g.z[j] - g.z[i];
+            float len = (float) Math.hypot(ex, ez);
+            float cos = len < 1e-6f ? 1f : (g.nx[i] * -ez + g.nz[i] * ex) / len;   // vertex normal against the segment's
+            float m = 1f / Math.max(1f / MITER_MAX, Math.abs(cos));
+            miterX[i] = g.nx[i] * m;
+            miterZ[i] = g.nz[i] * m;
+        }
+        posLimit = new float[n];
+        negLimit = new float[n];
+        for (int i = 0; i < n; i++) {
+            int h = wrap(i - 1 + n), j = wrap(i + 1);
+            posLimit[i] = Math.min(segmentLimit(h, i, 1f), segmentLimit(i, j, 1f));
+            negLimit[i] = Math.min(segmentLimit(h, i, -1f), segmentLimit(i, j, -1f));
+        }
+    }
+
+    /** The largest offset on one side (sign) at which segment i -> j keeps FOLD_KEEP of its length. */
+    private float segmentLimit(int i, int j, float sign) {
+        float ex = g.x[j] - g.x[i], ez = g.z[j] - g.z[i];
+        float k = ((miterX[j] - miterX[i]) * ex + (miterZ[j] - miterZ[i]) * ez) * sign;
+        if (k >= 0) return Float.MAX_VALUE;
+        return (1f - FOLD_KEEP) * (ex * ex + ez * ez) / -k;
+    }
+
+    private float clampAt(int i, float d) { return Math.max(-negLimit[i], Math.min(posLimit[i], d)); }
+
     private void strip(MeshPartBuilder p, int i, float t0, float t1, float da, float db, float ya, float yb, float tile) {
         int j = wrap(i + 1);
+        ensureOffsets();
         float d0 = g.dist[i], d1 = i + 1 < g.n ? g.dist[i + 1] : g.length;
         float s0 = (d0 + (d1 - d0) * t0) / tile, s1 = (d0 + (d1 - d0) * t1) / tile;
         float ua = da / tile, ub = db / tile;
@@ -321,8 +365,10 @@ final class TrackDressing {
         rect(p);
     }
 
-    private float lx(int i, int j, float t, float d) { return g.ox(i, d) + (g.ox(j, d) - g.ox(i, d)) * t; }
-    private float lz(int i, int j, float t, float d) { return g.oz(i, d) + (g.oz(j, d) - g.oz(i, d)) * t; }
+    private float sx(int i, float d) { return g.x[i] + miterX[i] * clampAt(i, d); }
+    private float sz(int i, float d) { return g.z[i] + miterZ[i] * clampAt(i, d); }
+    private float lx(int i, int j, float t, float d) { return sx(i, d) + (sx(j, d) - sx(i, d)) * t; }
+    private float lz(int i, int j, float t, float d) { return sz(i, d) + (sz(j, d) - sz(i, d)) * t; }
 
     private void vertical(MeshPartBuilder p, int i, int j, float di, float dj, float y0, float y1, int face) {
         float fx = g.nx[i] * face, fz = g.nz[i] * face;

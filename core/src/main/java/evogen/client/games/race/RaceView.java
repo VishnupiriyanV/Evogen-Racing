@@ -431,7 +431,13 @@ public final class RaceView {
         boolean held = input.voteHeld();
         if (held && !voteWas) toggleSkipVote();
         voteWas = held;
+        // the pad's camera button (D-pad up) cycles the camera like C
+        boolean cam = input.cameraHeld();
+        if (cam && !cameraWas && !spectator) cycleCamera();
+        cameraWas = cam;
     }
+
+    private boolean cameraWas;
 
     private void onSkipVotes(int[] v) {
         skipVotes = v[0];
