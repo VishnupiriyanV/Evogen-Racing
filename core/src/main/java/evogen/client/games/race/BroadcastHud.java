@@ -426,7 +426,7 @@ final class BroadcastHud {
     private final StringBuilder tyreText = new StringBuilder(24);
 
     /** Compound letter in its colour, wear in percent with a bar, and BOX / the stop's countdown. */
-    void drawTyres(Batch b, int compound, int wornPct, boolean boxing, int stopTicks, float time) {
+    void drawTyres(Batch b, int compound, int wornPct, boolean boxing, int stopTicks, float time, int batteryPct) {
         Color c = COMPOUND[Math.max(0, Math.min(COMPOUND.length - 1, compound))];
         rect(b, TEL_X, TYRE_Y, TEL_W, TYRE_H, PANEL, 0.9f);
         rect(b, TEL_X + 6, TYRE_Y + 4, 16, 16, c, 1f);
@@ -438,6 +438,8 @@ final class BroadcastHud {
         if (stopTicks > 0) tyreText.append("STOP ").append((stopTicks + 29) / 30).append('s');
         else if (boxing) tyreText.append("BOX");
         else tyreText.append(Math.min(999, wornPct)).append('%');
+        // ERS battery: a thin cyan bar along the panel's foot
+        rect(b, TEL_X, TYRE_Y, TEL_W * Math.max(0, Math.min(100, batteryPct)) / 100f, 3, Palette.NEON_CYAN, 0.9f);
         boolean blink = boxing && stopTicks == 0 && (int) (time * 3) % 2 == 0;
         fonts.draw(b, FontStyle.MONO_14, tyreText, TEL_X + TEL_W - 8, TYRE_Y + 17, boxing || stopTicks > 0 ? (blink ? Palette.TEXT : LIVE_RED) : GREY, Align.right);
         b.setColor(Color.WHITE);

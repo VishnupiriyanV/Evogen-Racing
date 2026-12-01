@@ -109,7 +109,11 @@ public final class RaceDriver {
             if (steer != 0) return Buttons.analog(0, TRAIL_BRAKE, steer * Buttons.STEER_FULL, false) | boxCall(s);
             b |= Buttons.BRAKE;
         }
-        else if (speed < target) b |= Buttons.THROTTLE | Buttons.ACTION;
+        else if (speed < target) {
+            // ACTION opens DRS where allowed; with the tyre rule it also spends ERS, so only on a straight
+            boolean deploy = !track.tyres || s.speed > CarSim.MAX_SPEED * 85L / 100;
+            b |= Buttons.THROTTLE | (deploy ? Buttons.ACTION : 0);
+        }
         return b | boxCall(s);
     }
 

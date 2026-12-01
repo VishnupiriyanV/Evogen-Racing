@@ -193,14 +193,17 @@ public final class CarSim {
         // part throttle holds a part of top speed: above it the car coasts as if off the throttle
         boolean held = thrL < Buttons.PEDAL_FULL && s.speed > (int) ((long) MAX_SPEED * thrL / Buttons.PEDAL_FULL);
         int before = s.speed;
+        boolean ers = Ers.deploying(s, t, buttons, thr && !brk);
         if (thr && !brk && !held) {
             int accel = engine(s.speed);
+            if (ers) accel += Ers.ACCEL_BOOST;
             if (t.tyres) accel = (int) (((long) accel * Tyres.factor(s.compound, s.wear)) >> 16);
             if (t.weather == Track.WET) accel = (int) (((long) accel * WET_TRACTION) >> 16);
             if (s.damage != 0) accel = damaged(accel, s.damage, DAMAGE_ACCEL_LOSS_PCT);
             s.speed += accel * thrL / Buttons.PEDAL_FULL;
         } else if (brk && !thr) {
             s.speed -= ((s.speed > 0) ? BRAKE : ACCEL) * brkL / Buttons.PEDAL_FULL;
+            if (t.tyres && s.speed >= 0) Ers.harvest(s, before);
         } else {
             s.speed = Fixed.approachZero(s.speed, onTrack ? FRICTION : OFFTRACK_FRICTION);
         }
@@ -208,6 +211,10 @@ public final class CarSim {
         if (!drsAllowed || brk || s.finished) s.drsOpen = false;
         else if ((buttons & Buttons.ACTION) != 0) s.drsOpen = true;
         int top = s.drsOpen ? DRS_MAX_SPEED : MAX_SPEED;
+        if (ers) {
+            top = top * Ers.TOP_PCT / 100;
+            s.battery -= Ers.DRAIN;
+        }
         if (towFactor != Slipstream.NONE) top = (int) (((long) top * towFactor) >> 16);
         if (s.damage != 0) top = damaged(top, s.damage, DAMAGE_TOP_LOSS_PCT);
         if (t.tyres) top = (int) (((long) top * Tyres.topFactor(s.compound, s.wear)) >> 16);

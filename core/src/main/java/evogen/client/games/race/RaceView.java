@@ -1084,7 +1084,7 @@ public final class RaceView {
             if (track.tyres) {
                 CarState own = predictor.predicted;
                 hud.drawTyres(b, own.compound, evogen.common.game.race.Tyres.wornPct(own.wear),
-                        (own.pitFlags & CarState.PIT_REQUESTED) != 0, own.pitStop, time);
+                        (own.pitFlags & CarState.PIT_REQUESTED) != 0, own.pitStop, time, evogen.common.game.race.Ers.percent(own.battery));
             }
             if (track.damage) hud.drawDamage(b);
             if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());

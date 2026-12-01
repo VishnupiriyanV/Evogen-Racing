@@ -93,11 +93,13 @@ public final class RaceCodec {
     public static final int OWN_EXT_LEN = 4, OWN_EXT_LEN_DAMAGE = 5;
     /** With the tyre rule, after damage: compound u8, wear i32 (Q16.16), pitStop u8 (ticks left), pitFlags u8. */
     public static final int OWN_EXT_LEN_TYRES = 12;
+    /** Then ERS: battery i32. */
+    public static final int OWN_EXT_LEN_ERS = 16;
 
     private static void writeOwnExtension(ByteBuffer b, CarState s) {
         boolean tyres = s.tyreState();
         if (s.lat == 0 && s.damage == 0 && !tyres) return;
-        b.put((byte) (tyres ? OWN_EXT_LEN_TYRES : s.damage != 0 ? OWN_EXT_LEN_DAMAGE : OWN_EXT_LEN));
+        b.put((byte) (tyres ? OWN_EXT_LEN_ERS : s.damage != 0 ? OWN_EXT_LEN_DAMAGE : OWN_EXT_LEN));
         b.putInt(s.lat);
         if (s.damage != 0 || tyres) b.put((byte) s.damage);
         if (tyres) {
@@ -105,6 +107,7 @@ public final class RaceCodec {
             b.putInt(s.wear);
             b.put((byte) s.pitStop);
             b.put((byte) s.pitFlags);
+            b.putInt(s.battery);
         }
     }
 
@@ -120,6 +123,7 @@ public final class RaceCodec {
             s.pitStop = b.get() & 0xFF;
             s.pitFlags = b.get() & 0xFF;
         }
+        if (end - start >= OWN_EXT_LEN_ERS) s.battery = Math.max(0, Math.min(Ers.BATTERY_MAX, b.getInt()));
         b.position(end);
     }
 

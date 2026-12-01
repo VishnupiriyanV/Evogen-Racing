@@ -19,11 +19,13 @@ public final class CarState {
     public int slot = -1;
     /** The tyre rule ({@link Tyres}): compound, wear (Q16.16 of 1/10000 of its life), ticks left of a pit stop, flags. */
     public int compound, wear, pitStop, pitFlags;
+    /** ERS (with the tyre rule): energy in the battery, 0..{@link Ers#BATTERY_MAX}; it starts full. */
+    public int battery;
     /** pitFlags: the driver asked to box; the stop is done (the car drives out). */
     public static final int PIT_REQUESTED = 1, PIT_SERVED = 1 << 1;
 
     /** True when any tyre-rule field is set (sent in the own-car extension, part of the hash). */
-    public boolean tyreState() { return compound != 0 || wear != 0 || pitStop != 0 || pitFlags != 0; }
+    public boolean tyreState() { return compound != 0 || wear != 0 || pitStop != 0 || pitFlags != 0 || battery != 0; }
 
     public void reset(Track t, int slot) {
         x = t.startX[slot] << 16;
@@ -41,13 +43,14 @@ public final class CarState {
         wear = 0;
         pitStop = 0;
         pitFlags = 0;
+        battery = t.tyres ? Ers.BATTERY_MAX : 0;
     }
 
     public void copyFrom(CarState o) {
         x = o.x; y = o.y; heading = o.heading; speed = o.speed; lat = o.lat;
         lap = o.lap; nextCp = o.nextCp; finished = o.finished; drsOpen = o.drsOpen;
         damage = o.damage;
-        compound = o.compound; wear = o.wear; pitStop = o.pitStop; pitFlags = o.pitFlags;
+        compound = o.compound; wear = o.wear; pitStop = o.pitStop; pitFlags = o.pitFlags; battery = o.battery;
     }
 
     public long hash() {
@@ -57,7 +60,7 @@ public final class CarState {
         h = h * 31 + lap; h = h * 31 + nextCp; h = h * 31 + (finished ? 1 : 0);
         if (damage != 0) h = h * 31 + damage;   // an undamaged car keeps the pinned hash
         if (tyreState()) {                       // so does a car without the tyre rule
-            h = h * 31 + compound; h = h * 31 + wear; h = h * 31 + pitStop; h = h * 31 + pitFlags;
+            h = h * 31 + compound; h = h * 31 + wear; h = h * 31 + pitStop; h = h * 31 + pitFlags; h = h * 31 + battery;
         }
         return h;
     }
@@ -66,6 +69,6 @@ public final class CarState {
         return x == o.x && y == o.y && heading == o.heading && speed == o.speed && lat == o.lat
             && lap == o.lap && nextCp == o.nextCp && finished == o.finished && drsOpen == o.drsOpen
             && damage == o.damage && compound == o.compound && wear == o.wear && pitStop == o.pitStop
-            && pitFlags == o.pitFlags;
+            && pitFlags == o.pitFlags && battery == o.battery;
     }
 }
