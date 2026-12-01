@@ -62,12 +62,10 @@ final class RoadSurface {
         if (d <= kerbOut && (kerb[seg] || kerb[next])) {
             return ground + TrackDressing.Y_KERB + TrackDressing.KERB_RISE * (d - kerbIn) / (kerbOut - kerbIn);
         }
-        // the qualifying paddock's tarmac strip (RaceScene3D.buildPaddock: 0.02 thick at PADDOCK_Y 0.012)
-        if (g.track.inPaddock(Math.round(x / Scene3D.UNIT), Math.round(-z / Scene3D.UNIT))) return ground + PADDOCK_TOP;
+        // the qualifying paddock's floor (RaceScene3D.paddockFloor: on the ground at every vertex)
+        if (g.track.inPaddock(Math.round(x / Scene3D.UNIT), Math.round(-z / Scene3D.UNIT))) return ground + RaceScene3D.PADDOCK_TOP;
         return ground;
     }
-
-    private static final float PADDOCK_TOP = 0.022f;
 
     private float distance2(int i, float x, float z) {
         int j = (i + 1) % g.n;

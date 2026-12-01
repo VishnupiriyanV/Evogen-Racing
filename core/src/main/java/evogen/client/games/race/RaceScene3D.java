@@ -37,7 +37,7 @@ public final class RaceScene3D implements Disposable {
      * versions: the yaw is smoothed, the shake is lower, and the eye rides the car's pitch and roll on hills.
      */
     private static final float EYE_FORWARD = 0.058f * 1.05f, EYE_UP = 0.172f * 1.05f, COCKPIT_LOOK = 6f, COCKPIT_LOOK_Y = 0.11f;
-    private static final float COCKPIT_FOV = 72f, COCKPIT_NEAR = 0.06f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 0.8f;
+    private static final float COCKPIT_FOV = 72f, COCKPIT_NEAR = 0.03f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 0.8f;
     /**
      * The onboard view follows the car's heading through a short low-pass (1/s): fixed rigidly, every small heading
      * change (a noisy stick, a steering step, an eased correction) rotated the whole picture and it shook.
@@ -444,29 +444,11 @@ public final class RaceScene3D implements Disposable {
      * The barrier is open along it (TrackDressing leaves the wall out there).
      */
     private void buildPaddock() {
-        float w = Paddock.DEPTH * U;
-        for (int i = 0; i + 1 < track.paddockXs.length; i++) {
-            float ax = track.paddockXs[i] * U, az = -track.paddockYs[i] * U, bx = track.paddockXs[i + 1] * U, bz = -track.paddockYs[i + 1] * U;
-            float len = (float) Math.hypot(bx - ax, bz - az);
-            if (len < 1e-3f) continue;
-            float deg = MathUtils.atan2(-(bz - az), bx - ax) * MathUtils.radiansToDegrees;
-            int key = Math.round(len * 100);
-            Model strip = models.box("race-paddock-strip-" + key, len + 0.3f, 0.02f, w, Models.plain(PADDOCK_ASPHALT));
-            // on a hill each strip leans from the ground height at one end to the other's
-            float ha = terrain.at(ax, az), hb = terrain.at(bx, bz), lean = (float) Math.atan2(hb - ha, len) * MathUtils.radiansToDegrees;
-            ModelInstance m = new ModelInstance(strip);
-            m.transform.setToTranslation((ax + bx) / 2, PADDOCK_Y + (ha + hb) / 2, (az + bz) / 2).rotate(Vector3.Y, deg).rotate(Vector3.Z, lean);
-            world.add(m);
-            grounded.add(m);
-            Model line = models.box("race-paddock-line-" + key, len, 0.025f, PADDOCK_LINE_W, Models.plain(PADDOCK_LINE));
-            // the line on the road side: the strip's left normal in the world is (-sin, -cos), times -side
-            float vx = -MathUtils.sinDeg(deg) * -track.paddockSide * w / 2, vz = -MathUtils.cosDeg(deg) * -track.paddockSide * w / 2;
-            ModelInstance l = new ModelInstance(line);
-            l.transform.setToTranslation((ax + bx) / 2 + vx, PADDOCK_Y + 0.005f + (ha + hb) / 2, (az + bz) / 2 + vz).rotate(Vector3.Y, deg)
-                    .rotate(Vector3.Z, lean);
-            world.add(l);
-            grounded.add(l);
-        }
+        Model floor = paddockFloor();
+        owned.add(floor);
+        ModelInstance f = new ModelInstance(floor);
+        world.add(f);
+        grounded.add(f);
         Model pitWall = models.file(evogen.client.services.AssetPaths.MODEL_PIT_WALL);
         if (pitWall != null) buildPitWall(pitWall);
         Model garage = models.file(evogen.client.services.AssetPaths.MODEL_PIT_GARAGE);
@@ -565,6 +547,76 @@ public final class RaceScene3D implements Disposable {
         ModelInstance b = new ModelInstance(bridge);
         b.transform.setToTranslation(x, 0, z).rotate(Vector3.Y, yaw).scale(s, s, s);
         world.add(b);
+    }
+
+    /** Across the paddock the floor has this many strips, so it follows a sideways slope instead of cutting into it. */
+    private static final int PADDOCK_ACROSS = 8;
+    /** The floor's top above the ground (RoadSurface stands the cars on it). */
+    static final float PADDOCK_TOP = 0.022f;
+
+    /**
+     * The paddock's tarmac and the white line along its road side, as one mesh whose every vertex sits on the ground
+     * (it was a row of flat slabs tilted along their length only, and across a slope on a hill they cut through the
+     * ground and the cars).
+     */
+    private Model paddockFloor() {
+        com.badlogic.gdx.graphics.g3d.utils.ModelBuilder mb = new com.badlogic.gdx.graphics.g3d.utils.ModelBuilder();
+        mb.begin();
+        long attrs = com.badlogic.gdx.graphics.VertexAttributes.Usage.Position | com.badlogic.gdx.graphics.VertexAttributes.Usage.Normal;
+        com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder floor = mb.part("paddock-floor", com.badlogic.gdx.graphics.GL20.GL_TRIANGLES, attrs,
+                Models.doubleSided(Models.plain(PADDOCK_ASPHALT)));
+        int n = track.paddockXs.length;
+        // the road's side of the middle line: the normal whose point is nearer the centreline
+        int mid = n / 2;
+        float mx = track.paddockXs[mid], my = track.paddockYs[mid];
+        float ex0 = track.paddockXs[Math.min(n - 1, mid + 1)] - track.paddockXs[Math.max(0, mid - 1)];
+        float ey0 = track.paddockYs[Math.min(n - 1, mid + 1)] - track.paddockYs[Math.max(0, mid - 1)];
+        float l0 = Math.max(1e-3f, (float) Math.hypot(ex0, ey0));
+        float half = Paddock.DEPTH / 2f;
+        int roadSign = centrelineDist(mx - ey0 / l0 * half, my + ex0 / l0 * half) < centrelineDist(mx + ey0 / l0 * half, my - ex0 / l0 * half) ? 1 : -1;
+        float[][] row = new float[n][(PADDOCK_ACROSS + 1) * 3];
+        for (int i = 0; i < n; i++) {
+            int a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+            float ex = track.paddockXs[b] - track.paddockXs[a], ey = track.paddockYs[b] - track.paddockYs[a];
+            float l = Math.max(1e-3f, (float) Math.hypot(ex, ey));
+            float nx = -ey / l * roadSign, ny = ex / l * roadSign;   // towards the road
+            for (int k = 0; k <= PADDOCK_ACROSS; k++) {
+                float off = half - Paddock.DEPTH * k / (float) PADDOCK_ACROSS;   // the road side first
+                float sx = track.paddockXs[i] + nx * off, sy = track.paddockYs[i] + ny * off;
+                float wx = sx * U, wz = -sy * U;
+                row[i][k * 3] = wx;
+                row[i][k * 3 + 1] = terrain.at(wx, wz) + PADDOCK_TOP;
+                row[i][k * 3 + 2] = wz;
+            }
+        }
+        com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder.VertexInfo v1 = new com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder.VertexInfo(),
+                v2 = new com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder.VertexInfo(),
+                v3 = new com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder.VertexInfo(),
+                v4 = new com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder.VertexInfo();
+        for (int i = 0; i + 1 < n; i++) {
+            for (int k = 0; k < PADDOCK_ACROSS; k++) {
+                float[] p = row[i], q = row[i + 1];
+                v1.setPos(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]).setNor(0, 1, 0);
+                v2.setPos(q[k * 3], q[k * 3 + 1], q[k * 3 + 2]).setNor(0, 1, 0);
+                v3.setPos(q[k * 3 + 3], q[k * 3 + 4], q[k * 3 + 5]).setNor(0, 1, 0);
+                v4.setPos(p[k * 3 + 3], p[k * 3 + 4], p[k * 3 + 5]).setNor(0, 1, 0);
+                floor.rect(v1, v2, v3, v4);
+            }
+        }
+        // the white line along the road side, a little inside the edge and just above the floor
+        com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder line = mb.part("paddock-line", com.badlogic.gdx.graphics.GL20.GL_TRIANGLES, attrs,
+                Models.doubleSided(Models.plain(PADDOCK_LINE)));
+        float lw = PADDOCK_LINE_W / (Paddock.DEPTH * U / PADDOCK_ACROSS);
+        for (int i = 0; i + 1 < n; i++) {
+            float[] p = row[i], q = row[i + 1];
+            float lift = 0.004f;
+            v1.setPos(p[0], p[1] + lift, p[2]).setNor(0, 1, 0);
+            v2.setPos(q[0], q[1] + lift, q[2]).setNor(0, 1, 0);
+            v3.setPos(q[0] + (q[3] - q[0]) * lw, q[1] + (q[4] - q[1]) * lw + lift, q[2] + (q[5] - q[2]) * lw).setNor(0, 1, 0);
+            v4.setPos(p[0] + (p[3] - p[0]) * lw, p[1] + (p[4] - p[1]) * lw + lift, p[2] + (p[5] - p[2]) * lw).setNor(0, 1, 0);
+            line.rect(v1, v2, v3, v4);
+        }
+        return mb.end();
     }
 
     /**
