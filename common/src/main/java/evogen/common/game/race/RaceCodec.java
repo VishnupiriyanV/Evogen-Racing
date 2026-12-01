@@ -91,12 +91,21 @@ public final class RaceCodec {
      * non-zero, so {@code len} is 4 for an undamaged car). Readers skip bytes past the fields they know.
      */
     public static final int OWN_EXT_LEN = 4, OWN_EXT_LEN_DAMAGE = 5;
+    /** With the tyre rule, after damage: compound u8, wear i32 (Q16.16), pitStop u8 (ticks left), pitFlags u8. */
+    public static final int OWN_EXT_LEN_TYRES = 12;
 
     private static void writeOwnExtension(ByteBuffer b, CarState s) {
-        if (s.lat == 0 && s.damage == 0) return;
-        b.put((byte) (s.damage != 0 ? OWN_EXT_LEN_DAMAGE : OWN_EXT_LEN));
+        boolean tyres = s.tyreState();
+        if (s.lat == 0 && s.damage == 0 && !tyres) return;
+        b.put((byte) (tyres ? OWN_EXT_LEN_TYRES : s.damage != 0 ? OWN_EXT_LEN_DAMAGE : OWN_EXT_LEN));
         b.putInt(s.lat);
-        if (s.damage != 0) b.put((byte) s.damage);
+        if (s.damage != 0 || tyres) b.put((byte) s.damage);
+        if (tyres) {
+            b.put((byte) s.compound);
+            b.putInt(s.wear);
+            b.put((byte) s.pitStop);
+            b.put((byte) s.pitFlags);
+        }
     }
 
     private static void readOwnExtension(ByteBuffer b, CarState s) {
@@ -105,6 +114,12 @@ public final class RaceCodec {
         int start = b.position(), end = Math.min(b.limit(), start + len);
         if (end - start >= OWN_EXT_LEN) s.lat = b.getInt();
         if (end - start >= OWN_EXT_LEN_DAMAGE) s.damage = Math.min(CarSim.DAMAGE_MAX, b.get() & 0xFF);
+        if (end - start >= OWN_EXT_LEN_TYRES) {
+            s.compound = Math.min(Tyres.COMPOUNDS - 1, b.get() & 0xFF);
+            s.wear = Math.max(0, b.getInt());
+            s.pitStop = b.get() & 0xFF;
+            s.pitFlags = b.get() & 0xFF;
+        }
         b.position(end);
     }
 
@@ -246,10 +261,13 @@ public final class RaceCodec {
 
     /** EVENT 1 TRACK flags byte (appended), bit1: the track is wet, bit2: cars start in the paddock, bit3: the damage rule is on. Bit0 is unused (tyres were cut). */
     public static final int TRACK_WET = 1 << 1, TRACK_PADDOCK = 1 << 2, TRACK_DAMAGE = 1 << 3;
+    /** Bit0, unused since the old tyre card was cut: the tyre rule (wear and a race pit lane). */
+    public static final int TRACK_TYRES = 1;
 
     /** The flags byte that describes a track's rules. */
     public static int trackFlags(Track t) {
-        return (t.wet() ? TRACK_WET : 0) | (t.hasPaddock() ? TRACK_PADDOCK : 0) | (t.damage ? TRACK_DAMAGE : 0);
+        return (t.wet() ? TRACK_WET : 0) | (t.startsInGarages() ? TRACK_PADDOCK : 0) | (t.damage ? TRACK_DAMAGE : 0)
+                | (t.tyres ? TRACK_TYRES : 0);
     }
 
     public static void writeTrack(ByteBuffer b, int trackId, int laps) {
@@ -303,6 +321,7 @@ public final class RaceCodec {
         if (info.length > 2 && (info[2] & TRACK_WET) != 0) t = t.withWeather(Track.WET);
         if (info.length > 2 && (info[2] & TRACK_PADDOCK) != 0) t = t.withPaddock();
         if (info.length > 2 && (info[2] & TRACK_DAMAGE) != 0) t = t.withDamage(true);
+        if (info.length > 2 && (info[2] & TRACK_TYRES) != 0) t = t.withTyres(true);
         return t;
     }
 

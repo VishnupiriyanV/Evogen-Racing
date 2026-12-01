@@ -12,7 +12,24 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                            ConditionerProfile conditioner, String snapshotMode, long seed, String logDir,
                            String replayDir, boolean sprint, String mode, int timeTrialMinutes, String ghostDir,
                            int dashboardPort, int snapshotBudget, boolean priority,
-                           String weather, boolean damage, String timeOfDay) {
+                           String weather, boolean damage, String timeOfDay, String length) {
+
+    /**
+     * --length: a share of a real Grand Prix distance (305 km), with the tyre rule (wear and a race pit lane): short 10 %
+     * (no stop needed), medium 25 % (one stop), long 50 % (one or two). Empty: each track's own laps, no tyres.
+     */
+    public static final String LENGTH_SHORT = "short", LENGTH_MEDIUM = "medium", LENGTH_LONG = "long";
+    private static final java.util.Map<String, Integer> LENGTH_PCT = java.util.Map.of(LENGTH_SHORT, 10, LENGTH_MEDIUM, 25, LENGTH_LONG, 50);
+
+    public boolean tyres() { return LENGTH_PCT.containsKey(length); }
+
+    /** Race laps for a track with a set length: the fewest whole laps covering the share of a Grand Prix, at least 2. */
+    public int lapsFor(evogen.common.game.race.Track base) {
+        Integer pct = LENGTH_PCT.get(length);
+        if (pct == null) return laps > 0 ? laps : base.laps;
+        long target = evogen.common.game.race.Tyres.GP_PX * pct / 100, lap = Math.max(1, base.lapPx());
+        return (int) Math.max(2, Math.min(99, (target + lap - 1) / lap));
+    }
 
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
@@ -82,6 +99,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public static ServerConfig parse(String[] args) {
         int udpPort = Ports.UDP, tcpPort = Ports.TCP, laps = TRACK_LAPS, qualiSeconds = AUTO_QUALI, bots = 0;
+        String length = "";
         String calendar = DEFAULT_CALENDAR;
         ConditionerProfile conditioner = ConditionerProfile.PERFECT;
         String snapshotMode = "delta", logDir = "logs", replayDir = NO_REPLAYS;
@@ -127,6 +145,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
                 case "--weather" -> weather = value.toLowerCase();
                 case "--time" -> timeOfDay = value.toLowerCase();
                 case "--damage" -> damage = onOff(key, value);   // off unless asked for
+                case "--length" -> length = value.toLowerCase();
                 default -> Log.warn("ignoring unknown option %s", arg);
             }
         }
@@ -139,13 +158,14 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         }
         if (ttMinutes < 1 || ttMinutes > MAX_TT_MINUTES) throw new IllegalArgumentException("tt-minutes must be 1..30");
         if (laps < 0 || laps > 99) throw new IllegalArgumentException("laps must be 1..99 (0 = track default)");
+        if (!length.isEmpty() && !LENGTH_PCT.containsKey(length)) throw new IllegalArgumentException("length must be short, medium or long");
         if (qualiSeconds < AUTO_QUALI || qualiSeconds > 600) throw new IllegalArgumentException("quali-seconds must be 0..600");
         if (snapshotBudget < MIN_SNAPSHOT_BUDGET || snapshotBudget > 1200) {
             throw new IllegalArgumentException("snapshot-budget must be " + MIN_SNAPSHOT_BUDGET + "..1200 bytes");
         }
         return new ServerConfig(udpPort, tcpPort, parseCalendar(calendar, seed), laps, qualiSeconds, bots,
                 conditioner, snapshotMode, seed, logDir, replayDir, sprint, mode, ttMinutes, ghostDir, dashboardPort,
-                snapshotBudget, priority, weather, damage, timeOfDay);
+                snapshotBudget, priority, weather, damage, timeOfDay, length);
     }
 
     /** "time-trial" and "TimeTrial" mean timetrial; "championship" is the normal race weekend. */
@@ -189,6 +209,6 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     public ServerConfig withPorts(int udp, int tcp) {
         return new ServerConfig(udp, tcp, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
                 replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort, snapshotBudget, priority,
-                weather, damage, timeOfDay);
+                weather, damage, timeOfDay, length);
     }
 }

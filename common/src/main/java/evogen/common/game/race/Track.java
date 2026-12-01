@@ -18,6 +18,11 @@ public final class Track {
     /** Damage rule (optional): hard hits on barriers and cars cost top speed and acceleration ({@link CarSim}). */
     public final boolean damage;
     /**
+     * The tyre rule (races with a set length, --length): tyres wear ({@link Tyres}), and the paddock is a pit lane
+     * beside the start straight that the cars can drive into for a stop; the grid stays the grid.
+     */
+    public final boolean tyres;
+    /**
      * The qualifying paddock ({@link Paddock}): the middle line of pit lane plus garages (empty on a track without
      * one), the side of the straight it is on (+1 left, -1 right) and the middle of each garage's open front. With a
      * paddock the start slots are inside the garages and {@link #startHeadings} point the cars at the pit lane.
@@ -42,6 +47,7 @@ public final class Track {
         this.gripLimited = false;
         this.weather = DRY;
         this.damage = false;
+        this.tyres = false;
         this.paddockXs = NONE;
         this.paddockYs = NONE;
         this.paddockSide = 0;
@@ -64,15 +70,16 @@ public final class Track {
                  int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
                  boolean gripLimited) {
         this(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, drsFrom,
-                drsTo, gripLimited, DRY, NONE, NONE, 0, NONE, NONE, NONE, false);
+                drsTo, gripLimited, DRY, NONE, NONE, 0, NONE, NONE, NONE, false, false);
     }
 
     private Track(String name, int worldW, int worldH, int[] xs, int[] ys, int halfWidth, int[] cpX, int[] cpY,
                   int cpRadius, int[] startX, int[] startY, int startHeading, int laps, int[] drsFrom, int[] drsTo,
                   boolean gripLimited, int weather, int[] paddockXs, int[] paddockYs, int paddockSide, int[] garageXs,
-                  int[] garageYs, int[] startHeadings, boolean damage) {
+                  int[] garageYs, int[] startHeadings, boolean damage, boolean tyres) {
         this.weather = weather;
         this.damage = damage;
+        this.tyres = tyres;
         this.paddockXs = paddockXs;
         this.paddockYs = paddockYs;
         this.paddockSide = paddockSide;
@@ -99,7 +106,7 @@ public final class Track {
         int[][] cp = onScaledRoad(cpX, cpY, num, den), start = onScaledRoad(startX, startY, num, den);
         return new Track(name, scale(worldW, num, den), scale(worldH, num, den), scale(xs, num, den), scale(ys, num, den),
                 halfWidth, cp[0], cp[1], cpRadius, start[0], start[1], startHeading, laps, drsFrom, drsTo, gripLimited, weather,
-                paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage);
+                paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage, tyres);
     }
 
     /**
@@ -125,7 +132,7 @@ public final class Track {
         return new Track(name, scale(worldW, num, den), scale(worldH, num, den), scale(xs, num, den), scale(ys, num, den),
                 scale(halfWidth, num, den), scale(cpX, num, den), scale(cpY, num, den), scale(cpRadius, num, den),
                 fromLine(startX, cpX[0], num, den), fromLine(startY, cpY[0], num, den), startHeading, laps, drsFrom, drsTo,
-                gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage);
+                gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage, tyres);
     }
 
     /** Start slots keep their distance from the start line (the grid behind them must still fit on the straight). */
@@ -145,12 +152,12 @@ public final class Track {
 
     public Track withStartSlots(int[] sx, int[] sy) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, sx, sy, startHeading, laps, drsFrom,
-                drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage);
+                drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage, tyres);
     }
 
     public Track withDrsZones(int[] from, int[] to) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps, from,
-                to, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage);
+                to, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage, tyres);
     }
 
     /** This track in the given weather ({@link #DRY} or {@link #WET}). */
@@ -158,16 +165,41 @@ public final class Track {
         if (w == weather) return this;
         if (w != DRY && w != WET) throw new IllegalArgumentException("weather " + w);
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                drsFrom, drsTo, gripLimited, w, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage);
+                drsFrom, drsTo, gripLimited, w, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage, tyres);
     }
 
     public boolean wet() { return weather == WET; }
 
     /** This track with the damage rule on or off. */
+    /** This race with the tyre rule: wear, and a pit lane (paddock geometry) with the grid kept as the start. */
+    public Track withTyres(boolean on) {
+        if (on == tyres) return this;
+        if (!on) return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading,
+                laps, drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings,
+                damage, false);
+        int[][] p = hasPaddock() ? null : Paddock.build(this, startX.length);
+        if (p == null && !hasPaddock()) {
+            return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
+                    drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings,
+                    damage, true);
+        }
+        if (p == null) {
+            return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
+                    drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings,
+                    damage, true);
+        }
+        // the paddock's lane and garages, but the cars keep their grid slots and the race's start heading
+        return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
+                drsFrom, drsTo, gripLimited, weather, p[0], p[1], p[7][0], p[5], p[6], NONE, damage, true);
+    }
+
+    /** True when the start slots are the garages (qualifying), not the grid. */
+    public boolean startsInGarages() { return startHeadings.length > 0; }
+
     public Track withDamage(boolean on) {
         if (on == damage) return this;
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, on);
+                drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, on, tyres);
     }
 
     /**
@@ -179,7 +211,7 @@ public final class Track {
         int[][] p = Paddock.build(this, startX.length);
         if (p == null) return this;
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, p[2], p[3], startHeading, laps,
-                drsFrom, drsTo, gripLimited, weather, p[0], p[1], p[7][0], p[5], p[6], p[4], damage);
+                drsFrom, drsTo, gripLimited, weather, p[0], p[1], p[7][0], p[5], p[6], p[4], damage, tyres);
     }
 
     public boolean hasPaddock() { return paddockXs.length > 1; }
@@ -198,6 +230,25 @@ public final class Track {
         }
         return false;
     }
+
+    private volatile long lapPx = -1;
+
+    /** Length of the centreline in px. */
+    public long lapPx() {
+        long l = lapPx;
+        if (l < 0) {
+            l = 0;
+            for (int i = 0; i < xs.length; i++) {
+                long dx = xs[(i + 1) % xs.length] - xs[i], dy = ys[(i + 1) % xs.length] - ys[i];
+                l += CarCollisions.isqrt(dx * dx + dy * dy);
+            }
+            lapPx = l;
+        }
+        return l;
+    }
+
+    /** The race distance in px (laps x lap). */
+    public long raceDistancePx() { return lapPx() * laps; }
 
     /** Per-segment grade in per mille along the lap (uphill positive); empty on a flat track. Built on first use. */
     private volatile int[] grades;   // volatile: bot threads in one JVM share Tracks.byId instances
@@ -408,7 +459,7 @@ public final class Track {
 
     public Track withLaps(int newLaps) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, newLaps,
-                drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage);
+                drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage, tyres);
     }
 
     public int checkpointCount() { return cpX.length; }

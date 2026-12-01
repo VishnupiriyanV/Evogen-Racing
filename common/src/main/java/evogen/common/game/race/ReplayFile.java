@@ -33,6 +33,8 @@ public final class ReplayFile {
     public static final int FLAG_WET = 1 << 2, FLAG_PADDOCK = 1 << 4, FLAG_DAMAGE = 1 << 5;
     /** The weather changed during the race: ReplaySim works the same Forecast out from the seed. */
     public static final int FLAG_CHANGING = 1 << 6;
+    /** The tyre rule (wear and a race pit lane). */
+    public static final int FLAG_TYRES = 1 << 7;
     public static final int RULE_WET = FLAG_WET;
     /** The input part of a tick value (everything but DRS_ALLOWED). */
     public static final int INPUT_BITS = Buttons.DIGITAL_BITS | Buttons.ANALOG | Buttons.LEVEL_BITS;
@@ -102,12 +104,14 @@ public final class ReplayFile {
         if ((flags & FLAG_WET) != 0) t = t.withWeather(Track.WET);
         if ((flags & FLAG_PADDOCK) != 0) t = t.withPaddock();
         if ((flags & FLAG_DAMAGE) != 0) t = t.withDamage(true);
+        if ((flags & FLAG_TYRES) != 0) t = t.withTyres(true);
         return t;
     }
 
     /** The flag bits that describe a track's rules. */
     public static int rulesOf(Track t) {
-        return (t.wet() ? FLAG_WET : 0) | (t.hasPaddock() ? FLAG_PADDOCK : 0) | (t.damage ? FLAG_DAMAGE : 0);
+        return (t.wet() ? FLAG_WET : 0) | (t.startsInGarages() ? FLAG_PADDOCK : 0) | (t.damage ? FLAG_DAMAGE : 0)
+                | (t.tyres ? FLAG_TYRES : 0);
     }
 
     /**
@@ -197,10 +201,10 @@ public final class ReplayFile {
 
     private static int readValue(ByteBuffer b, int version) {
         int low = b.get() & 0xFF;
-        if (version < 3) return low & (Buttons.DIGITAL_BITS | DRS_ALLOWED);   // bit 6 meant nothing before version 3
+        if (version < 3) return low & (Buttons.DIGITAL_BITS & ~Buttons.PIT | DRS_ALLOWED);   // bits 6 and 7 meant nothing before version 3
         if (!Buttons.isAnalog(low)) return low;
         int pedals = b.get() & 0xFF, steer = b.get();
-        return Buttons.analog(pedals >> 4, pedals & 0xF, steer, (low & Buttons.ACTION) != 0) | (low & DRS_ALLOWED);
+        return Buttons.analog(pedals >> 4, pedals & 0xF, steer, (low & Buttons.ACTION) != 0) | (low & (DRS_ALLOWED | Buttons.PIT));
     }
 
     /** Throws IllegalArgumentException on a file that is not a valid replay. */

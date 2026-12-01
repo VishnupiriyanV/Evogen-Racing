@@ -23,9 +23,11 @@ public final class Buttons {
     public static final int RIGHT    = 1 << 3;
     public static final int ACTION   = 1 << 4;
     public static final int ANALOG   = 1 << 6;
+    /** Box this lap (the tyre rule): the car is marked to pit and the autopilot takes it in at the pit entry. */
+    public static final int PIT      = 1 << 7;
 
     /** The digital buttons. */
-    public static final int DIGITAL_BITS = THROTTLE | BRAKE | LEFT | RIGHT | ACTION;
+    public static final int DIGITAL_BITS = THROTTLE | BRAKE | LEFT | RIGHT | ACTION | PIT;
     public static final int PEDAL_FULL = 15;
     public static final int STEER_FULL = 127;
     private static final int THROTTLE_SHIFT = 8, BRAKE_SHIFT = 12, STEER_SHIFT = 16;
@@ -70,7 +72,7 @@ public final class Buttons {
      */
     public static int sanitize(int in) {
         if (!isAnalog(in)) return in & DIGITAL_BITS;
-        return analog(throttle(in), brake(in), steer(in), (in & ACTION) != 0);
+        return analog(throttle(in), brake(in), steer(in), (in & ACTION) != 0) | (in & PIT);
     }
 
     /**
@@ -80,7 +82,7 @@ public final class Buttons {
     public static int merge(int a, int b) {
         if (!isAnalog(a) && !isAnalog(b)) return a | b;
         return analog(Math.max(throttle(a), throttle(b)), Math.max(brake(a), brake(b)), steer(a) + steer(b),
-                ((a | b) & ACTION) != 0);
+                ((a | b) & ACTION) != 0) | ((a | b) & PIT);
     }
 
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }

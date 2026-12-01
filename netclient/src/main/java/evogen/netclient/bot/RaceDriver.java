@@ -2,6 +2,7 @@ package evogen.netclient.bot;
 
 import evogen.common.game.race.Buttons;
 import evogen.common.game.race.CarSim;
+import evogen.common.game.race.Tyres;
 import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.Track;
@@ -32,6 +33,8 @@ public final class RaceDriver {
     private final int[] pathX, pathY;
     /** Grip left for cornering: 1, or the wet multiplier. */
     private final double gripKeep;
+    /** The tyre rule: the grip the current set has left (Tyres.factor), so corners are taken slower on worn tyres. */
+    private double tyreKeep = 1;
     private final double baseLane;
     private final double nerve;
     private double lane;
@@ -72,6 +75,7 @@ public final class RaceDriver {
      * my car is ahead of that snapshot (the inputs still in flight), so the cars are moved on by that much first.
      */
     public int drive(CarState s, double[] others, int otherCount, int leadTicks) {
+        tyreKeep = track.tyres ? Tyres.factor(s.compound, s.wear) / 65536.0 : 1;
         double px = s.x / 65536.0, py = s.y / 65536.0;
         double speed = s.speed / 65536.0;
         double have = s.heading * BINARY_TO_RAD;
@@ -102,11 +106,26 @@ public final class RaceDriver {
         double target = Math.min(safeSpeed(along, Math.max(0, speed)), followSpeed(goLat));
         if (speed > target + SPEED_SLACK) {
             // trail braking: with the wheel turned, a lighter brake keeps grip for the corner (CarSim.combined)
-            if (steer != 0) return Buttons.analog(0, TRAIL_BRAKE, steer * Buttons.STEER_FULL, false);
+            if (steer != 0) return Buttons.analog(0, TRAIL_BRAKE, steer * Buttons.STEER_FULL, false) | boxCall(s);
             b |= Buttons.BRAKE;
         }
         else if (speed < target) b |= Buttons.THROTTLE | Buttons.ACTION;
-        return b;
+        return b | boxCall(s);
+    }
+
+    /** Below this share of a tyre's life used, a bot never boxes (it would throw a good set away). */
+    private static final double BOX_AT_WORN = 0.70;
+
+    /**
+     * The tyre rule: box when this set will not last to the flag and is well used. The distance left is the laps to
+     * go times the lap; the set lasts its compound's life less what it has used.
+     */
+    private int boxCall(CarState s) {
+        if (!track.tyres || (s.pitFlags & (CarState.PIT_REQUESTED | CarState.PIT_SERVED)) != 0) return 0;
+        double used = (double) s.wear / Tyres.LIFE;
+        double left = (1 - used) * Tyres.LIFE_PX[s.compound];
+        double toGo = (double) (track.laps - s.lap) * track.lapPx();
+        return used >= BOX_AT_WORN && left < toGo ? Buttons.PIT : 0;
     }
 
     /** Puts every other car in my frame, moved on by the lead ticks it lags behind my own car. */
@@ -250,7 +269,7 @@ public final class RaceDriver {
         // turn rate limit: omega = TURN_RATE (rad/tick) at speeds above TURN_FULL_SPEED, so v <= omega * r
         double v = CarSim.TURN_RATE * BINARY_TO_RAD * r;
         // grip limit: v * omega <= 0.2 px/tick^2 with omega = v / r  ->  v <= sqrt(0.2 r)
-        if (track.gripLimited) v = Math.min(v, Math.sqrt(CarSim.GRIP_TURN_K * BINARY_TO_RAD / 65536.0 * r * gripKeep));
+        if (track.gripLimited) v = Math.min(v, Math.sqrt(CarSim.GRIP_TURN_K * BINARY_TO_RAD / 65536.0 * r * gripKeep * tyreKeep));
         return v;
     }
 

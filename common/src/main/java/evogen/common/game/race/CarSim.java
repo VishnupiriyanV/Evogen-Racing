@@ -173,6 +173,15 @@ public final class CarSim {
     /** towFactor: Q16.16 top-speed multiplier from {@link Slipstream} ({@link Slipstream#NONE} = no tow). */
     public static void step(CarState s, int buttons, boolean frozen, Track t, boolean drsAllowed, int towFactor) {
         if (frozen) return;
+        if (t.tyres) {
+            if ((buttons & Buttons.PIT) != 0 && (s.pitFlags & CarState.PIT_SERVED) == 0) s.pitFlags |= CarState.PIT_REQUESTED;
+            if (s.pitStop > 0) {                   // in the box: the crew has the car
+                s.speed = 0;
+                s.lat = 0;
+                if (--s.pitStop == 0) PitLane.finishStop(s, t);
+                return;
+            }
+        }
         buttons = PitLane.drive(s, t, buttons);   // in the pit lane the car drives itself
         // levels: a digital input reads as full levels, so a keyboard steps exactly as it always has
         int thrL = Buttons.throttle(buttons), brkL = Buttons.brake(buttons), steerL = Buttons.steer(buttons);
@@ -186,6 +195,7 @@ public final class CarSim {
         int before = s.speed;
         if (thr && !brk && !held) {
             int accel = engine(s.speed);
+            if (t.tyres) accel = (int) (((long) accel * Tyres.factor(s.compound, s.wear)) >> 16);
             if (t.weather == Track.WET) accel = (int) (((long) accel * WET_TRACTION) >> 16);
             if (s.damage != 0) accel = damaged(accel, s.damage, DAMAGE_ACCEL_LOSS_PCT);
             s.speed += accel * thrL / Buttons.PEDAL_FULL;
@@ -200,6 +210,7 @@ public final class CarSim {
         int top = s.drsOpen ? DRS_MAX_SPEED : MAX_SPEED;
         if (towFactor != Slipstream.NONE) top = (int) (((long) top * towFactor) >> 16);
         if (s.damage != 0) top = damaged(top, s.damage, DAMAGE_TOP_LOSS_PCT);
+        if (t.tyres) top = (int) (((long) top * Tyres.topFactor(s.compound, s.wear)) >> 16);
         int maxF = onTrack ? top : OFFTRACK_MAX_SPEED;
         if (s.speed > maxF) s.speed = Math.max(maxF, s.speed - (onTrack ? ACCEL : OFFTRACK_DRAG));
         if (s.speed > top) s.speed = top;
@@ -214,6 +225,7 @@ public final class CarSim {
             s.heading = (s.heading + turned) & 0xFFFF;
         }
         int grip = gripOf(t, onTrack);
+        if (t.tyres) grip = (int) (((long) grip * Tyres.factor(s.compound, s.wear)) >> 16);
         if (t.weather == Track.WET) grip = (int) (((long) grip * WET_GRIP) >> 16);
         // the tyres share one budget: what the engine or the brakes used this tick is not there for cornering
         boolean pedal = (thr && !brk && !held) || (brk && !thr);
@@ -224,6 +236,10 @@ public final class CarSim {
         s.y += (int) (((long) FixedTrig.sin(s.heading) * s.speed + (long) FixedTrig.cos(s.heading) * s.lat) >> 16);
 
         barrier(s, t);
+        if (t.tyres) {
+            s.wear += Tyres.wearFor(s.compound, s.speed);
+            PitLane.checkStop(s, t);
+        }
 
         int maxX = (t.worldW - 8) << 16, maxY = (t.worldH - 8) << 16;
         if (s.x < MIN_X || s.x > maxX || s.y < MIN_Y || s.y > maxY) {
@@ -233,13 +249,26 @@ public final class CarSim {
             s.lat = 0;
         }
 
-        if (!s.finished && t.inCheckpoint(s.nextCp, s.x >> 16, s.y >> 16)) {
+        if (!s.finished && passesCheckpoint(s, t)) {
             if (s.nextCp == 0) {
                 s.lap++;
                 if (s.lap >= t.laps) s.finished = true;
             }
             s.nextCp = (s.nextCp + 1) % t.checkpointCount();
         }
+    }
+
+    /**
+     * In the checkpoint's gate; in a race pit lane (the tyre rule) the car is timed at its point on the centreline, as
+     * the real timing line crosses the pit lane (the lane runs beside the start line, outside the gate).
+     */
+    static boolean passesCheckpoint(CarState s, Track t) {
+        int px = s.x >> 16, py = s.y >> 16;
+        if (t.inCheckpoint(s.nextCp, px, py)) return true;
+        if (!t.tyres || !t.inPaddock(px, py)) return false;
+        long[] c = new long[2];
+        t.nearestCentrelinePoint(s.x, s.y, c);
+        return t.inCheckpoint(s.nextCp, (int) (c[0] >> 16), (int) (c[1] >> 16));
     }
 
     /**

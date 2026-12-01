@@ -160,12 +160,13 @@ public final class RaceGame {
         this.countdownTicks = countdownTicks;
         this.durationTicks = durationTicks;
         Track base = Tracks.byId(trackId);
-        int laps = qualifying() ? QUALI_LAPS : ctx.config().laps() > 0 ? ctx.config().laps() : base.laps;
+        int laps = qualifying() ? QUALI_LAPS : ctx.config().lapsFor(base);
         if (part == WeekendPart.SPRINT) laps = Math.max(1, laps / 2);
         track = laps == base.laps ? base : base.withLaps(laps);
         track = track.withWeather(ctx.config().weatherFor(trackId));
         if (qualifying()) track = track.withPaddock();   // qualifying starts from the garages
         else if (ctx.config().damage()) track = track.withDamage(true);   // a clean lap is the point of qualifying: races and sprints only
+        if (!qualifying() && ctx.config().tyres()) track = track.withTyres(true);   // wear and a race pit lane
         // weather that changes in the race: worked out from the seed, so a replay finds the same change
         forecast = !qualifying() && ctx.config().changingWeather()
                 ? Forecast.of(ctx.config().seed(), trackId, track.laps, countdownTicks, track) : Forecast.NONE;

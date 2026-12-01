@@ -30,23 +30,104 @@ public final class PitLane {
     private static final int EXIT_ON_ROAD = 8;
     private static final int STEER_DEAD = 3770;   // Q16 sine of 3.3 degrees: smaller errors are left alone
 
+    /** A stop at the box (the tyre rule) takes this long: 2.5 s, a quick real stop. */
+    public static final int STOP_TICKS = 75;
+    /** The car stops when it is this close to its box (along the lane) and nearly still. */
+    static final int STOP_TOL = 6;
+    /** Asked to box, the autopilot takes the car this far (px, straight line) before the pit entry. */
+    public static final int APPROACH = 900;
+
+    /** The garage index of a car: its grid slot's pair (two cars a garage). */
+    static int garageOf(CarState s, Track t) {
+        return Math.min(t.garageXs.length - 1, s.slot / Paddock.CARS_PER_GARAGE);
+    }
+
+    /** End of a stop: fresh tyres of the softest compound that lasts the rest of the race, then drive out. */
+    static void finishStop(CarState s, Track t) {
+        long remaining = Math.max(0, (long) (t.laps - s.lap) * t.lapPx());
+        s.compound = Tyres.nextFor(remaining);
+        s.wear = 0;
+        s.pitFlags = (s.pitFlags & ~CarState.PIT_REQUESTED) | CarState.PIT_SERVED;
+    }
+
+    /** After a move: a car that asked to box and has reached its box nearly still starts its stop. */
+    static void checkStop(CarState s, Track t) {
+        if ((s.pitFlags & CarState.PIT_REQUESTED) == 0 || !t.hasPaddock() || s.slot < 0) return;
+        int px = s.x >> 16, py = s.y >> 16;
+        if (!t.inPaddock(px, py)) {
+            return;
+        }
+        int g = garageOf(s, t);
+        long box = t.paddockAlong(t.garageXs[g], t.garageYs[g]), a = t.paddockAlong(px, py);
+        // reaching its box at pit-lane speed (within this tick's travel), the car brakes into it and the crew is on it
+        if (Math.abs(box - a) <= STOP_TOL + (Math.abs(s.speed) >> 16) && Math.abs(s.speed) <= LIMIT + (LIMIT >> 3)) {
+            s.pitStop = STOP_TICKS;
+            s.speed = 0;
+            s.lat = 0;
+        }
+    }
+
+    /**
+     * Asked to box (race, tyre rule) and coming up to the pit entry on the paddock's side: aim into the entry and slow
+     * to the pit limit. Returns the buttons, or -1 when the car is not on its way in.
+     */
+    private static int approach(CarState s, Track t, int px, int py) {
+        int ex = t.paddockXs[0], ey = t.paddockYs[0];
+        long dx = ex - px, dy = ey - py;
+        long d2 = dx * dx + dy * dy;
+        if (d2 > (long) APPROACH * APPROACH) return -1;
+        long cos = FixedTrig.cos(s.heading), sin = FixedTrig.sin(s.heading);
+        if (cos * dx + sin * dy <= 0) return -1;                     // the entry is behind: missed it, try next lap
+        int[] aim = t.paddockPoint(AIM * 2, t.halfWidth + FAST);
+        long d = Math.max(1, CarCollisions.isqrt(d2));
+        // brake to the pit limit by the entry: speed for the distance left, never under the limit
+        long want = Math.max(LIMIT, Math.min(CarSim.MAX_SPEED, CarCollisions.isqrt(2L * DECEL_Q16 * (d << 16)) + LIMIT));
+        return steerTo(s, px, py, aim, want);
+    }
+
+    private static int steerTo(CarState s, int px, int py, int[] aim, long want) {
+        long dx = (long) aim[0] - px, dy = (long) aim[1] - py;
+        long d = Math.max(1, CarCollisions.isqrt(dx * dx + dy * dy));
+        long cos = FixedTrig.cos(s.heading), sin = FixedTrig.sin(s.heading);
+        long cross = (cos * dy - sin * dx) / d, dot = (cos * dx + sin * dy) / d;
+        int b = 0;
+        if (dot < 0) b |= cross >= 0 ? Buttons.LEFT : Buttons.RIGHT;
+        else if (cross > STEER_DEAD) b |= Buttons.LEFT;
+        else if (cross < -STEER_DEAD) b |= Buttons.RIGHT;
+        if (s.speed < want) b |= Buttons.THROTTLE;
+        else if (s.speed > want + (want >> 3)) b |= Buttons.BRAKE;
+        return b;
+    }
+
     /** The buttons the car is driven with this tick: the driver's own, or the autopilot's in the pit lane. */
     public static int drive(CarState s, Track t, int buttons) {
-        if (buttons == 0 || s.slot < 0 || !t.hasPaddock() || s.slot / Paddock.CARS_PER_GARAGE >= t.garageXs.length) return buttons;
+        // a race car on its way to the box drives itself whatever is pressed; otherwise no input = coast (garage release)
+        boolean boxingNow = t.tyres && (s.pitFlags & CarState.PIT_REQUESTED) != 0;
+        if ((buttons == 0 && !boxingNow) || s.slot < 0 || !t.hasPaddock() || t.garageXs.length == 0) return buttons;
         int px = s.x >> 16, py = s.y >> 16;
         int last = t.paddockXs.length - 1;
         long ex = px - t.paddockXs[last], ey = py - t.paddockYs[last];
         boolean pastExit = ex * ex + ey * ey < (long) Paddock.DEPTH * Paddock.DEPTH;
-        if (!t.inPaddock(px, py) && !pastExit) return buttons;
+        if (!t.inPaddock(px, py) && !pastExit) {
+            if (t.tyres && (s.pitFlags & CarState.PIT_REQUESTED) != 0) {
+                int b = approach(s, t, px, py);
+                if (b >= 0) return b;
+            }
+            if ((s.pitFlags & CarState.PIT_SERVED) != 0) s.pitFlags &= ~CarState.PIT_SERVED;   // back on track
+            return buttons;
+        }
         long out = t.distanceFromCentreline(px, py);
         // on the track side of the wall's line it is the driver's car, except just past the exit, until it is on the road
-        if (out < t.halfWidth + Paddock.PIT_WALL && !(pastExit && out > t.halfWidth - EXIT_ON_ROAD)) return buttons;
+        boolean boxing = t.tyres && (s.pitFlags & CarState.PIT_REQUESTED) != 0;
+        if (out < t.halfWidth + Paddock.PIT_WALL && !(pastExit && out > t.halfWidth - EXIT_ON_ROAD) && !boxing) return buttons;
         long[] lane = t.paddockFrame();
         long total = lane[0];
         long a = t.paddockAlong(px, py);
-        int g = s.slot / Paddock.CARS_PER_GARAGE;
+        int g = garageOf(s, t);
         long box = t.paddockAlong(t.garageXs[g], t.garageYs[g]);
-        boolean inbound = a < box - 2 && out <= t.halfWidth + Paddock.LANE;   // in the lane, short of the box
+        // in the lane, short of the box: in qualifying always (back to the garage), in a race only when stopping
+        boolean stopping = !t.tyres || (s.pitFlags & CarState.PIT_REQUESTED) != 0;
+        boolean inbound = stopping && a < box - 2 && out <= t.halfWidth + Paddock.LANE;
         if (a < total - Paddock.END_MARGIN / 2 && out < t.halfWidth + Paddock.PIT_WALL) return buttons;
         long aimAlong = a + AIM;
         long aimOut;
