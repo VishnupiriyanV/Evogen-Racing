@@ -809,7 +809,10 @@ public final class RaceView {
         int ahead = towerOrder[row - 1], behind = towerOrder[row];
         if (timing.finished(ahead) || timing.finished(behind)) return;
         lastBattle = time;
-        hud.lowerThird("BATTLE FOR P" + row, nameOf(ahead).toUpperCase() + "  v  " + nameOf(behind).toUpperCase(), Palette.NEON_CYAN);
+        // the tower's three-letter codes, so the banner names the cars the way the tower does
+        String a = codes[ahead] != null ? codes[ahead] : nameOf(ahead).toUpperCase();
+        String c = codes[behind] != null ? codes[behind] : nameOf(behind).toUpperCase();
+        hud.lowerThird("BATTLE FOR P" + row, a + "  v  " + c, Palette.NEON_CYAN);
     }
 
     private int followedCar() {

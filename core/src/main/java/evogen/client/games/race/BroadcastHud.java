@@ -24,8 +24,14 @@ final class BroadcastHud {
     /** Damage readout, above the DRS panel; the bar turns red from half damage, where the car starts to smoke. */
     private static final float DMG_Y = DRS_Y + DRS_H + 6, DMG_H = 24, DMG_BAR_X = 46, DMG_BAR_W = 62, DMG_BAR_H = 8;
     private static final int DMG_MAX = 100, DMG_RED_FROM = 50;
-    private static final float POS_X = 12, POS_Y = 114, POS_W = 150, POS_H = 84;
-    private static final float LAPT_Y = POS_Y + POS_H + 6, LAPT_H = 30, LAPT_HOLD = 3f, LAPT_FADE = 1f;
+    /**
+     * The position box ends below the tower's 16th row (TOWER_TOP - HEADER_H - 16 * ROW_H = 194). The lap time and the
+     * sector strip sit in the right column above the telemetry, DRS and damage panels: on the left they overlapped a
+     * full 16-car tower.
+     */
+    private static final float POS_X = 12, POS_Y = 114, POS_W = 150, POS_H = 72;
+    private static final float SEC_X = TEL_X, SEC_W = TEL_W, SEC_Y = DMG_Y + DMG_H + 6, SEC_H = 20, SEC_GAP = 3;
+    private static final float LAPT_X = TEL_X, LAPT_W = TEL_W, LAPT_Y = SEC_Y + SEC_H + 6, LAPT_H = 30, LAPT_HOLD = 3f, LAPT_FADE = 1f;
     private static final float WRONG_Y = 380, WRONG_W = 300, WRONG_H = 46, WRONG_BLINK = 6f;
     private static final float TAG_H = 16, TAG_BAR = 4, TAG_PAD = 5;
     static final int DRS_HIDDEN = 0, DRS_OFF = 1, DRS_AVAILABLE = 2, DRS_OPEN = 3;
@@ -322,8 +328,8 @@ final class BroadcastHud {
 
     void drawCameraHint(Batch b, CharSequence label, int rows, float alpha) {
         if (alpha <= 0) return;
-        float y = TOWER_TOP - HEADER_H - 2 - rows * ROW_H - 22;
-        fonts.draw(b, FontStyle.MONO_14, label, TOWER_X + 2, y + 14, tmp.set(GREY).mul(1, 1, 1, alpha), Align.left);
+        // beside the tower's header: under the tower it ran into the last rows and the position box of a 16-car field
+        fonts.draw(b, FontStyle.MONO_14, label, TOWER_X + TOWER_W + 10, TOWER_TOP - 8, tmp.set(GREY).mul(1, 1, 1, alpha), Align.left);
     }
 
     /** Big "P2 / 3" with my lap beneath, bottom left above the lower third. */
@@ -331,8 +337,8 @@ final class BroadcastHud {
         if (!showPosition) return;
         rect(b, POS_X, POS_Y, POS_W, POS_H, PANEL, 0.9f);
         rect(b, POS_X, POS_Y, 4, POS_H, LIVE_RED, 1f);
-        fonts.draw(b, FontStyle.TITLE_48, posText, POS_X + 16, POS_Y + 66, Palette.TEXT, Align.left);
-        fonts.draw(b, FontStyle.RACE_24, totalText, POS_X + POS_W - 10, POS_Y + 66, GREY, Align.right);
+        fonts.draw(b, FontStyle.TITLE_48, posText, POS_X + 16, POS_Y + 62, Palette.TEXT, Align.left);
+        fonts.draw(b, FontStyle.RACE_24, totalText, POS_X + POS_W - 10, POS_Y + 62, GREY, Align.right);
         fonts.draw(b, FontStyle.MONO_14, myLapText, POS_X + 16, POS_Y + 14, GREY, Align.left);
         b.setColor(Color.WHITE);
     }
@@ -341,9 +347,9 @@ final class BroadcastHud {
         float age = now - lapTimeAt;
         if (age < 0 || age > LAPT_HOLD + LAPT_FADE) return;
         float a = 1f - MathUtils.clamp((age - LAPT_HOLD) / LAPT_FADE, 0, 1);
-        rect(b, POS_X, LAPT_Y, POS_W, LAPT_H, PANEL, 0.9f * a);
-        rect(b, POS_X, LAPT_Y, 4, LAPT_H, lapTimeColor, a);
-        fonts.draw(b, FontStyle.BODY_16, lapTimeText, POS_X + POS_W / 2 + 2, LAPT_Y + 21, tmp.set(lapTimeColor).mul(1, 1, 1, a), Align.center);
+        rect(b, LAPT_X, LAPT_Y, LAPT_W, LAPT_H, PANEL, 0.9f * a);
+        rect(b, LAPT_X, LAPT_Y, 4, LAPT_H, lapTimeColor, a);
+        fonts.draw(b, FontStyle.BODY_16, lapTimeText, LAPT_X + LAPT_W / 2 + 2, LAPT_Y + 21, tmp.set(lapTimeColor).mul(1, 1, 1, a), Align.center);
         b.setColor(Color.WHITE);
     }
 
@@ -385,14 +391,13 @@ final class BroadcastHud {
     }
 
     /** Sector strip under the position box: three cells, each the split time in its broadcast colour. */
-    private static final float SEC_Y = LAPT_Y + LAPT_H + 4, SEC_H = 20, SEC_GAP = 3;
     private static final Color SEC_GREEN = Color.valueOf("2BD46A"), SEC_YELLOW = Color.valueOf("F2C230");
     private final StringBuilder[] secText = {new StringBuilder(8), new StringBuilder(8), new StringBuilder(8)};
 
     void drawSectors(Batch b, float[] split, int[] colour) {
-        float w = (POS_W - 2 * SEC_GAP) / SectorTimer.SECTORS;
+        float w = (SEC_W - 2 * SEC_GAP) / SectorTimer.SECTORS;
         for (int k = 0; k < SectorTimer.SECTORS; k++) {
-            float x = POS_X + k * (w + SEC_GAP);
+            float x = SEC_X + k * (w + SEC_GAP);
             Color c = colour[k] == SectorTimer.PURPLE ? PURPLE : colour[k] == SectorTimer.GREEN ? SEC_GREEN
                     : colour[k] == SectorTimer.YELLOW ? SEC_YELLOW : GREY;
             rect(b, x, SEC_Y, w, SEC_H, PANEL, 0.85f);
