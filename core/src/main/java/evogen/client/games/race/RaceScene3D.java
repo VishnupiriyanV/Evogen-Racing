@@ -152,6 +152,7 @@ public final class RaceScene3D implements Disposable {
         buildFinish(hw);
         buildCheckpoints(hw);
         buildScenery(hw, towers, dressing);
+        buildEnvironment(dressing, towers);
         buildTyreWalls(dressing);
         if (track.hasPaddock()) buildPaddock();
         if (!terrain.flat) {
@@ -469,9 +470,11 @@ public final class RaceScene3D implements Disposable {
         }
         Model garage = models.file(evogen.client.services.AssetPaths.MODEL_PIT_GARAGE);
         Model office = models.file(evogen.client.services.AssetPaths.MODEL_PIT_OFFICE);
+        Model crew = models.file(evogen.client.services.AssetPaths.MODEL_CREW);
         int last = track.garageXs.length - 1;
         for (int g = 0; g <= last; g++) {
             if (garage != null) placePitBuilding(garage, track.garageXs[g], track.garageYs[g], 0);
+            if (crew != null) placeCrew(crew, track.garageXs[g], track.garageYs[g]);
             if (office == null) continue;
             if (g == 0) placePitBuilding(office, track.garageXs[g], track.garageYs[g], Paddock.GARAGE_WIDTH);
             if (g == last) placePitBuilding(office, track.garageXs[g], track.garageYs[g], -Paddock.GARAGE_WIDTH);
@@ -492,6 +495,89 @@ public final class RaceScene3D implements Disposable {
         g.transform.setToTranslation(gx * U, 0, -gy * U).rotate(Vector3.Y, deg + (track.paddockSide > 0 ? 180 : 0))
                 .scale(GARAGE_SCALE, GARAGE_SCALE, GARAGE_SCALE).translate(0.5f, 0, -0.5f);
         world.add(g);
+    }
+
+    /** Sponsor hoardings behind the walls on the straights, one sponsor bridge, marshal posts at the corners. */
+    private static final float BOARD_SCALE = 1.6f, BOARD_EVERY = 22f, MARSHAL_EVERY = 30f;
+    /** The bridge's deck stays this far above the road: over the chase camera (CHASE_UP 3.2) with room to spare. */
+    private static final float BRIDGE_CLEAR = 4.2f, BRIDGE_MODEL_CLEAR = 2.6f, BRIDGE_MODEL_HALF = 4.3f;
+
+    private void buildEnvironment(TrackDressing dressing, float[] towers) {
+        float hw = geo.hw, wall = hw + evogen.common.game.race.Track.BARRIER_GAP_PX * U + 0.18f;
+        Model boards = models.file(evogen.client.services.AssetPaths.MODEL_BOARDS);
+        Model marshal = models.file(evogen.client.services.AssetPaths.MODEL_MARSHAL);
+        Model bridge = models.file(evogen.client.services.AssetPaths.MODEL_BRIDGE);
+        float lastBoard = -1e9f, lastMarshal = -1e9f;
+        int brand = 0;
+        for (int i = 0; i < geo.n; i++) {
+            boolean straight = geo.absRadius(i) > 40f;
+            if (boards != null && straight && geo.dist[i] - lastBoard > BOARD_EVERY) {
+                int side = brand % 2 == 0 ? 1 : -1;
+                String b = "board" + brand % 8;   // the OBJ groups are named <object>_<mesh>
+                if (placeFacing(boards, i, side, wall + 0.9f, BOARD_SCALE, dressing, towers, b + "_" + b, b + "_ads_" + b + "_ads")) {
+                    lastBoard = geo.dist[i];
+                    brand++;
+                }
+            }
+            if (marshal != null && geo.absRadius(i) < 14f && geo.dist[i] - lastMarshal > MARSHAL_EVERY) {
+                if (placeFacing(marshal, i, geo.outsideSide(i), wall + 1.2f, 1.6f, dressing, towers)) lastMarshal = geo.dist[i];
+            }
+        }
+        if (bridge != null) placeBridge(bridge);
+    }
+
+    /** Places a model facing the track from {@code off} out on {@code side} of vertex i, if the spot is clear. */
+    private boolean placeFacing(Model m, int i, int side, float off, float scale, TrackDressing dressing, float[] towers, String... nodes) {
+        float x = geo.ox(i, side * off), z = geo.oz(i, side * off);
+        if (!geo.clearOfRoad(x, z, off - 0.5f) || nearPaddock(x, z, 6f) || dressing.nearCrowd(x, z, 1.5f)
+                || nearCamera(x, z, 2.5f) || nearAny(towers, x, z, 2f)) return false;
+        ModelInstance inst = nodes.length == 0 ? new ModelInstance(m) : new ModelInstance(m, nodes);
+        // the model's front (-z) towards the road: -z turned by yaw is (-sin, -cos), which must be -side * normal
+        float yaw = (float) Math.atan2(side * geo.nx[i], side * geo.nz[i]) * MathUtils.radiansToDegrees;
+        inst.transform.setToTranslation(x, 0, z).rotate(Vector3.Y, yaw).scale(scale, scale, scale);
+        world.add(inst);
+        return true;
+    }
+
+    /** One sponsor bridge over the straightest stretch away from the start, scaled to clear the cameras and the walls. */
+    private void placeBridge(Model bridge) {
+        int best = -1;
+        float bestScore = 0;
+        for (int i = 0; i < geo.n; i++) {
+            float frac = geo.dist[i] / geo.length;
+            if (frac < 0.15f || frac > 0.85f) continue;
+            float straight = Float.MAX_VALUE;
+            for (int k = -4; k <= 4; k++) straight = Math.min(straight, geo.absRadius((i + k + geo.n) % geo.n));
+            if (straight > bestScore) {
+                bestScore = straight;
+                best = i;
+            }
+        }
+        if (best < 0) return;
+        float wall = geo.hw + evogen.common.game.race.Track.BARRIER_GAP_PX * U + 0.6f;
+        float s = Math.max(BRIDGE_CLEAR / BRIDGE_MODEL_CLEAR, wall / BRIDGE_MODEL_HALF);
+        float x = geo.x[best], z = geo.z[best];
+        if (!geo.clearOfRoad(geo.ox(best, wall * 1.2f + 1f), geo.oz(best, wall * 1.2f + 1f), geo.hw + 0.5f)
+                || !geo.clearOfRoad(geo.ox(best, -wall * 1.2f - 1f), geo.oz(best, -wall * 1.2f - 1f), geo.hw + 0.5f)) return;
+        // the model's span (x) along the road's normal
+        float yaw = (float) Math.atan2(-geo.nz[best], geo.nx[best]) * MathUtils.radiansToDegrees;
+        ModelInstance b = new ModelInstance(bridge);
+        b.transform.setToTranslation(x, 0, z).rotate(Vector3.Y, yaw).scale(s, s, s);
+        world.add(b);
+    }
+
+    /** Three engineers on headsets at the back of a garage, facing out to the lane, clear of the cars' slots. */
+    private void placeCrew(Model crew, int px, int py) {
+        float deg = roadDegAt(px, py);
+        float ux = MathUtils.cosDeg(deg), uy = MathUtils.sinDeg(deg);
+        float nx = -uy * track.paddockSide, ny = ux * track.paddockSide;
+        float back = Paddock.GARAGE_DEPTH * 0.82f;
+        float wx = (px + nx * back) * U, wz = -(py + ny * back) * U;
+        // face the lane (-n in the world: (-nx, +ny)); -z turned by yaw is (-sin, -cos)
+        float yaw = (float) Math.atan2(nx, -ny) * MathUtils.radiansToDegrees;
+        ModelInstance c = new ModelInstance(crew, "crew_idle_crew_idle");
+        c.transform.setToTranslation(wx, 0, wz).rotate(Vector3.Y, yaw);
+        world.add(c);
     }
 
     /** True within {@code r} world units of a garage (scenery keeps clear of the paddock). */
