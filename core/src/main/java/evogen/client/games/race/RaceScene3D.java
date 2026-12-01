@@ -984,8 +984,9 @@ public final class RaceScene3D implements Disposable {
             float k = 1f - (float) Math.exp(-SUSPENSION_RATE * dt);
             pitchShown[id] += (pitch - pitchShown[id]) * k;
             rollShown[id] += (roll - rollShown[id]) * k;
-            // never below the surface: the body rises at once and settles through the low-pass
-            heaveShown[id] = Math.max(centre + raise - HEAVE_SAG, heaveShown[id] + (centre + raise - heaveShown[id]) * k);
+            // the height follows the road exactly: smoothed, it lagged behind a falling road at speed and the car (and
+            // its skid marks) floated above the asphalt downhill until it stopped
+            heaveShown[id] = centre + raise;
         }
         posed[id] = true;
         carBase[id] = heaveShown[id];
@@ -1002,8 +1003,6 @@ public final class RaceScene3D implements Disposable {
 
     /** Suspension: the body's pitch, roll and height follow the ground at this rate (1/s). */
     private static final float SUSPENSION_RATE = 12f, POSE_SNAP_SECONDS = 0.5f;
-    /** The body may sit at most this far below the surface while it settles (it never shows: the tyres hide it). */
-    private static final float HEAVE_SAG = 0.004f;
     private final boolean[] posed = new boolean[MAX];
     private final long[] poseTime = new long[MAX];
     private final float[] pitchShown = new float[MAX], rollShown = new float[MAX], heaveShown = new float[MAX];
