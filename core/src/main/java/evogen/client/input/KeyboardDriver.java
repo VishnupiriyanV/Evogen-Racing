@@ -38,7 +38,22 @@ public enum KeyboardDriver implements DriverInput {
         if (any(left)) b |= Buttons.LEFT;
         if (any(right)) b |= Buttons.RIGHT;
         if (any(action)) b |= Buttons.ACTION;
+        if (any(pitKeys())) b |= Buttons.PIT;
         return b;
+    }
+
+    /** Box this lap (the tyre rule): P, Q on the left half of the keyboard, Backspace on the right. */
+    private int[] pitKeys() {
+        return switch (this) {
+            case ALL -> PitKeys.ALL;
+            case WASD -> PitKeys.WASD;
+            case ARROWS -> PitKeys.ARROWS;
+        };
+    }
+
+    /** Constant arrays (no allocation per frame). */
+    private static final class PitKeys {
+        static final int[] ALL = {Keys.P}, WASD = {Keys.Q}, ARROWS = {Keys.BACKSPACE};
     }
 
     @Override

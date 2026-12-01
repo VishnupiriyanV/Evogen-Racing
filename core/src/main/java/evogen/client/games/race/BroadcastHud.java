@@ -30,7 +30,9 @@ final class BroadcastHud {
      * full 16-car tower.
      */
     private static final float POS_X = 12, POS_Y = 114, POS_W = 150, POS_H = 72;
-    private static final float SEC_X = TEL_X, SEC_W = TEL_W, SEC_Y = DMG_Y + DMG_H + 6, SEC_H = 20, SEC_GAP = 3;
+    /** The tyre rule: compound, wear and the box call, above the damage panel's row. */
+    private static final float TYRE_Y = DMG_Y + DMG_H + 6, TYRE_H = 24;
+    private static final float SEC_X = TEL_X, SEC_W = TEL_W, SEC_Y = TYRE_Y + TYRE_H + 6, SEC_H = 20, SEC_GAP = 3;
     private static final float LAPT_X = TEL_X, LAPT_W = TEL_W, LAPT_Y = SEC_Y + SEC_H + 6, LAPT_H = 30, LAPT_HOLD = 3f, LAPT_FADE = 1f;
     private static final float WRONG_Y = 380, WRONG_W = 300, WRONG_H = 46, WRONG_BLINK = 6f;
     private static final float TAG_H = 16, TAG_BAR = 4, TAG_PAD = 5;
@@ -416,6 +418,28 @@ final class BroadcastHud {
             }
             fonts.draw(b, FontStyle.MONO_14, t, x + w / 2, SEC_Y + 15, split[k] > 0 ? c : GREY, Align.center);
         }
+        b.setColor(Color.WHITE);
+    }
+
+    /** Soft red, medium yellow, hard white: the broadcast's compound colours. */
+    private static final Color[] COMPOUND = {Color.valueOf("E8202A"), Color.valueOf("F2C230"), Color.valueOf("EEEEF2")};
+    private final StringBuilder tyreText = new StringBuilder(24);
+
+    /** Compound letter in its colour, wear in percent with a bar, and BOX / the stop's countdown. */
+    void drawTyres(Batch b, int compound, int wornPct, boolean boxing, int stopTicks, float time) {
+        Color c = COMPOUND[Math.max(0, Math.min(COMPOUND.length - 1, compound))];
+        rect(b, TEL_X, TYRE_Y, TEL_W, TYRE_H, PANEL, 0.9f);
+        rect(b, TEL_X + 6, TYRE_Y + 4, 16, 16, c, 1f);
+        fonts.draw(b, FontStyle.MONO_14, evogen.common.game.race.Tyres.NAMES[compound].substring(0, 1), TEL_X + 14, TYRE_Y + 17, PANEL, Align.center);
+        float barX = TEL_X + 28, barW = 56, frac = Math.max(0f, 1f - Math.min(100, wornPct) / 100f);
+        rect(b, barX, TYRE_Y + 9, barW, 6, GREY, 0.35f);
+        rect(b, barX, TYRE_Y + 9, barW * frac, 6, wornPct >= 100 ? LIVE_RED : c, 1f);
+        tyreText.setLength(0);
+        if (stopTicks > 0) tyreText.append("STOP ").append((stopTicks + 29) / 30).append('s');
+        else if (boxing) tyreText.append("BOX");
+        else tyreText.append(Math.min(999, wornPct)).append('%');
+        boolean blink = boxing && stopTicks == 0 && (int) (time * 3) % 2 == 0;
+        fonts.draw(b, FontStyle.MONO_14, tyreText, TEL_X + TEL_W - 8, TYRE_Y + 17, boxing || stopTicks > 0 ? (blink ? Palette.TEXT : LIVE_RED) : GREY, Align.right);
         b.setColor(Color.WHITE);
     }
 

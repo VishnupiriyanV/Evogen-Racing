@@ -176,10 +176,17 @@ public final class GamepadInput {
         float stick = c.getAxis(m.axisLeftX);
         float throttle = trigger(c, m.buttonR2, AXIS_TRIGGER_RIGHT);
         float brake = trigger(c, m.buttonL2, AXIS_TRIGGER_LEFT);
-        return toInput(stick, throttle, brake,
+        int in = toInput(stick, throttle, brake,
                 c.getButton(m.buttonDpadLeft), c.getButton(m.buttonDpadRight),
                 c.getButton(m.buttonA), c.getButton(m.buttonB) || c.getButton(m.buttonX),
                 c.getButton(m.buttonR1) || c.getButton(m.buttonY));
+        return pitHeld(c) ? in | Buttons.PIT : in;
+    }
+
+    /** D-pad down = box this lap (the tyre rule). */
+    static boolean pitHeld(Controller c) {
+        int b = c.getMapping().buttonDpadDown;
+        return b != ControllerMapping.UNDEFINED && c.getButton(b);
     }
 
     /** Back / Select votes to end qualifying; the button may be missing on some pads. */

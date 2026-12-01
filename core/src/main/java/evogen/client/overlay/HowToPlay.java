@@ -7,6 +7,7 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
 
     private static final String[][] DRIVING = {{"W / Up", "throttle"}, {"SPACE / S", "brake"}, {"A D", "steer"},
             {"E / Shift", "open DRS"}, {"C (D-pad up)", "chase / close / cockpit / TV camera"},
+            {"P (D-pad down)", "box this lap (races with --length)"},
             {"B (hold)", "look behind"}};
     private static final String LOOK_BACK_RULE = "Hold B (L1 on a pad, / for driver 2) to look behind.";
 

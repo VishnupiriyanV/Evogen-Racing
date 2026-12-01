@@ -254,6 +254,7 @@ public final class RaceView {
         if (s.serverTick() <= lastAppliedTick) return;
         lastAppliedTick = s.serverTick();
         updateWeather();
+        updateBoxCall();
         remoteBrakes(s);
         if (s.phase() == RaceSnapshot.PHASE_COUNTDOWN) countdownEnd = time + s.ticksLeft() * TICK_SECONDS;
         if (phase == RaceSnapshot.PHASE_COUNTDOWN && s.phase() != RaceSnapshot.PHASE_COUNTDOWN && raceStart < 0) {
@@ -334,6 +335,16 @@ public final class RaceView {
     private boolean raining, weatherWarned;
     /** The broadcast warns this many ticks ahead (30 s). */
     private static final int WEATHER_WARNING_TICKS = 30 * GameConstants.TICK_HZ;
+
+    private boolean boxCalled;
+
+    /** The tyre rule: the broadcast confirms the box call once, when the driver makes it. */
+    private void updateBoxCall() {
+        if (track == null || !track.tyres || predictor == null) return;
+        boolean now = (predictor.predicted.pitFlags & CarState.PIT_REQUESTED) != 0;
+        if (now && !boxCalled) hud.lowerThird("BOX BOX", "PIT THIS LAP", Palette.NEON_CYAN);
+        boxCalled = now;
+    }
 
     private void updateWeather() {
         if (weatherChangeTick < 0) return;
@@ -840,6 +851,7 @@ public final class RaceView {
             scene3d.setDamaged(id, rc != null && rc.damaged());
             if (at != null) scene3d.placeCar(id, colorOf(id), at[0], at[1], at[2], braking, rc != null && rc.drsOpen());
             else scene3d.placeCar(id, colorOf(id), remoteX[id], remoteY[id], remoteH[id], braking, rc != null && rc.drsOpen());
+            if (rc != null && rc.inPitStop()) scene3d.pitCrew(id);
         }
         if (predictor != null) {
             boolean braking = Buttons.brake(lastButtons) != 0;
@@ -848,6 +860,7 @@ public final class RaceView {
             scene3d.setDrive(myId, Math.min(1f, Math.abs(predictor.predicted.speed) / (float) CarSim.MAX_SPEED),
                     Math.min(1f, Math.abs(predictor.predicted.lat) / (float) CarSim.MAX_SPEED * 3f));
             scene3d.placeCar(myId, colorOf(myId), own[0], own[1], own[2], braking, predictor.predicted.drsOpen, steer);
+            if (predictor.predicted.pitStop > 0) scene3d.pitCrew(myId);
             if (ghostView != null && ghostView.visible()) {
                 float[] g = ghostView.pose(alpha);
                 scene3d.placeTimeTrialGhost(g[0], g[1], g[2]);
@@ -1056,6 +1069,11 @@ public final class RaceView {
             hud.drawTelemetry(b, hudDelta, Buttons.throttle(lastButtons) / (float) Buttons.PEDAL_FULL,
                     Buttons.brake(lastButtons) / (float) Buttons.PEDAL_FULL);
             hud.drawDrs(b, drsState());
+            if (track.tyres) {
+                CarState own = predictor.predicted;
+                hud.drawTyres(b, own.compound, evogen.common.game.race.Tyres.wornPct(own.wear),
+                        (own.pitFlags & CarState.PIT_REQUESTED) != 0, own.pitStop, time);
+            }
             if (track.damage) hud.drawDamage(b);
             if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());
         }

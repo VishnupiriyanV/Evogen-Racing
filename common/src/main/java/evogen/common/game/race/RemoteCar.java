@@ -9,6 +9,8 @@ public final class RemoteCar {
     /** The car is at least {@link #DAMAGED_SHOWN} % damaged: other drivers see it smoke. */
     public static final int FLAG_DAMAGED = 1 << 2;
     public static final int DAMAGED_SHOWN = 50;
+    /** The tyre rule: stopped in its box (the crew shows), and its compound in bits 4-5. */
+    public static final int FLAG_PIT_STOP = 1 << 3, COMPOUND_SHIFT = 4, COMPOUND_MASK = 3 << COMPOUND_SHIFT;
 
     public int qx, qy, qh, qs, lap, nextCp, flags;
     public boolean present;
@@ -24,10 +26,15 @@ public final class RemoteCar {
         lap = s.lap;
         nextCp = s.nextCp;
         flags = (s.finished ? FLAG_FINISHED : 0) | (s.drsOpen ? FLAG_DRS_OPEN : 0)
-                | (s.damage >= DAMAGED_SHOWN ? FLAG_DAMAGED : 0);
+                | (s.damage >= DAMAGED_SHOWN ? FLAG_DAMAGED : 0) | (s.pitStop > 0 ? FLAG_PIT_STOP : 0)
+                | (s.compound << COMPOUND_SHIFT & COMPOUND_MASK);
         present = true;
         return this;
     }
+
+    public boolean inPitStop() { return (flags & FLAG_PIT_STOP) != 0; }
+
+    public int compound() { return (flags & COMPOUND_MASK) >> COMPOUND_SHIFT; }
 
     public RemoteCar copyFrom(RemoteCar o) {
         qx = o.qx; qy = o.qy; qh = o.qh; qs = o.qs;

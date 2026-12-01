@@ -928,6 +928,23 @@ public final class RaceScene3D implements Disposable {
         if (damagedCar[id]) fx.smoke(c);   // a badly damaged car trails smoke for everyone
     }
 
+    /** The pit crew round a car stopped in its box (crew_stop is laid out round a car at the origin, nose to -z). */
+    private ModelInstance[] crewAt;
+
+    public void pitCrew(int id) {
+        ModelInstance c = cars[id];
+        if (c == null) return;
+        if (crewAt == null) {
+            Model crew = models.file(evogen.client.services.AssetPaths.MODEL_CREW);
+            if (crew == null) return;
+            crewAt = new ModelInstance[MAX];
+            for (int i = 0; i < MAX; i++) crewAt[i] = new ModelInstance(crew, "crew_stop_crew_stop");
+        }
+        // the car's own frame without its model scale: the crew is built in world units round the car
+        crewAt[id].transform.set(c.transform).scale(1f / CAR_SCALE, 1f / CAR_SCALE, 1f / CAR_SCALE);
+        frame.add(crewAt[id]);
+    }
+
     /** Whether a car is at least half damaged (the server's flag for other cars, the predicted state for mine). */
     public void setDamaged(int id, boolean damaged) {
         damagedCar[id] = damaged;
