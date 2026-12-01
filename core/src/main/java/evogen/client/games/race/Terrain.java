@@ -113,9 +113,20 @@ final class Terrain {
         }
     }
 
-    /** out[0] = height of the nearest centreline point, out[1] = distance to it. */
+    /** Two parts of the lap this far apart along the lap are different roads (the two legs of a hairpin). */
+    private static final float OTHER_ROAD_LAP = 40f;
+    /** A different road farther than this does not bend the ground. */
+    private static final float OTHER_ROAD_REACH = 30f;
+
+    /**
+     * out[0] = the ground height at (x, z), out[1] = distance to the nearest centreline point. The height is the
+     * nearest road's, blended with the nearest *other* road's (another part of the lap, like a hairpin's other leg) by
+     * distance: on a road it is that road's own height, halfway between two roads the average, so the ground between
+     * them is a smooth bank. Taking the nearest road's height alone made a cliff along the midline between the two
+     * legs of La Source once the hills were drawn steeper.
+     */
     private static void nearest(CircuitGeometry g, float[] vh, float x, float z, float[] out) {
-        float best = Float.MAX_VALUE, height = 0;
+        float best = Float.MAX_VALUE, height = 0, along = 0;
         for (int i = 0; i < g.n; i++) {
             int j = (i + 1) % g.n;
             float ex = g.x[j] - g.x[i], ez = g.z[j] - g.z[i];
@@ -126,10 +137,32 @@ final class Terrain {
             if (d2 < best) {
                 best = d2;
                 height = vh[i] + (vh[j] - vh[i]) * t;
+                along = g.dist[i];
             }
         }
+        float other = Float.MAX_VALUE, otherHeight = height;
+        for (int i = 0; i < g.n; i++) {
+            float gap = Math.abs(g.dist[i] - along);
+            if (Math.min(gap, g.length - gap) < OTHER_ROAD_LAP) continue;
+            int j = (i + 1) % g.n;
+            float ex = g.x[j] - g.x[i], ez = g.z[j] - g.z[i];
+            float l2 = ex * ex + ez * ez;
+            float t = l2 < 1e-9f ? 0 : Math.max(0, Math.min(1, ((x - g.x[i]) * ex + (z - g.z[i]) * ez) / l2));
+            float px = g.x[i] + ex * t - x, pz = g.z[i] + ez * t - z;
+            float d2 = px * px + pz * pz;
+            if (d2 < other) {
+                other = d2;
+                otherHeight = vh[i] + (vh[j] - vh[i]) * t;
+            }
+        }
+        float d1 = (float) Math.sqrt(best), d2 = (float) Math.sqrt(other);
+        if (d2 < OTHER_ROAD_REACH) {
+            // inverse-square weights, faded out as the other road gets farther than OTHER_ROAD_REACH
+            float w = d1 * d1 / (d1 * d1 + d2 * d2) * (1f - d2 / OTHER_ROAD_REACH);
+            height += (otherHeight - height) * w;
+        }
         out[0] = height;
-        out[1] = (float) Math.sqrt(best);
+        out[1] = d1;
     }
 
     /** How far the grass sits under the true ground at (x, z): SINK at the road's edge, 0 away from it. */
