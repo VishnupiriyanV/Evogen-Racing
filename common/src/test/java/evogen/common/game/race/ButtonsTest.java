@@ -31,7 +31,8 @@ class ButtonsTest {
     }
 
     @Test void sanitizeDropsStrayBitsAndFixesInconsistentDigitalBits() {
-        assertEquals(Buttons.THROTTLE, Buttons.sanitize(Buttons.THROTTLE | 1 << 5 | 1 << 7));
+        assertEquals(Buttons.THROTTLE, Buttons.sanitize(Buttons.THROTTLE | 1 << 5 | 1 << 24));
+        assertEquals(Buttons.THROTTLE | Buttons.PIT, Buttons.sanitize(Buttons.THROTTLE | Buttons.PIT), "bit 7 is the box button");
         // analog word claiming BRAKE with brake level 0 and steer -128
         int forged = Buttons.ANALOG | Buttons.BRAKE | 5 << 8 | 0x80 << 16;
         int clean = Buttons.sanitize(forged);
