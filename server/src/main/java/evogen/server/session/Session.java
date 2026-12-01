@@ -191,6 +191,7 @@ public final class Session implements UdpServer.Handler {
             s.name = cleanName(h.name());
             s.avatarIdx = h.avatarIdx();
             s.bot = h.bot();
+            chooseColour(s);
             s.token = newToken();
             s.keyHi = secureRandom.nextLong();
             s.keyLo = secureRandom.nextLong();
@@ -272,7 +273,36 @@ public final class Session implements UdpServer.Handler {
             return;
         }
         s.avatarIdx = avatarIdx;
+        chooseColour(s);
         broadcastLobbyState();
+    }
+
+    /**
+     * A driver's car colour is the colour of the helmet they picked (helmet i = colour i), unless another driver already
+     * has it, then the first free colour. Bots keep their seat's colour so they do not take the colours people choose.
+     * It used to be the seat number for everyone: the host was always colour 0 (amber) whatever they picked.
+     */
+    private void chooseColour(PlayerSlot s) {
+        int want = s.bot ? s.id : s.avatarIdx;
+        s.colorIdx = -1;
+        if (!colourTaken(want, s)) {
+            s.colorIdx = want;
+            return;
+        }
+        for (int c = 0; c < GameConstants.MAX_PLAYERS; c++) {
+            if (!colourTaken(c, s)) {
+                s.colorIdx = c;
+                return;
+            }
+        }
+    }
+
+    private boolean colourTaken(int colour, PlayerSlot self) {
+        for (PlayerSlot o : slots) {
+            if (o == self || !o.occupied) continue;
+            if ((o.colorIdx >= 0 ? o.colorIdx : o.id) == colour) return true;
+        }
+        return false;
     }
 
     /** Teams can be changed only in the lobby; out-of-range values are ignored. */

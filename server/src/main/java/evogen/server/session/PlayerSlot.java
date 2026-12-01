@@ -18,6 +18,8 @@ public final class PlayerSlot {
     public int lastDelta;
     public boolean inSession;
     public int team;
+    /** The car colour (Palette.player index): the chosen helmet's colour unless another driver has it; -1 = by seat. */
+    public int colorIdx = -1;
 
     public PlayerSlot(int id) {
         this.id = id;
@@ -28,6 +30,7 @@ public final class PlayerSlot {
         occupied = false;
         name = "";
         avatarIdx = 0;
+        colorIdx = -1;
         bot = false;
         token = 0;
         keyHi = 0;
@@ -46,6 +49,6 @@ public final class PlayerSlot {
     }
 
     public PlayerInfo info() {
-        return new PlayerInfo(id, name, avatarIdx, id, bot, connected(), team);
+        return new PlayerInfo(id, name, avatarIdx, colorIdx >= 0 ? colorIdx : id, bot, connected(), team);
     }
 }

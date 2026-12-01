@@ -429,7 +429,7 @@ public final class ConnectScreen extends BaseScreen {
             }
             float rot = wiggle >= 0 ? MathUtils.sin(wiggle / 0.3f * MathUtils.PI2) * 6 : 0;
             if (rot != 0) cx += rot * 0.3f;
-            game.avatars.draw(batch, idx, idx % 4, cx, cy, size, 1f);
+            game.avatars.draw(batch, idx, idx, cx, cy, size, 1f);   // helmet i is car colour i (the server keeps it if free)
         }
     }
 }
