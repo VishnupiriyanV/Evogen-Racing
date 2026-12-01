@@ -18,6 +18,7 @@ import evogen.common.game.race.Paddock;
 import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.RemoteCar;
+import evogen.common.game.race.Forecast;
 import evogen.common.game.race.ReplayFile;
 import evogen.common.game.race.Slipstream;
 import evogen.common.game.race.Track;
@@ -165,6 +166,9 @@ public final class RaceGame {
         track = track.withWeather(ctx.config().weatherFor(trackId));
         if (qualifying()) track = track.withPaddock();   // qualifying starts from the garages
         else if (ctx.config().damage()) track = track.withDamage(true);   // a clean lap is the point of qualifying: races and sprints only
+        // weather that changes in the race: worked out from the seed, so a replay finds the same change
+        forecast = !qualifying() && ctx.config().changingWeather()
+                ? Forecast.of(ctx.config().seed(), trackId, track.laps, countdownTicks, track) : Forecast.NONE;
         ctx.log(part.displayName + " at " + track.name + ", " + (qualifying() ? durationTicks / GameConstants.TICK_HZ + " s" : track.laps + " laps"));
         mode = switch (ctx.config().snapshotMode()) {
             case "naive" -> Mode.NAIVE;
@@ -195,6 +199,9 @@ public final class RaceGame {
         if (!qualifying() && ctx.config().elimination()) elimination = new Elimination();
         storeHistory(tick);
         startTick = tick;
+        startTrack = track;
+        afterTrack = track.withWeather(forecast.weatherAfter());
+        steps = 0;
         int[] gridIds = new int[seats.size()];
         for (int s = 0; s < gridIds.length; s++) gridIds[s] = seats.get(s).id();
         recorder = new ReplayFile.Recorder(gridIds);
@@ -214,7 +221,11 @@ public final class RaceGame {
         }
         scratch.clear();
         scratch.put((byte) part.code);
-        RaceCodec.writeTrack(scratch, trackId, track.laps, RaceCodec.trackFlags(track));
+        if (forecast.changes()) {
+            RaceCodec.writeTrack(scratch, trackId, track.laps, RaceCodec.trackFlags(startTrack), changeTick(), forecast.weatherAfter());
+        } else {
+            RaceCodec.writeTrack(scratch, trackId, track.laps, RaceCodec.trackFlags(track));
+        }
         if (playerId < 0) ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
         else ctx.sendTo(playerId, Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
     }
@@ -324,8 +335,24 @@ public final class RaceGame {
         return c.lap * lapLength + segStart[seg] + along;
     }
 
+    /** The absolute tick the weather changes at: the step count from the part's first tick, startTick + 1. */
+    private int changeTick() { return startTick + 1 + forecast.changeStep(); }
+
+    private Forecast forecast = Forecast.NONE;
+    private Track startTrack, afterTrack;
+    /** Ticks stepped since the part started (ReplaySim's index). */
+    private int steps;
+
     public void tick(int t) {
         tick = t;
+        if (forecast.changes()) {
+            Track now = forecast.at(startTrack, afterTrack, steps);
+            if (now != track) {
+                track = now;
+                ctx.log("weather changes: " + (track.wet() ? "rain" : "dry") + " at tick " + t);
+            }
+        }
+        steps++;
         updateDrs();
         boolean frozen = phase == RaceSnapshot.PHASE_COUNTDOWN;
         updateTow();
@@ -703,7 +730,8 @@ public final class RaceGame {
                     bestLap[id], cars[id].hash());
         }
         return recorder.build(trackId, part.code, track.laps, countdownTicks, durationTicks, ctx.config().seed(), results)
-                .withFlags((elimination != null ? ReplayFile.FLAG_ELIMINATION : 0) | ReplayFile.rulesOf(track));
+                .withFlags((elimination != null ? ReplayFile.FLAG_ELIMINATION : 0) | ReplayFile.rulesOf(startTrack != null ? startTrack : track)
+                        | (forecast.changes() ? ReplayFile.FLAG_CHANGING : 0));
     }
 
     /** Writes replays/<date>-<track>-<part>.evr when the config names a replay folder; returns the file or null. */

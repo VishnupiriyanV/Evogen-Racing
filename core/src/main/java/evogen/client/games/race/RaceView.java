@@ -252,6 +252,7 @@ public final class RaceView {
         dilation.onReport(s.inputBuffer());
         if (s.serverTick() <= lastAppliedTick) return;
         lastAppliedTick = s.serverTick();
+        updateWeather();
         remoteBrakes(s);
         if (s.phase() == RaceSnapshot.PHASE_COUNTDOWN) countdownEnd = time + s.ticksLeft() * TICK_SECONDS;
         if (phase == RaceSnapshot.PHASE_COUNTDOWN && s.phase() != RaceSnapshot.PHASE_COUNTDOWN && raceStart < 0) {
@@ -327,6 +328,32 @@ public final class RaceView {
         }
     }
 
+    /** Weather that changes in the race (EVENT 1 TRACK's forecast): the tick it changes on and what it becomes. */
+    private int weatherChangeTick = -1, weatherAfter;
+    private boolean raining, weatherWarned;
+    /** The broadcast warns this many ticks ahead (30 s). */
+    private static final int WEATHER_WARNING_TICKS = 30 * GameConstants.TICK_HZ;
+
+    private void updateWeather() {
+        if (weatherChangeTick < 0) return;
+        boolean wetAfter = weatherAfter == evogen.common.game.race.Track.WET;
+        if (!weatherWarned && lastAppliedTick >= weatherChangeTick - WEATHER_WARNING_TICKS && lastAppliedTick < weatherChangeTick) {
+            weatherWarned = true;
+            hud.lowerThird(wetAfter ? "RAIN IS COMING" : "THE RAIN IS EASING", "IN ABOUT 30 SECONDS", Palette.NEON_CYAN);
+        }
+        boolean now = lastAppliedTick >= weatherChangeTick ? wetAfter : track.wet();
+        if (now == raining) return;
+        raining = now;
+        hud.lowerThird(raining ? "RAIN" : "DRY TRACK", raining ? "GRIP IS DOWN" : "GRIP IS BACK", Palette.NEON_CYAN);
+        if (raining && rainId < 0) {
+            rainId = ctx.audio.loop(Sfx.RAIN);
+            ctx.audio.shapeLoop(Sfx.RAIN, rainId, RAIN_VOLUME, 1f);
+        } else if (!raining && rainId >= 0) {
+            ctx.audio.stopLoop(Sfx.RAIN, rainId);
+            rainId = -1;
+        }
+    }
+
     private void onTrack(int[] info) {
         if (track != null) return;
         Track t = RaceCodec.trackOf(info);
@@ -350,6 +377,12 @@ public final class RaceView {
         ctx.scene.enableShadows(50);
         int seat = seatOf(myId);
         if (seat >= 0) predictor = new RacePredictor(track, seat);
+        raining = track.wet();
+        if (info.length > 4 && info[3] >= 0) {
+            weatherChangeTick = info[3];
+            weatherAfter = info[4];
+            if (predictor != null) predictor.setWeatherChange(weatherChangeTick, track.withWeather(weatherAfter));
+        }
         // Predict bumps with the other cars (every part has contact)
         if (predictor != null) predictor.setRemotes(this::remotesAt);
         tvCameras = predictor == null;
@@ -996,7 +1029,7 @@ public final class RaceView {
             return;
         }
         b.setColor(Color.WHITE);
-        if (track.wet()) drawRain(b, r);
+        if (raining) drawRain(b, r);
         b.draw(r.tex.vignette, 0, 0, VIEW_W, VIEW_H);
         if (scene3d.speedVignette() > 0.01f) {
             b.setColor(1f, 1f, 1f, scene3d.speedVignette());

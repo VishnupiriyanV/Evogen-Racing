@@ -31,6 +31,8 @@ public final class ReplayFile {
     public static final int FLAG_ELIMINATION = 1;
     /** Track rules in the flags byte wet, the qualifying paddock start, the damage rule. Bits 1 and 3 are unused (tyres and kart mode were cut). */
     public static final int FLAG_WET = 1 << 2, FLAG_PADDOCK = 1 << 4, FLAG_DAMAGE = 1 << 5;
+    /** The weather changed during the race: ReplaySim works the same Forecast out from the seed. */
+    public static final int FLAG_CHANGING = 1 << 6;
     public static final int RULE_WET = FLAG_WET;
     /** The input part of a tick value (everything but DRS_ALLOWED). */
     public static final int INPUT_BITS = Buttons.DIGITAL_BITS | Buttons.ANALOG | Buttons.LEVEL_BITS;

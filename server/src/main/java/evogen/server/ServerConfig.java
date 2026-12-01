@@ -38,6 +38,10 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     /** --weather values: always dry, always wet, or per track from the seed. */
     public static final String WEATHER_DRY = "dry", WEATHER_WET = "wet", WEATHER_RANDOM = "random";
+    /** --weather=changing: the round starts dry and rain arrives during the race (common Forecast). */
+    public static final String WEATHER_CHANGING = "changing";
+
+    public boolean changingWeather() { return WEATHER_CHANGING.equals(weather); }
     /** Chance of rain per track with --weather=random, in percent. */
     public static final int WET_CHANCE_PERCENT = 35;
 
@@ -128,7 +132,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
         }
         // custom circuits must be registered before the calendar names them
         for (String problem : Tracks.loadDirectory(java.nio.file.Path.of(tracksDir))) Log.warn("track file skipped: %s", problem);
-        if (!List.of(WEATHER_DRY, WEATHER_WET, WEATHER_RANDOM).contains(weather)) throw new IllegalArgumentException("weather must be dry, wet or random");
+        if (!List.of(WEATHER_DRY, WEATHER_WET, WEATHER_RANDOM, WEATHER_CHANGING).contains(weather)) throw new IllegalArgumentException("weather must be dry, wet, random or changing");
         if (!TIMES.contains(timeOfDay)) throw new IllegalArgumentException("time must be night, day, dusk or random");
         if (!mode.equals(MODE_RACE) && !mode.equals(MODE_ELIMINATION) && !mode.equals(MODE_TIME_TRIAL)) {
             throw new IllegalArgumentException("mode must be race, elimination or timetrial");

@@ -160,6 +160,23 @@ class RaceCodecTest {
         assertEquals(0, RaceCodec.trackFlags(Tracks.MONZA), "no rule, no flags byte");
     }
 
+    @Test void trackEventCarriesAWeatherChange() {
+        ByteBuffer b = ByteBuffer.allocate(16);
+        RaceCodec.writeTrack(b, Tracks.idOf("spa"), 5, 0, 123_456, Track.WET);
+        b.flip();
+        assertEquals(RaceCodec.EV_TRACK, b.get());
+        int[] info = RaceCodec.readTrack(b);
+        assertEquals(123_456, info[3]);
+        assertEquals(Track.WET, info[4]);
+        assertFalse(RaceCodec.trackOf(info).wet(), "it starts dry");
+        // the old layout reads as no change
+        b.clear();
+        RaceCodec.writeTrack(b, Tracks.idOf("spa"), 5);
+        b.flip();
+        b.get();
+        assertEquals(-1, RaceCodec.readTrack(b)[3]);
+    }
+
     @Test void longerExtensionFromANewerServerIsSkipped() {
         CarState own = car(0, 5, Buttons.THROTTLE);
         own.lat = 77;

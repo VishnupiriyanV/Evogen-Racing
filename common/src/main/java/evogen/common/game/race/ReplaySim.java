@@ -19,7 +19,7 @@ public final class ReplaySim {
     private static final long UNTIMED = 1L << 50, PROGRESS_BASE = 1L << 40, PER_CHECKPOINT = 100_000L;
 
     private final ReplayFile file;
-    private final Track track;
+    private Track track;
     private final boolean qualifying;
     private final CarState[] cars = new CarState[MAX];
     private final CarState[] previous = new CarState[MAX];
@@ -38,11 +38,17 @@ public final class ReplaySim {
     private final List<Integer> outOrder = new ArrayList<>();
     private int lapsJudged;
     private int tick;
+    private final Forecast forecast;
+    private Track startTrack, afterTrack;
     private boolean running;
 
     public ReplaySim(ReplayFile file) {
         this.file = file;
         track = file.track();
+        startTrack = track;
+        forecast = (file.flags & ReplayFile.FLAG_CHANGING) != 0
+                ? Forecast.of(file.seed, file.trackId, file.laps, file.countdownTicks, track) : Forecast.NONE;
+        afterTrack = track.withWeather(forecast.weatherAfter());
         qualifying = file.part == WeekendPart.QUALIFYING.code;
         elimination = file.elimination() && !qualifying;
         reset();
@@ -91,6 +97,7 @@ public final class ReplaySim {
         if (tick >= file.ticks) return false;
         int index = tick;
         tick++;
+        track = forecast.at(startTrack, afterTrack, index);
         boolean frozen = !running;
         // RaceGame decides every car's tow from the positions before anyone moves
         for (int id : file.grid) tow[id] = Slipstream.towFactor(cars[id], cars);

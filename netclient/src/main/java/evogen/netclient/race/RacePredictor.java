@@ -48,6 +48,21 @@ public final class RacePredictor {
     /** Predicted ticks on which my car touched another car. */
     public long predictedContacts;
 
+    /** A weather change (Forecast via EVENT 1 TRACK): from server tick {@link #changeTick} the car steps on {@link #after}. */
+    private int changeTick = Integer.MAX_VALUE;
+    private Track before, after;
+
+    public void setWeatherChange(int serverTick, Track wetOrDry) {
+        before = track;
+        after = wetOrDry;
+        changeTick = serverTick;
+    }
+
+    /** The track for server tick {@code t} (pending input i runs on baseTick + 1 + i). */
+    private Track trackOn(int t) {
+        return after != null && baseTick != Integer.MIN_VALUE && t >= changeTick ? after : before != null ? before : track;
+    }
+
     public RacePredictor(Track track, int seat) {
         this.track = track;
         for (int i = 0; i < remoteBuf.length; i++) remoteBuf[i] = new CarState();
@@ -69,7 +84,7 @@ public final class RacePredictor {
         lastTow = tow;
         if (tow != Slipstream.NONE) towedTicks++;
         previous.copyFrom(predicted);
-        CarSim.step(predicted, b, false, track, drsAllowedHere(predicted), tow);
+        CarSim.step(predicted, b, false, trackOn(baseTick + pendCount), drsAllowedHere(predicted), tow);
         if (contact()) predictedContacts++;
         return seq;
     }
@@ -139,7 +154,7 @@ public final class RacePredictor {
         loadRemotes();
         for (int i = 0; i < pendCount; i++) {
             int idx = (pendStart + i) & (PENDING - 1);
-            CarSim.step(predicted, pendButtons[idx], false, track, drsAllowedHere(predicted), pendTow[idx]);
+            CarSim.step(predicted, pendButtons[idx], false, trackOn(baseTick + 1 + i), drsAllowedHere(predicted), pendTow[idx]);
             contact();
         }
         float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;

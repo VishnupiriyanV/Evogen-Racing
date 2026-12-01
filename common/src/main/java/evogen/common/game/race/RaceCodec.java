@@ -260,10 +260,29 @@ public final class RaceCodec {
         if (flags != 0) b.put((byte) flags);
     }
 
-    /** {trackId, laps, flags}; flags is 0 when the server sent none. */
+    /**
+     * With a weather change (Forecast): the flags byte, then the absolute server tick the weather changes at (u32) and
+     * the weather after it (u8). Readers that stop after the flags byte ignore them.
+     */
+    public static void writeTrack(ByteBuffer b, int trackId, int laps, int flags, int changeTick, int weatherAfter) {
+        b.put((byte) EV_TRACK);
+        b.put((byte) trackId);
+        b.put((byte) laps);
+        b.put((byte) flags);
+        b.putInt(changeTick);
+        b.put((byte) weatherAfter);
+    }
+
+    /** {trackId, laps, flags, changeTick, weatherAfter}; flags 0 when the server sent none, changeTick -1 for no change. */
     public static int[] readTrack(ByteBuffer b) {
         int id = b.get() & 0xFF, laps = b.get() & 0xFF;
-        return new int[] {id, laps, b.hasRemaining() ? b.get() & 0xFF : 0};
+        int flags = b.hasRemaining() ? b.get() & 0xFF : 0;
+        int change = -1, after = 0;
+        if (b.remaining() >= 5) {
+            change = b.getInt();
+            after = b.get() & 0xFF;
+        }
+        return new int[] {id, laps, flags, change, after};
     }
 
     /**

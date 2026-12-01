@@ -58,6 +58,17 @@ class RaceReplayTest {
         replayAndCheck(race);
     }
 
+    @Test void rainArrivingMidRaceReplaysExactly() {
+        RecordedRace race = new RecordedRace(WeekendPart.RACE, Tracks.idOf("monza"), 4, 0, "--laps=3", "--weather=changing");
+        race.run(RaceGame.MAX_DURATION_TICKS);
+        ReplayFile f = race.game.replay();
+        assertTrue((f.flags & ReplayFile.FLAG_CHANGING) != 0, "the change is in the file's flags");
+        assertFalse(f.track().wet(), "the race starts dry");
+        evogen.common.game.race.Forecast fc = evogen.common.game.race.Forecast.of(f.seed, f.trackId, f.laps, f.countdownTicks, f.track());
+        assertTrue(fc.changes() && fc.changeStep() < f.ticks, "rain arrives during the race");
+        replayAndCheck(race);
+    }
+
     @Test void eliminationRaceReplaysExactly() {
         RecordedRace race = new RecordedRace(WeekendPart.RACE, 0, 4, 0, "--laps=4", "--mode=elimination");
         race.run(RaceGame.MAX_DURATION_TICKS);
