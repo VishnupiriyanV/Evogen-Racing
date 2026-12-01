@@ -964,6 +964,11 @@ public final class RaceScene3D implements Disposable {
         raise = Math.max(raise, fr - plane(centre, pitchSlope, rollSlope, AXLE_FRONT, TRACK_FRONT));
         raise = Math.max(raise, rl - plane(centre, pitchSlope, rollSlope, AXLE_REAR, -TRACK_REAR));
         raise = Math.max(raise, rr - plane(centre, pitchSlope, rollSlope, AXLE_REAR, TRACK_REAR));
+        // the floor between the axles clears the road too: over a crest the tyres alone let the middle sink into it
+        for (float along : FLOOR_POINTS) {
+            float h = contact(seg, x, z, fx, fz, rx, rz, along, 0) - FLOOR_CLEAR;
+            raise = Math.max(raise, h - plane(centre, pitchSlope, rollSlope, along, 0));
+        }
         float pitch = (float) Math.atan(pitchSlope) * MathUtils.radiansToDegrees;
         float roll = (float) Math.atan(rollSlope) * MathUtils.radiansToDegrees;
         // the body follows the ground through a short low-pass, like suspension: a kerb strike (a few degrees of roll in
@@ -990,6 +995,10 @@ public final class RaceScene3D implements Disposable {
         m.rotate(Vector3.X, pitchShown[id]).rotate(Vector3.Z, rollShown[id]);
         m.scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
     }
+
+    /** Points along the car's middle (model units x scale) whose floor must clear the road, and the floor's height. */
+    private static final float[] FLOOR_POINTS = {0.62f * CAR_SCALE, 0.25f * CAR_SCALE, 0f, -0.25f * CAR_SCALE, -0.55f * CAR_SCALE};
+    private static final float FLOOR_CLEAR = 0.016f * CAR_SCALE;
 
     /** Suspension: the body's pitch, roll and height follow the ground at this rate (1/s). */
     private static final float SUSPENSION_RATE = 12f, POSE_SNAP_SECONDS = 0.5f;

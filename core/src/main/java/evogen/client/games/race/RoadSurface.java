@@ -24,6 +24,33 @@ final class RoadSurface {
         this.kerb = kerb;
         this.kerbIn = g.hw - TrackDressing.LINE_OUT;
         this.kerbOut = g.hw + TrackDressing.KERB_OUT;
+        edgeL = new float[g.n];
+        edgeR = new float[g.n];
+        for (int i = 0; i < g.n; i++) {
+            edgeL[i] = terrain.at(g.ox(i, -g.hw), g.oz(i, -g.hw));
+            edgeR[i] = terrain.at(g.ox(i, g.hw), g.oz(i, g.hw));
+        }
+    }
+
+    /**
+     * The ground under the road's two edges at every centreline point: the road is drawn as one quad across, so
+     * between its corners its height is the blend of these four (the smoothed ground grid under the middle of a quad
+     * on a crest can be lower than the drawn road, and the car sank into it).
+     */
+    private final float[] edgeL, edgeR;
+
+    /** Height of the drawn road (without Y_ROAD) at (x, z) on segment seg. */
+    private float roadGround(int seg, float x, float z) {
+        int j = (seg + 1) % g.n;
+        float ex = g.x[j] - g.x[seg], ez = g.z[j] - g.z[seg];
+        float l2 = ex * ex + ez * ez;
+        float t = l2 < 1e-9f ? 0 : Math.max(0, Math.min(1, ((x - g.x[seg]) * ex + (z - g.z[seg]) * ez) / l2));
+        float px = g.x[seg] + ex * t, pz = g.z[seg] + ez * t;
+        float nx = g.nx[seg] + (g.nx[j] - g.nx[seg]) * t, nz = g.nz[seg] + (g.nz[j] - g.nz[seg]) * t;
+        float side = (x - px) * nx + (z - pz) * nz;
+        float u = Math.max(0, Math.min(1, (side + g.hw) / (2 * g.hw)));
+        float a = edgeL[seg] + (edgeR[seg] - edgeL[seg]) * u, b = edgeL[j] + (edgeR[j] - edgeL[j]) * u;
+        return a + (b - a) * t;
     }
 
     /** The segment nearest (x, z), starting from {@code hint} (any value; a bad one costs a full search). */
@@ -57,7 +84,7 @@ final class RoadSurface {
     float height(int seg, float x, float z) {
         float ground = terrain.at(x, z);
         float d = (float) Math.sqrt(distance2(seg, x, z));
-        if (d <= kerbIn) return ground + TrackDressing.Y_ROAD;
+        if (d <= kerbIn) return Math.max(ground, roadGround(seg, x, z)) + TrackDressing.Y_ROAD;
         int next = (seg + 1) % g.n;
         if (d <= kerbOut && (kerb[seg] || kerb[next])) {
             return ground + TrackDressing.Y_KERB + TrackDressing.KERB_RISE * (d - kerbIn) / (kerbOut - kerbIn);
