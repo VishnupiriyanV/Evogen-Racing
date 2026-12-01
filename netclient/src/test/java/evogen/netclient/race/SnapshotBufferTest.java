@@ -16,7 +16,7 @@ class SnapshotBufferTest {
     @Test void interpolatesTheMidpoint() {
         SnapshotBuffer b = new SnapshotBuffer();
         b.add(10, car(1, 0, 0, 0, 0));
-        b.add(12, car(1, 160, 80, 0, 0)); // 1/8 px units
+        b.add(12, car(1, 80, 40, 0, 0)); // 1/4 px units (RemoteCar.POS_SHIFT 14)
         SnapshotBuffer.Pose p = new SnapshotBuffer.Pose();
         assertTrue(b.sample(1, 11, p));
         assertEquals(SnapshotBuffer.Mode.INTERPOLATING, p.mode);
@@ -50,10 +50,10 @@ class SnapshotBufferTest {
     @Test void carsSentAtDifferentRatesInterpolateBetweenTheirOwnSamples() {
         SnapshotBuffer b = new SnapshotBuffer();
         for (int t = 0; t <= 20; t++) {
-            RemoteCar[] row = car(1, 8 * t, 0, 0, 256);        // near car: every tick
+            RemoteCar[] row = car(1, 4 * t, 0, 0, 256);        // near car: every tick (1 px a tick in 1/4 px)
             if (t % 10 == 0) {
                 RemoteCar far = new RemoteCar();
-                far.qx = 8 * t; far.qs = 256; far.present = true;   // far car: every 10 ticks
+                far.qx = 4 * t; far.qs = 256; far.present = true;   // far car: every 10 ticks
                 row[2] = far;
             }
             b.add(t, row);

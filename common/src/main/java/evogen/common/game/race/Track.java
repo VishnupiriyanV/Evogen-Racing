@@ -91,6 +91,58 @@ public final class Track {
         this.gripLimited = gripLimited;
     }
 
+    /**
+     * This track enlarged by num/den about the origin (centreline, world, checkpoints, start slots); the road's width,
+     * the checkpoint gates and the rules stay. Built before any paddock is added. Integer only.
+     */
+    public Track scaledBy(long num, long den) {
+        int[][] cp = onScaledRoad(cpX, cpY, num, den), start = onScaledRoad(startX, startY, num, den);
+        return new Track(name, scale(worldW, num, den), scale(worldH, num, den), scale(xs, num, den), scale(ys, num, den),
+                halfWidth, cp[0], cp[1], cpRadius, start[0], start[1], startHeading, laps, drsFrom, drsTo, gripLimited, weather,
+                paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage);
+    }
+
+    /**
+     * Points on or beside the road, moved with it: the foot on the centreline scales, the sideways offset from it does
+     * not (the road keeps its width, so a grid slot 15 px off the middle stays 15 px off it).
+     */
+    private int[][] onScaledRoad(int[] px, int[] py, long num, long den) {
+        int[] ox = new int[px.length], oy = new int[py.length];
+        int n = xs.length;
+        for (int k = 0; k < px.length; k++) {
+            int i = nearestSegment(px[k], py[k]), j = (i + 1) % n;
+            long ex = xs[j] - xs[i], ey = ys[j] - ys[i], l2 = Math.max(1, ex * ex + ey * ey);
+            long u = Math.max(0, Math.min(l2, (px[k] - xs[i]) * ex + (py[k] - ys[i]) * ey));
+            long fx = xs[i] + ex * u / l2, fy = ys[i] + ey * u / l2;
+            ox[k] = (int) (fx * num / den + (px[k] - fx));
+            oy[k] = (int) (fy * num / den + (py[k] - fy));
+        }
+        return new int[][] {ox, oy};
+    }
+
+    /** The whole track enlarged, the road's width, gates and start slots with it (an arcade track: no real size). */
+    public Track scaledWhole(long num, long den) {
+        return new Track(name, scale(worldW, num, den), scale(worldH, num, den), scale(xs, num, den), scale(ys, num, den),
+                scale(halfWidth, num, den), scale(cpX, num, den), scale(cpY, num, den), scale(cpRadius, num, den),
+                fromLine(startX, cpX[0], num, den), fromLine(startY, cpY[0], num, den), startHeading, laps, drsFrom, drsTo,
+                gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage);
+    }
+
+    /** Start slots keep their distance from the start line (the grid behind them must still fit on the straight). */
+    private static int[] fromLine(int[] v, int line, long num, long den) {
+        int[] out = new int[v.length];
+        for (int i = 0; i < v.length; i++) out[i] = scale(line, num, den) + (v[i] - line);
+        return out;
+    }
+
+    private static int scale(int v, long num, long den) { return (int) (v * num / den); }
+
+    private static int[] scale(int[] v, long num, long den) {
+        int[] out = new int[v.length];
+        for (int i = 0; i < v.length; i++) out[i] = scale(v[i], num, den);
+        return out;
+    }
+
     public Track withStartSlots(int[] sx, int[] sy) {
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, sx, sy, startHeading, laps, drsFrom,
                 drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings, damage);

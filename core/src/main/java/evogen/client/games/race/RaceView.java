@@ -59,7 +59,8 @@ public final class RaceView {
     private static final int LIGHTS = 5;
     private static final float LIGHTS_HOLD = 0.5f;
     private static final float GRID_SHOT_END = 1.0f;
-    private static final float KMH_PER_PX_S = 1.75f;
+    /** Real scale: 4.8 px a metre, so a px a second is 3.6 / 4.8 km/h (top speed 14.7 px/tick reads 330). */
+    private static final float KMH_PER_PX_S = 3.6f * 100f / evogen.common.game.race.Tracks.PX_PER_M_X100;
     private static final int BRAKE_DECEL_QS = 90;
     private static final float BRAKE_LIGHT_HOLD = 0.3f;
     private static final float ENGINE_IDLE_VOLUME = 0.55f, ENGINE_VOLUME = 1f;

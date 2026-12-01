@@ -24,9 +24,10 @@ class SlipstreamTest {
     @Test void directlyBehindWithinRangeGetsTow() {
         CarState leader = car(500, 300, EAST);
         assertTrue(wake(car(450, 300, EAST), leader), "50 px behind");
-        assertTrue(wake(car(411, 300, EAST), leader), "89 px behind");
-        assertTrue(wake(car(410, 300, EAST), leader), "exactly 90 px behind");
-        assertFalse(wake(car(409, 300, EAST), leader), "91 px is out of range");
+        int r = Slipstream.RANGE_PX;   // 220 px (46 m) at real scale
+        assertTrue(wake(car(500 - r + 1, 300, EAST), leader), "just inside the range");
+        assertTrue(wake(car(500 - r, 300, EAST), leader), "exactly at the range");
+        assertFalse(wake(car(500 - r - 1, 300, EAST), leader), "one px past the range is out");
         assertFalse(wake(car(550, 300, EAST), leader), "in front gets nothing");
         assertFalse(wake(car(500, 300, EAST), leader), "same spot is not behind");
     }

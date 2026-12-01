@@ -65,10 +65,10 @@ class TracksTest {
             CarState s = new CarState();
             s.reset(t, 0);
             int target = 1, ticks = 0;
-            while (!s.finished && ticks < 30 * 300) {
+            while (!s.finished && ticks < 30 * 900) {
                 double px = s.x / 65536.0, py = s.y / 65536.0;
                 double tx = t.xs[target], ty = t.ys[target];
-                if (Math.hypot(tx - px, ty - py) < 45) {
+                if (Math.hypot(tx - px, ty - py) < 45 * SCALE) {
                     target = (target + 1) % t.xs.length;
                     tx = t.xs[target];
                     ty = t.ys[target];
@@ -88,7 +88,9 @@ class TracksTest {
     }
 
     /** Sideways speed (Q16.16 px/tick) above which the test autopilot stops pushing. */
-    private static final int SLIDE_LIFT = 3 << 15;
+    private static final int SLIDE_LIFT = (3 << 15) * CarSim.SCALE_NUM / CarSim.SCALE_DEN;
+    /** The sim's speed scale (real-scale circuits): the test autopilot's speeds and distances are its old ones times this. */
+    static final double SCALE = CarSim.SCALE_NUM / (double) CarSim.SCALE_DEN;
 
     static int pedals(Track t, CarState s, int target, double heading) {
         int far = (target + Math.max(3, 120 * t.xs.length / 2400)) % t.xs.length;
@@ -97,8 +99,8 @@ class TracksTest {
         double bend = Math.abs(Math.atan2(Math.sin(want - heading), Math.cos(want - heading)));
         double speed = s.speed / 65536.0;
         if (Math.abs(s.lat) > SLIDE_LIFT) return Buttons.BRAKE;   // sliding hard: lift and brake until the tyres bite
-        double limit = bend > 0.8 ? 2.6 : bend > 0.5 ? 3.4 : bend > 0.3 ? 4.6 : 9;
-        if (speed > limit + 0.2) return Buttons.BRAKE;
+        double limit = SCALE * (bend > 0.8 ? 2.6 : bend > 0.5 ? 3.4 : bend > 0.3 ? 4.6 : 9);
+        if (speed > limit + 0.2 * SCALE) return Buttons.BRAKE;
         return Buttons.THROTTLE;
     }
 

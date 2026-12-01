@@ -99,6 +99,36 @@ public final class Scene3D implements Disposable {
         return p;
     }
 
+    /**
+     * Frustum culling for model instances: each one's bounding sphere (in its own space, measured once) is moved by its
+     * transform and tested against the camera. Without it every prop of a real-scale circuit (trees, lamps, stands
+     * across a world kilometres wide) was drawn every frame. Very large instances (the track surfaces) always draw.
+     */
+    /** Weak keys: instances of an old scene drop out (ModelInstance keeps identity equals). */
+    private final java.util.WeakHashMap<com.badlogic.gdx.graphics.g3d.ModelInstance, float[]> bounds = new java.util.WeakHashMap<>();
+    private final com.badlogic.gdx.math.collision.BoundingBox box = new com.badlogic.gdx.math.collision.BoundingBox();
+    private final Vector3 centre = new Vector3(), scaleTmp = new Vector3();
+    private static final float ALWAYS_DRAW_RADIUS = 150f;
+
+    private boolean visible(RenderableProvider r) {
+        if (!(r instanceof com.badlogic.gdx.graphics.g3d.ModelInstance mi)) return true;
+        float[] b = bounds.get(mi);
+        if (b == null) {
+            mi.calculateBoundingBox(box);
+            box.getCenter(centre);
+            b = new float[] {centre.x, centre.y, centre.z, box.getDimensions(scaleTmp).len() / 2f};
+            bounds.put(mi, b);
+        }
+        mi.transform.getScale(scaleTmp);
+        float radius = b[3] * Math.max(scaleTmp.x, Math.max(scaleTmp.y, scaleTmp.z));
+        if (radius > ALWAYS_DRAW_RADIUS) return true;
+        centre.set(b[0], b[1], b[2]).mul(mi.transform);
+        return camera.frustum.sphereInFrustum(centre, radius);
+    }
+
+    /** Forget measured bounds (a new scene: instances are rebuilt). */
+    public void clearCulling() { bounds.clear(); }
+
     public void clearPointLights() {
         for (PointLight p : pointLights) environment.remove(p);
         pointLights.clear();
@@ -143,8 +173,8 @@ public final class Scene3D implements Disposable {
         }
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
         batch.begin(camera);
-        for (RenderableProvider r : things) batch.render(r, environment);
-        if (overlay != null) for (RenderableProvider r : overlay) batch.render(r, environment);
+        for (RenderableProvider r : things) if (visible(r)) batch.render(r, environment);
+        if (overlay != null) for (RenderableProvider r : overlay) if (visible(r)) batch.render(r, environment);
         batch.end();
         decals.flush();
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);

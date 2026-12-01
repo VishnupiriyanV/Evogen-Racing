@@ -139,10 +139,13 @@ public final class RaceCodec {
         if (report) b.put((byte) Math.min(255, Math.max(0, inputBuffer)));
     }
 
+    /** Fraction bits of a quantised position (RemoteCar.POS_SHIFT). */
+    private static final int POS_FRAC = 16 - RemoteCar.POS_SHIFT;
+
     private static void writeRemote(ByteBuffer b, RemoteCar r, int mask, int format) {
         if (format == FORMAT_NAIVE) {
-            if ((mask & RemoteCar.F_X) != 0) b.putInt(f32FromFixed(r.qx, 3));
-            if ((mask & RemoteCar.F_Y) != 0) b.putInt(f32FromFixed(r.qy, 3));
+            if ((mask & RemoteCar.F_X) != 0) b.putInt(f32FromFixed(r.qx, POS_FRAC));
+            if ((mask & RemoteCar.F_Y) != 0) b.putInt(f32FromFixed(r.qy, POS_FRAC));
             if ((mask & RemoteCar.F_HEADING) != 0) b.putInt(f32FromFixed((int) ((r.qh << 8) * TWO_PI_Q16 >> 16), 16));
             if ((mask & RemoteCar.F_SPEED) != 0) b.putInt(f32FromFixed(r.qs, 8));
         } else {
@@ -200,16 +203,16 @@ public final class RaceCodec {
 
     private static void readRemote(ByteBuffer b, RemoteCar r, int mask, int format) {
         if (format == FORMAT_NAIVE) {
-            if ((mask & RemoteCar.F_X) != 0) r.qx = fixedFromF32(b.getInt(), 3);
-            if ((mask & RemoteCar.F_Y) != 0) r.qy = fixedFromF32(b.getInt(), 3);
+            if ((mask & RemoteCar.F_X) != 0) r.qx = fixedFromF32(b.getInt(), POS_FRAC);
+            if ((mask & RemoteCar.F_Y) != 0) r.qy = fixedFromF32(b.getInt(), POS_FRAC);
             if ((mask & RemoteCar.F_HEADING) != 0) {
                 long radQ16 = fixedFromF32(b.getInt(), 16);
                 r.qh = (int) (((radQ16 << 16) + TWO_PI_Q16 / 2) / TWO_PI_Q16 >> 8) & 0xFF;
             }
             if ((mask & RemoteCar.F_SPEED) != 0) r.qs = fixedFromF32(b.getInt(), 8);
         } else {
-            if ((mask & RemoteCar.F_X) != 0) r.qx = b.getShort();
-            if ((mask & RemoteCar.F_Y) != 0) r.qy = b.getShort();
+            if ((mask & RemoteCar.F_X) != 0) r.qx = b.getShort() & 0xFFFF;   // unsigned: real-scale circuits pass 8191 px
+            if ((mask & RemoteCar.F_Y) != 0) r.qy = b.getShort() & 0xFFFF;
             if ((mask & RemoteCar.F_HEADING) != 0) r.qh = b.get() & 0xFF;
             if ((mask & RemoteCar.F_SPEED) != 0) r.qs = b.getShort();
         }

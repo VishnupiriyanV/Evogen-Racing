@@ -9,17 +9,19 @@ import evogen.common.game.race.Track;
 public final class RaceDriver {
     private static final double TWO_PI = 2 * Math.PI;
     private static final double BINARY_TO_RAD = TWO_PI / 65536.0;
-    private static final double AIM_BASE = 34, AIM_PER_SPEED = 7;
-    private static final double SCAN_MARGIN = 60, SCAN_STEP = 16;
-    private static final double CURVE_SPAN = 36;
+    /** Real scale: distances along the road that the driver judges by speed are their old values times this. */
+    private static final double SCALE = CarSim.SCALE_NUM / (double) CarSim.SCALE_DEN;
+    private static final double AIM_BASE = 34 * SCALE, AIM_PER_SPEED = 7;
+    private static final double SCAN_MARGIN = 60 * SCALE, SCAN_STEP = 16;
+    private static final double CURVE_SPAN = 36 * SCALE;
     private static final double BRAKE_USE = 0.8;
     /** Brake level (of Buttons.PEDAL_FULL) while turning. */
     private static final int TRAIL_BRAKE = 8;
-    private static final double SPEED_SLACK = 0.15;
-    private static final double LOOK_AHEAD = 160, LOOK_SIDE = 70;
+    private static final double SPEED_SLACK = 0.15 * SCALE;
+    private static final double LOOK_AHEAD = 160 * SCALE, LOOK_SIDE = 70;
     /** Following: keep this gap (centre to centre, a car is 30 px long) and close or open it by this much of the error per tick. */
-    private static final double SAFE_GAP = 46, FOLLOW_GAIN = 0.1, CORRIDOR = 17;
-    private static final double BLOCK_BASE = 40, BLOCK_PER_SPEED = 9, PASS_CLEARANCE = 22;
+    private static final double SAFE_GAP = 46 * SCALE, FOLLOW_GAIN = 0.1, CORRIDOR = 17;
+    private static final double BLOCK_BASE = 40 * SCALE, BLOCK_PER_SPEED = 9, PASS_CLEARANCE = 22;
     /** A car this near along my length is alongside: never steer into it; keep SEPARATION px between centres. */
     private static final double ALONGSIDE = 36, SEPARATION = 26;
     private static final double MAX_LANE_FRAC = 0.75, LANE_RATE = 0.03;

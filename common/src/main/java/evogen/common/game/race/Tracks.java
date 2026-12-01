@@ -3,7 +3,7 @@ package evogen.common.game.race;
 public final class Tracks {
     private Tracks() {}
 
-    public static final Track NEON_LOOP = grid(neonLoop().withDrsZones(new int[] {0}, new int[] {2}));
+    public static final Track NEON_LOOP = grid(neonLoop().scaledWhole(CarSim.SCALE_NUM, CarSim.SCALE_DEN).withDrsZones(new int[] {0}, new int[] {2}));
 
     private static Track neonLoop() {
         return new Track(
@@ -174,7 +174,28 @@ public final class Tracks {
     }
 
     private static Track withRawDrs(int[] from, int[] to, Track raw) {
-        return raw.withDrsZones(from, to);
+        return realScale(raw).withDrsZones(from, to);
+    }
+
+    /** Circuits are simulated and drawn at this many px a metre (x100): the car model's scale and the road's width. */
+    public static final int PX_PER_M_X100 = 480;
+
+    /**
+     * A real circuit at {@link #PX_PER_M_X100}: its imported centreline (1.6 to 2.9 px a metre, so laps were up to three
+     * times too short for the car) enlarged until the lap is its real length in metres ({@link Elevation}). A track
+     * without a real length (Neon Loop, custom tracks) is enlarged by the sim's speed scale instead, so it plays as it
+     * did before the speeds were scaled.
+     */
+    static Track realScale(Track raw) {
+        Elevation.Profile p = Elevation.of(raw.name);
+        if (p == null) return raw.scaledBy(CarSim.SCALE_NUM, CarSim.SCALE_DEN);
+        long lap = 0;
+        int n = raw.xs.length;
+        for (int i = 0; i < n; i++) {
+            long dx = raw.xs[(i + 1) % n] - raw.xs[i], dy = raw.ys[(i + 1) % n] - raw.ys[i];
+            lap += isqrt(dx * dx + dy * dy);
+        }
+        return raw.scaledBy((long) p.lapMetres() * PX_PER_M_X100, lap * 100);
     }
 
     static Track smooth(Track raw) {

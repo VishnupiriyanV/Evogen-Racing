@@ -19,7 +19,7 @@ public final class Paddock {
      */
     public static final int LANE = 52;
     /** Garages (one world unit = 20 px, so a Kenney pits module at scale 2): this wide along the road, this deep. */
-    public static final int GARAGE_WIDTH = 40, GARAGE_DEPTH = 26;
+    public static final int GARAGE_WIDTH = 80, GARAGE_DEPTH = 26;   // 17 m wide at real scale (4.8 px/m)
     /** Lane plus garages, from the road edge to the garages' back wall. */
     public static final int DEPTH = LANE + GARAGE_DEPTH;
     public static final int CARS_PER_GARAGE = 2;
@@ -31,13 +31,13 @@ public final class Paddock {
      * can turn out of its garage into the lane before the wall.
      */
     public static final int PIT_WALL = 8, PIT_WALL_LANE_CLEAR = 12;
-    /** The two cars of a garage stand this far either side of its middle (12 px wide cars, 6 px between). */
-    static final int CAR_SPREAD = 9;
+    /** The two cars of a garage stand this far either side of its middle (12 px wide cars, 28 px between). */
+    static final int CAR_SPREAD = 20;
     /** The front garage ends this far before the line; the area reaches this far past the end garages (offices). */
     static final int FRONT_MARGIN = 24;
     /** The paddock reaches this far past the end garages (the offices; the pit lane's entry and exit). */
-    public static final int END_MARGIN = GARAGE_WIDTH;
-    static final int MAX_REACH = 1200;
+    public static final int END_MARGIN = 400;   // 83 m of pit road before the first garage and after the last
+    static final int MAX_REACH = 3000;
     static final int STEP = 20;
     static final int MAX_BEND_DEG = 25;
     /** cos 25° × 1000: segments bending more than this from the line's direction end the straight. */

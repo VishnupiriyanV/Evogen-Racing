@@ -16,8 +16,8 @@ import evogen.common.math.FixedTrig;
 public final class PitLane {
     private PitLane() {}
 
-    /** The pit speed limit (Q16.16 px/tick, a third of top speed). */
-    public static final int LIMIT = 2 << 16;
+    /** The pit speed limit, 80 km/h (Q16.16 px/tick). */
+    public static final int LIMIT = 232_994;   // 80 km/h: 22.2 m/s x 4.8 px/m / 30 ticks, Q16
     /** Fast lane and working lane, distance past the road edge (the wall is at Paddock.PIT_WALL, garages at LANE). */
     static final int FAST = Paddock.PIT_WALL + Paddock.PIT_WALL_LANE_CLEAR + 10, WORK = Paddock.LANE - 14;
     /** The car moves to the working lane this far before its box. */
@@ -25,7 +25,7 @@ public final class PitLane {
     /** It aims this far ahead along the lane. */
     static final int AIM = 36;
     /** Braking to the box: speed (px/tick) = sqrt(2 * DECEL * distance) with DECEL 0.12 px/tick^2, at least CREEP. */
-    private static final int DECEL_Q16 = 7864, CREEP = 1 << 14;
+    private static final int DECEL_Q16 = 7864 * CarSim.SCALE_NUM / CarSim.SCALE_DEN, CREEP = 1 << 14;
     /** Past the exit the autopilot keeps the car until it is this far inside the road edge. */
     private static final int EXIT_ON_ROAD = 8;
     private static final int STEER_DEAD = 3770;   // Q16 sine of 3.3 degrees: smaller errors are left alone

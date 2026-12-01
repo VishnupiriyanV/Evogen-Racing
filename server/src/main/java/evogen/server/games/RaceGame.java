@@ -711,9 +711,15 @@ public final class RaceGame {
 
     public int maxDurationTicks() {
         if (qualifying()) return countdownTicks + durationTicks + DONE_TICKS + GameConstants.TICK_HZ;
-        // a longer race (--laps) gets the same time per lap as the track's normal distance
-        Track base = Tracks.byId(trackId);
-        return track != null && track.laps > base.laps ? MAX_DURATION_TICKS * track.laps / base.laps : MAX_DURATION_TICKS;
+        // real-scale laps take 1-2 minutes: every lap gets the time it takes at half the top speed, at least the old cap
+        Track t = track != null ? track : Tracks.byId(trackId);
+        long lapPx = 0;
+        for (int i = 0; i < t.xs.length; i++) {
+            int j = (i + 1) % t.xs.length;
+            lapPx += (long) Math.hypot(t.xs[j] - t.xs[i], t.ys[j] - t.ys[i]);
+        }
+        long lapTicks = (lapPx << 16) / (CarSim.MAX_SPEED / 2);
+        return (int) Math.max(MAX_DURATION_TICKS, countdownTicks + t.laps * lapTicks + FINISHING_TICKS);
     }
 
     /** The part so far as a replay, with the current classification (finish ticks relative to the start). */

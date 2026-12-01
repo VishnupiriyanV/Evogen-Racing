@@ -16,7 +16,7 @@ public final class Slipstream {
     public static final int NONE = Fixed.ONE;
     /** Top speed × 1.06 in Q16.16 (65536 × 1.06 = 69468.16). */
     public static final int TOW = 69468;
-    public static final int RANGE_PX = 90;
+    public static final int RANGE_PX = 90 * CarSim.SCALE_NUM / CarSim.SCALE_DEN;   // 220 px, 46 m at real scale
     /** Half the wake's width: a car is 15 px wide, so 14 px either side of the leader's centre line. */
     public static final int HALF_WIDTH_PX = 14;
     /** 8° as a binary angle: 8 / 360 × 65536 = 1456. */

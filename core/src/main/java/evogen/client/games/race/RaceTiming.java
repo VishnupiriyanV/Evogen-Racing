@@ -4,7 +4,8 @@ import evogen.common.game.GameConstants;
 import evogen.common.game.race.Track;
 
 final class RaceTiming {
-    static final float GAP_SPEED_PX_S = 180f;
+    /** px a second that count as one second of gap: top speed (14.7 px/tick at real scale). */
+    static final float GAP_SPEED_PX_S = 180f * evogen.common.game.race.CarSim.SCALE_NUM / evogen.common.game.race.CarSim.SCALE_DEN;
 
     interface Listener {
         void leaderLap(int lap, boolean finalLap);

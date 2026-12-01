@@ -151,9 +151,28 @@ final class TrackDressing {
     private MeshPartBuilder part(ModelBuilder mb, String id, int primitive, long attrs, Material m) {
         finishPart();
         current = mb.part(id, primitive, attrs, m);
+        partFirst = current;
         emitted = 0;
+        partMb = mb;
+        partId = id;
+        partPrimitive = primitive;
+        partAttrs = attrs;
+        partMaterial = m;
+        partChunk = 0;
         return current;
     }
+
+    /**
+     * A part holds at most this many quads; past it the same surface continues in a new part. libGDX meshes use 16-bit
+     * indices (65 535 vertices), and at real scale the grass of a big circuit has more quads than that.
+     */
+    private static final int MAX_QUADS_PER_PART = 12000;
+    private ModelBuilder partMb;
+    private MeshPartBuilder partFirst;
+    private String partId;
+    private int partPrimitive, partChunk;
+    private long partAttrs;
+    private Material partMaterial;
 
     private void finishPart() {
         if (current == null || emitted > 0) return;
@@ -165,6 +184,14 @@ final class TrackDressing {
     }
 
     private void rect(MeshPartBuilder p) {
+        // callers keep the builder part() gave them; after a split their quads go to the newest chunk
+        if (p == partFirst) {
+            if (emitted >= MAX_QUADS_PER_PART * (partChunk + 1)) {
+                partChunk++;
+                current = partMb.part(partId + "-" + partChunk, partPrimitive, partAttrs, partMaterial);
+            }
+            p = current;
+        }
         p.rect(v00, v10, v11, v01);
         emitted++;
     }

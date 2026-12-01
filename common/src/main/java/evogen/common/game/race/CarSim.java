@@ -8,49 +8,62 @@ public final class CarSim {
 
     public static final int TICK_HZ = 30;
 
-    public static final int MAX_SPEED          = 6 << 16;
-    public static final int OFFTRACK_MAX_SPEED = 5 << 15;
-    public static final int REVERSE_MAX        = 2 << 16;
+    /**
+     * Real scale (2026-12-02): circuits are drawn and simulated at {@link Tracks#PX_PER_M_X100} / 100 = 4.8 px a metre,
+     * the scale of the car model and of the road's width. Every speed, acceleration and grip below is its old value
+     * times SCALE_NUM / SCALE_DEN (22/9 = 2.44), so top speed is 14.7 px/tick = 330 km/h. Angles, times and the feel of
+     * the car are unchanged: every distance is 2.44 times longer. Arcade tracks (Neon Loop, custom tracks) are
+     * enlarged by the same factor, so they play as before.
+     */
+    public static final int SCALE_NUM = 22, SCALE_DEN = 9;
+
+    private static int scaled(long v) { return (int) (v * SCALE_NUM / SCALE_DEN); }
+
+    public static final int MAX_SPEED          = scaled(6 << 16);
+    public static final int OFFTRACK_MAX_SPEED = scaled(5 << 15);
+    public static final int REVERSE_MAX        = scaled(2 << 16);
     /** Reverse, and the drag that brings an over-speed car (DRS closed, tow lost) back to its top speed. */
-    public static final int ACCEL              = 16384;     // 0.25 px/tick^2
+    public static final int ACCEL              = scaled(16384);     // 0.25 px/tick^2 before the scale
     /**
      * The engine's push falls with speed: {@link #ACCEL_LAUNCH} from a standstill down to {@link #ACCEL_TOP} at
      * {@link #MAX_SPEED} (linear between). 0 to top speed takes ~1.9 s instead of the old flat 0.8 s, so the
      * speed a corner is left at carries down the whole straight: a good exit is worth more than a late brake.
      */
-    public static final int ACCEL_LAUNCH       = 15729;     // 0.24 px/tick^2
-    public static final int ACCEL_TOP          = 2621;      // 0.04 px/tick^2
-    public static final int BRAKE              = 32768;
-    public static final int FRICTION           = 6554;
-    public static final int OFFTRACK_FRICTION  = 13107;
-    public static final int OFFTRACK_DRAG      = 26214;
+    public static final int ACCEL_LAUNCH       = scaled(15729);     // 0.24 px/tick^2 before the scale
+    public static final int ACCEL_TOP          = scaled(2621);      // 0.04 px/tick^2 before the scale
+    public static final int BRAKE              = scaled(32768);
+    public static final int FRICTION           = scaled(6554);
+    public static final int OFFTRACK_FRICTION  = scaled(13107);
+    public static final int OFFTRACK_DRAG      = scaled(26214);
+    /** Angle per tick at full lock: unscaled, so the car turns as fast; its smallest circle is 2.44 times bigger. */
     public static final int TURN_RATE          = 728;
-    public static final int TURN_FULL_SPEED    = 2 << 16;
+    public static final int TURN_FULL_SPEED    = scaled(2 << 16);
 
     public static final int MIN_X = 8 << 16, MAX_X = 952 << 16;
     public static final int MIN_Y = 8 << 16, MAX_Y = 532 << 16;
 
-    /** Turn clamp equivalent of GRIP (speed x turn <= K, i.e. 0.35 px/tick^2 sideways); the bot's corner-speed maths. */
-    public static final long GRIP_TURN_K = 239_252_019L;
+    /** Turn clamp equivalent of GRIP (speed x turn <= K, i.e. GRIP sideways); the bot's corner-speed maths. */
+    public static final long GRIP_TURN_K = 239_252_019L * SCALE_NUM / SCALE_DEN;
 
     /**
      * Sideways grip in px/tick per tick (Q16.16): how much sideways velocity the tyres can cancel each
-     * tick. 0.35 px/tick^2 (0.2 at first, 0.15 for a day, then 0.25: players still found it too slippery): the car
-     * holds its line through every corner but the tightest at top speed, where it runs a little wide. The arcade grip of tracks without a grip limit
-     * (Neon Loop) exceeds the most a full-lock turn can ask for (6 px/tick x 0.07 rad = 0.42), so they never slide.
+     * tick. 0.35 px/tick^2 before the scale (0.2 at first, 0.15 for a day, then 0.25: players still found it too
+     * slippery): the car holds its line through every corner but the tightest at top speed, where it runs a little
+     * wide. The arcade grip of tracks without a grip limit (Neon Loop) exceeds the most a full-lock turn can ask for,
+     * so they never slide.
      */
-    public static final int GRIP = 22938;
-    public static final int OFFTRACK_GRIP = 16384;
-    public static final int ARCADE_GRIP = 1 << 16;
+    public static final int GRIP = scaled(22938);
+    public static final int OFFTRACK_GRIP = scaled(16384);
+    public static final int ARCADE_GRIP = scaled(1 << 16);
     /** Speed lost per tick while sliding (tyre scrub). */
-    public static final int SLIDE_SCRUB = 1966;
+    public static final int SLIDE_SCRUB = scaled(1966);
 
-    /** The car's centre stays this far inside the barrier face (half a car's width). */
+    /** The car's centre stays this far inside the barrier face (half a car's width; the car is 2.5 x 5 m). */
     public static final int BARRIER_CLEARANCE_PX = 6;
     /** Velocity kept per tick of barrier contact (as car-to-car contact: a scrape slows, it does not stop). */
     public static final int BARRIER_KEEP_NUM = 15, BARRIER_KEEP_DEN = 16;
 
-    public static final int DRS_MAX_SPEED = 471859;
+    public static final int DRS_MAX_SPEED = scaled(471859);
 
     // Weather (Track.withWeather(Track.WET)): Q16.16 multipliers on grip and traction.
     public static final int WET_GRIP = 32768, WET_TRACTION = 42598;   // grip x0.50 (0.70 while dry grip was 0.25): wet laps ~8 % slower
@@ -63,14 +76,15 @@ public final class CarSim {
      * {@link #DAMAGE_ACCEL_LOSS_PCT} % of its acceleration: slower, never undrivable. There is no repair.
      */
     public static final int DAMAGE_MAX = 100;
-    public static final int DAMAGE_MIN_IMPACT = 1 << 16;
+    public static final int DAMAGE_MIN_IMPACT = scaled(1 << 16);
     public static final int DAMAGE_PER_PX = 8;
     public static final int DAMAGE_TOP_LOSS_PCT = 30, DAMAGE_ACCEL_LOSS_PCT = 30;
 
     /** Adds the damage of an impact at {@code impact} Q16.16 px/tick; the caller checks the track's rule. */
     static void hit(CarState s, long impact) {
         if (impact < DAMAGE_MIN_IMPACT) return;
-        s.damage = (int) Math.min(DAMAGE_MAX, s.damage + ((impact * DAMAGE_PER_PX) >> 16));
+        // per px/tick of impact before the scale: the same hit costs the same damage
+        s.damage = (int) Math.min(DAMAGE_MAX, s.damage + ((impact * DAMAGE_PER_PX * SCALE_DEN / SCALE_NUM) >> 16));
     }
 
     /** {@code value} less {@code lossPct} % of it at full damage, in proportion below that. */
@@ -101,7 +115,7 @@ public final class CarSim {
      * (an F1 car's ~12 m/s^2): Eau Rouge's 17 % costs 0.024 px/tick^2 uphill, more than half the engine's push at
      * top speed, and adds as much downhill, which lengthens braking. A flat track gives 0 (the pinned hash).
      */
-    static final int GRAVITY_PER_MILLE = 9;   // Q16.16: 0.58 * 0.24 * 65536 / 1000
+    static final int GRAVITY_PER_MILLE = 9 * SCALE_NUM / SCALE_DEN;   // Q16.16: 0.58 * 0.24 * 65536 / 1000, scaled
 
     static int gravity(CarState s, Track t) {
         int seg = t.nearestSegment(s.x >> 16, s.y >> 16);

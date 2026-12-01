@@ -49,8 +49,9 @@ class DamageTest {
         CarState s = new CarState();
         CarSim.hit(s, CarSim.DAMAGE_MIN_IMPACT - 1);
         assertEquals(0, s.damage);
-        CarSim.hit(s, 2L << 16);
-        assertEquals(2 * CarSim.DAMAGE_PER_PX, s.damage);
+        // an impact of 2 px/tick before the scale (x 22/9 now) costs what it did
+        CarSim.hit(s, (2L << 16) * CarSim.SCALE_NUM / CarSim.SCALE_DEN);
+        assertEquals(2 * CarSim.DAMAGE_PER_PX, s.damage, 1);
         for (int i = 0; i < 20; i++) CarSim.hit(s, (long) CarSim.MAX_SPEED);
         assertEquals(CarSim.DAMAGE_MAX, s.damage);
     }

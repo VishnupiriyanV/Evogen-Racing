@@ -13,7 +13,7 @@ public final class RemoteCar {
     public int qx, qy, qh, qs, lap, nextCp, flags;
     public boolean present;
 
-    public static final int POS_SHIFT = 13;
+    public static final int POS_SHIFT = 14;   // quarter pixels in a u16: up to 16383 px (real-scale circuits reach ~11500)
     public static final int POS_SCALE = 1 << (16 - POS_SHIFT);
 
     public RemoteCar set(CarState s) {

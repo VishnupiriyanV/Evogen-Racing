@@ -28,7 +28,7 @@ public final class TrackFile {
 
     public static final String EXTENSION = ".trk";
     public static final int MIN_POINTS = 4, MAX_POINTS = 250, MAX_CHECKPOINTS = 16, MAX_DRS = 4;
-    public static final int MAX_NAME = 24, MAX_WORLD = 4000, MIN_HALF_WIDTH = 20, MAX_HALF_WIDTH = 60;
+    public static final int MAX_NAME = 24, MAX_WORLD = 10000, MIN_HALF_WIDTH = 20, MAX_HALF_WIDTH = 60;
     public static final int CHECKPOINT_RADIUS = 52;
     /** Grid slots 0..3: rows 30 and 70 px behind the line, 16 px either side of the centreline. */
     static final int GRID_FIRST_ROW = 30, GRID_ROW_GAP = 40, GRID_SIDE = 16;
@@ -212,6 +212,7 @@ public final class TrackFile {
 
     /** The playable track: centreline smoothed like the built-ins, checkpoints, 16 grid slots and DRS derived. */
     public static Track build(Data d) {
+        d = enlarged(d);
         int n = d.xs().length;
         long[] len = new long[n];
         long lap = 0;
@@ -271,9 +272,36 @@ public final class TrackFile {
             sx[k] = p[0];
             sy[k] = p[1];
         }
+        // and the grid slots: on the smoothed road, at the same side offset (smoothing moves the road off the raw outline)
+        int[] gx = new int[smooth.startX.length], gy = new int[smooth.startY.length];
+        for (int k = 0; k < gx.length; k++) {
+            int[] p = project(smooth, smooth.startX[k], smooth.startY[k]);
+            int i = smooth.nearestSegment(p[0], p[1]), j = (i + 1) % smooth.xs.length;
+            long ex = smooth.xs[j] - smooth.xs[i], ey = smooth.ys[j] - smooth.ys[i], l = Math.max(1, CarCollisions.isqrt(ex * ex + ey * ey));
+            int side = k % 2 == 0 ? GRID_SIDE : -GRID_SIDE;
+            gx[k] = (int) (p[0] - ey * side / l);
+            gy[k] = (int) (p[1] + ex * side / l);
+        }
         Track snapped = new Track(smooth.name, smooth.worldW, smooth.worldH, smooth.xs, smooth.ys, smooth.halfWidth, sx, sy,
-                smooth.cpRadius, smooth.startX, smooth.startY, smooth.startHeading, smooth.laps, smooth.drsFrom, smooth.drsTo, true);
+                smooth.cpRadius, gx, gy, smooth.startHeading, smooth.laps, smooth.drsFrom, smooth.drsTo, true);
         return Tracks.grid(snapped);
+    }
+
+    /**
+     * A custom circuit is drawn (and saved) at the old scale: built enlarged by the sim's speed scale, like Neon Loop,
+     * so it plays as it was drawn. Everything (checkpoints, start, the grid) is then worked out at the new size.
+     */
+    private static Data enlarged(Data d) {
+        long num = CarSim.SCALE_NUM, den = CarSim.SCALE_DEN;
+        return new Data(d.name(), (int) (d.worldW() * num / den), (int) (d.worldH() * num / den), d.halfWidth(), d.laps(),
+                (int) (d.startX() * num / den), (int) (d.startY() * num / den), times(d.xs(), num, den), times(d.ys(), num, den),
+                times(d.cpX(), num, den), times(d.cpY(), num, den), d.drsFrom(), d.drsTo());
+    }
+
+    private static int[] times(int[] v, long num, long den) {
+        int[] out = new int[v.length];
+        for (int i = 0; i < v.length; i++) out[i] = (int) (v[i] * num / den);
+        return out;
     }
 
     private static int[] project(Track t, int px, int py) {

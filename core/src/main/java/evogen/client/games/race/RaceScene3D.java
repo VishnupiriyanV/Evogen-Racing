@@ -43,8 +43,10 @@ public final class RaceScene3D implements Disposable {
      * change (a noisy stick, a steering step, an eased correction) rotated the whole picture and it shook.
      */
     private static final float COCKPIT_YAW_RATE = 16f;
-    private static final int TREES = 60;
-    private static final float LAMP_OFF = 2.4f;
+    private static final int TREES = 60, TREES_MAX = 220;
+    /** World area (units^2) TREES was set for: a pre-real-scale circuit, about 115 x 186 units. */
+    private static final float TREES_AREA = 115f * 186f;
+    private static final float LAMP_OFF = 2.4f, LAMP_EVERY = 14f;
     /** Floodlight towers: one per this many world units of lap, at least nine. */
     private static final float TOWER_EVERY = 12f;
     private static final int TOWERS_MIN = 9;
@@ -436,7 +438,8 @@ public final class RaceScene3D implements Disposable {
     private static final Color PADDOCK_ASPHALT = Color.valueOf("2A2A30"), PADDOCK_LINE = Color.valueOf("F2F2F5");
     private static final float PADDOCK_Y = 0.012f, PADDOCK_LINE_W = 0.08f;
     /** Kenney pits modules are 1 x 1 unit; at this scale one is a garage ({@link Paddock#GARAGE_WIDTH} px). */
-    private static final float GARAGE_SCALE = Paddock.GARAGE_WIDTH * U;
+    /** A garage module (one unit square) is Paddock.GARAGE_WIDTH wide; its height stays 2 units (5.8 m at real scale). */
+    private static final float GARAGE_SCALE = Paddock.GARAGE_WIDTH * U, GARAGE_HEIGHT = 2f;
 
     /**
      * The qualifying paddock: asphalt from the road edge to the garages' back wall with a white line along the road,
@@ -476,7 +479,7 @@ public final class RaceScene3D implements Disposable {
         float gx = px + ux * ahead + nx * back, gy = py + uy * ahead + ny * back;
         ModelInstance g = new ModelInstance(m);
         g.transform.setToTranslation(gx * U, 0, -gy * U).rotate(Vector3.Y, deg + (track.paddockSide > 0 ? 180 : 0))
-                .scale(GARAGE_SCALE, GARAGE_SCALE, GARAGE_SCALE * Paddock.GARAGE_DEPTH / Paddock.GARAGE_WIDTH).translate(0.5f, 0, -0.5f);
+                .scale(GARAGE_SCALE, GARAGE_HEIGHT, GARAGE_SCALE * Paddock.GARAGE_DEPTH / Paddock.GARAGE_WIDTH).translate(0.5f, 0, -0.5f);
         world.add(g);
     }
 
@@ -730,8 +733,13 @@ public final class RaceScene3D implements Disposable {
         Model small = models.file(evogen.client.services.AssetPaths.MODEL_TREE_SMALL);
         int n = track.xs.length;
         if (lamp != null) {
-            for (int i = 0; i < n; i += 3) {
+            float sinceLamp = LAMP_EVERY;
+            for (int i = 0; i < n; i++) {
                 int j = (i + 1) % n;
+                // one every LAMP_EVERY units of road (every third point was ~270 posts on a real-scale circuit)
+                sinceLamp += (float) Math.hypot((track.xs[j] - track.xs[i]) * U, (track.ys[j] - track.ys[i]) * U);
+                if (sinceLamp < LAMP_EVERY) continue;
+                sinceLamp = 0;
                 float ax = track.xs[i] * U, az = -track.ys[i] * U, bx = track.xs[j] * U, bz = -track.ys[j] * U;
                 float len = (float) Math.hypot(bx - ax, bz - az);
                 float nx = -(bz - az) / len, nz = (bx - ax) / len;
@@ -745,7 +753,9 @@ public final class RaceScene3D implements Disposable {
         }
         Model treeFallback = models.cone("race-tree", 1.4f, 3f, 1.4f, 7, Models.plain(Color.valueOf("1F5A3A")));
         float ww = track.worldW * U, wh = track.worldH * U;
-        for (int t = 0, tries = 0; t < TREES && tries < TREES * 20; tries++) {
+        // as many trees an area as the old (smaller) circuits had, up to a cap that keeps the frame rate
+        int trees = (int) Math.min(TREES_MAX, TREES * ww * wh / TREES_AREA);
+        for (int t = 0, tries = 0; t < trees && tries < trees * 20; tries++) {
             float x = r.nextFloat() * ww, z = -r.nextFloat() * wh;
             if (!geo.clearOfRoad(x, z, hw + 4f) || nearCamera(x, z, 4f) || nearAny(towers, x, z, 2.5f) || nearPaddock(x, z, 8f)
                     || inStands(dressing, stands, x, z, STAND_CLEARANCE)) continue;
