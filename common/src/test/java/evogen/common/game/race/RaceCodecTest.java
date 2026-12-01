@@ -160,6 +160,30 @@ class RaceCodecTest {
         assertEquals(0, RaceCodec.trackFlags(Tracks.MONZA), "no rule, no flags byte");
     }
 
+    @Test void startEventRoundTrips() {
+        ByteBuffer b = ByteBuffer.allocate(8);
+        RaceCodec.writeStart(b, 5, RaceCodec.START_JUMPED, 150);
+        b.flip();
+        assertEquals(RaceCodec.EV_START, b.get());
+        assertArrayEquals(new int[] {5, RaceCodec.START_JUMPED, 150}, RaceCodec.readStart(b));
+    }
+
+    @Test void ownExtensionCarriesTheTyreState() {
+        CarState own = car(0, 5, Buttons.THROTTLE);
+        own.compound = Tyres.HARD;
+        own.wear = 123_456_789;
+        own.pitStop = 40;
+        own.pitFlags = CarState.PIT_REQUESTED;
+        ByteBuffer b = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(b, -1, RaceSnapshot.PHASE_RUNNING, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, remotes(own), null);
+        b.flip();
+        RaceSnapshot s = RaceCodec.read(withTick(4, b), x -> null);
+        assertEquals(Tyres.HARD, s.own().compound);
+        assertEquals(123_456_789, s.own().wear);
+        assertEquals(40, s.own().pitStop);
+        assertEquals(CarState.PIT_REQUESTED, s.own().pitFlags);
+    }
+
     @Test void trackEventCarriesAWeatherChange() {
         ByteBuffer b = ByteBuffer.allocate(16);
         RaceCodec.writeTrack(b, Tracks.idOf("spa"), 5, 0, 123_456, Track.WET);

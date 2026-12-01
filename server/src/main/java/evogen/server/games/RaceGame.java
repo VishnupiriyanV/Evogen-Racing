@@ -19,6 +19,7 @@ import evogen.common.game.race.RaceCodec;
 import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.RemoteCar;
 import evogen.common.game.race.Forecast;
+import evogen.common.game.race.RaceStart;
 import evogen.common.game.race.ReplayFile;
 import evogen.common.game.race.Slipstream;
 import evogen.common.game.race.Track;
@@ -361,6 +362,7 @@ public final class RaceGame {
             int lapBefore = cars[id].lap;
             boolean drs = drsAllowed(id);
             recordRow[slot++] = b | (drs ? ReplayFile.DRS_ALLOWED : 0);
+            if (!qualifying()) judgeStart(id, b, t);
             if (isOut(id)) continue;
             CarSim.step(cars[id], b, frozen, track, drs, tow[id]);
             if (cars[id].lap > lapBefore) completedLap(id, t);
@@ -389,6 +391,38 @@ public final class RaceGame {
         }
         storeHistory(t);
     }
+
+    /**
+     * Race start (E-GAME-12): the throttle in the last {@link #JUMP_WINDOW_TICKS} before lights out is a jump start and
+     * costs {@link #JUMP_PENALTY_TICKS} on the finish; after lights out the first throttle is the driver's reaction,
+     * told to everyone in an EVENT 7 START. Decided by the server from the inputs it processed.
+     */
+    public static final int JUMP_PENALTY_TICKS = RaceStart.JUMP_PENALTY_TICKS;
+    /** A reaction slower than this is not reported (the driver was not trying). */
+    private static final int REACTION_CAP_TICKS = 2 * GameConstants.TICK_HZ;
+    private final boolean[] jumped = new boolean[GameConstants.MAX_PLAYERS], reacted = new boolean[GameConstants.MAX_PLAYERS];
+
+    private void judgeStart(int id, int b, int t) {
+        if (reacted[id]) return;
+        boolean throttle = Buttons.throttle(b) > 0;
+        if (phase == RaceSnapshot.PHASE_COUNTDOWN) {
+            if (RaceStart.jumps(b, countdownTicks - (t - phaseTick))) jumped[id] = true;
+            return;
+        }
+        if (phase != RaceSnapshot.PHASE_RUNNING) return;
+        int since = t - phaseTick;
+        if (!throttle && !jumped[id] && since <= REACTION_CAP_TICKS) return;
+        reacted[id] = true;
+        scratch.clear();
+        scratch.put((byte) part.code);
+        RaceCodec.writeStart(scratch, id, jumped[id] ? RaceCodec.START_JUMPED : Math.min(since, REACTION_CAP_TICKS),
+                jumped[id] ? JUMP_PENALTY_TICKS : 0);
+        ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
+        if (jumped[id]) ctx.log("player " + id + " jumped the start: +" + JUMP_PENALTY_TICKS / GameConstants.TICK_HZ + " s");
+    }
+
+    /** Ticks added to a car's finish for a jump start. */
+    public int startPenalty(int id) { return jumped[id] ? JUMP_PENALTY_TICKS : 0; }
 
     /** Every car's tow is decided from the positions at the start of the tick, before anyone moves. */
     private void updateTow() {
@@ -697,7 +731,7 @@ public final class RaceGame {
     private long rankKey(int id) {
         if (qualifying()) return bestLap[id] != SessionCodec.NO_LAP ? bestLap[id] : (1L << 50) + progressKey(id);
         if (isOut(id)) return ELIMINATED_KEY - elimination.index(id);
-        if (finishTick[id] >= 0) return finishTick[id];
+        if (finishTick[id] >= 0) return finishTick[id] + startPenalty(id);
         return progressKey(id);
     }
 

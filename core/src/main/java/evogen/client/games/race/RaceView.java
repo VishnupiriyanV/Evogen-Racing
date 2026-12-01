@@ -235,6 +235,7 @@ public final class RaceView {
             int ev = body.get();
             if (ev == RaceCodec.EV_TRACK) onTrack(RaceCodec.readTrack(body));
             else if (ev == RaceCodec.EV_LAP) onLap(RaceCodec.readLap(body));
+            else if (ev == RaceCodec.EV_START) onStartJudged(RaceCodec.readStart(body));
             else if (ev == RaceCodec.EV_ELIMINATED) onEliminated(RaceCodec.readEliminated(body));
             else if (ev == RaceCodec.EV_SKIP_VOTES) onSkipVotes(RaceCodec.readSkipVotes(body));
             return;
@@ -344,6 +345,17 @@ public final class RaceView {
         boolean now = (predictor.predicted.pitFlags & CarState.PIT_REQUESTED) != 0;
         if (now && !boxCalled) hud.lowerThird("BOX BOX", "PIT THIS LAP", Palette.NEON_CYAN);
         boxCalled = now;
+    }
+
+    /** The start's verdict: my reaction time, and anyone's jump start. */
+    private void onStartJudged(int[] info) {
+        int id = info[0], reaction = info[1], penalty = info[2];
+        if (reaction == RaceCodec.START_JUMPED) {
+            String who = id == myId ? "JUMP START" : nameOf(id).toUpperCase() + " JUMPED THE START";
+            hud.lowerThird(who, "+" + penalty / GameConstants.TICK_HZ + " S PENALTY", BroadcastHud.liveRed());
+        } else if (id == myId) {
+            hud.lowerThird("REACTION", String.format(java.util.Locale.ROOT, "%.2f S", reaction / (float) GameConstants.TICK_HZ), Palette.NEON_CYAN);
+        }
     }
 
     private void updateWeather() {

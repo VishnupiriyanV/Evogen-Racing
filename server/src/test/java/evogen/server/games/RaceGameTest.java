@@ -11,6 +11,7 @@ import evogen.common.game.WeekendPart;
 import evogen.common.game.race.Buttons;
 import evogen.common.game.race.CarState;
 import evogen.common.game.race.RaceCodec;
+import evogen.common.game.race.RaceStart;
 import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.Track;
 import evogen.common.game.race.Tracks;
@@ -117,6 +118,28 @@ class RaceGameTest {
         assertEquals(1, pl.get(0), "the car that drove is ahead");
         assertEquals(2, pl.get(1));
         assertEquals(RaceGame.MAX_DURATION_TICKS, game.maxDurationTicks());
+    }
+
+    @Test void jumpStartIsPenalisedAndAReactionIsReported() {
+        start(2);
+        for (int i = 0; i < COUNTDOWN; i++) {
+            // car 0 holds the throttle through the last second of the lights; car 1 waits for lights out
+            send(0, i >= COUNTDOWN - 30 ? Buttons.THROTTLE : 0);
+            send(1, 0);
+            game.tick(++ctx.tick);
+        }
+        for (int i = 0; i < 10; i++) {
+            send(0, Buttons.THROTTLE);
+            send(1, i >= 6 ? Buttons.THROTTLE : 0);
+            game.tick(++ctx.tick);
+        }
+        assertEquals(RaceStart.JUMP_PENALTY_TICKS, game.startPenalty(0));
+        assertEquals(0, game.startPenalty(1));
+        List<int[]> starts = ctx.sent.stream().filter(x -> x.type() == MsgType.EVENT && x.body()[1] == RaceCodec.EV_START)
+                .map(x -> { ByteBuffer b = ByteBuffer.wrap(x.body()); b.get(); b.get(); return RaceCodec.readStart(b); }).toList();
+        assertEquals(2, starts.size(), "one verdict a driver");
+        assertTrue(starts.stream().anyMatch(v -> v[0] == 0 && v[1] == RaceCodec.START_JUMPED));
+        assertTrue(starts.stream().anyMatch(v -> v[0] == 1 && v[1] > 0 && v[1] < 30), "car 1's reaction in ticks");
     }
 
     @Test void lostInputIsSkippedAndStarvationRepeats() {

@@ -354,6 +354,25 @@ public final class RaceCodec {
         return new int[] {b.get() & 0xFF, b.get() & 0xFF, b.get() & 0xFF};
     }
 
+    /**
+     * Race start (E-GAME-12): {@code playerId u8, reactionTicks u16 (0xFFFF = jumped the start), penaltyTicks u16}.
+     * Codes 3 and 4 stay free (the cut kart card's item events).
+     */
+    public static final int EV_START = 7;
+    public static final int START_JUMPED = 0xFFFF;
+
+    public static void writeStart(ByteBuffer b, int playerId, int reactionTicks, int penaltyTicks) {
+        b.put((byte) EV_START);
+        b.put((byte) playerId);
+        b.putShort((short) reactionTicks);
+        b.putShort((short) penaltyTicks);
+    }
+
+    /** {playerId, reactionTicks, penaltyTicks}; call after the sub-code byte. */
+    public static int[] readStart(ByteBuffer b) {
+        return new int[] {b.get() & 0xFF, b.getShort() & 0xFFFF, b.getShort() & 0xFFFF};
+    }
+
     /** Qualifying skip vote: {@code votes} of the {@code needed} human drivers want the session over. */
     public static final int EV_SKIP_VOTES = 6;
 

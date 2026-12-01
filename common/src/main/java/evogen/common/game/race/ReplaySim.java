@@ -38,6 +38,8 @@ public final class ReplaySim {
     private final List<Integer> outOrder = new ArrayList<>();
     private int lapsJudged;
     private int tick;
+    /** The race start rule (RaceStart): cars that jumped the start, for the ranking. */
+    private final boolean[] jumped = new boolean[256];
     private final Forecast forecast;
     private Track startTrack, afterTrack;
     private boolean running;
@@ -74,6 +76,7 @@ public final class ReplaySim {
 
     public void reset() {
         tick = 0;
+        java.util.Arrays.fill(jumped, false);
         track = startTrack;
         running = false;
         java.util.Arrays.fill(out, false);
@@ -108,6 +111,7 @@ public final class ReplaySim {
             CarState c = cars[id];
             previous[id].copyFrom(c);
             int lapBefore = c.lap;
+            if (frozen && !qualifying && RaceStart.jumps(v & ReplayFile.INPUT_BITS, file.countdownTicks - (index + 1))) jumped[id] = true;
             if (out[id]) continue;
             CarSim.step(c, v & ReplayFile.INPUT_BITS, frozen, track, (v & ReplayFile.DRS_ALLOWED) != 0, tow[id]);
             if (c.lap > lapBefore) completedLap(id);
@@ -187,7 +191,7 @@ public final class ReplaySim {
     private long rankKey(int id) {
         if (qualifying) return bestLap[id] != SessionCodec.NO_LAP ? bestLap[id] : UNTIMED + progressKey(id);
         if (out[id]) return ELIMINATED_KEY - outOrder.indexOf(id);
-        if (finishTick[id] >= 0) return finishTick[id];
+        if (finishTick[id] >= 0) return finishTick[id] + (jumped[id] ? RaceStart.JUMP_PENALTY_TICKS : 0);
         return progressKey(id);
     }
 
