@@ -494,7 +494,7 @@ public final class RaceScene3D implements Disposable {
         float gx = px + ux * ahead + nx * back, gy = py + uy * ahead + ny * back;
         ModelInstance g = new ModelInstance(m);
         g.transform.setToTranslation(gx * U, 0, -gy * U).rotate(Vector3.Y, deg + (track.paddockSide > 0 ? 180 : 0))
-                .scale(GARAGE_SCALE, GARAGE_SCALE, GARAGE_SCALE).translate(0.5f, 0, -0.5f);
+                .scale(GARAGE_SCALE, GARAGE_SCALE, GARAGE_SCALE * Paddock.GARAGE_DEPTH / Paddock.GARAGE_WIDTH).translate(0.5f, 0, -0.5f);
         world.add(g);
     }
 

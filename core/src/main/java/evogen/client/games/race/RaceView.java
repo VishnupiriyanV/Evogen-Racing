@@ -747,6 +747,38 @@ public final class RaceView {
         return timing == null ? 0 : timing.place(myId);
     }
 
+    /** Broadcast sectors: every seated car's drawn position, timed by the view (presentation only). */
+    private SectorTimer sectors;
+
+    private void updateSectors() {
+        if (track == null || seats == null) return;
+        if (sectors == null) sectors = new SectorTimer(track, MAX);
+        if (phase != RaceSnapshot.PHASE_RUNNING && phase != RaceSnapshot.PHASE_FINISHING) return;
+        for (int id : seats) {
+            if (id == myId && predictor != null) {
+                sectors.update(id, predictor.predicted.x / 65536f, predictor.predicted.y / 65536f, time);
+            } else {
+                sectors.update(id, remoteX[id], remoteY[id], time);
+            }
+        }
+    }
+
+    /**
+     * A battle: two cars within BATTLE_SECONDS of each other on track get a lower third, at most one every
+     * BATTLE_COOLDOWN seconds, like the broadcast's "battle for P3".
+     */
+    private static final float BATTLE_SECONDS = 0.6f, BATTLE_COOLDOWN = 25f;
+    private float lastBattle = -1000f;
+
+    private void spotBattle(int row, float interval) {
+        if (row <= 0 || interval > BATTLE_SECONDS || time - lastBattle < BATTLE_COOLDOWN) return;
+        if (phase != RaceSnapshot.PHASE_RUNNING) return;
+        int ahead = towerOrder[row - 1], behind = towerOrder[row];
+        if (timing.finished(ahead) || timing.finished(behind)) return;
+        lastBattle = time;
+        hud.lowerThird("BATTLE FOR P" + row, nameOf(ahead).toUpperCase() + "  v  " + nameOf(behind).toUpperCase(), Palette.NEON_CYAN);
+    }
+
     private int followedCar() {
         if (predictor != null && !predictor.predicted.finished) return myId;
         int fallback = predictor != null ? myId : -1;
@@ -805,6 +837,7 @@ public final class RaceView {
         }
         int was = followed;
         followed = followedCar();
+        updateSectors();
         if (followed != was) scene3d.snapCamera();   // a new car: cut, do not swing the old car's heading round
         float x, y, h;
         if (followed < 0) {
@@ -977,6 +1010,9 @@ public final class RaceView {
         drawStartLights(b);
         hud.drawPosition(b);
         hud.drawLapTime(b, time);
+        if (sectors != null && followed >= 0 && (phase == RaceSnapshot.PHASE_RUNNING || phase == RaceSnapshot.PHASE_FINISHING)) {
+            hud.drawSectors(b, sectors.split[followed], sectors.colour[followed]);
+        }
         hud.drawLowerThird(b);
         if (predictor != null && wrongWayShown) hud.drawWrongWay(b, time);
         if (predictor != null) {
@@ -1007,6 +1043,10 @@ public final class RaceView {
             float gapPx = timing.gapPx(id);
             if (outPosition[id] != 0) hud.setOut(row);
             else hud.setGap(row, row == 0, timing.finished(id), gapPx / RaceTiming.GAP_SPEED_PX_S, (int) (gapPx / lapPx));
+            if (row > 0 && outPosition[id] == 0) {
+                float interval = (gapPx - timing.gapPx(towerOrder[row - 1])) / RaceTiming.GAP_SPEED_PX_S;
+                if (interval >= 0 && (int) (gapPx / lapPx) == 0) spotBattle(row, interval);
+            }
             codeFor(id);
         }
     }

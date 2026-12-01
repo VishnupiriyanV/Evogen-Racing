@@ -384,6 +384,36 @@ final class BroadcastHud {
         b.setColor(Color.WHITE);
     }
 
+    /** Sector strip under the position box: three cells, each the split time in its broadcast colour. */
+    private static final float SEC_Y = LAPT_Y + LAPT_H + 4, SEC_H = 20, SEC_GAP = 3;
+    private static final Color SEC_GREEN = Color.valueOf("2BD46A"), SEC_YELLOW = Color.valueOf("F2C230");
+    private final StringBuilder[] secText = {new StringBuilder(8), new StringBuilder(8), new StringBuilder(8)};
+
+    void drawSectors(Batch b, float[] split, int[] colour) {
+        float w = (POS_W - 2 * SEC_GAP) / SectorTimer.SECTORS;
+        for (int k = 0; k < SectorTimer.SECTORS; k++) {
+            float x = POS_X + k * (w + SEC_GAP);
+            Color c = colour[k] == SectorTimer.PURPLE ? PURPLE : colour[k] == SectorTimer.GREEN ? SEC_GREEN
+                    : colour[k] == SectorTimer.YELLOW ? SEC_YELLOW : GREY;
+            rect(b, x, SEC_Y, w, SEC_H, PANEL, 0.85f);
+            rect(b, x, SEC_Y, w, 3, c, split[k] > 0 ? 1f : 0.35f);
+            StringBuilder t = secText[k];
+            t.setLength(0);
+            if (split[k] > 0) {
+                int ms = Math.round(split[k] * 1000);
+                t.append(ms / 1000).append('.');
+                int frac = ms % 1000;
+                if (frac < 100) t.append('0');
+                if (frac < 10) t.append('0');
+                t.append(frac);
+            } else {
+                t.append('S').append(k + 1);
+            }
+            fonts.draw(b, FontStyle.MONO_14, t, x + w / 2, SEC_Y + 15, split[k] > 0 ? c : GREY, Align.center);
+        }
+        b.setColor(Color.WHITE);
+    }
+
     static Color fastestLapColor() { return PURPLE; }
 
     static Color liveRed() { return LIVE_RED; }
