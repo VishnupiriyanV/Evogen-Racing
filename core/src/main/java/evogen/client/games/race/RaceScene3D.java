@@ -980,13 +980,15 @@ public final class RaceScene3D implements Disposable {
             pitchShown[id] = pitch;
             rollShown[id] = roll;
             heaveShown[id] = centre + raise;
+            raiseShown[id] = raise;
         } else {
             float k = 1f - (float) Math.exp(-SUSPENSION_RATE * dt);
             pitchShown[id] += (pitch - pitchShown[id]) * k;
             rollShown[id] += (roll - rollShown[id]) * k;
-            // the height follows the road exactly: smoothed, it lagged behind a falling road at speed and the car (and
-            // its skid marks) floated above the asphalt downhill until it stopped
-            heaveShown[id] = centre + raise;
+            // the tyres' plane follows the road exactly (smoothed, the car lagged behind a falling road at speed and
+            // floated, skid marks too); only the floor-clearance lift is smoothed, as it jumps between sample points
+            raiseShown[id] += (raise - raiseShown[id]) * k;
+            heaveShown[id] = centre + Math.max(raiseShown[id], raise * 0.5f);
         }
         posed[id] = true;
         carBase[id] = heaveShown[id];
@@ -1005,12 +1007,14 @@ public final class RaceScene3D implements Disposable {
     private static final float SUSPENSION_RATE = 12f, POSE_SNAP_SECONDS = 0.5f;
     private final boolean[] posed = new boolean[MAX];
     private final long[] poseTime = new long[MAX];
-    private final float[] pitchShown = new float[MAX], rollShown = new float[MAX], heaveShown = new float[MAX];
+    private final float[] pitchShown = new float[MAX], rollShown = new float[MAX], heaveShown = new float[MAX], raiseShown = new float[MAX];
     private final float[] carBase = new float[MAX], carX = new float[MAX], carY = new float[MAX];
 
     private float contact(int seg, float x, float z, float fx, float fz, float rx, float rz, float along, float side) {
         float px = x + fx * along + rx * side, pz = z + fz * along + rz * side;
-        return surface.height(seg, px, pz);
+        // each point on its own nearest segment (a tyre past the end of the centre's segment read a clamped height
+        // there, which jumped as the car crossed onto the next segment: the car shook)
+        return surface.height(surface.nearest(seg, px, pz), px, pz);
     }
 
     private static float plane(float centre, float pitchSlope, float rollSlope, float along, float side) {
