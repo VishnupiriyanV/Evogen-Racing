@@ -572,7 +572,7 @@ VIEWS = {  # name: (camera location, lens, look at)
     "onboard": ((0, 0.040, 0.245), -68, (0, 6.67, 0.152)),
     "mirror": ((0.32, 0.02, 0.26), 60, (0.12, 0.14, 0.13)),
     # the driver's eye inside the helmet (the game's cockpit POV), 72 degrees vertical; the helmet is behind the near plane
-    "helmet": ((0, 0.036, 0.186), -72, (0, 6.67, -0.30)),
+    "helmet": ((0, 0.036, 0.194), -72, (0, 6.67, -0.42)),
 }
 
 

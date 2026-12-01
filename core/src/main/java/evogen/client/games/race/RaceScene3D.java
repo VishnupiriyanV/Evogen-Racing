@@ -37,7 +37,7 @@ public final class RaceScene3D implements Disposable {
      * gloves and the front tyres. The helmet itself is behind the near plane. (The first versions sat at eye height,
      * where the halo bar and the wheel hid the road, then above the airbox like a T-camera.)
      */
-    private static final float EYE_FORWARD = 0.036f * 1.05f, EYE_UP = 0.186f * 1.05f, COCKPIT_LOOK = 7f, COCKPIT_LOOK_Y = -0.30f * 1.05f;
+    private static final float EYE_FORWARD = 0.036f * 1.05f, EYE_UP = 0.194f * 1.05f, COCKPIT_LOOK = 7f, COCKPIT_LOOK_Y = -0.42f * 1.05f;
     private static final float COCKPIT_FOV = 72f, COCKPIT_NEAR = 0.04f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 0.8f;
     /**
      * The onboard view follows the car's heading through a short low-pass (1/s): fixed rigidly, every small heading
@@ -778,11 +778,41 @@ public final class RaceScene3D implements Disposable {
         raise = Math.max(raise, fr - plane(centre, pitchSlope, rollSlope, AXLE_FRONT, TRACK_FRONT));
         raise = Math.max(raise, rl - plane(centre, pitchSlope, rollSlope, AXLE_REAR, -TRACK_REAR));
         raise = Math.max(raise, rr - plane(centre, pitchSlope, rollSlope, AXLE_REAR, TRACK_REAR));
-        m.setToTranslation(x, centre + raise, z).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90);
-        m.rotate(Vector3.X, (float) Math.atan(pitchSlope) * MathUtils.radiansToDegrees)
-                .rotate(Vector3.Z, (float) Math.atan(rollSlope) * MathUtils.radiansToDegrees);
+        float pitch = (float) Math.atan(pitchSlope) * MathUtils.radiansToDegrees;
+        float roll = (float) Math.atan(rollSlope) * MathUtils.radiansToDegrees;
+        // the body follows the ground through a short low-pass, like suspension: a kerb strike (a few degrees of roll in
+        // one frame) eases in instead of jolting the car and its onboard camera; a long gap snaps
+        long now = System.nanoTime();
+        float dt = poseTime[id] == 0 ? 1f : (now - poseTime[id]) / 1e9f;
+        poseTime[id] = now;
+        if (!posed[id] || dt > POSE_SNAP_SECONDS) {
+            pitchShown[id] = pitch;
+            rollShown[id] = roll;
+            heaveShown[id] = centre + raise;
+        } else {
+            float k = 1f - (float) Math.exp(-SUSPENSION_RATE * dt);
+            pitchShown[id] += (pitch - pitchShown[id]) * k;
+            rollShown[id] += (roll - rollShown[id]) * k;
+            // never below the surface: the body rises at once and settles through the low-pass
+            heaveShown[id] = Math.max(centre + raise - HEAVE_SAG, heaveShown[id] + (centre + raise - heaveShown[id]) * k);
+        }
+        posed[id] = true;
+        carBase[id] = heaveShown[id];
+        carX[id] = simX;
+        carY[id] = simY;
+        m.setToTranslation(x, heaveShown[id], z).rotate(Vector3.Y, headingRad * MathUtils.radiansToDegrees - 90);
+        m.rotate(Vector3.X, pitchShown[id]).rotate(Vector3.Z, rollShown[id]);
         m.scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
     }
+
+    /** Suspension: the body's pitch, roll and height follow the ground at this rate (1/s). */
+    private static final float SUSPENSION_RATE = 12f, POSE_SNAP_SECONDS = 0.5f;
+    /** The body may sit at most this far below the surface while it settles (it never shows: the tyres hide it). */
+    private static final float HEAVE_SAG = 0.004f;
+    private final boolean[] posed = new boolean[MAX];
+    private final long[] poseTime = new long[MAX];
+    private final float[] pitchShown = new float[MAX], rollShown = new float[MAX], heaveShown = new float[MAX];
+    private final float[] carBase = new float[MAX], carX = new float[MAX], carY = new float[MAX];
 
     private float contact(int seg, float x, float z, float fx, float fz, float rx, float rz, float along, float side) {
         float px = x + fx * along + rx * side, pz = z + fz * along + rz * side;
@@ -900,8 +930,13 @@ public final class RaceScene3D implements Disposable {
         yawLive = true;
     }
 
-    /** The onboard camera just above the driver's helmet; its position is fixed to the car, its yaw lightly smoothed. */
-    public void cockpit(float simX, float simY, float headingRad, float delta) {
+    /**
+     * The driver's-eye camera of car {@code id}: the eye and the look point are fixed in the car's frame (its height,
+     * pitch and roll from {@link #orient}, already smoothed like suspension), only the yaw is smoothed here. Placed
+     * from the bare ground instead, the eye stayed level while the car pitched on a hill, and the halo bar crossed
+     * the middle of the view.
+     */
+    public void cockpit(int id, float simX, float simY, float headingRad, float delta) {
         boolean continuing = shot == Shot.COCKPIT && camPlaced;
         cutTo(Shot.COCKPIT);
         yawLive = false;
@@ -913,15 +948,32 @@ public final class RaceScene3D implements Disposable {
             float d = (float) Math.atan2(Math.sin(headingRad - camYaw), Math.cos(headingRad - camYaw));
             camYaw += d * (1f - (float) Math.exp(-COCKPIT_YAW_RATE * delta));
         }
-        float fx = MathUtils.cos(camYaw), fz = -MathUtils.sin(camYaw);
-        float cx = simX * U, cz = -simY * U;
-        float ground = terrain.at(cx, cz);
-        camPos.set(cx + fx * EYE_FORWARD, ground + TrackDressing.Y_ROAD + EYE_UP, cz + fz * EYE_FORWARD);   // the car stands on the asphalt
-        camLook.set(cx + fx * COCKPIT_LOOK, COCKPIT_LOOK_Y, cz + fz * COCKPIT_LOOK);
-        // look along the slope: over a crest the road ahead drops away, into a dip it rises
-        camLook.y += ground + terrain.grade(cx, cz, MathUtils.cos(headingRad), -MathUtils.sin(headingRad)) * COCKPIT_LOOK;
+        float x = simX * U, z = -simY * U;
+        float base = posed[id] ? carBase[id] : terrain.at(x, z) + TrackDressing.Y_ROAD;
+        float pitch = posed[id] ? pitchShown[id] : 0f, roll = posed[id] ? rollShown[id] : 0f;
+        eyeFrame.setToTranslation(x, base, z).rotate(Vector3.Y, camYaw * MathUtils.radiansToDegrees - 90)
+                .rotate(Vector3.X, pitch).rotate(Vector3.Z, roll);
+        camPos.set(0, EYE_UP, -EYE_FORWARD).mul(eyeFrame);       // the model's nose is -z
+        camLook.set(0, COCKPIT_LOOK_Y, -COCKPIT_LOOK).mul(eyeFrame);
         camPlaced = true;
     }
+
+    /** The cockpit camera of the car placed nearest (sim) (x, y): for callers that follow a position, not a car id. */
+    public void cockpit(float simX, float simY, float headingRad, float delta) {
+        int best = -1;
+        float bestD = Float.MAX_VALUE;
+        for (int i = 0; i < MAX; i++) {
+            if (!posed[i]) continue;
+            float d = (carX[i] - simX) * (carX[i] - simX) + (carY[i] - simY) * (carY[i] - simY);
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        if (best >= 0) cockpit(best, simX, simY, headingRad, delta);
+    }
+
+    private final com.badlogic.gdx.math.Matrix4 eyeFrame = new com.badlogic.gdx.math.Matrix4();
 
     private void speedCues(float delta) {
         float s = MathUtils.clamp((camSpeed - SPEED_FROM) / (1f - SPEED_FROM), 0f, 1f);

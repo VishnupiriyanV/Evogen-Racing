@@ -151,6 +151,8 @@ public final class RaceView {
     private boolean closeCamera;
     /** Onboard at the driver's eyes; only for my own car (a followed remote car falls back to the chase camera). */
     private boolean cockpitCamera;
+    /** --camera=onboard: the cockpit view of whichever car is followed, for spectators too (debug). */
+    private boolean onboardDebug;
     private boolean spectator;
     private int followed = -1;
     private float hudDelta;
@@ -352,11 +354,15 @@ public final class RaceView {
         if (predictor != null) predictor.setRemotes(this::remotesAt);
         tvCameras = predictor == null;
         cockpitCamera = false;
+        onboardDebug = false;
         String start = ctx.debug.startCamera;
         if (start != null) {
             tvCameras = start.equals("tv");
             closeCamera = start.equals("close");
             cockpitCamera = start.equals("cockpit") && predictor != null;
+            // debug: a spectator rides on board whichever car it follows (to check the cockpit view without driving)
+            onboardDebug = start.equals("onboard");
+            if (onboardDebug) tvCameras = false;
         }
         if (qualifying && seats.length == 1 && predictor != null) ghostView = GhostView.load(track);
         ctx.banner.show(qualifying ? "QUALIFYING" : track.name.toUpperCase(), Palette.NEON_CYAN, 1.0f);
@@ -816,7 +822,7 @@ public final class RaceView {
         }
         boolean inPaddock = paddockStart && track.inPaddock(Math.round(x), Math.round(y)) && !track.isOnRoad(Math.round(x), Math.round(y));
         if (tvCameras) scene3d.tv(x, y, h, delta);
-        else if (inPaddock && !(cockpitCamera && followed == myId)) scene3d.followInPaddock(x, y, delta);
+        else if (inPaddock && !(cockpitCamera && followed == myId) && !onboardDebug) scene3d.followInPaddock(x, y, delta);
         else {
             // look-back: face the camera the other way while the key is held, cutting instead of gliding through the car
             boolean back = followed == myId && predictor != null && input.lookBackHeld();
@@ -824,7 +830,7 @@ public final class RaceView {
                 lookingBack = back;
                 scene3d.snapCamera();
             }
-            if (cockpitCamera && followed == myId && !back) scene3d.cockpit(x, y, h, delta);
+            if ((cockpitCamera && followed == myId || onboardDebug) && !back) scene3d.cockpit(followed, x, y, h, delta);
             else scene3d.follow(x, y, back ? h + MathUtils.PI : h, delta, closeCamera);
         }
     }
