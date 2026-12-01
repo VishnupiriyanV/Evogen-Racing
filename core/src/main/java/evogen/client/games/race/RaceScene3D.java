@@ -32,13 +32,12 @@ public final class RaceScene3D implements Disposable {
     /** The close chase camera: just behind and above the car, a little wider so the car does not fill the frame. */
     private static final float CLOSE_BACK = 3.4f, CLOSE_UP = 1.45f, CLOSE_LOOK_AHEAD = 6f, CLOSE_RATE = 10f, CLOSE_FOV = 60f;
     /**
-     * The cockpit camera: the driver's eye in the evo26 model (model units times CAR_SCALE; tools/make_car.py renders
-     * the same view as "helmet"), just over the halo's hoop, looking a little down past it at the steering wheel, the
-     * gloves and the front tyres. The helmet itself is behind the near plane. (The first versions sat at eye height,
-     * where the halo bar and the wheel hid the road, then above the airbox like a T-camera.)
+     * The cockpit camera: the first onboard view (at the user's request, back from the later driver's-eye and T-camera
+     * versions): at eye height just ahead of the helmet, looking down the nose at the front tyres. Kept from the later
+     * versions: the yaw is smoothed, the shake is lower, and the eye rides the car's pitch and roll on hills.
      */
-    private static final float EYE_FORWARD = 0.036f * 1.05f, EYE_UP = 0.194f * 1.05f, COCKPIT_LOOK = 7f, COCKPIT_LOOK_Y = -0.42f * 1.05f;
-    private static final float COCKPIT_FOV = 72f, COCKPIT_NEAR = 0.04f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 0.8f;
+    private static final float EYE_FORWARD = 0.058f * 1.05f, EYE_UP = 0.172f * 1.05f, COCKPIT_LOOK = 6f, COCKPIT_LOOK_Y = 0.11f;
+    private static final float COCKPIT_FOV = 72f, COCKPIT_NEAR = 0.06f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 0.8f;
     /**
      * The onboard view follows the car's heading through a short low-pass (1/s): fixed rigidly, every small heading
      * change (a noisy stick, a steering step, an eased correction) rotated the whole picture and it shook.
@@ -468,6 +467,8 @@ public final class RaceScene3D implements Disposable {
             world.add(l);
             grounded.add(l);
         }
+        Model pitWall = models.file(evogen.client.services.AssetPaths.MODEL_PIT_WALL);
+        if (pitWall != null) buildPitWall(pitWall);
         Model garage = models.file(evogen.client.services.AssetPaths.MODEL_PIT_GARAGE);
         Model office = models.file(evogen.client.services.AssetPaths.MODEL_PIT_OFFICE);
         Model crew = models.file(evogen.client.services.AssetPaths.MODEL_CREW);
@@ -564,6 +565,53 @@ public final class RaceScene3D implements Disposable {
         ModelInstance b = new ModelInstance(bridge);
         b.transform.setToTranslation(x, 0, z).rotate(Vector3.Y, yaw).scale(s, s, s);
         world.add(b);
+    }
+
+    /**
+     * The pit wall where the sim has it (Paddock.PIT_WALL past the road edge, between the paddock's end margins): a
+     * module (two units, 40 px) at a time, its track side towards the road, the team stands on the lane side.
+     */
+    private void buildPitWall(Model module) {
+        int n = track.paddockXs.length;
+        float[] cum = new float[n];
+        for (int i = 1; i < n; i++) {
+            cum[i] = cum[i - 1] + (float) Math.hypot(track.paddockXs[i] - track.paddockXs[i - 1], track.paddockYs[i] - track.paddockYs[i - 1]);
+        }
+        float total = cum[n - 1], len = 40f, toWall = Paddock.DEPTH / 2f - Paddock.PIT_WALL;
+        int k = 0;
+        for (float at = Paddock.END_MARGIN + len / 2; at <= total - Paddock.END_MARGIN - len / 2 + 1; at += len) {
+            while (k + 2 < n && cum[k + 1] < at) k++;
+            float ex = track.paddockXs[k + 1] - track.paddockXs[k], ey = track.paddockYs[k + 1] - track.paddockYs[k];
+            float l = Math.max(1e-3f, (float) Math.hypot(ex, ey)), f = (at - cum[k]) / l;
+            float mx = track.paddockXs[k] + ex * f, my = track.paddockYs[k] + ey * f;
+            // the normal towards the road: of the two, the one whose point is nearer the centreline
+            float nx = -ey / l, ny = ex / l;
+            if (centrelineDist(mx + nx * toWall, my + ny * toWall) > centrelineDist(mx - nx * toWall, my - ny * toWall)) {
+                nx = -nx;
+                ny = -ny;
+            }
+            float wx = (mx + nx * toWall) * U, wz = -(my + ny * toWall) * U;
+            // the module's track side (-z) towards the road: -z turned by yaw is (-sin, -cos) = the road's way in the world
+            float yaw = (float) Math.atan2(-nx, ny) * MathUtils.radiansToDegrees;
+            ModelInstance m = new ModelInstance(module);
+            m.transform.setToTranslation(wx, 0, wz).rotate(Vector3.Y, yaw);
+            world.add(m);
+        }
+    }
+
+    /** Distance (px) from a sim point to the nearest point of the centreline. */
+    private float centrelineDist(float px, float py) {
+        float best = Float.MAX_VALUE;
+        int n = track.xs.length;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            float ax = track.xs[i], ay = track.ys[i], ex = track.xs[j] - ax, ey = track.ys[j] - ay;
+            float l2 = ex * ex + ey * ey;
+            float t = l2 < 1e-6f ? 0 : Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey) / l2));
+            float dx = ax + ex * t - px, dy = ay + ey * t - py;
+            best = Math.min(best, dx * dx + dy * dy);
+        }
+        return (float) Math.sqrt(best);
     }
 
     /** Three engineers on headsets at the back of a garage, facing out to the lane, clear of the cars' slots. */

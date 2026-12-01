@@ -20,10 +20,20 @@ public final class Paddock {
     /** Lane plus garages, from the road edge to the garages' back wall. */
     public static final int DEPTH = LANE + GARAGE_DEPTH;
     public static final int CARS_PER_GARAGE = 2;
+    /**
+     * The pit wall: it stands this far past the road edge along the garage row (the lane's two ends, in front of the
+     * offices, are the entry and the exit). Cars on the track keep BARRIER_CLEARANCE_PX off it, cars in the lane
+     * {@link #PIT_WALL_LANE_CLEAR} (the teams' stands are on the lane side). A car moves at most 6 px a tick, less than
+     * the gap between the two faces, so nothing passes through it; below 2 px/tick a car turns on a 29 px circle, so it
+     * can turn out of its garage into the lane before the wall.
+     */
+    public static final int PIT_WALL = 8, PIT_WALL_LANE_CLEAR = 12;
     /** The two cars of a garage stand this far either side of its middle (12 px wide cars, 6 px between). */
     static final int CAR_SPREAD = 9;
     /** The front garage ends this far before the line; the area reaches this far past the end garages (offices). */
-    static final int FRONT_MARGIN = 24, END_MARGIN = GARAGE_WIDTH;
+    static final int FRONT_MARGIN = 24;
+    /** The paddock reaches this far past the end garages (the offices; the pit lane's entry and exit). */
+    public static final int END_MARGIN = GARAGE_WIDTH;
     static final int MAX_REACH = 1200;
     static final int STEP = 20;
     static final int MAX_BEND_DEG = 25;

@@ -1,5 +1,7 @@
 package evogen.client.games.race;
 
+import evogen.client.three.Scene3D;
+
 /**
  * The height of the drawn track surface under a point, for standing a car on it: the ground ({@link Terrain}) plus
  * the strip on top of it, the asphalt ({@link TrackDressing#Y_ROAD}) or a kerb, which rises across its width. The
@@ -60,8 +62,12 @@ final class RoadSurface {
         if (d <= kerbOut && (kerb[seg] || kerb[next])) {
             return ground + TrackDressing.Y_KERB + TrackDressing.KERB_RISE * (d - kerbIn) / (kerbOut - kerbIn);
         }
+        // the qualifying paddock's tarmac strip (RaceScene3D.buildPaddock: 0.02 thick at PADDOCK_Y 0.012)
+        if (g.track.inPaddock(Math.round(x / Scene3D.UNIT), Math.round(-z / Scene3D.UNIT))) return ground + PADDOCK_TOP;
         return ground;
     }
+
+    private static final float PADDOCK_TOP = 0.022f;
 
     private float distance2(int i, float x, float z) {
         int j = (i + 1) % g.n;

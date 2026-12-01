@@ -21,12 +21,13 @@ class PaddockTest {
                 held.copyFrom(cars[s]);
                 assertFalse(CarSim.barrier(held, t), t.name + " slot " + s + " is not held by a barrier");
                 for (int o = 0; o < s; o++) assertFalse(CarCollisions.overlap(cars[o], cars[s]), t.name + " slots " + o + " and " + s);
-                // the car starts in its garage, nose to the pit lane: driving straight on reaches the road
+                // the car starts in its garage, nose to the pit lane: driving straight on, the pit wall stops it
                 CarState out = new CarState();
                 out.copyFrom(cars[s]);
-                int ticks = 0;
-                while (!t.isOnRoad(out.x >> 16, out.y >> 16) && ticks++ < 60) CarSim.step(out, Buttons.THROTTLE, false, t);
-                assertTrue(ticks < 60, t.name + " slot " + s + " drives straight out onto the road");
+                for (int k = 0; k < 90; k++) CarSim.step(out, Buttons.THROTTLE, false, t);
+                if (t.pitWallSpan(out.x >> 16, out.y >> 16)) {
+                    assertFalse(t.isOnRoad(out.x >> 16, out.y >> 16), t.name + " slot " + s + " drove through the pit wall");
+                }
             }
             assertFalse(base.hasPaddock(), "races keep the plain track");
         }
@@ -49,6 +50,28 @@ class PaddockTest {
         assertFalse(race.isOnTrack(x, y), "in a race the strip is run-off");
     }
 
+    @Test void thePitWallHoldsCarsOnTheTrackSide() {
+        for (Track base : TracksTest.everyTrack()) {
+            Track t = base.withPaddock();
+            if (!t.hasPaddock()) continue;
+            int mid = t.paddockXs.length / 2;
+            // a car on the road beside the middle of the garage row, steering hard towards the lane
+            int seg = t.nearestSegment(t.paddockXs[mid], t.paddockYs[mid]);
+            CarState s = new CarState();
+            s.x = t.xs[seg] << 16;
+            s.y = t.ys[seg] << 16;
+            long dx = t.paddockXs[mid] - t.xs[seg], dy = t.paddockYs[mid] - t.ys[seg];
+            for (int k = 0; k < 120; k++) {
+                s.heading = (int) Math.round(Math.atan2(dy, dx) / (2 * Math.PI) * 65536) & 0xFFFF;
+                CarSim.step(s, Buttons.THROTTLE, false, t);
+            }
+            long[] c = new long[2];
+            t.nearestCentrelinePoint(s.x, s.y, c);
+            double off = Math.hypot(s.x - c[0], s.y - c[1]) / 65536.0;
+            assertTrue(off <= t.halfWidth + Paddock.PIT_WALL, t.name + " car went " + off + " px out, through the pit wall");
+        }
+    }
+
     @Test void carsDriveOutOfThePaddockAndSetALap() {
         for (Track base : TracksTest.everyTrack()) {
             Track t = base.withPaddock().withLaps(1);
@@ -59,7 +82,9 @@ class PaddockTest {
                 target %= t.xs.length;
                 while (!s.finished && ticks < 30 * 300) {
                     double px = s.x / 65536.0, py = s.y / 65536.0;
-                    if (Math.hypot(t.xs[target] - px, t.ys[target] - py) < 45) target = (target + 1) % t.xs.length;
+                    // in the lane the road's points are beside the car, not ahead: look further, along the lane to its exit
+                    int reach = 45 + (t.inPaddock(s.x >> 16, s.y >> 16) ? t.halfWidth + Paddock.DEPTH : 0);
+                    if (Math.hypot(t.xs[target] - px, t.ys[target] - py) < reach) target = (target + 1) % t.xs.length;
                     double want = Math.atan2(t.ys[target] - py, t.xs[target] - px);
                     double have = s.heading / 65536.0 * 2 * Math.PI;
                     double err = Math.atan2(Math.sin(want - have), Math.cos(want - have));

@@ -147,6 +147,29 @@ public final class Track {
         return false;
     }
 
+    /**
+     * True along the pit wall: beside the paddock between its end margins (the lane's entry and exit stay open).
+     * Measured along the paddock's middle line, at the point nearest (px, py).
+     */
+    public boolean pitWallSpan(int px, int py) {
+        if (!hasPaddock()) return false;
+        long total = 0, at = 0, best = Long.MAX_VALUE;
+        for (int i = 0; i + 1 < paddockXs.length; i++) {
+            long ax = paddockXs[i], ay = paddockYs[i], ex = paddockXs[i + 1] - ax, ey = paddockYs[i + 1] - ay;
+            long l2 = ex * ex + ey * ey, len = CarCollisions.isqrt(l2);
+            long dot = (px - ax) * ex + (py - ay) * ey;
+            long tNum = l2 == 0 ? 0 : Math.max(0, Math.min(l2, dot));
+            long qx = ax + (l2 == 0 ? 0 : ex * tNum / l2), qy = ay + (l2 == 0 ? 0 : ey * tNum / l2);
+            long d2 = (px - qx) * (px - qx) + (py - qy) * (py - qy);
+            if (d2 < best) {
+                best = d2;
+                at = total + (l2 == 0 ? 0 : len * tNum / l2);
+            }
+            total += len;
+        }
+        return at >= Paddock.END_MARGIN && at <= total - Paddock.END_MARGIN;
+    }
+
     /** True on the road. */
     public boolean isOnRoad(int px, int py) {
         long hw2 = (long) halfWidth * halfWidth;

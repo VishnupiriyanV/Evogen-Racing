@@ -217,14 +217,32 @@ public final class CarSim {
         t.nearestCentrelinePoint(s.x, s.y, c);
         long dx = s.x - c[0], dy = s.y - c[1];
         // along the paddock the barrier stands behind the garages
-        int face = t.inPaddock(s.x >> 16, s.y >> 16) ? t.halfWidth + Paddock.DEPTH : t.barrierDistance();
+        boolean paddock = t.inPaddock(s.x >> 16, s.y >> 16);
+        int face = paddock ? t.halfWidth + Paddock.DEPTH : t.barrierDistance();
         long lim = (long) (face - BARRIER_CLEARANCE_PX) << 16;
         long d2 = dx * dx + dy * dy;
-        if (d2 <= lim * lim) return false;
-        long d = CarCollisions.isqrt(d2);
+        // the pit wall between the track and the lane: a face either way, chosen by which side the car is on
+        boolean inward = false;
+        if (paddock && t.pitWallSpan(s.x >> 16, s.y >> 16)) {
+            long wall = (long) (t.halfWidth + Paddock.PIT_WALL) << 16;
+            long split = wall + ((long) (Paddock.PIT_WALL_LANE_CLEAR - BARRIER_CLEARANCE_PX) << 15);
+            long lane = wall + ((long) Paddock.PIT_WALL_LANE_CLEAR << 16);
+            if (d2 < split * split) {
+                lim = wall - ((long) BARRIER_CLEARANCE_PX << 16);
+            } else if (d2 < lane * lane) {
+                lim = lane;
+                inward = true;
+            }
+        }
+        if (inward ? d2 >= lim * lim : d2 <= lim * lim) return false;
+        long d = Math.max(1, CarCollisions.isqrt(d2));
         s.x = (int) (c[0] + dx * lim / d);
         s.y = (int) (c[1] + dy * lim / d);
         long nx = (dx << 16) / d, ny = (dy << 16) / d;
+        if (inward) {   // the lane side of the pit wall faces away from the track
+            nx = -nx;
+            ny = -ny;
+        }
         long cos = FixedTrig.cos(s.heading), sin = FixedTrig.sin(s.heading);
         long vx = (cos * s.speed - sin * s.lat) >> 16, vy = (sin * s.speed + cos * s.lat) >> 16;
         long vn = (vx * nx + vy * ny) >> 16;
