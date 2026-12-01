@@ -37,10 +37,7 @@ final class TrackDressing {
 
     /** On a hilly circuit the grass dips under the road's edge (Terrain.verge); banks of earth close the gap. */
     private boolean hilly;
-    /** How far below each strip's edge its bank reaches (below Terrain's SINK, so it always meets the grass). */
-    private static final float SKIRT_DEPTH = 0.32f;
-    /** Close to the grass texture's average, so a bank reads as the verge dropping away, not as a dark slab. */
-    private static final Color SKIRT = Color.valueOf("4A6332");
+
     private static final float KERB_RADIUS = 14f, GRAVEL_RADIUS = 9f;
     private static final int KERB_DILATE = 2, GRAVEL_DILATE = 4;
     /**
@@ -142,7 +139,7 @@ final class TrackDressing {
         buildKerbs(mb, KERB_RED, 0);
         buildKerbs(mb, KERB_WHITE, 1);
         buildGravel(mb);
-        if (hilly) buildSkirts(mb);
+        if (hilly) buildVerge(mb);
         buildWalls(mb);
         buildLeds(mb);
         buildCrowd(mb);
@@ -269,32 +266,60 @@ final class TrackDressing {
         }
     }
 
+    /** The verge reaches this far past the outside of the wall, and its outer edge dips this far to tuck under the grass. */
+    static final float VERGE_PAST_WALL = 1.5f, VERGE_TUCK = 0.7f;
+    private static final float Y_VERGE = 0.006f;
+
     /**
-     * Earth banks from the outer edges of the road, the kerbs and the gravel down below the sunken verge, so on a hill
-     * no strip shows as a thin sheet floating over the grass with daylight under its edge.
+     * On a hilly circuit: a grass verge from each road edge out past the wall, built on the same columns as the kerbs,
+     * the gravel and the wall (road edge, gravel start, kerb edge, gravel edge, wall, wall back, outer edge), so its
+     * vertices are displaced exactly as theirs are and nothing between them can separate. Under it the coarse grass grid
+     * is sunk out of sight (Terrain.verge). It replaces the earth banks, which showed as dark walls under the kerbs,
+     * and the grass that rose through the road between the grid's vertices on the steeper hills.
+     * Where another part of the lap runs close the verge stops short of it.
      */
-    private void buildSkirts(ModelBuilder mb) {
-        MeshPartBuilder p = part(mb, "skirts", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(Models.plain(SKIRT)));
-        for (int i = 0; i < g.n; i++) {
-            int j = wrap(i + 1);
-            for (int side = -1; side <= 1; side += 2) {
-                skirt(p, i, side * g.hw, Y_ROAD);
-                if (kerb[i] && kerb[j]) skirt(p, i, side * (g.hw + KERB_OUT), Y_KERB + KERB_RISE);
-                if (gravel[i] == side && gravel[j] == side) skirt(p, i, side * (g.hw + KERB_OUT + GRAVEL_W), Y_GRAVEL);
+    private void buildVerge(ModelBuilder mb) {
+        MeshPartBuilder p = part(mb, "verge", GL20.GL_TRIANGLES, UV_ATTRS, textured(tex.grass));
+        float[] cols = new float[7];
+        float[] limit = new float[g.n];
+        for (int side = -1; side <= 1; side += 2) {
+            float[] wallOff = side > 0 ? barrierPos : barrierNeg;
+            for (int i = 0; i < g.n; i++) {
+                float off = wallOff[i] + WALL_T + VERGE_PAST_WALL;
+                // not across another part of the lap: shorten the verge until its edge is clear of other road
+                while (off > g.hw + KERB_OUT && !g.clearOfRoad(g.ox(i, side * off), g.oz(i, side * off), g.hw + 0.3f)) off -= 0.25f;
+                limit[i] = off;
+            }
+            for (int i = 0; i < g.n; i++) {
+                int j = wrap(i + 1);
+                float lim = Math.min(limit[i], limit[j]);
+                float w = wallOff[i];
+                cols[0] = g.hw;
+                cols[1] = g.hw + KERB_OUT * 0.6f;
+                cols[2] = g.hw + KERB_OUT;
+                cols[3] = g.hw + KERB_OUT + GRAVEL_W;
+                cols[4] = w;
+                cols[5] = w + WALL_T;
+                cols[6] = w + WALL_T + VERGE_PAST_WALL;
+                for (int k = 0; k + 1 < cols.length; k++) {
+                    float a = Math.min(cols[k], lim), b = Math.min(cols[k + 1], lim);
+                    if (b - a < 1e-3f) continue;
+                    float ya = Y_VERGE, yb = k + 1 == cols.length - 1 || b < cols[k + 1] ? Y_VERGE - VERGE_TUCK : Y_VERGE;
+                    vergeQuad(p, i, j, side * a, side * b, ya, yb);
+                }
             }
         }
     }
 
-    private void skirt(MeshPartBuilder p, int i, float d, float top) {
-        int j = wrap(i + 1);
+    /** One verge quad between offsets da and db (signed), texture in world space so it matches the grass beyond. */
+    private void vergeQuad(MeshPartBuilder p, int i, int j, float da, float db, float ya, float yb) {
         ensureOffsets();
-        // where the edge is pinched (inside a hairpin) the strip narrows to a point and lies over other strips: no bank
-        if (Math.abs(clampAt(i, d) - d) > 1e-3f || Math.abs(clampAt(j, d) - d) > 1e-3f) return;
-        float nx = g.nx[i] * Math.signum(d), nz = g.nz[i] * Math.signum(d);
-        v00.setPos(lx(i, j, 0, d), top, lz(i, j, 0, d)).setNor(nx, 0, nz).setUV(0, 0);
-        v10.setPos(lx(i, j, 1, d), top, lz(i, j, 1, d)).setNor(nx, 0, nz).setUV(1, 0);
-        v11.setPos(lx(i, j, 1, d), top - SKIRT_DEPTH, lz(i, j, 1, d)).setNor(nx, 0, nz).setUV(1, 1);
-        v01.setPos(lx(i, j, 0, d), top - SKIRT_DEPTH, lz(i, j, 0, d)).setNor(nx, 0, nz).setUV(0, 1);
+        float x0 = lx(i, j, 0, da), z0 = lz(i, j, 0, da), x1 = lx(i, j, 0, db), z1 = lz(i, j, 0, db);
+        float x2 = lx(i, j, 1, db), z2 = lz(i, j, 1, db), x3 = lx(i, j, 1, da), z3 = lz(i, j, 1, da);
+        v00.setPos(x0, ya, z0).setNor(0, 1, 0).setUV(x0 / grassTile, z0 / grassTile);
+        v10.setPos(x1, yb, z1).setNor(0, 1, 0).setUV(x1 / grassTile, z1 / grassTile);
+        v11.setPos(x2, yb, z2).setNor(0, 1, 0).setUV(x2 / grassTile, z2 / grassTile);
+        v01.setPos(x3, ya, z3).setNor(0, 1, 0).setUV(x3 / grassTile, z3 / grassTile);
         rect(p);
     }
 

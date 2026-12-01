@@ -30,7 +30,11 @@ final class Terrain {
      * VERGE_OUT. Road and grass are both on the ground, but their triangles differ in size, and on a curved slope
      * (round a hairpin on a hill) the grass between road vertices rose through the asphalt.
      */
-    private static final float SINK = 0.22f, VERGE_IN = 1.2f, VERGE_OUT = 5f;
+    /**
+     * Under TrackDressing's verge (which reaches the wall plus WALL_T plus VERGE_PAST_WALL, about 3.9 past the road edge)
+     * the grid's grass is sunk out of sight; it rises back to the ground over the next few units.
+     */
+    private static final float SINK = 0.7f, VERGE_IN = 3.0f, VERGE_OUT = 6.5f;
     /**
      * Heights are drawn this many times the real ones. At true scale (a 17 % climb drawn as 17 %) the hills read as
      * gentle from the chase camera, which looks down on them; doubled-and-more they look like the climbs drivers
