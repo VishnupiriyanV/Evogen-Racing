@@ -30,10 +30,25 @@ final class TrackDressing {
     private float groundCell = GROUND_CELL;
 
     /** Called before {@link #build} on a circuit with hills. */
-    void fineGround() { groundCell = GROUND_CELL_HILLS; }
+    void fineGround() {
+        groundCell = GROUND_CELL_HILLS;
+        hilly = true;
+    }
+
+    /** On a hilly circuit the grass dips under the road's edge (Terrain.verge); banks of earth close the gap. */
+    private boolean hilly;
+    /** How far below each strip's edge its bank reaches (below Terrain's SINK, so it always meets the grass). */
+    private static final float SKIRT_DEPTH = 0.32f;
+    /** Close to the grass texture's average, so a bank reads as the verge dropping away, not as a dark slab. */
+    private static final Color SKIRT = Color.valueOf("4A6332");
     private static final float KERB_RADIUS = 14f, GRAVEL_RADIUS = 9f;
     private static final int KERB_DILATE = 2, GRAVEL_DILATE = 4;
-    static final float LINE_IN = 0.24f, LINE_OUT = 0.12f;
+    /**
+     * The white track-limit line, LINE_IN..LINE_OUT inside the road edge: 0.07 wide (about 0.3 m, a little over the
+     * real width so it still reads from the chase camera). It was 0.12 and with the paint glow it was a bright bar
+     * through the middle of the onboard view.
+     */
+    static final float LINE_IN = 0.19f, LINE_OUT = 0.12f;
     static final float KERB_OUT = 0.5f, KERB_BLOCK = 0.9f, KERB_RISE = 0.03f;
     /** Gravel fits between the kerb and the barriers (Track.BARRIER_GAP_PX = 2.2 units past the road edge). */
     private static final float GRAVEL_W = 1.5f;
@@ -43,7 +58,7 @@ final class TrackDressing {
     private static final float CROWD_LEN = 48f, BANK_W = 3.4f, BANK_TOP = 1.9f, CROWD_TILE = 6f;
     private static final Color CONCRETE = Color.valueOf("5D6070");
     private static final Color KERB_RED = Color.valueOf("C8202A"), KERB_WHITE = Color.valueOf("E8E8EC");
-    private static final Color LINE = Color.valueOf("E6E6EA");
+    private static final Color LINE = Color.valueOf("CFCFD4");
     private static final float PAINT_GLOW = 0.3f;
     private static final float LED_GLOW_ALPHA = 0.08f, POOL_OPACITY = 0.28f;
     /** The LED wash on the ground sat 0.004 above the gravel and z-fought with it at a distance. */
@@ -127,6 +142,7 @@ final class TrackDressing {
         buildKerbs(mb, KERB_RED, 0);
         buildKerbs(mb, KERB_WHITE, 1);
         buildGravel(mb);
+        if (hilly) buildSkirts(mb);
         buildWalls(mb);
         buildLeds(mb);
         buildCrowd(mb);
@@ -203,7 +219,7 @@ final class TrackDressing {
 
 
     private void buildLines(ModelBuilder mb) {
-        MeshPartBuilder p = part(mb, "lines", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(painted(LINE)));
+        MeshPartBuilder p = part(mb, "lines", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(Models.plain(LINE)));
         for (int i = 0; i < g.n; i++) {
             strip(p, i, 0, 1, g.hw - LINE_IN, g.hw - LINE_OUT, Y_LINE, Y_LINE, 1);
             strip(p, i, 0, 1, -g.hw + LINE_OUT, -g.hw + LINE_IN, Y_LINE, Y_LINE, 1);
@@ -251,6 +267,35 @@ final class TrackDressing {
             if (s > 0) strip(p, i, 0, 1, a, b, Y_GRAVEL, Y_GRAVEL, gravelTile);
             else strip(p, i, 0, 1, -b, -a, Y_GRAVEL, Y_GRAVEL, gravelTile);
         }
+    }
+
+    /**
+     * Earth banks from the outer edges of the road, the kerbs and the gravel down below the sunken verge, so on a hill
+     * no strip shows as a thin sheet floating over the grass with daylight under its edge.
+     */
+    private void buildSkirts(ModelBuilder mb) {
+        MeshPartBuilder p = part(mb, "skirts", GL20.GL_TRIANGLES, UV_ATTRS, Models.doubleSided(Models.plain(SKIRT)));
+        for (int i = 0; i < g.n; i++) {
+            int j = wrap(i + 1);
+            for (int side = -1; side <= 1; side += 2) {
+                skirt(p, i, side * g.hw, Y_ROAD);
+                if (kerb[i] && kerb[j]) skirt(p, i, side * (g.hw + KERB_OUT), Y_KERB + KERB_RISE);
+                if (gravel[i] == side && gravel[j] == side) skirt(p, i, side * (g.hw + KERB_OUT + GRAVEL_W), Y_GRAVEL);
+            }
+        }
+    }
+
+    private void skirt(MeshPartBuilder p, int i, float d, float top) {
+        int j = wrap(i + 1);
+        ensureOffsets();
+        // where the edge is pinched (inside a hairpin) the strip narrows to a point and lies over other strips: no bank
+        if (Math.abs(clampAt(i, d) - d) > 1e-3f || Math.abs(clampAt(j, d) - d) > 1e-3f) return;
+        float nx = g.nx[i] * Math.signum(d), nz = g.nz[i] * Math.signum(d);
+        v00.setPos(lx(i, j, 0, d), top, lz(i, j, 0, d)).setNor(nx, 0, nz).setUV(0, 0);
+        v10.setPos(lx(i, j, 1, d), top, lz(i, j, 1, d)).setNor(nx, 0, nz).setUV(1, 0);
+        v11.setPos(lx(i, j, 1, d), top - SKIRT_DEPTH, lz(i, j, 1, d)).setNor(nx, 0, nz).setUV(1, 1);
+        v01.setPos(lx(i, j, 0, d), top - SKIRT_DEPTH, lz(i, j, 0, d)).setNor(nx, 0, nz).setUV(0, 1);
+        rect(p);
     }
 
     private void buildWalls(ModelBuilder mb) {
@@ -412,7 +457,26 @@ final class TrackDressing {
     private static final int STEPS = 6;
     private static final Color TREAD = Color.valueOf("171923");
 
+    /**
+     * With a terrace model ({@link #useStandModels}) the banks are rows of 3D terrace modules placed by RaceScene3D at
+     * {@link #standSlots}; without one they are the textured risers below.
+     */
+    private boolean standModels;
+    /** x, z of each terrace module's front middle and its yaw in degrees (model +z turned to point away from the track). */
+    final FloatArray standSlots = new FloatArray();
+    /** A terrace module is this wide along the wall (the model's one unit at TERRACE_SCALE). */
+    static final float TERRACE_SCALE = BANK_W;
+
+    void useStandModels() {
+        standModels = true;
+    }
+
     private void buildCrowd(ModelBuilder mb) {
+        if (standModels) {
+            standSlots(0f);
+            standSlots(g.length / 2f);
+            return;
+        }
         MeshPartBuilder p = part(mb, "crowd", GL20.GL_TRIANGLES, UV_ATTRS, lit(tex.crowd, crowdGlow));
         crowdStretch(p, 0f, false);
         crowdStretch(p, g.length / 2f, false);
@@ -432,6 +496,44 @@ final class TrackDressing {
             if (dx * dx + dz * dz < r * r) return true;
         }
         return false;
+    }
+
+    /** Terrace modules along the same stretch of wall the textured bank would use, one every TERRACE_SCALE. */
+    private void standSlots(float centre) {
+        int n = g.n, mid = 0;
+        for (int i = 1; i < n; i++) if (lapGap(g.dist[i], centre) < lapGap(g.dist[mid], centre)) mid = i;
+        int side = g.outsideSide(mid);
+        boolean[] wall = side > 0 ? wallPos : wallNeg;
+        float[] off = side > 0 ? barrierPos : barrierNeg;
+        float next = TERRACE_SCALE / 2, run = 0;
+        boolean open = false;
+        for (int k = 0; k < n; k++) {
+            int i = (mid + n / 2 + k) % n, j = (i + 1) % n;   // walk from the far side of the lap so a bank is one run
+            boolean ok = wall[i] && wall[j] && lapGap(g.dist[i], centre) <= CROWD_LEN && lapGap(g.dist[j], centre) <= CROWD_LEN;
+            float outI = side * (off[i] + WALL_T + BANK_W), outJ = side * (off[j] + WALL_T + BANK_W);
+            ok = ok && g.clearOfRoad(g.ox(i, outI), g.oz(i, outI), g.hw + 0.7f) && g.clearOfRoad(g.ox(j, outJ), g.oz(j, outJ), g.hw + 0.7f);
+            if (!ok) {
+                open = false;
+                continue;
+            }
+            if (!open) {   // a new run starts half a module in
+                open = true;
+                run = 0;
+                next = TERRACE_SCALE / 2;
+            }
+            float dI = side * (off[i] + WALL_T + 0.05f), dJ = side * (off[j] + WALL_T + 0.05f);
+            float ax = g.ox(i, dI), az = g.oz(i, dI), bx = g.ox(j, dJ), bz = g.oz(j, dJ);
+            float len = (float) Math.hypot(bx - ax, bz - az);
+            while (next <= run + len) {
+                float t = (next - run) / Math.max(1e-4f, len);
+                float x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+                float nx = g.nx[i] * side, nz = g.nz[i] * side;
+                standSlots.add(x, z, (float) Math.toDegrees(Math.atan2(nx, nz)));
+                crowdMid.add(x + nx * BANK_W / 2, z + nz * BANK_W / 2);
+                next += TERRACE_SCALE;
+            }
+            run += len;
+        }
     }
 
     private void crowdStretch(MeshPartBuilder p, float centre, boolean treads) {

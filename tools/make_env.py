@@ -16,6 +16,7 @@ them as before:
   grandstand.obj    x -1..0, z 0..1, front (low) edge at z = 0, rising to the back, roof ~1.18 high
   garage.obj        x -1..0, z 0..1, open door facing -z, 0.70 high
   garageOffice.obj  x -1..0, z 0..1, glazed front facing -z, 0.85 high
+  terrace.obj       x -1..0, z 0..1, open crowd terrace for the long banks behind the wall, 0.74 high (new)
 New, in world units at the cars' scale (0.253 units a metre, a 1.8 m person is 0.46 high), for the placement step:
   crew.obj          groups crew_stop (a pit-stop crew round a car at the origin, nose to -z) and crew_idle
   boards.obj        groups board0..board7: a 2.4 x 0.6 sponsor hoarding per brand, readable from both sides
@@ -191,21 +192,25 @@ def RZ(deg):
 
 
 # ---- people ------------------------------------------------------------------------------------------------------
-def seated_fan(m, rng, x, y, z, s):
-    """A spectator on a seat at (x, y, z) facing -z; s = height scale. Some stand, some wave."""
+def seated_fan(m, rng, x, y, z, s, cheap=False):
+    """A spectator on a seat at (x, y, z) facing -z; s = height scale. Some stand, some wave. cheap: no legs and no
+    faces the stand hides (bottoms, backs), for the long terraces."""
     shirt, skin = rng.choice(SHIRTS), rng.choice(SKINS)
     standing = rng.random() < 0.18
     hip = y + (0.05 if standing else 0.0) * s
-    m.cbox("shirt_navy" if rng.random() < 0.5 else "shirt_black", x, hip + 0.012 * s, z - 0.012 * s, 0.034 * s, 0.024 * s, 0.05 * s)
-    m.cbox(shirt, x, hip + 0.05 * s, z + 0.004 * s, 0.036 * s, 0.056 * s, 0.022 * s)
-    m.cbox(skin, x, hip + 0.092 * s, z + 0.002 * s, 0.022 * s, 0.026 * s, 0.022 * s)
+    hide = ("bottom", "back") if cheap else ()
+    if not cheap:
+        m.cbox("shirt_navy" if rng.random() < 0.5 else "shirt_black", x, hip + 0.012 * s, z - 0.012 * s, 0.034 * s, 0.024 * s, 0.05 * s)
+    m.cbox(shirt, x, hip + 0.05 * s, z + 0.004 * s, 0.036 * s, 0.056 * s, 0.022 * s, skip=hide)
+    m.cbox(skin, x, hip + 0.092 * s, z + 0.002 * s, 0.022 * s, 0.026 * s, 0.022 * s, skip=hide)
     if rng.random() < 0.3:
-        m.cbox("cap_red" if rng.random() < 0.5 else rng.choice(SHIRTS), x, hip + 0.107 * s, z - 0.002 * s, 0.024 * s, 0.008 * s, 0.028 * s)
+        m.cbox("cap_red" if rng.random() < 0.5 else rng.choice(SHIRTS), x, hip + 0.107 * s, z - 0.002 * s, 0.024 * s, 0.008 * s, 0.028 * s,
+               skip=hide)
     else:
-        m.cbox("hair", x, hip + 0.104 * s, z + 0.004 * s, 0.023 * s, 0.008 * s, 0.020 * s)
+        m.cbox("hair", x, hip + 0.104 * s, z + 0.004 * s, 0.023 * s, 0.008 * s, 0.020 * s, skip=hide)
     if rng.random() < 0.15:   # arms up
         for side in (-1, 1):
-            m.cbox(shirt, x + side * 0.022 * s, hip + 0.10 * s, z, 0.010 * s, 0.05 * s, 0.010 * s)
+            m.cbox(shirt, x + side * 0.022 * s, hip + 0.10 * s, z, 0.010 * s, 0.05 * s, 0.010 * s, skip=hide)
 
 
 # pose: hip height, torso lean forward (deg), legs [(thigh, shin) left, right] in deg forward, arms (left, right) in
@@ -311,6 +316,39 @@ def grandstand():
     for k in range(2):
         m.panel(2 * rng.randrange(8), -0.75 + 0.5 * k, 1.157, 0.058, 0.40, 0.10, (0, -1))
     m.box("dark", -0.99, 1.085, 0.085, -0.01, 1.10, 0.10, kind="glow", skip=("top",))
+    return m
+
+
+def terrace(seed=19):
+    """An open terrace module for the long crowd banks (no roof): six tiers of seated fans behind the circuit wall,
+    sponsor hoardings and a light strip along the top, a closed back and stepped sides. Walls reach below the ground
+    (to y = -0.15) so a module on a slope never shows a gap under it. x -1..0, z 0..1, the track at -z."""
+    m = Model("terrace")
+    rng = random.Random(seed)
+    x0, x1, base = -1.0, 0.0, -0.15
+    steps, z, y = 6, 0.04, 0.10
+    dz, dy = (0.86 - 0.04) / steps, (0.52 - 0.10) / steps
+    m.box("concrete", x0, base, 0.0, x1, 0.10, 0.04, skip=("bottom",))
+    section = rng.choice(SEATS)
+    for k in range(steps):
+        m.box("concrete", x0, base, z, x1, y + dy, z + dz, skip=("bottom", "left", "right"))
+        m.box("concrete_dark", x0, y + dy, z - 0.003, x1, y + dy + 0.004, z + 0.006, skip=("bottom",))
+        for xa, xb in ((x0, x0 + 0.012), (x1 - 0.012, x1)):   # stepped side walls
+            m.box("concrete_dark", xa, base, z, xb, y + dy + 0.10, z + dz, skip=("bottom",))
+        n = 12
+        for j in range(n):
+            sx = x0 + 0.03 + (x1 - x0 - 0.06) * (j + 0.5) / n
+            m.box(section if (j + k) % 7 else "seat_grey", sx - 0.028, y + dy, z + dz * 0.62, sx + 0.028, y + dy + 0.07, z + dz * 0.74,
+                  skip=("bottom", "back"))
+            if rng.random() < 0.85:
+                seated_fan(m, rng, sx + rng.uniform(-0.005, 0.005), y + dy + 0.03, z + dz * 0.45, 1.0, cheap=True)
+        z, y = z + dz, y + dy
+    # the back: a wall down to below the ground, hoardings on top facing the track, a light strip under them
+    m.box("concrete", x0, base, 0.86, x1, 0.58, 0.92, skip=("bottom",))
+    m.box("dark", x0, 0.58, 0.86, x1, 0.74, 0.90, skip=("bottom",))
+    for k in range(2):
+        m.panel(2 * rng.randrange(8), -0.75 + 0.5 * k, 0.66, 0.858, 0.46, 0.115, (0, -1))
+    m.box("dark", x0 + 0.01, 0.575, 0.84, x1 - 0.01, 0.585, 0.86, kind="glow")
     return m
 
 
@@ -524,7 +562,7 @@ def podium():
     return m
 
 
-MODELS = [grandstand, garage, garage_office, crew, boards, pitwall, marshal, bridge, podium]
+MODELS = [grandstand, terrace, garage, garage_office, crew, boards, pitwall, marshal, bridge, podium]
 
 
 # ---- textures ---------------------------------------------------------------------------------------------------
@@ -638,7 +676,7 @@ def make_sponsors(path):
 
 
 # ---- export ----------------------------------------------------------------------------------------------------
-GLOW = {"grandstand": "FFF4DC", "garage": "CFF6FF", "garageOffice": "BFD2E4", "pitwall": "FFF4DC", "bridge": "FFF4DC",
+GLOW = {"grandstand": "FFF4DC", "terrace": "FFF4DC", "garage": "CFF6FF", "garageOffice": "BFD2E4", "pitwall": "FFF4DC", "bridge": "FFF4DC",
         "podium": "FFF4DC"}
 
 
@@ -703,6 +741,7 @@ def export(model, pal_img, ad_img):
 VIEWS = {  # model: (camera location in OBJ space, look at, lens)
     "grandstand": ((0.9, 0.9, -1.6), (-0.5, 0.55, 0.45), 35),
     "garage": ((-0.2, 0.45, -1.3), (-0.5, 0.3, 0.6), 30),
+    "terrace": ((0.9, 0.8, -1.5), (-0.5, 0.35, 0.45), 35),
     "garageOffice": ((0.6, 0.7, -1.6), (-0.5, 0.45, 0.5), 35),
     "crew": ((1.4, 1.3, -2.0), (0, 0.1, 0), 35),
     "boards": ((1.5, 0.8, -2.8), (0, 0.4, 0), 35),

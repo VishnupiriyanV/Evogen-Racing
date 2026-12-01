@@ -27,6 +27,7 @@ public final class AssetPaths {
      * crew_idle), sponsor hoardings (groups board0..board7), pit wall with a team stand, marshal post, sponsor bridge
      * and podium. Textures env.png and sponsors.png sit next to them.
      */
+    public static final String MODEL_TERRACE = "models/race/terrace.obj";
     public static final String MODEL_CREW = "models/race/crew.obj", MODEL_BOARDS = "models/race/boards.obj";
     public static final String MODEL_PIT_WALL = "models/race/pitwall.obj", MODEL_MARSHAL = "models/race/marshal.obj";
     public static final String MODEL_BRIDGE = "models/race/bridge.obj", MODEL_PODIUM = "models/race/podium.obj";

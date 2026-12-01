@@ -9,7 +9,7 @@ import evogen.common.game.race.Track;
  * {@link Elevation} profile gives a height along the lap; every point of a {@link #CELL} grid takes the height of the
  * nearest centreline point and the grid is blurred {@link #BLUR_PASSES} times, so the grass rises and falls with the
  * road and two sections that run close at different heights meet in a slope, not a cliff. Heights are in world units
- * at the track's own scale (its lap in px over the real lap in metres), so a 17 % climb is drawn as 17 %.
+ * at the track's own scale (its lap in px over the real lap in metres), times EXAGGERATION.
  * Lookups are bilinear and clamp at the edge of the grid. A track without a profile is flat: every lookup is 0.
  */
 final class Terrain {
@@ -31,6 +31,12 @@ final class Terrain {
      * (round a hairpin on a hill) the grass between road vertices rose through the asphalt.
      */
     private static final float SINK = 0.22f, VERGE_IN = 1.2f, VERGE_OUT = 5f;
+    /**
+     * Heights are drawn this many times the real ones. At true scale (a 17 % climb drawn as 17 %) the hills read as
+     * gentle from the chase camera, which looks down on them; doubled-and-more they look like the climbs drivers
+     * describe. The simulation is flat either way.
+     */
+    static final float EXAGGERATION = 2.4f;
 
     Terrain(Track track, CircuitGeometry g) {
         Elevation.Profile profile = Elevation.of(track.name);
@@ -41,7 +47,7 @@ final class Terrain {
             int j = (i + 1) % track.xs.length;
             rawLap += Math.hypot(track.xs[j] - track.xs[i], track.ys[j] - track.ys[i]);
         }
-        float unitsPerDecimetre = (float) (rawLap / profile.lapMetres() * U / 10.0);
+        float unitsPerDecimetre = (float) (rawLap / profile.lapMetres() * U / 10.0) * EXAGGERATION;
         float[] vh = new float[g.n];
         for (int i = 0; i < g.n; i++) vh[i] = sample(profile, g.dist[i] / g.length) * unitsPerDecimetre;
         float lowest = Float.MAX_VALUE;

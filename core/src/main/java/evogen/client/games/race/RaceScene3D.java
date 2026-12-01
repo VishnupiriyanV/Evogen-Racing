@@ -32,13 +32,13 @@ public final class RaceScene3D implements Disposable {
     /** The close chase camera: just behind and above the car, a little wider so the car does not fill the frame. */
     private static final float CLOSE_BACK = 3.4f, CLOSE_UP = 1.45f, CLOSE_LOOK_AHEAD = 6f, CLOSE_RATE = 10f, CLOSE_FOV = 60f;
     /**
-     * The cockpit camera: the classic onboard spot just above and ahead of the driver's helmet on the evo26 model
-     * (model units times CAR_SCALE), looking over the halo and the nose. At eye height (the first version) the nose
-     * and front tyres filled half the picture. Its near plane comes in from 0.3 so the
-     * halo and mirrors are not cut away; it shakes a little more than the chase camera.
+     * The cockpit camera: the driver's eye in the evo26 model (model units times CAR_SCALE; tools/make_car.py renders
+     * the same view as "helmet"), just over the halo's hoop, looking a little down past it at the steering wheel, the
+     * gloves and the front tyres. The helmet itself is behind the near plane. (The first versions sat at eye height,
+     * where the halo bar and the wheel hid the road, then above the airbox like a T-camera.)
      */
-    private static final float EYE_FORWARD = 0.040f * 1.05f, EYE_UP = 0.245f * 1.05f, COCKPIT_LOOK = 7f, COCKPIT_LOOK_Y = 0.16f;
-    private static final float COCKPIT_FOV = 68f, COCKPIT_NEAR = 0.06f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 0.8f;
+    private static final float EYE_FORWARD = 0.036f * 1.05f, EYE_UP = 0.186f * 1.05f, COCKPIT_LOOK = 7f, COCKPIT_LOOK_Y = -0.30f * 1.05f;
+    private static final float COCKPIT_FOV = 72f, COCKPIT_NEAR = 0.04f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 0.8f;
     /**
      * The onboard view follows the car's heading through a short low-pass (1/s): fixed rigidly, every small heading
      * change (a noisy stick, a steering step, an eased correction) rotated the whole picture and it shook.
@@ -137,6 +137,8 @@ public final class RaceScene3D implements Disposable {
         TrackDressing dressing = new TrackDressing(geo, textures, lighting.crowdGlow());
         surface = new RoadSurface(geo, terrain, dressing.kerb);
         if (!terrain.flat) dressing.fineGround();
+        Model terraceModel = models.file(evogen.client.services.AssetPaths.MODEL_TERRACE);
+        if (terraceModel != null) dressing.useStandModels();
         float[] towers = placeTowers(dressing);
         placeTvCameras(dressing, towers);
         // the floodlights' pools of light are additive and would wash out a daylit road
@@ -145,6 +147,7 @@ public final class RaceScene3D implements Disposable {
         if (!terrain.flat) displace(surfaces);
         int flatFrom = world.size;
         world.add(new ModelInstance(surfaces));
+        if (terraceModel != null) buildTerraces(terraceModel, dressing);
         buildTowers(towers);
         buildFinish(hw);
         buildCheckpoints(hw);
@@ -166,6 +169,24 @@ public final class RaceScene3D implements Disposable {
     private final Vector3 liftAt = new Vector3();
     /** Props already placed on the ground when built (the leaning paddock strips): the lift pass skips them. */
     private final java.util.Set<ModelInstance> grounded = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /**
+     * The crowd banks: a terrace module (3D seats, fans, hoardings) at each of the dressing's slots, facing the track.
+     * On a hill a module stands at the lower of the ground heights at its front and back; its walls reach below its
+     * floor, so it never floats, and on the high side it is set into the bank like a real hillside stand.
+     */
+    private void buildTerraces(Model terraceModel, TrackDressing dressing) {
+        float s = TrackDressing.TERRACE_SCALE;
+        for (int k = 0; k + 2 < dressing.standSlots.size; k += 3) {
+            float x = dressing.standSlots.get(k), z = dressing.standSlots.get(k + 1), yaw = dressing.standSlots.get(k + 2);
+            float bx = x + MathUtils.sinDeg(yaw) * s, bz = z + MathUtils.cosDeg(yaw) * s;
+            float y = Math.min(terrain.at(x, z), terrain.at(bx, bz));
+            ModelInstance m = new ModelInstance(terraceModel);
+            m.transform.setToTranslation(x, y, z).rotate(Vector3.Y, yaw).scale(s, s, s).translate(0.5f, 0, 0);
+            world.add(m);
+            grounded.add(m);
+        }
+    }
 
     private void lift(ModelInstance m) {
         m.transform.getTranslation(liftAt);
@@ -895,7 +916,7 @@ public final class RaceScene3D implements Disposable {
         float fx = MathUtils.cos(camYaw), fz = -MathUtils.sin(camYaw);
         float cx = simX * U, cz = -simY * U;
         float ground = terrain.at(cx, cz);
-        camPos.set(cx + fx * EYE_FORWARD, ground + EYE_UP, cz + fz * EYE_FORWARD);
+        camPos.set(cx + fx * EYE_FORWARD, ground + TrackDressing.Y_ROAD + EYE_UP, cz + fz * EYE_FORWARD);   // the car stands on the asphalt
         camLook.set(cx + fx * COCKPIT_LOOK, COCKPIT_LOOK_Y, cz + fz * COCKPIT_LOOK);
         // look along the slope: over a crest the road ahead drops away, into a dip it rises
         camLook.y += ground + terrain.grade(cx, cz, MathUtils.cos(headingRad), -MathUtils.sin(headingRad)) * COCKPIT_LOOK;

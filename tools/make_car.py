@@ -571,6 +571,8 @@ VIEWS = {  # name: (camera location, lens, look at)
     # the game's cockpit camera (RaceScene3D EYE_FORWARD / EYE_UP / COCKPIT_LOOK over CAR_SCALE), 68 degrees vertical
     "onboard": ((0, 0.040, 0.245), -68, (0, 6.67, 0.152)),
     "mirror": ((0.32, 0.02, 0.26), 60, (0.12, 0.14, 0.13)),
+    # the driver's eye inside the helmet (the game's cockpit POV), 72 degrees vertical; the helmet is behind the near plane
+    "helmet": ((0, 0.036, 0.186), -72, (0, 6.67, -0.30)),
 }
 
 
@@ -592,7 +594,7 @@ def preview(path):
         else:   # a negative lens is a vertical field of view in degrees, as libGDX sets it
             cam.data.sensor_fit = "VERTICAL"
             cam.data.angle_y = math.radians(-lens)
-        cam.data.clip_start = 0.01
+        cam.data.clip_start = 0.016 if name == "helmet" else 0.01
         cam.location = loc
         cam.rotation_euler = (Vector(target) - cam.location).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = path.replace(".png", "-" + name + ".png")
