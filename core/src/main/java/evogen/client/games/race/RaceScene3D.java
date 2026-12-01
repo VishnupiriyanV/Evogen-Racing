@@ -32,11 +32,11 @@ public final class RaceScene3D implements Disposable {
     /** The close chase camera: just behind and above the car, a little wider so the car does not fill the frame. */
     private static final float CLOSE_BACK = 3.4f, CLOSE_UP = 1.45f, CLOSE_LOOK_AHEAD = 6f, CLOSE_RATE = 10f, CLOSE_FOV = 60f;
     /**
-     * The cockpit camera: the first onboard view (at the user's request, back from the later driver's-eye and T-camera
-     * versions): at eye height just ahead of the helmet, looking down the nose at the front tyres. Kept from the later
-     * versions: the yaw is smoothed, the shake is lower, and the eye rides the car's pitch and roll on hills.
+     * The cockpit camera: just ahead of the halo, above the nose (tools/make_car.py renders it as "aheadhalo"), looking
+     * down the nose at the front tyres and the road. From behind the halo (the first onboard view) its bar filled the
+     * top of the picture. Kept: smoothed yaw, lower shake, the eye rides the car's pitch and roll on hills.
      */
-    private static final float EYE_FORWARD = 0.058f * 1.05f, EYE_UP = 0.172f * 1.05f, COCKPIT_LOOK = 6f, COCKPIT_LOOK_Y = 0.11f;
+    private static final float EYE_FORWARD = 0.150f * 1.05f, EYE_UP = 0.172f * 1.05f, COCKPIT_LOOK = 7f, COCKPIT_LOOK_Y = 0.10f * 1.05f;
     private static final float COCKPIT_FOV = 72f, COCKPIT_NEAR = 0.03f, DEFAULT_NEAR = 0.3f, COCKPIT_SHAKE = 0.8f;
     /**
      * The onboard view follows the car's heading through a short low-pass (1/s): fixed rigidly, every small heading

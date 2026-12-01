@@ -210,6 +210,8 @@ public final class RaceBotBrain {
         if (t == null) return;
         track = t;
         predictor = new RacePredictor(track, seat);
+        // a weather change in the race (EVENT 1 TRACK's forecast): predict on the new track from that tick, as RaceView does
+        if (pendingTrack.length > 4 && pendingTrack[3] >= 0) predictor.setWeatherChange(pendingTrack[3], track.withWeather(pendingTrack[4]));
         if (contactPrediction) predictor.setRemotes(this::remotesAt);   // every part has contact
         pendingTrack = null;
     }

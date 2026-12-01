@@ -148,7 +148,7 @@ public final class Track {
     }
 
     /** Per-segment grade in per mille along the lap (uphill positive); empty on a flat track. Built on first use. */
-    private int[] grades;
+    private volatile int[] grades;   // volatile: bot threads in one JVM share Tracks.byId instances
 
     /**
      * The real gradient (per mille, uphill positive) of the segment from point i to the next, from the circuit's

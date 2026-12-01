@@ -74,6 +74,7 @@ public final class ReplaySim {
 
     public void reset() {
         tick = 0;
+        track = startTrack;
         running = false;
         java.util.Arrays.fill(out, false);
         outOrder.clear();

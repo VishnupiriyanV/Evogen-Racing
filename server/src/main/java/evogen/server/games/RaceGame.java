@@ -201,7 +201,6 @@ public final class RaceGame {
         startTick = tick;
         startTrack = track;
         afterTrack = track.withWeather(forecast.weatherAfter());
-        steps = 0;
         int[] gridIds = new int[seats.size()];
         for (int s = 0; s < gridIds.length; s++) gridIds[s] = seats.get(s).id();
         recorder = new ReplayFile.Recorder(gridIds);
@@ -340,19 +339,16 @@ public final class RaceGame {
 
     private Forecast forecast = Forecast.NONE;
     private Track startTrack, afterTrack;
-    /** Ticks stepped since the part started (ReplaySim's index). */
-    private int steps;
 
     public void tick(int t) {
         tick = t;
         if (forecast.changes()) {
-            Track now = forecast.at(startTrack, afterTrack, steps);
+            Track now = t >= changeTick() ? afterTrack : startTrack;   // the clients switch on this tick too
             if (now != track) {
                 track = now;
                 ctx.log("weather changes: " + (track.wet() ? "rain" : "dry") + " at tick " + t);
             }
         }
-        steps++;
         updateDrs();
         boolean frozen = phase == RaceSnapshot.PHASE_COUNTDOWN;
         updateTow();

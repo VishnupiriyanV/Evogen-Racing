@@ -264,7 +264,7 @@ public final class RaceCodec {
      * With a weather change (Forecast): the flags byte, then the absolute server tick the weather changes at (u32) and
      * the weather after it (u8). Readers that stop after the flags byte ignore them.
      */
-    public static void writeTrack(ByteBuffer b, int trackId, int laps, int flags, int changeTick, int weatherAfter) {
+    public static void writeTrack(ByteBuffer b, int trackId, int laps, int flags, int changeTick, int weatherAfter) {   // changeTick i32
         b.put((byte) EV_TRACK);
         b.put((byte) trackId);
         b.put((byte) laps);
@@ -281,6 +281,10 @@ public final class RaceCodec {
         if (b.remaining() >= 5) {
             change = b.getInt();
             after = b.get() & 0xFF;
+            if (after != Track.DRY && after != Track.WET || change < 0) {   // not a weather we know: no change
+                change = -1;
+                after = 0;
+            }
         }
         return new int[] {id, laps, flags, change, after};
     }
