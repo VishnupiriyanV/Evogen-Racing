@@ -95,6 +95,26 @@ public final class CarSim {
         return (int) Math.max(floor, grip - lost);
     }
 
+    /**
+     * Gravity on a hill: the pull back down the slope, Q16.16 px/tick^2 per per mille of grade along the car's heading.
+     * At 1000 per mille (45 degrees) it would be g sin 45 = 6.9 m/s^2, about 0.58 of the 0.24 px/tick^2 launch push
+     * (an F1 car's ~12 m/s^2): Eau Rouge's 17 % costs 0.024 px/tick^2 uphill, more than half the engine's push at
+     * top speed, and adds as much downhill, which lengthens braking. A flat track gives 0 (the pinned hash).
+     */
+    static final int GRAVITY_PER_MILLE = 9;   // Q16.16: 0.58 * 0.24 * 65536 / 1000
+
+    static int gravity(CarState s, Track t) {
+        int seg = t.nearestSegment(s.x >> 16, s.y >> 16);
+        int grade = t.gradeAt(seg);
+        if (grade == 0) return 0;
+        int j = (seg + 1) % t.xs.length;
+        long dx = t.xs[j] - t.xs[seg], dy = t.ys[j] - t.ys[seg];
+        long len = Math.max(1, CarCollisions.isqrt(dx * dx + dy * dy));
+        long along = (FixedTrig.cos(s.heading) * dx + FixedTrig.sin(s.heading) * dy) / len;   // Q16 cos of the angle
+        long pull = (long) grade * GRAVITY_PER_MILLE * along >> 16;
+        return s.speed == 0 && Math.abs(pull) < ACCEL_LAUNCH ? 0 : (int) pull;   // parked: the brakes hold it
+    }
+
     /** Engine push at {@code speed} (Q16.16 px/tick): ACCEL_LAUNCH at rest falling to ACCEL_TOP at MAX_SPEED. */
     public static int engine(int speed) {
         if (speed <= 0) return ACCEL_LAUNCH;
@@ -139,6 +159,7 @@ public final class CarSim {
     /** towFactor: Q16.16 top-speed multiplier from {@link Slipstream} ({@link Slipstream#NONE} = no tow). */
     public static void step(CarState s, int buttons, boolean frozen, Track t, boolean drsAllowed, int towFactor) {
         if (frozen) return;
+        buttons = PitLane.drive(s, t, buttons);   // in the pit lane the car drives itself
         // levels: a digital input reads as full levels, so a keyboard steps exactly as it always has
         int thrL = Buttons.throttle(buttons), brkL = Buttons.brake(buttons), steerL = Buttons.steer(buttons);
         if (s.finished) { thrL = 0; brkL = 0; steerL = 0; }
@@ -159,6 +180,7 @@ public final class CarSim {
         } else {
             s.speed = Fixed.approachZero(s.speed, onTrack ? FRICTION : OFFTRACK_FRICTION);
         }
+        s.speed -= gravity(s, t);   // before the top-speed clamps: a hill changes how fast you get there, not the limit
         if (!drsAllowed || brk || s.finished) s.drsOpen = false;
         else if ((buttons & Buttons.ACTION) != 0) s.drsOpen = true;
         int top = s.drsOpen ? DRS_MAX_SPEED : MAX_SPEED;

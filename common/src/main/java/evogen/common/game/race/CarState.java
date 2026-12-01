@@ -12,6 +12,11 @@ public final class CarState {
     public boolean drsOpen;
     /** Damage in percent, 0..{@link CarSim#DAMAGE_MAX}; stays 0 unless the track has the damage rule. */
     public int damage;
+    /**
+     * The grid slot the car was reset to (its garage in qualifying, for the pit-lane autopilot); -1 until reset. Not
+     * part of the state on the wire, the hash or copyFrom: it is fixed for the session and both sides set it.
+     */
+    public int slot = -1;
 
     public void reset(Track t, int slot) {
         x = t.startX[slot] << 16;
@@ -24,6 +29,7 @@ public final class CarState {
         finished = false;
         drsOpen = false;
         damage = 0;
+        this.slot = slot;
     }
 
     public void copyFrom(CarState o) {

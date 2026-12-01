@@ -78,13 +78,19 @@ class PaddockTest {
             for (int slot : new int[] {0, Tracks.GRID_SLOTS - 1}) {
                 CarState s = new CarState();
                 s.reset(t, slot);
-                int target = t.nearestSegment(s.x >> 16, s.y >> 16) + 1, ticks = 0;
+                // the garages are beside the start straight (the segment nearest a garage can be another part of the lap)
+                int target = t.nearestSegment(t.cpX[0], t.cpY[0]) + 1, ticks = 0;
                 target %= t.xs.length;
                 while (!s.finished && ticks < 30 * 300) {
                     double px = s.x / 65536.0, py = s.y / 65536.0;
-                    // in the lane the road's points are beside the car, not ahead: look further, along the lane to its exit
-                    int reach = 45 + (t.inPaddock(s.x >> 16, s.y >> 16) ? t.halfWidth + Paddock.DEPTH : 0);
-                    if (Math.hypot(t.xs[target] - px, t.ys[target] - py) < reach) target = (target + 1) % t.xs.length;
+                    if (Math.hypot(t.xs[target] - px, t.ys[target] - py) < 45) target = (target + 1) % t.xs.length;
+                    // the pit lane's autopilot can carry the car past points far from it: skip any already behind
+                    for (int guard = 0; guard < 4; guard++) {
+                        int nx = (target + 1) % t.xs.length;
+                        double dx = t.xs[nx] - t.xs[target], dy = t.ys[nx] - t.ys[target];
+                        if ((t.xs[target] - px) * dx + (t.ys[target] - py) * dy >= 0) break;
+                        target = nx;
+                    }
                     double want = Math.atan2(t.ys[target] - py, t.xs[target] - px);
                     double have = s.heading / 65536.0 * 2 * Math.PI;
                     double err = Math.atan2(Math.sin(want - have), Math.cos(want - have));

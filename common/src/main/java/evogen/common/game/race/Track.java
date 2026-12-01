@@ -147,6 +147,126 @@ public final class Track {
         return false;
     }
 
+    /** Per-segment grade in per mille along the lap (uphill positive); empty on a flat track. Built on first use. */
+    private int[] grades;
+
+    /**
+     * The real gradient (per mille, uphill positive) of the segment from point i to the next, from the circuit's
+     * {@link Elevation} profile at this track's own scale (lap length in px over the real lap in metres). Flat tracks
+     * (no profile) give 0. Integer only, so every machine steps the same.
+     */
+    public int gradeAt(int seg) {
+        int[] g = grades;
+        if (g == null) {
+            g = buildGrades();
+            grades = g;
+        }
+        return g.length == 0 ? 0 : g[seg];
+    }
+
+    private int[] buildGrades() {
+        Elevation.Profile p = Elevation.of(name);
+        if (p == null) return new int[0];
+        int n = xs.length;
+        long[] len = new long[n];
+        long total = 0;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            long dx = xs[j] - xs[i], dy = ys[j] - ys[i];
+            len[i] = Math.max(1, CarCollisions.isqrt(dx * dx + dy * dy));
+            total += len[i];
+        }
+        int[] heights = new int[n + 1];   // decimetres x 100 at each point, the last one closes the loop
+        long at = 0;
+        for (int i = 0; i <= n; i++) {
+            heights[i] = heightCentiDm(p, (int) (at * 100_000 / total));
+            if (i < n) at += len[i];
+        }
+        int[] out = new int[n];
+        for (int i = 0; i < n; i++) {
+            // grade = rise / run: rise in dm/100, run in m = len px * lapMetres / total px; x 1000 for per mille
+            long rise = heights[i + 1] - heights[i];
+            long runCentiM = len[i] * p.lapMetres() * 100 / total;   // metres x 100
+            out[i] = runCentiM == 0 ? 0 : (int) Math.max(-GRADE_MAX, Math.min(GRADE_MAX, rise * 100 / runCentiM));
+        }
+        return out;
+    }
+
+    /** No grade steeper than this (per mille): the profiles' corners would otherwise give spikes between points. */
+    private static final int GRADE_MAX = 250;
+
+    /** Height of the profile in decimetres x 100 at a lap fraction in 1/100000. */
+    private static int heightCentiDm(Elevation.Profile p, int frac) {
+        int[] pm = p.permille(), dm = p.decimetres();
+        long f = frac;   // in 1/100000; profile points are in 1/1000
+        for (int k = 0; k + 1 < pm.length; k++) {
+            long a = pm[k] * 100L, b = pm[k + 1] * 100L;
+            if (f <= b) {
+                long u = b == a ? 0 : (f - a) * 1000 / (b - a);
+                return (int) (dm[k] * 100L + (dm[k + 1] - dm[k]) * 100L * u / 1000);
+            }
+        }
+        return dm[dm.length - 1] * 100;
+    }
+
+    /** Length of the paddock's middle line, from the pit entry to the exit: {total}. */
+    public long[] paddockFrame() {
+        long total = 0;
+        for (int i = 0; i + 1 < paddockXs.length; i++) {
+            long ex = paddockXs[i + 1] - paddockXs[i], ey = paddockYs[i + 1] - paddockYs[i];
+            total += CarCollisions.isqrt(ex * ex + ey * ey);
+        }
+        return new long[] {total};
+    }
+
+    /** Distance along the paddock's middle line, from the entry, of its point nearest (px, py). */
+    public long paddockAlong(int px, int py) {
+        long total = 0, at = 0, best = Long.MAX_VALUE;
+        for (int i = 0; i + 1 < paddockXs.length; i++) {
+            long ax = paddockXs[i], ay = paddockYs[i], ex = paddockXs[i + 1] - ax, ey = paddockYs[i + 1] - ay;
+            long l2 = ex * ex + ey * ey, len = CarCollisions.isqrt(l2);
+            long tNum = l2 == 0 ? 0 : Math.max(0, Math.min(l2, (px - ax) * ex + (py - ay) * ey));
+            long qx = ax + (l2 == 0 ? 0 : ex * tNum / l2), qy = ay + (l2 == 0 ? 0 : ey * tNum / l2);
+            long d2 = (px - qx) * (px - qx) + (py - qy) * (py - qy);
+            if (d2 < best) {
+                best = d2;
+                at = total + (l2 == 0 ? 0 : len * tNum / l2);
+            }
+            total += len;
+        }
+        return at;
+    }
+
+    /**
+     * The point {@code along} the paddock's middle line, moved across so it is {@code out} px from the road's
+     * centreline (the middle line is Paddock.DEPTH / 2 past the road edge, on the paddock's side).
+     */
+    public int[] paddockPoint(long along, long out) {
+        long walked = 0;
+        int last = paddockXs.length - 2;
+        for (int i = 0; i <= last; i++) {
+            long ax = paddockXs[i], ay = paddockYs[i], ex = paddockXs[i + 1] - ax, ey = paddockYs[i + 1] - ay;
+            long len = Math.max(1, CarCollisions.isqrt(ex * ex + ey * ey));
+            if (walked + len >= along || i == last) {
+                long f = i == last ? Math.max(0, along - walked) : Math.max(0, Math.min(len, along - walked));   // past the exit: on along the last stretch
+                long mx = ax + ex * f / len, my = ay + ey * f / len;
+                // towards the road: minus the paddock's side times the line's left normal (-ey, ex)
+                long shift = (long) halfWidth + Paddock.DEPTH / 2 - out;
+                return new int[] {(int) (mx + paddockSide * ey * shift / len), (int) (my - paddockSide * ex * shift / len)};
+            }
+            walked += len;
+        }
+        return new int[] {paddockXs[0], paddockYs[0]};
+    }
+
+    /** Distance (px) from (px, py) to the nearest point of the centreline. */
+    public long distanceFromCentreline(int px, int py) {
+        long[] c = new long[2];
+        nearestCentrelinePoint(px << 16, py << 16, c);
+        long dx = ((long) px << 16) - c[0], dy = ((long) py << 16) - c[1];
+        return CarCollisions.isqrt(dx * dx + dy * dy) >> 16;
+    }
+
     /**
      * True along the pit wall: beside the paddock between its end margins (the lane's entry and exit stay open).
      * Measured along the paddock's middle line, at the point nearest (px, py).

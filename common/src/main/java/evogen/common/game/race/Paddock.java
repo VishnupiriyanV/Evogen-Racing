@@ -13,10 +13,13 @@ import evogen.common.math.FixedTrig;
 public final class Paddock {
     private Paddock() {}
 
-    /** Pit lane: the road edge to where the barrier's face stands elsewhere. */
-    public static final int LANE = Track.BARRIER_GAP_PX - CarSim.BARRIER_CLEARANCE_PX;
+    /**
+     * Pit lane: road edge to garage fronts. The pit wall, a fast lane and a working lane in front of the garages (it was
+     * the barrier gap, 38 px, and with the pit wall in it the lane was congested).
+     */
+    public static final int LANE = 52;
     /** Garages (one world unit = 20 px, so a Kenney pits module at scale 2): this wide along the road, this deep. */
-    public static final int GARAGE_WIDTH = 40, GARAGE_DEPTH = 40;
+    public static final int GARAGE_WIDTH = 40, GARAGE_DEPTH = 26;
     /** Lane plus garages, from the road edge to the garages' back wall. */
     public static final int DEPTH = LANE + GARAGE_DEPTH;
     public static final int CARS_PER_GARAGE = 2;
