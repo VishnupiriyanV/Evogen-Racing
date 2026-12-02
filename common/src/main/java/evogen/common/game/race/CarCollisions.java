@@ -62,6 +62,9 @@ public final class CarCollisions {
             if (damage) {   // both cars take the closing speed as their impact
                 CarSim.hit(a, -closing);
                 CarSim.hit(b, -closing);
+                // the car whose nose points into the contact loses front wing too (a towards b along n, b along -n)
+                if ((ca * nx + sa * ny) >> 16 > CarSim.NOSE_ON_COS) a.frontWing = CarSim.wing(a.frontWing, -closing);
+                if (-(cb * nx + sb * ny) >> 16 > CarSim.NOSE_ON_COS) b.frontWing = CarSim.wing(b.frontWing, -closing);
             }
             long j = -closing * (BOUNCE_DEN + BOUNCE_NUM) / (2L * BOUNCE_DEN);
             long jx = (j * nx) >> 16, jy = (j * ny) >> 16;

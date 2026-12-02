@@ -12,6 +12,8 @@ public final class CarState {
     public boolean drsOpen;
     /** Damage in percent, 0..{@link CarSim#DAMAGE_MAX}; stays 0 unless the track has the damage rule. */
     public int damage;
+    /** Front-wing damage in percent (the damage rule): nose-first hits; costs cornering grip; repaired at a stop. */
+    public int frontWing;
     /**
      * The grid slot the car was reset to (its garage in qualifying, for the pit-lane autopilot); -1 until reset. Not
      * part of the state on the wire, the hash or copyFrom: it is fixed for the session and both sides set it.
@@ -38,6 +40,7 @@ public final class CarState {
         finished = false;
         drsOpen = false;
         damage = 0;
+        frontWing = 0;
         this.slot = slot;
         compound = t.tyres ? Tyres.startFor(t.raceDistancePx()) : 0;
         wear = 0;
@@ -50,6 +53,7 @@ public final class CarState {
         x = o.x; y = o.y; heading = o.heading; speed = o.speed; lat = o.lat;
         lap = o.lap; nextCp = o.nextCp; finished = o.finished; drsOpen = o.drsOpen;
         damage = o.damage;
+        frontWing = o.frontWing;
         compound = o.compound; wear = o.wear; pitStop = o.pitStop; pitFlags = o.pitFlags; battery = o.battery;
     }
 
@@ -59,6 +63,7 @@ public final class CarState {
         h = h * 31 + lat;
         h = h * 31 + lap; h = h * 31 + nextCp; h = h * 31 + (finished ? 1 : 0);
         if (damage != 0) h = h * 31 + damage;   // an undamaged car keeps the pinned hash
+        if (frontWing != 0) h = h * 31 + frontWing + 1_000_003;
         if (tyreState()) {                       // so does a car without the tyre rule
             h = h * 31 + compound; h = h * 31 + wear; h = h * 31 + pitStop; h = h * 31 + pitFlags; h = h * 31 + battery;
         }
@@ -68,7 +73,7 @@ public final class CarState {
     public boolean sameAs(CarState o) {
         return x == o.x && y == o.y && heading == o.heading && speed == o.speed && lat == o.lat
             && lap == o.lap && nextCp == o.nextCp && finished == o.finished && drsOpen == o.drsOpen
-            && damage == o.damage && compound == o.compound && wear == o.wear && pitStop == o.pitStop
+            && damage == o.damage && frontWing == o.frontWing && compound == o.compound && wear == o.wear && pitStop == o.pitStop
             && pitFlags == o.pitFlags && battery == o.battery;
     }
 }

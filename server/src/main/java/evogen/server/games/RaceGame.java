@@ -20,6 +20,7 @@ import evogen.common.game.race.RaceSnapshot;
 import evogen.common.game.race.RemoteCar;
 import evogen.common.game.race.Forecast;
 import evogen.common.game.race.RaceStart;
+import evogen.common.game.race.SafetyCar;
 import evogen.common.game.race.ReplayFile;
 import evogen.common.game.race.Slipstream;
 import evogen.common.game.race.Track;
@@ -355,10 +356,12 @@ public final class RaceGame {
         boolean frozen = phase == RaceSnapshot.PHASE_COUNTDOWN;
         updateTow();
         int slot = 0;
+        for (PlayerInfo p : seats) hurtBefore[p.id()] = cars[p.id()].damage + cars[p.id()].frontWing;
         for (PlayerInfo p : seats) {
             int id = p.id();
             int b = consume(id);
             if (inGarage(slot, t)) b = 0;   // still waiting for its turn to leave the garage
+            if (vscFrom >= 0 && t >= vscFrom && t < vscTo) b = SafetyCar.limit(b, cars[id]);   // recorded as limited
             int lapBefore = cars[id].lap;
             boolean drs = drsAllowed(id);
             recordRow[slot++] = b | (drs ? ReplayFile.DRS_ALLOWED : 0);
@@ -377,6 +380,7 @@ public final class RaceGame {
             if (++statsTicks % STATS_LOG_TICKS == 0) logInputStats();
         }
         if (!frozen) collide();
+        if (track.damage && phase == RaceSnapshot.PHASE_RUNNING) judgeIncidents(t);
         switch (phase) {
             case RaceSnapshot.PHASE_COUNTDOWN -> { if (t - phaseTick >= countdownTicks) startRunning(); }
             case RaceSnapshot.PHASE_RUNNING -> {
@@ -419,6 +423,42 @@ public final class RaceGame {
                 jumped[id] ? JUMP_PENALTY_TICKS : 0);
         ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
         if (jumped[id]) ctx.log("player " + id + " jumped the start: +" + JUMP_PENALTY_TICKS / GameConstants.TICK_HZ + " s");
+    }
+
+    /**
+     * Marshals (E-GAME-14, the damage rule): a hit that costs a car {@link #YELLOW_HURT} or more (body plus front wing)
+     * shows a yellow flag there for {@link #YELLOW_TICKS}; {@link #VSC_HURT} or more, or a car left at
+     * {@link #VSC_WRECKED} % or worse, brings out the virtual safety car for {@link #VSC_TICKS} after a
+     * {@link #VSC_WARNING} warning. Flags are broadcast as EVENT 8 FLAG; the safety car is applied to the inputs above.
+     */
+    static final int YELLOW_HURT = 15, VSC_HURT = 35, VSC_WRECKED = 80;
+    static final int YELLOW_TICKS = 10 * GameConstants.TICK_HZ, VSC_TICKS = 20 * GameConstants.TICK_HZ, VSC_WARNING = 45;
+    private final int[] hurtBefore = new int[GameConstants.MAX_PLAYERS];
+    private int vscFrom = -1, vscTo = -1;
+
+    private void judgeIncidents(int t) {
+        for (PlayerInfo p : seats) {
+            int id = p.id();
+            CarState c = cars[id];
+            int hurt = c.damage + c.frontWing - hurtBefore[id];
+            if (hurt < YELLOW_HURT) continue;
+            boolean vsc = (hurt >= VSC_HURT || c.damage >= VSC_WRECKED) && t >= vscTo;
+            if (vsc) {
+                vscFrom = t + VSC_WARNING;
+                vscTo = vscFrom + VSC_TICKS;
+                flag(RaceCodec.FLAG_VSC, vscFrom, vscTo, c);
+                ctx.log("virtual safety car " + vscFrom + ".." + vscTo + " after player " + id + "'s crash");
+            } else {
+                flag(RaceCodec.FLAG_YELLOW, t, t + YELLOW_TICKS, c);
+            }
+        }
+    }
+
+    private void flag(int kind, int from, int to, CarState at) {
+        scratch.clear();
+        scratch.put((byte) part.code);
+        RaceCodec.writeFlag(scratch, kind, from, to, at.x >> 16, at.y >> 16);
+        ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
     }
 
     /** Ticks added to a car's finish for a jump start. */

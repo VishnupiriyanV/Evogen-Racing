@@ -97,10 +97,19 @@ public final class RaceBotBrain {
     }
 
     public void onMessage(int type, ByteBuffer body, BotActions act) {
-        if (type == MsgType.EVENT && body.get() == RaceCodec.EV_TRACK) {
-            pendingTrack = RaceCodec.readTrack(body);
-            tryTrack();
-            return;
+        if (type == MsgType.EVENT) {
+            int ev = body.get();
+            if (ev == RaceCodec.EV_TRACK) {
+                pendingTrack = RaceCodec.readTrack(body);
+                tryTrack();
+                return;
+            }
+            if (ev == RaceCodec.EV_FLAG && predictor != null) {
+                int[] f = RaceCodec.readFlag(body);
+                if (f[0] == RaceCodec.FLAG_VSC) predictor.setSafetyCar(f[1], f[2]);
+                return;
+            }
+            body.position(body.position() - 1);
         }
         if (predictor == null) tryTrack();
         if (type != MsgType.SNAPSHOT) return;

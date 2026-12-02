@@ -92,16 +92,19 @@ public final class RaceCodec {
      */
     public static final int OWN_EXT_LEN = 4, OWN_EXT_LEN_DAMAGE = 5;
     /** With the tyre rule, after damage: compound u8, wear i32 (Q16.16), pitStop u8 (ticks left), pitFlags u8. */
-    public static final int OWN_EXT_LEN_TYRES = 12;
+    /** After damage: frontWing u8 (percent). */
+    public static final int OWN_EXT_LEN_WING = 6;
+    public static final int OWN_EXT_LEN_TYRES = 13;
     /** Then ERS: battery i32. */
-    public static final int OWN_EXT_LEN_ERS = 16;
+    public static final int OWN_EXT_LEN_ERS = 17;
 
     private static void writeOwnExtension(ByteBuffer b, CarState s) {
         boolean tyres = s.tyreState();
-        if (s.lat == 0 && s.damage == 0 && !tyres) return;
-        b.put((byte) (tyres ? OWN_EXT_LEN_ERS : s.damage != 0 ? OWN_EXT_LEN_DAMAGE : OWN_EXT_LEN));
+        if (s.lat == 0 && s.damage == 0 && s.frontWing == 0 && !tyres) return;
+        b.put((byte) (tyres ? OWN_EXT_LEN_ERS : s.frontWing != 0 ? OWN_EXT_LEN_WING : s.damage != 0 ? OWN_EXT_LEN_DAMAGE : OWN_EXT_LEN));
         b.putInt(s.lat);
-        if (s.damage != 0 || tyres) b.put((byte) s.damage);
+        if (s.damage != 0 || s.frontWing != 0 || tyres) b.put((byte) s.damage);
+        if (s.frontWing != 0 || tyres) b.put((byte) s.frontWing);
         if (tyres) {
             b.put((byte) s.compound);
             b.putInt(s.wear);
@@ -117,6 +120,7 @@ public final class RaceCodec {
         int start = b.position(), end = Math.min(b.limit(), start + len);
         if (end - start >= OWN_EXT_LEN) s.lat = b.getInt();
         if (end - start >= OWN_EXT_LEN_DAMAGE) s.damage = Math.min(CarSim.DAMAGE_MAX, b.get() & 0xFF);
+        if (end - start >= OWN_EXT_LEN_WING) s.frontWing = Math.min(CarSim.DAMAGE_MAX, b.get() & 0xFF);
         if (end - start >= OWN_EXT_LEN_TYRES) {
             s.compound = Math.min(Tyres.COMPOUNDS - 1, b.get() & 0xFF);
             s.wear = Math.max(0, b.getInt());
@@ -375,6 +379,27 @@ public final class RaceCodec {
     /** {playerId, reactionTicks, penaltyTicks}; call after the sub-code byte. */
     public static int[] readStart(ByteBuffer b) {
         return new int[] {b.get() & 0xFF, b.getShort() & 0xFFFF, b.getShort() & 0xFFFF};
+    }
+
+    /**
+     * Flags (E-GAME-14): {@code kind u8 (1 yellow at x, y; 2 virtual safety car), startTick i32, endTick i32, x u16,
+     * y u16}. A virtual safety car limits every car to {@link SafetyCar#SPEED} on the server from startTick to
+     * endTick (absolute server ticks), and the predictor does the same.
+     */
+    public static final int EV_FLAG = 8, FLAG_YELLOW = 1, FLAG_VSC = 2;
+
+    public static void writeFlag(ByteBuffer b, int kind, int startTick, int endTick, int x, int y) {
+        b.put((byte) EV_FLAG);
+        b.put((byte) kind);
+        b.putInt(startTick);
+        b.putInt(endTick);
+        b.putShort((short) x);
+        b.putShort((short) y);
+    }
+
+    /** {kind, startTick, endTick, x, y}; call after the sub-code byte. */
+    public static int[] readFlag(ByteBuffer b) {
+        return new int[] {b.get() & 0xFF, b.getInt(), b.getInt(), b.getShort() & 0xFFFF, b.getShort() & 0xFFFF};
     }
 
     /** Qualifying skip vote: {@code votes} of the {@code needed} human drivers want the session over. */

@@ -87,6 +87,17 @@ public final class CarSim {
         s.damage = (int) Math.min(DAMAGE_MAX, s.damage + ((impact * DAMAGE_PER_PX * SCALE_DEN / SCALE_NUM) >> 16));
     }
 
+    /** A hit is on the nose when the impact direction is within 45 degrees of the heading (cos 45 x 65536). */
+    static final int NOSE_ON_COS = 46341;
+    /** A wrecked front wing (100 %) costs this share of the cornering grip. */
+    public static final int WING_GRIP_LOSS_PCT = 35;
+
+    /** Front-wing damage after a nose-first impact (same scale as the body's). */
+    static int wing(int wing, long impact) {
+        if (impact < DAMAGE_MIN_IMPACT) return wing;
+        return (int) Math.min(DAMAGE_MAX, wing + ((impact * DAMAGE_PER_PX * 2 * SCALE_DEN / SCALE_NUM) >> 16));
+    }
+
     /** {@code value} less {@code lossPct} % of it at full damage, in proportion below that. */
     public static int damaged(int value, int damage, int lossPct) {
         return value - (int) ((long) value * damage * lossPct / (DAMAGE_MAX * 100L));
@@ -233,6 +244,7 @@ public final class CarSim {
         }
         int grip = gripOf(t, onTrack);
         if (t.tyres) grip = (int) (((long) grip * Tyres.factor(s.compound, s.wear)) >> 16);
+        if (s.frontWing != 0) grip = damaged(grip, s.frontWing, WING_GRIP_LOSS_PCT);
         if (t.weather == Track.WET) grip = (int) (((long) grip * WET_GRIP) >> 16);
         // the tyres share one budget: what the engine or the brakes used this tick is not there for cornering
         boolean pedal = (thr && !brk && !held) || (brk && !thr);
@@ -319,7 +331,11 @@ public final class CarSim {
         long vx = (cos * s.speed - sin * s.lat) >> 16, vy = (sin * s.speed + cos * s.lat) >> 16;
         long vn = (vx * nx + vy * ny) >> 16;
         if (vn > 0) {
-            if (t.damage) hit(s, vn);
+            if (t.damage) {
+                hit(s, vn);
+                // nose into the wall: the front wing takes it too
+                if ((cos * nx + sin * ny) >> 16 > NOSE_ON_COS) s.frontWing = wing(s.frontWing, vn);
+            }
             vx -= (vn * nx) >> 16;
             vy -= (vn * ny) >> 16;
         }

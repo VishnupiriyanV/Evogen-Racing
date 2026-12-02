@@ -236,6 +236,7 @@ public final class RaceView {
             if (ev == RaceCodec.EV_TRACK) onTrack(RaceCodec.readTrack(body));
             else if (ev == RaceCodec.EV_LAP) onLap(RaceCodec.readLap(body));
             else if (ev == RaceCodec.EV_START) onStartJudged(RaceCodec.readStart(body));
+            else if (ev == RaceCodec.EV_FLAG) onFlag(RaceCodec.readFlag(body));
             else if (ev == RaceCodec.EV_ELIMINATED) onEliminated(RaceCodec.readEliminated(body));
             else if (ev == RaceCodec.EV_SKIP_VOTES) onSkipVotes(RaceCodec.readSkipVotes(body));
             return;
@@ -256,6 +257,7 @@ public final class RaceView {
         lastAppliedTick = s.serverTick();
         updateWeather();
         updateBoxCall();
+        updateFlags();
         remoteBrakes(s);
         if (s.phase() == RaceSnapshot.PHASE_COUNTDOWN) countdownEnd = time + s.ticksLeft() * TICK_SECONDS;
         if (phase == RaceSnapshot.PHASE_COUNTDOWN && s.phase() != RaceSnapshot.PHASE_COUNTDOWN && raceStart < 0) {
@@ -345,6 +347,44 @@ public final class RaceView {
         boolean now = (predictor.predicted.pitFlags & CarState.PIT_REQUESTED) != 0;
         if (now && !boxCalled) hud.lowerThird("BOX BOX", "PIT THIS LAP", Palette.NEON_CYAN);
         boxCalled = now;
+    }
+
+    /** Marshals: the virtual safety car's window, and the latest yellow flag (place and end tick). */
+    private int vscFrom = -1, vscTo = -1, yellowTo = -1, yellowX, yellowY;
+    private boolean vscShown, vscEndShown, yellowShown;
+    private static final Color FLAG_YELLOW = Color.valueOf("F5D000");
+    /** The yellow flag is shown to a driver within this distance (px) of the incident. */
+    private static final float YELLOW_NEAR_PX = 1500f;
+
+    private void onFlag(int[] f) {
+        if (f[0] == RaceCodec.FLAG_VSC) {
+            vscFrom = f[1];
+            vscTo = f[2];
+            vscShown = vscEndShown = false;
+            if (predictor != null) predictor.setSafetyCar(vscFrom, vscTo);
+            hud.lowerThird("VIRTUAL SAFETY CAR", "DEPLOYED  ·  SLOW DOWN", FLAG_YELLOW);
+        } else if (f[0] == RaceCodec.FLAG_YELLOW) {
+            yellowTo = f[2];
+            yellowX = f[3];
+            yellowY = f[4];
+            yellowShown = false;
+        }
+    }
+
+    /** Per snapshot: the flags' banners for this driver. */
+    private void updateFlags() {
+        int t = lastAppliedTick;
+        if (vscTo >= 0 && !vscEndShown && t >= vscTo - 3 * GameConstants.TICK_HZ && t < vscTo) {
+            vscEndShown = true;
+            hud.lowerThird("VSC ENDING", "GET READY TO RACE", FLAG_YELLOW);
+        }
+        if (yellowTo >= 0 && !yellowShown && t < yellowTo && predictor != null) {
+            float dx = predictor.predicted.x / 65536f - yellowX, dy = predictor.predicted.y / 65536f - yellowY;
+            if (dx * dx + dy * dy < YELLOW_NEAR_PX * YELLOW_NEAR_PX) {
+                yellowShown = true;
+                hud.lowerThird("YELLOW FLAG", "INCIDENT AHEAD  ·  NO OVERTAKING", FLAG_YELLOW);
+            }
+        }
     }
 
     /** The start's verdict: my reaction time, and anyone's jump start. */

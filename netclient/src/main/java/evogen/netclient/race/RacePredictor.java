@@ -58,6 +58,19 @@ public final class RacePredictor {
         changeTick = serverTick;
     }
 
+    /** The virtual safety car's window (EVENT 8 FLAG), absolute server ticks; the server limits inputs over it. */
+    private int scFrom = Integer.MAX_VALUE, scTo = Integer.MIN_VALUE;
+
+    public void setSafetyCar(int fromTick, int toTick) {
+        scFrom = fromTick;
+        scTo = toTick;
+    }
+
+    /** The input as the server steps it on tick {@code t}: limited while the safety car is out. */
+    private int asStepped(int buttons, int t) {
+        return baseTick != Integer.MIN_VALUE && t >= scFrom && t < scTo ? evogen.common.game.race.SafetyCar.limit(buttons, predicted) : buttons;
+    }
+
     /** The track for server tick {@code t} (pending input i runs on baseTick + 1 + i). */
     private Track trackOn(int t) {
         return after != null && baseTick != Integer.MIN_VALUE && t >= changeTick ? after : before != null ? before : track;
@@ -84,7 +97,7 @@ public final class RacePredictor {
         lastTow = tow;
         if (tow != Slipstream.NONE) towedTicks++;
         previous.copyFrom(predicted);
-        CarSim.step(predicted, b, false, trackOn(baseTick + pendCount), drsAllowedHere(predicted), tow);
+        CarSim.step(predicted, asStepped(b, baseTick + pendCount), false, trackOn(baseTick + pendCount), drsAllowedHere(predicted), tow);
         if (contact()) predictedContacts++;
         return seq;
     }
@@ -154,7 +167,8 @@ public final class RacePredictor {
         loadRemotes();
         for (int i = 0; i < pendCount; i++) {
             int idx = (pendStart + i) & (PENDING - 1);
-            CarSim.step(predicted, pendButtons[idx], false, trackOn(baseTick + 1 + i), drsAllowedHere(predicted), pendTow[idx]);
+            CarSim.step(predicted, asStepped(pendButtons[idx], baseTick + 1 + i), false, trackOn(baseTick + 1 + i),
+                    drsAllowedHere(predicted), pendTow[idx]);
             contact();
         }
         float dx = (predicted.x - bx) / 65536f, dy = (predicted.y - by) / 65536f;

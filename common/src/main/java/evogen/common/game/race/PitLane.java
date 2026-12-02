@@ -47,6 +47,8 @@ public final class PitLane {
         long remaining = Math.max(0, (long) (t.laps - s.lap) * t.lapPx());
         s.compound = Tyres.nextFor(remaining);
         s.wear = 0;
+        s.damage = 0;      // a new nose and the bodywork patched: the crew repairs what the damage rule broke
+        s.frontWing = 0;
         s.pitFlags = (s.pitFlags & ~CarState.PIT_REQUESTED) | CarState.PIT_SERVED;
     }
 
