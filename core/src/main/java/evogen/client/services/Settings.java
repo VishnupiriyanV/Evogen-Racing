@@ -36,6 +36,10 @@ public final class Settings {
     public boolean fullscreen() { return prefs.getBoolean(FULLSCREEN, false); }
     public void setFullscreen(boolean on) { prefs.putBoolean(FULLSCREEN, on).flush(); }
 
+    /** A rebound driving key ({@link evogen.client.input.KeyBindings}); {@code def} when never set. */
+    public int key(String control, int def) { return prefs.getInteger("key." + control, def); }
+    public void setKey(String control, int key) { prefs.putInteger("key." + control, key).flush(); }
+
     public void setMasterVolume(float v) { prefs.putFloat(MASTER, v).flush(); }
     public void setMusicVolume(float v) { prefs.putFloat(MUSIC, v).flush(); }
     public void setSfxVolume(float v) { prefs.putFloat(SFX, v).flush(); }

@@ -241,6 +241,12 @@ public final class Tracks {
         return r;
     }
 
+    /**
+     * Ids on the wire and in replays: Neon Loop keeps id 0, but it is out of the game (no calendar chip, not in "all"
+     * or "random"); it stays as the fixture of the sim's tests and the pinned hash. The real circuits start here.
+     */
+    public static final int FIRST_CIRCUIT = 1;
+
     public static final Track[] ALL = {NEON_LOOP, MONZA, SPA, SILVERSTONE, SPIELBERG, HUNGARORING, BARCELONA, MELBOURNE,
             AUSTIN};
 

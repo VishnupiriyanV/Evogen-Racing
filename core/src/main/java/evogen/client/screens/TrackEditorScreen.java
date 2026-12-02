@@ -69,6 +69,9 @@ public final class TrackEditorScreen extends BaseScreen {
 
     private float scale() { return Math.min(VIEW_W / WORLD_W, VIEW_H / WORLD_H); }
 
+    /** The built track is enlarged by CarSim's scale (TrackFile.build); this brings it back to the drawing. */
+    private static final float DOWN = (float) evogen.common.game.race.CarSim.SCALE_DEN / evogen.common.game.race.CarSim.SCALE_NUM;
+
     private float sx(float wx) { return VIEW_X + wx * scale(); }
     private float sy(float wy) { return VIEW_Y + wy * scale(); }
 
@@ -287,14 +290,16 @@ public final class TrackEditorScreen extends BaseScreen {
         float k = scale();
         Track road = built != null ? built : null;
         if (road != null) {
+            // the built track is enlarged by the sim's scale (TrackFile.build): drawn back at the drawing's scale
+            float d = DOWN;
             s.setColor(Palette.TEXT_MUTED);
             for (int i = 0; i < road.xs.length; i++) {
                 int j = (i + 1) % road.xs.length;
-                s.rectLine(sx(road.xs[i]), sy(road.ys[i]), sx(road.xs[j]), sy(road.ys[j]), road.halfWidth * 2 * k);
-                s.circle(sx(road.xs[i]), sy(road.ys[i]), road.halfWidth * k, 12);
+                s.rectLine(sx(road.xs[i] * d), sy(road.ys[i] * d), sx(road.xs[j] * d), sy(road.ys[j] * d), road.halfWidth * 2 * k * d);
+                s.circle(sx(road.xs[i] * d), sy(road.ys[i] * d), road.halfWidth * k * d, 12);
             }
             s.setColor(Palette.GOLD);
-            for (int c = 0; c < road.checkpointCount(); c++) s.circle(sx(road.cpX[c]), sy(road.cpY[c]), 3);
+            for (int c = 0; c < road.checkpointCount(); c++) s.circle(sx(road.cpX[c] * d), sy(road.cpY[c] * d), 3);
         } else {
             s.setColor(Palette.TEXT_MUTED);
             for (int i = 0; i + 1 < points.size() || (points.size() > 2 && i < points.size()); i++) {
@@ -308,9 +313,7 @@ public final class TrackEditorScreen extends BaseScreen {
             s.circle(sx(p[0]), sy(p[1]), POINT_PX, 10);
         }
         if (driving) {
-            // the built track is enlarged by the sim's scale (TrackFile.build): back to the drawing's coordinates
-            float down = (float) evogen.common.game.race.CarSim.SCALE_DEN / evogen.common.game.race.CarSim.SCALE_NUM;
-            float x = MathUtils.lerp(prev.x, car.x, alpha) / 65536f * down, y = MathUtils.lerp(prev.y, car.y, alpha) / 65536f * down;
+            float x = MathUtils.lerp(prev.x, car.x, alpha) / 65536f * DOWN, y = MathUtils.lerp(prev.y, car.y, alpha) / 65536f * DOWN;
             float h = car.heading / 65536f * MathUtils.PI2;
             s.setColor(Palette.player(0));
             s.rectLine(sx(x), sy(y), sx(x) + MathUtils.cos(h) * 8, sy(y) + MathUtils.sin(h) * 8, 5);

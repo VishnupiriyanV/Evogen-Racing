@@ -345,7 +345,7 @@ public final class RaceView {
     private void updateBoxCall() {
         if (track == null || !track.tyres || predictor == null) return;
         boolean now = (predictor.predicted.pitFlags & CarState.PIT_REQUESTED) != 0;
-        if (now && !boxCalled) hud.lowerThird("BOX BOX", "PIT THIS LAP", Palette.NEON_CYAN);
+        if (now && !boxCalled) hud.lowerThird("BOX BOX", "PIT THIS LAP  ·  P AGAIN: PICK TYRES", Palette.NEON_CYAN);
         boxCalled = now;
     }
 
@@ -1125,7 +1125,8 @@ public final class RaceView {
             if (track.tyres) {
                 CarState own = predictor.predicted;
                 hud.drawTyres(b, own.compound, evogen.common.game.race.Tyres.wornPct(own.wear),
-                        (own.pitFlags & CarState.PIT_REQUESTED) != 0, own.pitStop, time, evogen.common.game.race.Ers.percent(own.battery));
+                        (own.pitFlags & CarState.PIT_REQUESTED) != 0, CarState.pitChoice(own.pitFlags), own.pitStop, time,
+                        evogen.common.game.race.Ers.percent(own.battery));
             }
             if (track.damage) hud.drawDamage(b);
             if (ghostView != null && ghostView.hasDelta()) hud.drawGhostDelta(b, ghostView.deltaTicks());

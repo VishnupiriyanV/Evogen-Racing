@@ -23,8 +23,20 @@ public final class CarState {
     public int compound, wear, pitStop, pitFlags;
     /** ERS (with the tyre rule): energy in the battery, 0..{@link Ers#BATTERY_MAX}; it starts full. */
     public int battery;
-    /** pitFlags: the driver asked to box; the stop is done (the car drives out). */
-    public static final int PIT_REQUESTED = 1, PIT_SERVED = 1 << 1;
+    /**
+     * pitFlags: the driver asked to box; the stop is done (the car drives out); the box button was down last tick
+     * (a held key counts once); bits 3-4 the compound the driver picked for the stop, 0 = the team's choice, else
+     * compound + 1 ({@link #pitChoice}).
+     */
+    public static final int PIT_REQUESTED = 1, PIT_SERVED = 1 << 1, PIT_HELD = 1 << 2;
+    public static final int PIT_CHOICE_SHIFT = 3, PIT_CHOICE_MASK = 3 << PIT_CHOICE_SHIFT;
+    /** Choices the box button cycles through: the team's pick, then soft, medium, hard. */
+    public static final int PIT_CHOICES = Tyres.COMPOUNDS + 1;
+
+    /** The compound picked for the next stop, or -1 for the team's choice ({@link Tyres#nextFor}). */
+    public static int pitChoice(int pitFlags) {
+        return ((pitFlags & PIT_CHOICE_MASK) >> PIT_CHOICE_SHIFT) - 1;
+    }
 
     /** True when any tyre-rule field is set (sent in the own-car extension, part of the hash). */
     public boolean tyreState() { return compound != 0 || wear != 0 || pitStop != 0 || pitFlags != 0 || battery != 0; }

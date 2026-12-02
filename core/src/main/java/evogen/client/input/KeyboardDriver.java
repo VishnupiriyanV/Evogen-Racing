@@ -9,7 +9,7 @@ import evogen.common.game.race.Buttons;
  * split-screen gives each local driver half the keyboard.
  */
 public enum KeyboardDriver implements DriverInput {
-    ALL(new int[] {Keys.W, Keys.UP}, new int[] {Keys.SPACE, Keys.S, Keys.DOWN}, new int[] {Keys.A, Keys.LEFT},
+    ALL(new int[] {Keys.W, Keys.UP}, new int[] {Keys.S, Keys.SPACE, Keys.DOWN}, new int[] {Keys.A, Keys.LEFT},
             new int[] {Keys.D, Keys.RIGHT}, new int[] {Keys.E, Keys.SHIFT_LEFT, Keys.SHIFT_RIGHT},
             new int[] {Keys.V}, new int[] {Keys.B, Keys.SLASH}),
     WASD(new int[] {Keys.W}, new int[] {Keys.S, Keys.SPACE}, new int[] {Keys.A}, new int[] {Keys.D},
@@ -54,6 +54,25 @@ public enum KeyboardDriver implements DriverInput {
     /** Constant arrays (no allocation per frame). */
     private static final class PitKeys {
         static final int[] ALL = {Keys.P}, WASD = {Keys.Q}, ARROWS = {Keys.BACKSPACE};
+    }
+
+    /**
+     * Rebinds a control's main key on the single-player layout ({@link KeyBindings}): the first key of each list;
+     * the arrows, Space and Shift stay as fixed alternatives.
+     */
+    static void bindPrimary(int control, int key) {
+        int[] keys = switch (control) {
+            case KeyBindings.THROTTLE -> ALL.throttle;
+            case KeyBindings.BRAKE -> ALL.brake;
+            case KeyBindings.LEFT -> ALL.left;
+            case KeyBindings.RIGHT -> ALL.right;
+            case KeyBindings.ACTION -> ALL.action;
+            case KeyBindings.PIT -> PitKeys.ALL;
+            case KeyBindings.VOTE -> ALL.vote;
+            case KeyBindings.LOOK_BACK -> ALL.lookBack;
+            default -> throw new IllegalArgumentException("control " + control);
+        };
+        keys[0] = key;
     }
 
     @Override

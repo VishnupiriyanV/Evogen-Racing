@@ -185,7 +185,7 @@ public final class CarSim {
     public static void step(CarState s, int buttons, boolean frozen, Track t, boolean drsAllowed, int towFactor) {
         if (frozen) return;
         if (t.tyres) {
-            if ((buttons & Buttons.PIT) != 0 && (s.pitFlags & CarState.PIT_SERVED) == 0) s.pitFlags |= CarState.PIT_REQUESTED;
+            PitLane.pressBox(s, (buttons & Buttons.PIT) != 0);
             if (s.pitStop > 0) {                   // in the box: the crew has the car
                 s.speed = 0;
                 s.lat = 0;

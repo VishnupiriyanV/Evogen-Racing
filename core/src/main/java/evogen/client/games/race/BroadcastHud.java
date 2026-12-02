@@ -426,17 +426,19 @@ final class BroadcastHud {
     private final StringBuilder tyreText = new StringBuilder(24);
 
     /** Compound letter in its colour, wear in percent with a bar, and BOX / the stop's countdown. */
-    void drawTyres(Batch b, int compound, int wornPct, boolean boxing, int stopTicks, float time, int batteryPct) {
+    /** {@code choice}: the compound picked for the stop, -1 for the team's pick (shown as AUTO). */
+    void drawTyres(Batch b, int compound, int wornPct, boolean boxing, int choice, int stopTicks, float time, int batteryPct) {
         Color c = COMPOUND[Math.max(0, Math.min(COMPOUND.length - 1, compound))];
         rect(b, TEL_X, TYRE_Y, TEL_W, TYRE_H, PANEL, 0.9f);
         rect(b, TEL_X + 6, TYRE_Y + 4, 16, 16, c, 1f);
         fonts.draw(b, FontStyle.MONO_14, evogen.common.game.race.Tyres.NAMES[compound].substring(0, 1), TEL_X + 14, TYRE_Y + 17, PANEL, Align.center);
-        float barX = TEL_X + 28, barW = 56, frac = Math.max(0f, 1f - Math.min(100, wornPct) / 100f);
+        // a box call needs room for its pick (BOX AUTO): the wear bar shortens
+        float barX = TEL_X + 28, barW = boxing && stopTicks == 0 ? 40 : 56, frac = Math.max(0f, 1f - Math.min(100, wornPct) / 100f);
         rect(b, barX, TYRE_Y + 9, barW, 6, GREY, 0.35f);
         rect(b, barX, TYRE_Y + 9, barW * frac, 6, wornPct >= 100 ? LIVE_RED : c, 1f);
         tyreText.setLength(0);
         if (stopTicks > 0) tyreText.append("STOP ").append((stopTicks + 29) / 30).append('s');
-        else if (boxing) tyreText.append("BOX");
+        else if (boxing) tyreText.append("BOX ").append(choice < 0 ? "AUTO" : evogen.common.game.race.Tyres.NAMES[choice].substring(0, 1));
         else tyreText.append(Math.min(999, wornPct)).append('%');
         // ERS battery: a thin cyan bar along the panel's foot
         rect(b, TEL_X, TYRE_Y, TEL_W * Math.max(0, Math.min(100, batteryPct)) / 100f, 3, Palette.NEON_CYAN, 0.9f);

@@ -7,7 +7,7 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
 
     private static final String[][] DRIVING = {{"W / Up", "throttle"}, {"SPACE / S", "brake"}, {"A D", "steer"},
             {"E / Shift", "open DRS"}, {"C (D-pad up)", "chase / close / cockpit / TV camera"},
-            {"P (D-pad down)", "box this lap (races with --length)"},
+            {"P (D-pad down)", "box; again to pick soft / medium / hard"},
             {"B (hold)", "look behind"}};
     private static final String LOOK_BACK_RULE = "Hold B (L1 on a pad, / for driver 2) to look behind.";
 
@@ -21,7 +21,6 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                     "Most points after the last round is champion.",
                     "Press this button (or F1) on track for the rules."},
             new String[][] {
-                    {"Neon Loop", "short and twisty"},
                     {"Monza", "the real Temple of Speed"},
                     {"Spa", "Eau Rouge and the Kemmel straight"},
                     {"Silverstone", "fast real-world sweepers"},
@@ -31,7 +30,7 @@ public record HowToPlay(String title, String teaser, String[] rules, String[][] 
                     {"Melbourne", "quick park-land street circuit"},
                     {"Austin", "the esses, then a long back straight"}},
             "THE CALENDAR",
-            new String[][] {{"Mouse", "menus and buttons"}, {"F8", "add a bot (lobby)"}, {"Esc", "menu / back"}});
+            new String[][] {{"Mouse", "menus and buttons"}, {"F8", "add a bot (lobby)"}, {"Esc", "menu: settings, controls (rebind keys)"}});
 
     public static HowToPlay of(WeekendPart part) {
         if (part == WeekendPart.QUALIFYING) {

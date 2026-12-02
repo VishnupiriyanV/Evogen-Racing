@@ -21,6 +21,8 @@ import evogen.client.LocalSeat;
 import evogen.client.games.GameRenderContext;
 import evogen.client.games.race.RaceView;
 import evogen.client.input.DriverInput;
+import evogen.client.input.GlobalKeys;
+import evogen.client.input.KeyBindings;
 import evogen.client.input.KeyboardDriver;
 import evogen.client.services.FontStyle;
 import evogen.client.services.Palette;
@@ -66,28 +68,139 @@ public final class GameScreen extends BaseScreen {
     }
 
     /**
-     * The server keeps the race running while this is open, so it is a menu, not a pause. Leaving needs a second
-     * click ("Really leave?"), and the confirmation is forgotten whenever the panel closes.
+     * The server keeps the race running while this is open, so it is a menu, not a pause. Three pages: the menu,
+     * SETTINGS (sound, fullscreen) and CONTROLS (rebind the driving keys). Leaving needs a second click ("Really
+     * leave?"), and the confirmation is forgotten whenever the panel closes.
      */
     private Table buildPause() {
         var skin = game.ui.skin;
         Table t = new Table();
         t.setFillParent(true);
         t.setBackground(skin.newDrawable("white", 0, 0, 0, 0.6f));
-        Table panel = new Table();
-        panel.setBackground(game.ui.panel());
-        panel.pad(24).defaults().space(14);
-        panel.add(new Label("MENU", skin, "title")).row();
-        panel.add(new Label("The race keeps running", skin, "muted")).row();
-        panel.add(game.ui.button("Resume", "default", () -> setPauseVisible(false))).width(240).row();
-        panel.add(volumeRow("Volume", game.settings::masterVolume, game.settings::setMasterVolume)).row();
-        panel.add(volumeRow("Music", game.settings::musicVolume, game.settings::setMusicVolume)).row();
-        panel.add(volumeRow("Effects", game.settings::sfxVolume, game.settings::setSfxVolume)).row();
-        leaveButton = game.ui.button(LEAVE_TEXT, "secondary", this::onLeaveClicked);
-        panel.add(leaveButton).width(240);
-        t.add(panel);
+        pagePanel = new Table();
+        pagePanel.setBackground(game.ui.panel());
+        pagePanel.pad(20);
+        mainPage = mainPage();
+        settingsPage = settingsPage();
+        controlsPage = controlsPage();
+        t.add(pagePanel);
+        showPage(mainPage);
         t.setVisible(false);
         return t;
+    }
+
+    private Table pagePanel, mainPage, settingsPage, controlsPage, shownPage;
+    private final TextButton[] keyButtons = new TextButton[KeyBindings.COUNT];
+    /** The control waiting for a key press on the CONTROLS page, or -1. */
+    private int capturing = -1;
+    private TextButton fullscreenButton;
+    private Label controlsHint;
+    private static final String CONTROLS_HINT = "Click a control, then press its new key. Arrows, Space and Shift always work too.";
+
+    private void showPage(Table page) {
+        cancelCapture();
+        pagePanel.clearChildren();
+        pagePanel.add(page);
+        shownPage = page;
+        if (fullscreenButton != null) fullscreenButton.setText(fullscreenText());
+    }
+
+    private Table mainPage() {
+        var skin = game.ui.skin;
+        Table p = new Table();
+        p.defaults().space(14);
+        p.add(new Label("MENU", skin, "title")).row();
+        p.add(new Label("The race keeps running", skin, "muted")).row();
+        p.add(game.ui.button("Resume", "default", () -> setPauseVisible(false))).width(240).row();
+        p.add(game.ui.button("Settings", "secondary", () -> showPage(settingsPage))).width(240).row();
+        p.add(game.ui.button("Controls", "secondary", () -> showPage(controlsPage))).width(240).row();
+        leaveButton = game.ui.button(LEAVE_TEXT, "secondary", this::onLeaveClicked);
+        p.add(leaveButton).width(240);
+        return p;
+    }
+
+    private Table settingsPage() {
+        var skin = game.ui.skin;
+        Table p = new Table();
+        p.defaults().space(14);
+        p.add(new Label("SETTINGS", skin, "title")).row();
+        p.add(volumeRow("Volume", game.settings::masterVolume, game.settings::setMasterVolume)).row();
+        p.add(volumeRow("Music", game.settings::musicVolume, game.settings::setMusicVolume)).row();
+        p.add(volumeRow("Effects", game.settings::sfxVolume, game.settings::setSfxVolume)).row();
+        fullscreenButton = game.ui.button(fullscreenText(), "secondary", () -> {
+            GlobalKeys.toggleFullscreen(game.settings);
+            fullscreenButton.setText(fullscreenText());
+        });
+        p.add(fullscreenButton).width(240).row();
+        p.add(game.ui.button("Back", "default", () -> showPage(mainPage))).width(240);
+        return p;
+    }
+
+    /** The window state is the target of the last toggle until the window catches up: read the setting. */
+    private String fullscreenText() {
+        return "Fullscreen: " + (game.settings.fullscreen() ? "ON" : "OFF") + "  [F11]";
+    }
+
+    private Table controlsPage() {
+        var skin = game.ui.skin;
+        Table p = new Table();
+        p.defaults().space(6);
+        p.add(new Label("CONTROLS", skin, "title")).colspan(2).padBottom(4).row();
+        for (int i = 0; i < KeyBindings.COUNT; i++) {
+            final int control = i;
+            p.add(new Label(KeyBindings.LABELS[i], skin, "muted")).width(170).left();
+            keyButtons[i] = game.ui.button(KeyBindings.keyName(i), "small", () -> startCapture(control));
+            p.add(keyButtons[i]).width(130).row();
+        }
+        controlsHint = new Label(CONTROLS_HINT, skin, "muted");
+        controlsHint.setWrap(true);
+        controlsHint.setAlignment(Align.center);
+        p.add(controlsHint).colspan(2).width(320).padTop(6).row();
+        p.add(new Label("Pad: RT / LT pedals, stick steers, R1 DRS, D-pad down box", skin, "muted")).colspan(2).row();
+        Table row = new Table();
+        row.add(game.ui.button("Defaults", "secondary", () -> {
+            KeyBindings.reset(game.settings);
+            refreshKeys();
+        })).width(150).padRight(10);
+        row.add(game.ui.button("Back", "default", () -> showPage(mainPage))).width(150);
+        p.add(row).colspan(2).padTop(6);
+        return p;
+    }
+
+    private void startCapture(int control) {
+        cancelCapture();
+        capturing = control;
+        keyButtons[control].setText("press a key");
+        controlsHint.setText("Press the new key for " + KeyBindings.LABELS[control] + " (Esc cancels).");
+    }
+
+    private void cancelCapture() {
+        capturing = -1;
+        if (controlsHint != null) {
+            controlsHint.setText(CONTROLS_HINT);
+            refreshKeys();
+        }
+    }
+
+    private void refreshKeys() {
+        for (int i = 0; i < KeyBindings.COUNT; i++) if (keyButtons[i] != null) keyButtons[i].setText(KeyBindings.keyName(i));
+    }
+
+    /** While a control waits for its key, every key goes here first (before the global F-keys and the menu). */
+    private boolean captureKey(int keycode) {
+        if (capturing < 0 || !pause.isVisible()) return false;
+        int control = capturing;
+        if (keycode == Input.Keys.ESCAPE) {
+            cancelCapture();
+            return true;
+        }
+        if (!KeyBindings.bind(game.settings, control, keycode)) {
+            controlsHint.setText(Input.Keys.toString(keycode) + " is taken by the game; pick another key (Esc cancels).");
+            return true;
+        }
+        cancelCapture();
+        game.audio.play(evogen.client.services.Sfx.SELECT);
+        return true;
     }
 
     private Table volumeRow(String name, Supplier<Float> get, Consumer<Float> set) {
@@ -117,6 +230,7 @@ public final class GameScreen extends BaseScreen {
 
     private void setPauseVisible(boolean visible) {
         pause.setVisible(visible);
+        showPage(mainPage);
         leaveArmed = false;
         leaveButton.setText(LEAVE_TEXT);
     }
@@ -124,10 +238,15 @@ public final class GameScreen extends BaseScreen {
     @Override
     public void show() {
         game.audio.duckMusic(MUSIC_ON_TRACK);
-        Gdx.input.setInputProcessor(new InputMultiplexer(game.keys, stage, new InputAdapter() {
+        InputAdapter capture = new InputAdapter() {
+            @Override public boolean keyDown(int keycode) { return captureKey(keycode); }
+        };
+        Gdx.input.setInputProcessor(new InputMultiplexer(capture, game.keys, stage, new InputAdapter() {
             @Override public boolean keyDown(int keycode) {
                 if (keycode == Input.Keys.ESCAPE) {
-                    setPauseVisible(!pause.isVisible());
+                    // Esc on a sub-page goes back to the menu; on the menu it closes it
+                    if (pause.isVisible() && shownPage != mainPage) showPage(mainPage);
+                    else setPauseVisible(!pause.isVisible());
                     return true;
                 }
                 return !pause.isVisible() && view.keyDown(keycode);

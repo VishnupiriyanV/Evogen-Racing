@@ -13,7 +13,7 @@ public final class HelpOverlay {
 
     private static final String[][] KEYS = {
             {"F1", "help"}, {"F2", "screenshot"}, {"F3", "network graph"}, {"F4", "debug view"},
-            {"F5", "network preset"}, {"F6", "UDP / TCP"}, {"F7", "CSV capture"}, {"F11", "fullscreen"}};
+            {"F5", "network preset"}, {"F6", "UDP / TCP"}, {"F7", "CSV capture"}, {"F10", "prediction on/off"}, {"F11", "fullscreen"}};
     private static final float X = 80, Y = 36, W = 800, H = 468;
     private static final float LEFT = X + 32, RIGHT = X + 520;
     private static final float ROW = 22, SMALL_ROW = 18;

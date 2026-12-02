@@ -45,14 +45,35 @@ public final class PitLane {
         return Math.min(t.garageXs.length - 1, s.slot / Paddock.CARS_PER_GARAGE);
     }
 
-    /** End of a stop: fresh tyres of the softest compound that lasts the rest of the race, then drive out. */
+    /**
+     * The box button, once per press: the first press calls the car in (the team picks the tyres); each further press
+     * before the stop cycles the pick: soft, medium, hard, then back to the team's choice. Ignored in the box and on
+     * the way out of a served stop.
+     */
+    static void pressBox(CarState s, boolean down) {
+        boolean press = down && (s.pitFlags & CarState.PIT_HELD) == 0;
+        s.pitFlags = down ? s.pitFlags | CarState.PIT_HELD : s.pitFlags & ~CarState.PIT_HELD;
+        if (!press || s.pitStop > 0 || (s.pitFlags & CarState.PIT_SERVED) != 0) return;
+        if ((s.pitFlags & CarState.PIT_REQUESTED) == 0) {
+            s.pitFlags |= CarState.PIT_REQUESTED;
+            return;
+        }
+        int next = ((s.pitFlags & CarState.PIT_CHOICE_MASK) >> CarState.PIT_CHOICE_SHIFT) + 1;
+        s.pitFlags = (s.pitFlags & ~CarState.PIT_CHOICE_MASK) | (next % CarState.PIT_CHOICES) << CarState.PIT_CHOICE_SHIFT;
+    }
+
+    /**
+     * End of a stop: the compound the driver picked, else the softest that lasts the rest of the race; then drive
+     * out.
+     */
     static void finishStop(CarState s, Track t) {
         long remaining = Math.max(0, (long) (t.laps - s.lap) * t.lapPx());
-        s.compound = Tyres.nextFor(remaining);
+        int picked = CarState.pitChoice(s.pitFlags);
+        s.compound = picked >= 0 ? picked : Tyres.nextFor(remaining);
         s.wear = 0;
         s.damage = 0;      // a new nose and the bodywork patched: the crew repairs what the damage rule broke
         s.frontWing = 0;
-        s.pitFlags = (s.pitFlags & ~CarState.PIT_REQUESTED) | CarState.PIT_SERVED;
+        s.pitFlags = (s.pitFlags & ~(CarState.PIT_REQUESTED | CarState.PIT_CHOICE_MASK)) | CarState.PIT_SERVED;
     }
 
     /** After a move: a car that asked to box and has reached its box nearly still starts its stop. */

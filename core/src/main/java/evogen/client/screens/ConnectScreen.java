@@ -146,8 +146,10 @@ public final class ConnectScreen extends BaseScreen {
         });
         block.add(timeChip).height(CHIP_H).right().row();
         Table chips = new Table();
-        for (int i = 0; i < Tracks.ALL.length; i++) {
-            if (i > 0 && i % CHIPS_PER_ROW == 0) chips.row();
+        // the real circuits only: Neon Loop (id 0) is no longer offered (it stays as the sim's test track)
+        for (int i = Tracks.FIRST_CIRCUIT; i < Tracks.ALL.length; i++) {
+            int chip = i - Tracks.FIRST_CIRCUIT;
+            if (chip > 0 && chip % CHIPS_PER_ROW == 0) chips.row();
             String code = String.valueOf(i);
             TextButton[] self = new TextButton[1];
             self[0] = game.ui.button(Tracks.ALL[i].name, "toggle", () -> keepOneChecked(self[0]));
@@ -173,7 +175,7 @@ public final class ConnectScreen extends BaseScreen {
         for (int i = 0; i < trackToggles.size(); i++) {
             if (!trackToggles.get(i).isChecked()) continue;
             if (!csv.isEmpty()) csv.append(',');
-            csv.append(i);
+            csv.append(i + Tracks.FIRST_CIRCUIT);
         }
         return csv.toString();
     }

@@ -160,6 +160,7 @@ public final class EvogenGame extends Game {
         Log.toFile(outputPath("logs/client-" + stamp() + ".log"));
         settings = new Settings();
         if (settings.fullscreen()) evogen.client.input.GlobalKeys.applyFullscreen(true);
+        evogen.client.input.KeyBindings.load(settings);
         viewport = new FitViewport(W, H, new OrthographicCamera());
         viewport.getCamera().position.set(W / 2, H / 2, 0);
         batch = new SpriteBatch();

@@ -26,7 +26,8 @@ public final class GlobalKeys extends InputAdapter {
             game.debug.help = false;
             return true;
         }
-        if (keycode == Input.Keys.P && game.targetScreen() instanceof GameScreen) {
+        // F10, not P: P is the box button, and holding it to pit used to switch prediction off as well
+        if (keycode == Input.Keys.F10 && game.targetScreen() instanceof GameScreen) {
             togglePrediction();
             return true;
         }

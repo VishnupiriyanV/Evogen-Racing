@@ -41,7 +41,7 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     /** 0 = each track's own lap count; -1 qualifying seconds = sized to the track's lap length. */
     public static final int TRACK_LAPS = 0;
     public static final int AUTO_QUALI = -1;
-    /** The real circuits; the short Neon Loop is opt-in (--calendar=neon or the host's chips). */
+    /** The real circuits. Neon Loop is out of the game; --calendar=neon still loads it for tests only. */
     public static final String DEFAULT_CALENDAR = "monza,spa,silverstone";
     /** Bytes per SNAPSHOT datagram (header included) that interest management aims for. */
     public static final int DEFAULT_SNAPSHOT_BUDGET = 400;
@@ -193,14 +193,14 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
     static List<Integer> parseCalendar(String value, long seed) {
         if (value.equalsIgnoreCase("all")) {
             List<Integer> all = new ArrayList<>();
-            for (int i = 0; i < Tracks.ALL.length; i++) all.add(i);
+            for (int i = Tracks.FIRST_CIRCUIT; i < Tracks.ALL.length; i++) all.add(i);
             return List.copyOf(all);
         }
         List<Integer> out = new ArrayList<>();
         for (String part : value.split(",")) {
             String p = part.trim();
             if (p.isEmpty()) continue;
-            if (p.equalsIgnoreCase("random")) out.add(new SplittableRandom(seed).nextInt(Tracks.ALL.length));
+            if (p.equalsIgnoreCase("random")) out.add(Tracks.FIRST_CIRCUIT + new SplittableRandom(seed).nextInt(Tracks.ALL.length - Tracks.FIRST_CIRCUIT));
             else if (p.chars().allMatch(Character::isDigit)) out.add(checkedId(Integer.parseInt(p)));
             else out.add(Tracks.idOf(p));
         }
