@@ -7,6 +7,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.utils.Align;
 import evogen.client.EvogenGame;
+import evogen.common.game.LobbyCodec;
 import evogen.client.fx.BadgeRenderer;
 import evogen.client.services.FontStyle;
 import evogen.client.services.Palette;
@@ -26,6 +27,10 @@ public final class LobbyScreen extends BaseScreen {
 
     private final TextButton readyButton;
     private final TextButton teamButton;
+    /** The host's race-length button; everyone sees the choice on it (only the host can press it). */
+    private final TextButton lengthButton;
+    private static final float LENGTH_BTN_X = 122, LENGTH_BTN_Y = 52, LENGTH_BTN_W = 190, LENGTH_BTN_H = 40;
+    private static final String[] LENGTH_LABELS = {"RACE: TRACK LAPS", "RACE: SHORT", "RACE: MEDIUM", "RACE: LONG"};
     private static final float TEAM_BTN_X = 648, TEAM_BTN_Y = 52, TEAM_BTN_W = 190, TEAM_BTN_H = 40;
     private static final float TEAM_TAG = 14;
     private int shownTeam = -1;
@@ -52,6 +57,9 @@ public final class LobbyScreen extends BaseScreen {
         teamButton = game.ui.button("TEAM", "small", this::nextTeam);
         teamButton.setBounds(TEAM_BTN_X, TEAM_BTN_Y, TEAM_BTN_W, TEAM_BTN_H);
         stage.addActor(teamButton);
+        lengthButton = game.ui.button(LENGTH_LABELS[0], "small", this::nextLength);
+        lengthButton.setBounds(LENGTH_BTN_X, LENGTH_BTN_Y, LENGTH_BTN_W, LENGTH_BTN_H);
+        stage.addActor(lengthButton);
         TextButton leave = game.ui.button("Leave", "small", game::leave);
         leave.setPosition(40, 448);
         stage.addActor(leave);
@@ -91,6 +99,17 @@ public final class LobbyScreen extends BaseScreen {
         s.setReady(!isReady());
     }
 
+    /**
+     * Host only: cycles the race length (track laps, short 10 %, medium 25 %, long 50 % of a Grand Prix; the three set
+     * lengths race with tyre wear, pit stops and ERS). The server checks it and echoes it in LOBBY_STATE.
+     */
+    private void nextLength() {
+        ClientSession s = game.session();
+        if (s == null || game.model.myId != 0 || game.model.phase != ClientModel.Phase.LOBBY) return;
+        s.setLength((game.model.raceLength + 1) % LobbyCodec.LENGTHS);
+        game.audio.play(Sfx.SELECT);
+    }
+
     /** Cycles my team; the server checks the value and echoes it in LOBBY_STATE. */
     private void nextTeam() {
         ClientSession s = game.session();
@@ -113,6 +132,10 @@ public final class LobbyScreen extends BaseScreen {
         }
         if (keycode == com.badlogic.gdx.Input.Keys.T) {
             nextTeam();
+            return true;
+        }
+        if (keycode == com.badlogic.gdx.Input.Keys.L) {
+            nextLength();
             return true;
         }
         return super.onKey(keycode);
@@ -167,6 +190,10 @@ public final class LobbyScreen extends BaseScreen {
         readyButton.setVisible(game.model.myId >= 0 && !watching);
         PlayerInfo me = game.model.me();
         teamButton.setVisible(me != null && !watching && game.model.phase == ClientModel.Phase.LOBBY);
+        lengthButton.setVisible(game.model.phase == ClientModel.Phase.LOBBY);
+        lengthButton.setDisabled(game.model.myId != 0);
+        lengthButton.setText(LENGTH_LABELS[Math.max(0, Math.min(LENGTH_LABELS.length - 1, game.model.raceLength))]
+                + (game.model.myId == 0 ? "  [L]" : ""));
         if (me != null && me.team() != shownTeam) {
             shownTeam = me.team();
             teamButton.setText("TEAM " + Palette.teamName(shownTeam) + "  [T]");

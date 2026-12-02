@@ -43,11 +43,26 @@ public final class LobbyCodec {
 
     public record LobbySeat(PlayerInfo player, boolean ready) {}
 
-    public record LobbyState(int phase, int countdownTicks, List<LobbySeat> seats, int spectators) {
+    /**
+     * {@code length}: the race length the host chose (LENGTH_*), appended after spectators; a reader that finds no
+     * byte there reads LENGTH_TRACK.
+     */
+    public record LobbyState(int phase, int countdownTicks, List<LobbySeat> seats, int spectators, int length) {
         public LobbyState(int phase, int countdownTicks, List<LobbySeat> seats) {
-            this(phase, countdownTicks, seats, 0);
+            this(phase, countdownTicks, seats, 0, LENGTH_TRACK);
+        }
+
+        public LobbyState(int phase, int countdownTicks, List<LobbySeat> seats, int spectators) {
+            this(phase, countdownTicks, seats, spectators, LENGTH_TRACK);
         }
     }
+
+    /** Race lengths for SET_LENGTH and LOBBY_STATE: the tracks' own laps, or a share of a Grand Prix with tyres. */
+    public static final int LENGTH_TRACK = 0, LENGTH_SHORT = 1, LENGTH_MEDIUM = 2, LENGTH_LONG = 3, LENGTHS = 4;
+    public static final String[] LENGTH_NAMES = {"", "short", "medium", "long"};
+
+    public static void encodeSetLength(ByteBuffer b, int length) { ByteIO.putU8(b, length); }
+    public static int decodeSetLength(ByteBuffer b) { return ByteIO.getU8(b); }
 
     private LobbyCodec() {}
 
@@ -92,6 +107,7 @@ public final class LobbyCodec {
             putBool(b, seat.ready());
         }
         ByteIO.putU8(b, m.spectators());
+        ByteIO.putU8(b, m.length());
     }
 
     public static LobbyState decodeLobbyState(ByteBuffer b) {
@@ -102,7 +118,9 @@ public final class LobbyCodec {
         for (int i = 0; i < count; i++) {
             seats.add(new LobbySeat(PlayerInfo.read(b), getBool(b)));
         }
-        return new LobbyState(phase, countdownTicks, seats, ByteIO.getU8(b));
+        int spectators = ByteIO.getU8(b);
+        int length = b.hasRemaining() ? Math.min(LENGTHS - 1, ByteIO.getU8(b)) : LENGTH_TRACK;
+        return new LobbyState(phase, countdownTicks, seats, spectators, length);
     }
 
     public static void encodeSetReady(ByteBuffer b, boolean ready) { putBool(b, ready); }

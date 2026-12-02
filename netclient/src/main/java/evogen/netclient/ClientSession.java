@@ -120,6 +120,11 @@ public final class ClientSession {
         commands.add(() -> sendLobby(MsgType.SET_AVATAR, b -> LobbyCodec.encodeSetAvatar(b, avatarIdx)));
     }
 
+    /** Host only: the race length for this session (LobbyCodec.LENGTH_*); the server echoes it in LOBBY_STATE. */
+    public void setLength(int length) {
+        commands.add(() -> sendLobby(MsgType.SET_LENGTH, b -> LobbyCodec.encodeSetLength(b, length)));
+    }
+
     public void setTeam(int team) {
         commands.add(() -> sendLobby(MsgType.SET_TEAM, b -> LobbyCodec.encodeSetTeam(b, team)));
     }

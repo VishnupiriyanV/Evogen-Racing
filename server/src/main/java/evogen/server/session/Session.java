@@ -40,7 +40,8 @@ public final class Session implements UdpServer.Handler {
     public static final int FINAL_TICKS = 300;
     public static final int START_COUNTDOWN_TICKS = 90;
 
-    private final ServerConfig config;
+    /** Not final: the host may change the race length in the lobby (SET_LENGTH). */
+    private ServerConfig config;
     private final ServerOutbox out;
     private final int udpPort;
     private final SecureRandom secureRandom;
@@ -138,6 +139,7 @@ public final class Session implements UdpServer.Handler {
             case LobbyEvent.SetReady r -> onSetReady(r.connId(), r.ready());
             case LobbyEvent.SetAvatar a -> onSetAvatar(a.connId(), a.avatarIdx());
             case LobbyEvent.SetTeam t -> onSetTeam(t.connId(), t.team());
+            case LobbyEvent.SetLength l -> onSetLength(l.connId(), l.length());
             case LobbyEvent.SetTransport t -> onSetTransport(t.connId(), t.mode());
             case LobbyEvent.Tunnel t -> {
                 PlayerSlot s = slotByConn.get(t.connId());
@@ -316,6 +318,25 @@ public final class Session implements UdpServer.Handler {
         broadcastLobbyState();
     }
 
+    /**
+     * The host (seat 0) picks the race length in the lobby; anyone else, or a value out of range, or once the session
+     * has started, is ignored and counted.
+     */
+    private void onSetLength(int connId, int length) {
+        PlayerSlot s = slotByConn.get(connId);
+        if (s == null || s.id != 0 || inSession() || length < 0 || length >= LobbyCodec.LENGTHS) {
+            invalidMessages++;
+            return;
+        }
+        config = config.withLength(LobbyCodec.LENGTH_NAMES[length]);
+        broadcastLobbyState();
+    }
+
+    private int lengthIndex() {
+        int i = java.util.Arrays.asList(LobbyCodec.LENGTH_NAMES).indexOf(config.length());
+        return Math.max(0, i);
+    }
+
     /** Constructors' championship: points per team over the drivers in this session. */
     public Map<Integer, Integer> teamTotals() {
         Map<Integer, Integer> scores = new HashMap<>(), teams = new HashMap<>();
@@ -378,7 +399,7 @@ public final class Session implements UdpServer.Handler {
         }
         lobbyInfo = new LobbyInfo(seats.size(), phase, trackForRound(Math.min(round, rounds() - 1)));
         scratch.clear();
-        LobbyCodec.encodeLobbyState(scratch, new LobbyCodec.LobbyState(phase, countdown, seats, spectators.count()));
+        LobbyCodec.encodeLobbyState(scratch, new LobbyCodec.LobbyState(phase, countdown, seats, spectators.count(), lengthIndex()));
         for (PlayerSlot s : slots) {
             if (s.occupied && s.connId >= 0) out.lobby(s.connId, MsgType.LOBBY_STATE, scratch.array(), scratch.position());
         }

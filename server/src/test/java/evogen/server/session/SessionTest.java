@@ -445,6 +445,27 @@ class SessionTest {
         assertEquals(1, SessionCodec.decodePartStart(out.last(MsgType.PART_START).buf()).laps(), "never fewer than one lap");
     }
 
+    @Test void onlyTheHostPicksTheRaceLengthInTheLobby() {
+        session = newSession("--calendar=monza", "--quali-seconds=0", "--seed=1");
+        LobbyCodec.Welcome a = hello(1, "Host"), b = hello(2, "Guest");
+        join(a);
+        join(b);
+        assertEquals(LobbyCodec.LENGTH_TRACK, LobbyCodec.decodeLobbyState(out.last(MsgType.LOBBY_STATE).buf()).length());
+        lobby(new LobbyEvent.SetLength(2, LobbyCodec.LENGTH_LONG));
+        assertEquals(1, session.invalidMessages, "a guest cannot choose");
+        lobby(new LobbyEvent.SetLength(1, LobbyCodec.LENGTH_MEDIUM));
+        assertEquals(LobbyCodec.LENGTH_MEDIUM, LobbyCodec.decodeLobbyState(out.last(MsgType.LOBBY_STATE).buf()).length());
+        lobby(new LobbyEvent.SetLength(1, 7));
+        assertEquals(2, session.invalidMessages, "no such length");
+        for (int conn = 1; conn <= 2; conn++) lobby(new LobbyEvent.SetReady(conn, true));
+        ticks(Session.COUNTDOWN_TICKS);
+        lobby(new LobbyEvent.SetLength(1, LobbyCodec.LENGTH_SHORT));
+        assertEquals(3, session.invalidMessages, "fixed once the session runs");
+        // a medium race (25 % of a 305 km GP) at Monza's real lap
+        int laps = evogen.server.ServerConfig.parse(new String[] {"--length=medium"}).lapsFor(evogen.common.game.race.Tracks.MONZA);
+        assertTrue(laps >= 12 && laps <= 15, "Monza medium race laps " + laps);
+    }
+
     @Test void constructorsChampionshipSumsTeammates() {
         session = newSession("--calendar=neon,monza", "--quali-seconds=0", "--laps=1", "--seed=1");
         LobbyCodec.Welcome a = hello(1, "Ana"), b = hello(2, "Ben"), c = hello(3, "Cy");

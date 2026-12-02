@@ -23,6 +23,13 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public boolean tyres() { return LENGTH_PCT.containsKey(length); }
 
+    /** This config with another race length ("" = the tracks' own laps). */
+    public ServerConfig withLength(String newLength) {
+        return new ServerConfig(udpPort, tcpPort, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
+                replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort, snapshotBudget, priority,
+                weather, damage, timeOfDay, newLength);
+    }
+
     /** Race laps for a track with a set length: the fewest whole laps covering the share of a Grand Prix, at least 2. */
     public int lapsFor(evogen.common.game.race.Track base) {
         Integer pct = LENGTH_PCT.get(length);
