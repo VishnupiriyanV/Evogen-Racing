@@ -37,6 +37,9 @@ public final class PitLane {
     /** Asked to box, the autopilot takes the car this far (px, straight line) before the pit entry. */
     public static final int APPROACH = 900;
 
+    /** Scratch for the aim point, one per thread: no allocation a tick. */
+    private static final ThreadLocal<int[]> AIM_AT = ThreadLocal.withInitial(() -> new int[2]);
+
     /** The garage index of a car: its grid slot's pair (two cars a garage). */
     static int garageOf(CarState s, Track t) {
         return Math.min(t.garageXs.length - 1, s.slot / Paddock.CARS_PER_GARAGE);
@@ -80,7 +83,7 @@ public final class PitLane {
         if (d2 > (long) APPROACH * APPROACH) return -1;
         long cos = FixedTrig.cos(s.heading), sin = FixedTrig.sin(s.heading);
         if (cos * dx + sin * dy <= 0) return -1;                     // the entry is behind: missed it, try next lap
-        int[] aim = t.paddockPoint(AIM * 2, t.halfWidth + FAST);
+        int[] aim = t.paddockPoint(AIM * 2, t.halfWidth + FAST, AIM_AT.get());
         long d = Math.max(1, CarCollisions.isqrt(d2));
         // brake to the pit limit by the entry: speed for the distance left, never under the limit
         long want = Math.max(LIMIT, Math.min(CarSim.MAX_SPEED, CarCollisions.isqrt(2L * DECEL_Q16 * (d << 16)) + LIMIT));
@@ -122,8 +125,7 @@ public final class PitLane {
         // on the track side of the wall's line it is the driver's car, except just past the exit, until it is on the road
         boolean boxing = t.tyres && (s.pitFlags & CarState.PIT_REQUESTED) != 0;
         if (out < t.halfWidth + Paddock.PIT_WALL && !(pastExit && out > t.halfWidth - EXIT_ON_ROAD) && !boxing) return buttons;
-        long[] lane = t.paddockFrame();
-        long total = lane[0];
+        long total = t.paddockLength();
         long a = t.paddockAlong(px, py);
         int g = garageOf(s, t);
         long box = t.paddockAlong(t.garageXs[g], t.garageYs[g]);
@@ -146,7 +148,7 @@ public final class PitLane {
             if (toEnd < Paddock.END_MARGIN) aimOut = t.halfWidth + (FAST + EXIT_ON_ROAD * 2) * Math.max(0, toEnd) / Paddock.END_MARGIN - EXIT_ON_ROAD * 2;
             want = LIMIT;
         }
-        int[] aim = t.paddockPoint(aimAlong, aimOut);
+        int[] aim = t.paddockPoint(aimAlong, aimOut, AIM_AT.get());
 
         long dx = (long) aim[0] - px, dy = (long) aim[1] - py;
         long d = Math.max(1, CarCollisions.isqrt(dx * dx + dy * dy));

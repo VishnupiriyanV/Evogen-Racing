@@ -204,7 +204,7 @@ public final class CarSim {
         // part throttle holds a part of top speed: above it the car coasts as if off the throttle
         boolean held = thrL < Buttons.PEDAL_FULL && s.speed > (int) ((long) MAX_SPEED * thrL / Buttons.PEDAL_FULL);
         int before = s.speed;
-        boolean ers = Ers.deploying(s, t, buttons, thr && !brk);
+        boolean ers = Ers.deploying(s, t, buttons, thr && !brk && !held);
         if (thr && !brk && !held) {
             int accel = engine(s.speed);
             if (ers) accel += Ers.ACCEL_BOOST;
@@ -256,7 +256,7 @@ public final class CarSim {
 
         barrier(s, t);
         if (t.tyres) {
-            s.wear += Tyres.wearFor(s.compound, s.speed);
+            s.wear = Math.min(Tyres.WEAR_CAP, s.wear + Tyres.wearFor(s.compound, s.speed));
             PitLane.checkStop(s, t);
         }
 
@@ -281,11 +281,14 @@ public final class CarSim {
      * In the checkpoint's gate; in a race pit lane (the tyre rule) the car is timed at its point on the centreline, as
      * the real timing line crosses the pit lane (the lane runs beside the start line, outside the gate).
      */
+    /** Scratch for passesCheckpoint, one per thread (the server loop, a predictor, bot threads): no allocation a tick. */
+    private static final ThreadLocal<long[]> FOOT = ThreadLocal.withInitial(() -> new long[2]);
+
     static boolean passesCheckpoint(CarState s, Track t) {
         int px = s.x >> 16, py = s.y >> 16;
         if (t.inCheckpoint(s.nextCp, px, py)) return true;
         if (!t.tyres || !t.inPaddock(px, py)) return false;
-        long[] c = new long[2];
+        long[] c = FOOT.get();
         t.nearestCentrelinePoint(s.x, s.y, c);
         return t.inCheckpoint(s.nextCp, (int) (c[0] >> 16), (int) (c[1] >> 16));
     }

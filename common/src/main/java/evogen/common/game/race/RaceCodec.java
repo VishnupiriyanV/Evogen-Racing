@@ -454,7 +454,7 @@ public final class RaceCodec {
             if (Buttons.isAnalog(in)) {
                 if (b.remaining() < INPUT_LEVEL_BYTES) return 0;
                 int pedals = b.get() & 0xFF, steer = b.get();
-                in = Buttons.analog(pedals >> 4, pedals & 0xF, steer, (in & Buttons.ACTION) != 0);
+                in = Buttons.analog(pedals >> 4, pedals & 0xF, steer, (in & Buttons.ACTION) != 0) | (in & Buttons.PIT);
             }
             buttons[i] = Buttons.sanitize(in);
         }

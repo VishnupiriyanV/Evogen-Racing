@@ -174,6 +174,9 @@ class RaceCodecTest {
         own.wear = 123_456_789;
         own.pitStop = 40;
         own.pitFlags = CarState.PIT_REQUESTED;
+        own.frontWing = 33;
+        own.battery = 77_000;
+        own.damage = 12;
         ByteBuffer b = ByteBuffer.allocate(512);
         RaceCodec.writeSnapshot(b, -1, RaceSnapshot.PHASE_RUNNING, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, remotes(own), null);
         b.flip();
@@ -182,6 +185,9 @@ class RaceCodecTest {
         assertEquals(123_456_789, s.own().wear);
         assertEquals(40, s.own().pitStop);
         assertEquals(CarState.PIT_REQUESTED, s.own().pitFlags);
+        assertEquals(33, s.own().frontWing);
+        assertEquals(77_000, s.own().battery);
+        assertEquals(12, s.own().damage);
     }
 
     @Test void trackEventCarriesAWeatherChange() {
@@ -258,6 +264,38 @@ class RaceCodecTest {
         b.flip();
         assertEquals(RaceCodec.EV_LAP, b.get());
         assertArrayEquals(new int[] {3, 200, 40000, 0xFFFF}, RaceCodec.readLap(b));
+    }
+
+    @Test void analogInputKeepsTheBoxButton() {
+        int pad = Buttons.analog(12, 0, -40, true) | Buttons.PIT;
+        ByteBuffer b = ByteBuffer.allocate(16);
+        RaceCodec.writeInput(b, new int[] {7}, new int[] {pad}, 1);
+        b.flip();
+        int[] s = new int[1], bt = new int[1];
+        assertEquals(1, RaceCodec.readInput(b, s, bt));
+        assertEquals(pad, bt[0], "PIT survives the analog path");
+    }
+
+    @Test void flagEventRoundTrips() {
+        ByteBuffer b = ByteBuffer.allocate(16);
+        RaceCodec.writeFlag(b, RaceCodec.FLAG_VSC, 1_000_000, 1_000_600, 11_400, 9_800);
+        b.flip();
+        assertEquals(RaceCodec.EV_FLAG, b.get());
+        assertArrayEquals(new int[] {RaceCodec.FLAG_VSC, 1_000_000, 1_000_600, 11_400, 9_800}, RaceCodec.readFlag(b));
+    }
+
+    @Test void remotePositionsPastAnI16ReadUnsigned() {
+        CarState far = car(1, 0, 0);
+        far.x = 11_000 << 16;   // 44000 quarter pixels: above 32767
+        far.y = 9_000 << 16;
+        CarState own = car(0, 0, 0);
+        RemoteCar[] rs = remotes(own, far);
+        ByteBuffer b = ByteBuffer.allocate(512);
+        RaceCodec.writeSnapshot(b, -1, RaceSnapshot.PHASE_RUNNING, 0, 3, RaceCodec.FORMAT_QUANT, own, 0, rs, null);
+        b.flip();
+        RaceSnapshot s = RaceCodec.read(withTick(4, b), x -> null);
+        assertTrue(s.remotes()[1].sameAs(rs[1]));
+        assertEquals(44_000, s.remotes()[1].qx);
     }
 
     @Test void inputRoundTripsNewestFirst() {

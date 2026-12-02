@@ -170,7 +170,6 @@ public final class Track {
 
     public boolean wet() { return weather == WET; }
 
-    /** This track with the damage rule on or off. */
     /** This race with the tyre rule: wear, and a pit lane (paddock geometry) with the grid kept as the start. */
     public Track withTyres(boolean on) {
         if (on == tyres) return this;
@@ -178,12 +177,7 @@ public final class Track {
                 laps, drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings,
                 damage, false);
         int[][] p = hasPaddock() ? null : Paddock.build(this, startX.length);
-        if (p == null && !hasPaddock()) {
-            return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
-                    drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings,
-                    damage, true);
-        }
-        if (p == null) {
+        if (p == null) {   // no room for a pit lane (or one already there): wear only
             return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
                     drsFrom, drsTo, gripLimited, weather, paddockXs, paddockYs, paddockSide, garageXs, garageYs, startHeadings,
                     damage, true);
@@ -196,6 +190,7 @@ public final class Track {
     /** True when the start slots are the garages (qualifying), not the grid. */
     public boolean startsInGarages() { return startHeadings.length > 0; }
 
+    /** This track with the damage rule on or off. */
     public Track withDamage(boolean on) {
         if (on == damage) return this;
         return new Track(name, worldW, worldH, xs, ys, halfWidth, cpX, cpY, cpRadius, startX, startY, startHeading, laps,
@@ -314,12 +309,22 @@ public final class Track {
 
     /** Length of the paddock's middle line, from the pit entry to the exit: {total}. */
     public long[] paddockFrame() {
+        return new long[] {paddockLength()};
+    }
+
+    private volatile long paddockLength = -1;
+
+    /** Length of the paddock's middle line (cached: the sim asks every tick). */
+    public long paddockLength() {
+        long cached = paddockLength;
+        if (cached >= 0) return cached;
         long total = 0;
         for (int i = 0; i + 1 < paddockXs.length; i++) {
             long ex = paddockXs[i + 1] - paddockXs[i], ey = paddockYs[i + 1] - paddockYs[i];
             total += CarCollisions.isqrt(ex * ex + ey * ey);
         }
-        return new long[] {total};
+        paddockLength = total;
+        return total;
     }
 
     /** Distance along the paddock's middle line, from the entry, of its point nearest (px, py). */
@@ -345,6 +350,11 @@ public final class Track {
      * centreline (the middle line is Paddock.DEPTH / 2 past the road edge, on the paddock's side).
      */
     public int[] paddockPoint(long along, long out) {
+        return paddockPoint(along, out, new int[2]);
+    }
+
+    /** As {@link #paddockPoint(long, long)}, into {@code dst} (no allocation: the sim calls it every tick). */
+    public int[] paddockPoint(long along, long out, int[] dst) {
         long walked = 0;
         int last = paddockXs.length - 2;
         for (int i = 0; i <= last; i++) {
@@ -355,16 +365,22 @@ public final class Track {
                 long mx = ax + ex * f / len, my = ay + ey * f / len;
                 // towards the road: minus the paddock's side times the line's left normal (-ey, ex)
                 long shift = (long) halfWidth + Paddock.DEPTH / 2 - out;
-                return new int[] {(int) (mx + paddockSide * ey * shift / len), (int) (my - paddockSide * ex * shift / len)};
+                dst[0] = (int) (mx + paddockSide * ey * shift / len);
+                dst[1] = (int) (my - paddockSide * ex * shift / len);
+                return dst;
             }
             walked += len;
         }
-        return new int[] {paddockXs[0], paddockYs[0]};
+        dst[0] = paddockXs[0];
+        dst[1] = paddockYs[0];
+        return dst;
     }
 
     /** Distance (px) from (px, py) to the nearest point of the centreline. */
+    private static final ThreadLocal<long[]> FOOT = ThreadLocal.withInitial(() -> new long[2]);
+
     public long distanceFromCentreline(int px, int py) {
-        long[] c = new long[2];
+        long[] c = FOOT.get();
         nearestCentrelinePoint(px << 16, py << 16, c);
         long dx = ((long) px << 16) - c[0], dy = ((long) py << 16) - c[1];
         return CarCollisions.isqrt(dx * dx + dy * dy) >> 16;

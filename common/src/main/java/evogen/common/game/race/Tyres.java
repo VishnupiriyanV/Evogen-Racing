@@ -26,6 +26,8 @@ public final class Tyres {
     public static final int WORN_PCT = 82, CLIFF_PCT = 60;
     /** Wear at the end of a tyre's life (Q16.16 of 1/10000). */
     public static final int LIFE = 10_000 << 16;
+    /** Wear stops counting at two lives (the cliff is reached at one; an int would wrap past 3.3). */
+    public static final int WEAR_CAP = 2 * LIFE;
 
     /** Wear added by covering {@code distanceQ16} (Q16.16 px) on {@code compound}. */
     public static int wearFor(int compound, int distanceQ16) {

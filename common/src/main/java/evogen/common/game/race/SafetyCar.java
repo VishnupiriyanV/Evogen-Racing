@@ -14,7 +14,7 @@ public final class SafetyCar {
     private static final int LIGHT_BRAKE = 6;
 
     public static int limit(int buttons, CarState s) {
-        if (s.speed <= SPEED) return buttons;
+        if (s.speed <= SPEED) return buttons & ~Buttons.ACTION;   // no DRS or ERS behind the safety car
         int steer = Buttons.steer(buttons);
         boolean action = false;   // no DRS or ERS behind the safety car
         int brake = s.speed > SPEED + MARGIN ? Math.max(LIGHT_BRAKE, Buttons.brake(buttons)) : Buttons.brake(buttons);

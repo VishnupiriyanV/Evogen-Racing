@@ -399,7 +399,8 @@ public final class RaceGame {
     /**
      * Race start (E-GAME-12): the throttle in the last {@link #JUMP_WINDOW_TICKS} before lights out is a jump start and
      * costs {@link #JUMP_PENALTY_TICKS} on the finish; after lights out the first throttle is the driver's reaction,
-     * told to everyone in an EVENT 7 START. Decided by the server from the inputs it processed.
+     * told to everyone in an EVENT 7 START (a driver who has not pressed it after REACTION_CAP_TICKS is reported at
+     * the cap). Decided by the server from the inputs it processed.
      */
     public static final int JUMP_PENALTY_TICKS = RaceStart.JUMP_PENALTY_TICKS;
     /** A reaction slower than this is not reported (the driver was not trying). */
@@ -454,11 +455,23 @@ public final class RaceGame {
         }
     }
 
+    private int vscX, vscY;
+
     private void flag(int kind, int from, int to, CarState at) {
+        if (kind == RaceCodec.FLAG_VSC) {
+            vscX = at.x >> 16;
+            vscY = at.y >> 16;
+        }
+        flagTo(-1, kind, from, to, at.x >> 16, at.y >> 16);
+    }
+
+    /** One flag event, to everyone (playerId -1) or to one driver. */
+    private void flagTo(int playerId, int kind, int from, int to, int x, int y) {
         scratch.clear();
         scratch.put((byte) part.code);
-        RaceCodec.writeFlag(scratch, kind, from, to, at.x >> 16, at.y >> 16);
-        ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
+        RaceCodec.writeFlag(scratch, kind, from, to, x, y);
+        if (playerId < 0) ctx.broadcast(Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
+        else ctx.sendTo(playerId, Connection.CH_TURN, MsgType.EVENT, scratch.array(), scratch.position());
     }
 
     /** Ticks added to a car's finish for a jump start. */
@@ -748,6 +761,8 @@ public final class RaceGame {
         if (connected) {
             sendTrack(playerId);
             if (elimination != null) for (int id : elimination.order()) sendEliminated(playerId, id, 0);
+            // a safety car still to come or out: the reconnected predictor needs its window too
+            if (vscTo > tick) flagTo(playerId, RaceCodec.FLAG_VSC, vscFrom, vscTo, vscX, vscY);
         }
         if (qualifying() && phase == RaceSnapshot.PHASE_RUNNING) countSkipVotes(-1);   // who is needed has changed
     }
@@ -788,11 +803,7 @@ public final class RaceGame {
         if (qualifying()) return countdownTicks + durationTicks + DONE_TICKS + GameConstants.TICK_HZ;
         // real-scale laps take 1-2 minutes: every lap gets the time it takes at half the top speed, at least the old cap
         Track t = track != null ? track : Tracks.byId(trackId);
-        long lapPx = 0;
-        for (int i = 0; i < t.xs.length; i++) {
-            int j = (i + 1) % t.xs.length;
-            lapPx += (long) Math.hypot(t.xs[j] - t.xs[i], t.ys[j] - t.ys[i]);
-        }
+        long lapPx = t.lapPx();
         long lapTicks = (lapPx << 16) / (CarSim.MAX_SPEED / 2);
         return (int) Math.max(MAX_DURATION_TICKS, countdownTicks + t.laps * lapTicks + FINISHING_TICKS);
     }

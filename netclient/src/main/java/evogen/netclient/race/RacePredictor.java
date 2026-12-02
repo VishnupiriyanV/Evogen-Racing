@@ -66,7 +66,11 @@ public final class RacePredictor {
         scTo = toTick;
     }
 
-    /** The input as the server steps it on tick {@code t}: limited while the safety car is out. */
+    /**
+     * The input as the server steps it on tick {@code t}: limited while the safety car is out. Like {@link #trackOn},
+     * it assumes pending input i runs on baseTick + 1 + i; with a deeper server input buffer the window's two edges
+     * can be off by that many ticks (a small correction there).
+     */
     private int asStepped(int buttons, int t) {
         return baseTick != Integer.MIN_VALUE && t >= scFrom && t < scTo ? evogen.common.game.race.SafetyCar.limit(buttons, predicted) : buttons;
     }
