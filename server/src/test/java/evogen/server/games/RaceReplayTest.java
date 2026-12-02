@@ -69,6 +69,17 @@ class RaceReplayTest {
         replayAndCheck(race);
     }
 
+    @Test void jumpStartPenaltiesRankTheSameInTheReplay() {
+        RecordedRace race = new RecordedRace(WeekendPart.RACE, Tracks.idOf("spielberg"), 4, 0, "--laps=2");
+        race.run(race.game.maxDurationTicks());
+        int jumped = 0, clean = 0;
+        for (int id = 0; id < 4; id++) {
+            if (race.game.startPenalty(id) > 0) jumped++; else clean++;
+        }
+        assertTrue(jumped > 0 && clean > 0, "a mix of jumped and clean starts: " + jumped + "/" + clean);
+        replayAndCheck(race);   // placements, finish ticks and car hashes match the server's
+    }
+
     @Test void eliminationRaceReplaysExactly() {
         RecordedRace race = new RecordedRace(WeekendPart.RACE, 0, 4, 0, "--laps=4", "--mode=elimination");
         race.run(RaceGame.MAX_DURATION_TICKS);

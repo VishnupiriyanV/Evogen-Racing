@@ -983,7 +983,8 @@ public final class RaceView {
      * of. The same for the nearby cars drawn at the present tick, whose copies the reconcile re-runs too. A jump
      * bigger than {@link #CORRECTION_SNAP_PX} (a reset) is shown as it is.
      */
-    private static final float CORRECTION_RATE = 10f, CORRECTION_SNAP_PX = 40f;
+    /** A correction this big snaps instead of easing: scaled with the speeds (a tick of error grows with them). */
+    private static final float CORRECTION_RATE = 10f, CORRECTION_SNAP_PX = 40f * evogen.common.game.race.CarSim.SCALE_NUM / evogen.common.game.race.CarSim.SCALE_DEN;
     private float ownOffX, ownOffY, ownOffH;
     private final float[] presOffX = new float[MAX], presOffY = new float[MAX];
 

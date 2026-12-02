@@ -367,7 +367,9 @@ public final class RaceGame {
             recordRow[slot++] = b | (drs ? ReplayFile.DRS_ALLOWED : 0);
             if (!qualifying()) judgeStart(id, b, t);
             if (isOut(id)) continue;
+            boolean wasStopped = cars[id].pitStop > 0;
             CarSim.step(cars[id], b, frozen, track, drs, tow[id]);
+            if (!wasStopped && cars[id].pitStop > 0) ctx.log("player " + id + " pit stop at tick " + t + " (lap " + cars[id].lap + ")");
             if (cars[id].lap > lapBefore) completedLap(id, t);
             if (cars[id].finished && finishTick[id] < 0) {
                 finishTick[id] = t;

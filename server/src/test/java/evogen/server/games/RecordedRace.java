@@ -75,7 +75,10 @@ final class RecordedRace {
             for (int p = 0; p < players; p++) {
                 if (p == 1 && t % 7 == 3) continue;            // a lost input: the server skips or repeats
                 if (ctx.disconnected.contains(p)) continue;
-                send(p, autopilot(p));
+                int b = autopilot(p);
+                // odd drivers wait for lights out, even ones jump the start: the ranking then mixes penalised and clean
+                if (p % 2 == 1 && t < COUNTDOWN) b &= ~Buttons.THROTTLE;
+                send(p, b);
             }
             if (t == DROP_AT && players > 1) ctx.disconnected.add(players - 1);  // one driver drops: zero input from here on
             game.tick(++ctx.tick);

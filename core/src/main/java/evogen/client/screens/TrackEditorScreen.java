@@ -308,7 +308,9 @@ public final class TrackEditorScreen extends BaseScreen {
             s.circle(sx(p[0]), sy(p[1]), POINT_PX, 10);
         }
         if (driving) {
-            float x = MathUtils.lerp(prev.x, car.x, alpha) / 65536f, y = MathUtils.lerp(prev.y, car.y, alpha) / 65536f;
+            // the built track is enlarged by the sim's scale (TrackFile.build): back to the drawing's coordinates
+            float down = (float) evogen.common.game.race.CarSim.SCALE_DEN / evogen.common.game.race.CarSim.SCALE_NUM;
+            float x = MathUtils.lerp(prev.x, car.x, alpha) / 65536f * down, y = MathUtils.lerp(prev.y, car.y, alpha) / 65536f * down;
             float h = car.heading / 65536f * MathUtils.PI2;
             s.setColor(Palette.player(0));
             s.rectLine(sx(x), sy(y), sx(x) + MathUtils.cos(h) * 8, sy(y) + MathUtils.sin(h) * 8, 5);
@@ -321,7 +323,7 @@ public final class TrackEditorScreen extends BaseScreen {
         game.fonts.draw(b, FontStyle.BODY_16, title, 940, 524, naming ? Palette.GOLD : Palette.TEXT, Align.right);
         game.fonts.draw(b, FontStyle.BODY_16, status, 20, 32, Palette.TEXT_MUTED, Align.left);
         if (driving && built != null) {
-            game.fonts.draw(b, FontStyle.MONO_14, "LAP " + (car.lap + 1) + "  " + Math.round(car.speed / 65536f * 30 * 1.75f) + " KM/H",
+            game.fonts.draw(b, FontStyle.MONO_14, "LAP " + (car.lap + 1) + "  " + Math.round(car.speed / 65536f * 30 * 360f / evogen.common.game.race.Tracks.PX_PER_M_X100) + " KM/H",
                     940, 28, Palette.TEXT, Align.right);
         }
         if (!driving && !naming) {
