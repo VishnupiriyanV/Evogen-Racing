@@ -29,6 +29,9 @@ public final class LobbyScreen extends BaseScreen {
     private final TextButton teamButton;
     /** The host's race-length button; everyone sees the choice on it (only the host can press it). */
     private final TextButton lengthButton;
+    /** The host's damage switch, left of the race length (everyone sees it; only the host can press it). */
+    private final TextButton damageButton;
+    private static final float DAMAGE_BTN_X = 12, DAMAGE_BTN_W = 104;
     private static final float LENGTH_BTN_X = 122, LENGTH_BTN_Y = 52, LENGTH_BTN_W = 190, LENGTH_BTN_H = 40;
     private static final String[] LENGTH_LABELS = {"RACE: TRACK LAPS", "RACE: SHORT", "RACE: MEDIUM", "RACE: LONG"};
     private static final float TEAM_BTN_X = 648, TEAM_BTN_Y = 52, TEAM_BTN_W = 190, TEAM_BTN_H = 40;
@@ -60,6 +63,9 @@ public final class LobbyScreen extends BaseScreen {
         lengthButton = game.ui.button(LENGTH_LABELS[0], "small", this::nextLength);
         lengthButton.setBounds(LENGTH_BTN_X, LENGTH_BTN_Y, LENGTH_BTN_W, LENGTH_BTN_H);
         stage.addActor(lengthButton);
+        damageButton = game.ui.button("DAMAGE OFF", "small", this::toggleDamage);
+        damageButton.setBounds(DAMAGE_BTN_X, LENGTH_BTN_Y, DAMAGE_BTN_W, LENGTH_BTN_H);
+        stage.addActor(damageButton);
         TextButton leave = game.ui.button("Leave", "small", game::leave);
         leave.setPosition(40, 448);
         stage.addActor(leave);
@@ -110,6 +116,14 @@ public final class LobbyScreen extends BaseScreen {
         game.audio.play(Sfx.SELECT);
     }
 
+    /** Host only: the damage rule (hits cost speed, yellow flags and the virtual safety car). Key K. */
+    private void toggleDamage() {
+        ClientSession s = game.session();
+        if (s == null || game.model.myId != 0 || game.model.phase != ClientModel.Phase.LOBBY) return;
+        s.setDamage(!game.model.damage);
+        game.audio.play(Sfx.SELECT);
+    }
+
     /** Cycles my team; the server checks the value and echoes it in LOBBY_STATE. */
     private void nextTeam() {
         ClientSession s = game.session();
@@ -132,6 +146,10 @@ public final class LobbyScreen extends BaseScreen {
         }
         if (keycode == com.badlogic.gdx.Input.Keys.T) {
             nextTeam();
+            return true;
+        }
+        if (keycode == com.badlogic.gdx.Input.Keys.K) {
+            toggleDamage();
             return true;
         }
         if (keycode == com.badlogic.gdx.Input.Keys.L) {
@@ -191,6 +209,9 @@ public final class LobbyScreen extends BaseScreen {
         PlayerInfo me = game.model.me();
         teamButton.setVisible(me != null && !watching && game.model.phase == ClientModel.Phase.LOBBY);
         lengthButton.setVisible(game.model.phase == ClientModel.Phase.LOBBY);
+        damageButton.setVisible(game.model.phase == ClientModel.Phase.LOBBY);
+        damageButton.setDisabled(game.model.myId != 0);
+        damageButton.setText(game.model.damage ? "DAMAGE ON" : "DAMAGE OFF");
         lengthButton.setDisabled(game.model.myId != 0);
         lengthButton.setText(LENGTH_LABELS[Math.max(0, Math.min(LENGTH_LABELS.length - 1, game.model.raceLength))]
                 + (game.model.myId == 0 ? "  [L]" : ""));

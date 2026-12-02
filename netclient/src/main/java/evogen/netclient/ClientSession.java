@@ -125,6 +125,11 @@ public final class ClientSession {
         commands.add(() -> sendLobby(MsgType.SET_LENGTH, b -> LobbyCodec.encodeSetLength(b, length)));
     }
 
+    /** Host only: the damage rule on or off; the server echoes it in LOBBY_STATE. */
+    public void setDamage(boolean on) {
+        commands.add(() -> sendLobby(MsgType.SET_DAMAGE, b -> LobbyCodec.encodeSetDamage(b, on)));
+    }
+
     public void setTeam(int team) {
         commands.add(() -> sendLobby(MsgType.SET_TEAM, b -> LobbyCodec.encodeSetTeam(b, team)));
     }

@@ -34,6 +34,8 @@ public final class MsgType {
     public static final int SET_TEAM = 0x18;
     /** Lobby, host only: race length (0 track laps, 1 short, 2 medium, 3 long). */
     public static final int SET_LENGTH = 0x1A;
+    /** Lobby, host only: the damage rule off (0) or on (1). */
+    public static final int SET_DAMAGE = 0x1B;
     /** Channel 2, C→S: {@code part u8, vote u8} — vote (1) or take back (0) a vote to end qualifying now. */
     public static final int VOTE_SKIP = 0x19;
 
@@ -85,6 +87,7 @@ public final class MsgType {
             case RV_PUNCH -> "RV_PUNCH";
             case SET_TEAM -> "SET_TEAM";
             case SET_LENGTH -> "SET_LENGTH";
+            case SET_DAMAGE -> "SET_DAMAGE";
             case VOTE_SKIP -> "VOTE_SKIP";
             default -> String.format("0x%02x?", code);
         };

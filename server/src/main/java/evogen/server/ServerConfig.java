@@ -23,6 +23,13 @@ public record ServerConfig(int udpPort, int tcpPort, List<Integer> calendar, int
 
     public boolean tyres() { return LENGTH_PCT.containsKey(length); }
 
+    /** This config with the damage rule on or off (the host's lobby switch). */
+    public ServerConfig withDamage(boolean on) {
+        return new ServerConfig(udpPort, tcpPort, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,
+                replayDir, sprint, mode, timeTrialMinutes, ghostDir, dashboardPort, snapshotBudget, priority,
+                weather, on, timeOfDay, length);
+    }
+
     /** This config with another race length ("" = the tracks' own laps). */
     public ServerConfig withLength(String newLength) {
         return new ServerConfig(udpPort, tcpPort, calendar, laps, qualiSeconds, bots, conditioner, snapshotMode, seed, logDir,

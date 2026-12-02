@@ -40,6 +40,8 @@ public final class ClientModel {
     public int spectators;
     /** The race length the host chose (LobbyCodec.LENGTH_*). */
     public int raceLength;
+    /** The damage rule as the host set it. */
+    public boolean damage;
     public int[] grid = new int[0];
     public SessionCodec.PartEnd lastResults;
     public List<SessionCodec.FinalEntry> finalStandings = List.of();
@@ -78,6 +80,7 @@ public final class ClientModel {
         lobbyCountdownTicks = s.countdownTicks();
         spectators = s.spectators();
         raceLength = s.length();
+        damage = s.damage();
         if (s.phase() == LobbyCodec.PHASE_LOBBY) setPhase(Phase.LOBBY);
         else if (s.phase() == LobbyCodec.PHASE_COUNTDOWN) setPhase(Phase.COUNTDOWN);
     }

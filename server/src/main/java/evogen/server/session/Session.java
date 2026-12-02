@@ -140,6 +140,7 @@ public final class Session implements UdpServer.Handler {
             case LobbyEvent.SetAvatar a -> onSetAvatar(a.connId(), a.avatarIdx());
             case LobbyEvent.SetTeam t -> onSetTeam(t.connId(), t.team());
             case LobbyEvent.SetLength l -> onSetLength(l.connId(), l.length());
+            case LobbyEvent.SetDamage d -> onSetDamage(d.connId(), d.on());
             case LobbyEvent.SetTransport t -> onSetTransport(t.connId(), t.mode());
             case LobbyEvent.Tunnel t -> {
                 PlayerSlot s = slotByConn.get(t.connId());
@@ -332,6 +333,17 @@ public final class Session implements UdpServer.Handler {
         broadcastLobbyState();
     }
 
+    /** The host (seat 0) switches the damage rule in the lobby; anyone else, or once the session runs, is ignored. */
+    private void onSetDamage(int connId, boolean on) {
+        PlayerSlot s = slotByConn.get(connId);
+        if (s == null || s.id != 0 || inSession()) {
+            invalidMessages++;
+            return;
+        }
+        config = config.withDamage(on);
+        broadcastLobbyState();
+    }
+
     private int lengthIndex() {
         int i = java.util.Arrays.asList(LobbyCodec.LENGTH_NAMES).indexOf(config.length());
         return Math.max(0, i);
@@ -399,7 +411,8 @@ public final class Session implements UdpServer.Handler {
         }
         lobbyInfo = new LobbyInfo(seats.size(), phase, trackForRound(Math.min(round, rounds() - 1)));
         scratch.clear();
-        LobbyCodec.encodeLobbyState(scratch, new LobbyCodec.LobbyState(phase, countdown, seats, spectators.count(), lengthIndex()));
+        LobbyCodec.encodeLobbyState(scratch, new LobbyCodec.LobbyState(phase, countdown, seats, spectators.count(), lengthIndex(),
+                config.damage()));
         for (PlayerSlot s : slots) {
             if (s.occupied && s.connId >= 0) out.lobby(s.connId, MsgType.LOBBY_STATE, scratch.array(), scratch.position());
         }

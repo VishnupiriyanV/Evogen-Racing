@@ -103,15 +103,22 @@ class LobbyCodecTest {
 
     @org.junit.jupiter.api.Test void lobbyStateCarriesTheRaceLength() {
         java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(64);
-        LobbyCodec.encodeLobbyState(b, new LobbyCodec.LobbyState(LobbyCodec.PHASE_LOBBY, 0, java.util.List.of(), 2, LobbyCodec.LENGTH_LONG));
+        LobbyCodec.encodeLobbyState(b, new LobbyCodec.LobbyState(LobbyCodec.PHASE_LOBBY, 0, java.util.List.of(), 2, LobbyCodec.LENGTH_LONG, true));
         b.flip();
         LobbyCodec.LobbyState s = LobbyCodec.decodeLobbyState(b);
+        org.junit.jupiter.api.Assertions.assertTrue(s.damage());
         org.junit.jupiter.api.Assertions.assertEquals(LobbyCodec.LENGTH_LONG, s.length());
         org.junit.jupiter.api.Assertions.assertEquals(2, s.spectators());
         // the old layout (no length byte) reads as the tracks' own laps
         java.nio.ByteBuffer old = java.nio.ByteBuffer.allocate(64);
         old.put((byte) 0).putShort((short) 0).put((byte) 0).put((byte) 1).flip();
         org.junit.jupiter.api.Assertions.assertEquals(LobbyCodec.LENGTH_TRACK, LobbyCodec.decodeLobbyState(old).length());
+        old.rewind();
+        org.junit.jupiter.api.Assertions.assertFalse(LobbyCodec.decodeLobbyState(old).damage(), "old layout: damage off");
+        java.nio.ByteBuffer sd = java.nio.ByteBuffer.allocate(4);
+        LobbyCodec.encodeSetDamage(sd, true);
+        sd.flip();
+        org.junit.jupiter.api.Assertions.assertTrue(LobbyCodec.decodeSetDamage(sd));
         java.nio.ByteBuffer set = java.nio.ByteBuffer.allocate(4);
         LobbyCodec.encodeSetLength(set, LobbyCodec.LENGTH_SHORT);
         set.flip();

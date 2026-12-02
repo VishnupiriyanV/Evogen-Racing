@@ -466,6 +466,21 @@ class SessionTest {
         assertTrue(laps >= 12 && laps <= 15, "Monza medium race laps " + laps);
     }
 
+    @Test void onlyTheHostSwitchesDamageInTheLobby() {
+        session = newSession("--calendar=monza", "--quali-seconds=0", "--seed=1");
+        join(hello(1, "Host"));
+        join(hello(2, "Guest"));
+        assertFalse(LobbyCodec.decodeLobbyState(out.last(MsgType.LOBBY_STATE).buf()).damage());
+        lobby(new LobbyEvent.SetDamage(2, true));
+        assertEquals(1, session.invalidMessages, "a guest cannot switch it");
+        lobby(new LobbyEvent.SetDamage(1, true));
+        assertTrue(LobbyCodec.decodeLobbyState(out.last(MsgType.LOBBY_STATE).buf()).damage());
+        for (int conn = 1; conn <= 2; conn++) lobby(new LobbyEvent.SetReady(conn, true));
+        ticks(Session.COUNTDOWN_TICKS);
+        lobby(new LobbyEvent.SetDamage(1, false));
+        assertEquals(2, session.invalidMessages, "fixed once the session runs");
+    }
+
     @Test void constructorsChampionshipSumsTeammates() {
         session = newSession("--calendar=neon,monza", "--quali-seconds=0", "--laps=1", "--seed=1");
         LobbyCodec.Welcome a = hello(1, "Ana"), b = hello(2, "Ben"), c = hello(3, "Cy");

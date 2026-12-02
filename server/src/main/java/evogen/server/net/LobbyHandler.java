@@ -74,6 +74,7 @@ public final class LobbyHandler implements Runnable {
                 case MsgType.SET_AVATAR -> events.add(new LobbyEvent.SetAvatar(connId, LobbyCodec.decodeSetAvatar(b)));
                 case MsgType.SET_TEAM -> events.add(new LobbyEvent.SetTeam(connId, LobbyCodec.decodeSetTeam(b)));
                 case MsgType.SET_LENGTH -> events.add(new LobbyEvent.SetLength(connId, LobbyCodec.decodeSetLength(b)));
+                case MsgType.SET_DAMAGE -> events.add(new LobbyEvent.SetDamage(connId, LobbyCodec.decodeSetDamage(b)));
                 case MsgType.SET_TRANSPORT -> events.add(new LobbyEvent.SetTransport(connId, LobbyCodec.decodeSetTransport(b)));
                 case MsgType.TUNNEL -> {
                     // a tunnelled datagram can never exceed one UDP payload; longer is junk
